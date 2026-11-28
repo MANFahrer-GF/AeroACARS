@@ -794,6 +794,8 @@ const NACHREICHEN_MAX_ALTER: std::time::Duration = std::time::Duration::from_sec
 const NACHREICHEN_MAX_UPLOADS: usize = 5;
 /// Hoechstens so viele IDs je Statusabfrage (Grenze des Endpunkts).
 const NACHREICHEN_ABFRAGE_MAX: usize = 50;
+/// Abstand zwischen zwei Nachfragen bei phpVMS.
+const NACHREICHEN_PHPVMS_PAUSE: std::time::Duration = std::time::Duration::from_millis(500);
 /// So weit zurueck werden fehlende DIAGNOSE-Logs nachgereicht. Kurz, weil
 /// der Client nur das Tagesprotokoll von heute und gestern mitschickt.
 const NACHREICHEN_DIAGNOSE_MAX_ALTER: std::time::Duration =
@@ -837,6 +839,27 @@ fn nachreich_kandidaten(
 
 /// Was fehlt laut Server? Nur ein ausdrueckliches `false` zaehlt — ein
 /// Server ohne das Feld (`None`) bekommt nichts nachgeschickt.
+/// Alle Protokolle ohne `pirep_filed` ausser dem laufenden Flug, juengste
+/// zuerst.
+fn unbestaetigte_protokolle(
+    protokolle: &[LokalesProtokoll],
+    aktiver_pirep: Option<&str>,
+) -> Vec<String> {
+    let mut passend: Vec<&LokalesProtokoll> = protokolle
+        .iter()
+        .filter(|p| !p.eingereicht)
+        .filter(|p| aktiver_pirep != Some(p.pirep_id.as_str()))
+        .collect();
+    passend.sort_by_key(|p| p.alter);
+    passend.into_iter().map(|p| p.pirep_id.clone()).collect()
+}
+
+/// Nur der eigene Flug: Ein Protokoll eines anderen Kontos auf demselben
+/// Rechner darf nicht unter dem angemeldeten hochgehen.
+fn eigener_eingereichter_flug(p: &api_client::PirepFull, angemeldet: i64) -> bool {
+    p.ist_eingereicht() && p.user_id == Some(angemeldet)
+}
+
 fn fehlt_auf_dem_server(status: &[aeroacars_mqtt::pirep_status::PirepPruefstatus]) -> Vec<String> {
     status
         .iter()
@@ -1030,7 +1053,7 @@ async fn flug_logs_nachreichen(app: &AppHandle) -> bool {
             });
         }
     }
-    let flug_kandidaten =
+    let mut flug_kandidaten =
         nachreich_kandidaten(&protokolle, aktiv.as_deref(), NACHREICHEN_MAX_ALTER, usize::MAX);
     let diag_kandidaten = diagnose_kandidaten(
         &protokolle,
@@ -1038,7 +1061,9 @@ async fn flug_logs_nachreichen(app: &AppHandle) -> bool {
         NACHREICHEN_DIAGNOSE_MAX_ALTER,
         NACHREICHEN_ABFRAGE_MAX,
     );
-    let bloecke = abfrage_bloecke(&diag_kandidaten, &flug_kandidaten);
+    let unbestaetigt = unbestaetigte_protokolle(&protokolle, aktiv.as_deref());
+    let abzufragen = [flug_kandidaten.as_slice(), unbestaetigt.as_slice()].concat();
+    let bloecke = abfrage_bloecke(&diag_kandidaten, &abzufragen);
     if bloecke.is_empty() {
         return true;
     }
@@ -1058,6 +1083,24 @@ async fn flug_logs_nachreichen(app: &AppHandle) -> bool {
     // Fluege — deren VOLLES Flugprotokoll darf nicht hochgehen, sonst legt
     // der Import eine Sitzung fuer einen Flug an, den es in phpVMS nie gab
     // (Cloud-QS 23.09.2026). Symmetrisch zum Diagnose-Zweig weiter unten.
+    // Ohne `pirep_filed` im Protokoll kann der Flug trotzdem eingereicht sein
+    // (Antwort verloren, Programm beim Einreichen beendet). Dann sagt es
+    // phpVMS. Gefragt wird nur fuer Protokolle, die dem Server fehlen, und
+    // ohne Stueckgrenze: Abgebrochene Fluege duerfen keinen aelteren
+    // eingereichten verdraengen.
+    if let Some((client, pilot, _)) = aktuelle_session_atomar(&state) {
+        for id in fehlt_auf_dem_server(&status) {
+            if pilot != angemeldet || !unbestaetigt.contains(&id) {
+                continue;
+            }
+            match client.get_pirep(&id).await {
+                Ok(p) if eigener_eingereichter_flug(&p, angemeldet) => flug_kandidaten.push(id),
+                Ok(_) => {}
+                Err(e) => tracing::debug!(pirep_id = %id, error = %e, "Nachreichen: PIREP nicht abfragbar"),
+            }
+            tokio::time::sleep(NACHREICHEN_PHPVMS_PAUSE).await;
+        }
+    }
     let fehlend = fehlt_auf_dem_server(&status).into_iter().filter(|id| flug_kandidaten.contains(id)).count();
     tracing::info!(
         geprueft,

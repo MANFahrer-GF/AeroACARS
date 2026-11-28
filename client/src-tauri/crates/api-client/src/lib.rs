@@ -148,6 +148,9 @@ const POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 /// v1.6.14 — Timeout speziell fuer den Positions-Batch-POST. Siehe
 /// [`Client::post_positions`] fuer die Messwerte, auf denen der Wert steht.
 const POSITION_POST_TIMEOUT: Duration = Duration::from_secs(25);
+/// phpVMS bucht beim Einreichen Finanzen und Statistik, bevor es antwortet;
+/// auf GSG waren das am 28.11.2026 rund 10 s (AVA281).
+const FILE_PIREP_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// v0.16.17: server-side IN_PROGRESS filter (phpVMS PirepState 0). Const so
 /// the URL test below pins the exact path + query the client sends — see
@@ -1354,6 +1357,8 @@ pub struct PirepFull {
     #[serde(default)]
     pub state: Option<i32>,
     #[serde(default)]
+    pub user_id: Option<i64>,
+    #[serde(default)]
     pub status: Option<String>,
     #[serde(default)]
     pub flight_number: Option<String>,
@@ -1372,6 +1377,15 @@ pub struct PirepFull {
     // as a bare `f64` (other endpoints), and we don't need it for any
     // current call site. Serde ignores unknown fields by default, so
     // dropping it makes the GET resilient to both shapes.
+}
+
+impl PirepFull {
+    /// Hat phpVMS den Flugbericht angenommen? PENDING (1), ACCEPTED (2) oder
+    /// REJECTED (6): In jedem dieser Zustaende ist er eingereicht und laesst
+    /// sich nicht erneut einreichen. CANCELLED (3) zaehlt nicht.
+    pub fn ist_eingereicht(&self) -> bool {
+        matches!(self.state, Some(1 | 2 | 6))
+    }
 }
 
 /// A single ACARS position row from `GET /api/pireps/{id}/acars/position`.
@@ -2433,9 +2447,33 @@ impl Client {
     }
 
     /// `POST /api/pireps/{pirep_id}/file` — submit the PIREP.
+    ///
+    /// Ein Fehler heisst nicht, dass nichts angekommen ist: Reisst die Antwort
+    /// ab, hat phpVMS trotzdem eingereicht und lehnt jeden weiteren Versuch ab
+    /// („PIREP is read-only“ bzw. „already been submitted“). Deshalb entscheidet
+    /// bei jedem Fehler der Zustand auf dem Server. Ist der Bericht dort
+    /// eingereicht, ist das ein Erfolg und der Aufrufer schliesst den Flug
+    /// normal ab. Sonst bleibt es beim urspruenglichen Fehler.
     pub async fn file_pirep(&self, pirep_id: &str, body: &FileBody) -> Result<(), ApiError> {
         let path = format!("/api/pireps/{pirep_id}/file");
-        self.post_void(&path, body).await
+        let Err(fehler) = self
+            .post_void_with_timeout(&path, body, Some(FILE_PIREP_TIMEOUT))
+            .await
+        else {
+            return Ok(());
+        };
+        match self.get_pirep(pirep_id).await {
+            Ok(p) if p.ist_eingereicht() => {
+                tracing::warn!(
+                    pirep_id,
+                    state = ?p.state,
+                    error = %fehler,
+                    "PIREP file meldete einen Fehler, ist auf dem Server aber eingereicht"
+                );
+                Ok(())
+            }
+            _ => Err(fehler),
+        }
     }
 
     /// `DELETE /api/pireps/{pirep_id}/cancel` — cancel an in-flight PIREP,
@@ -4252,6 +4290,121 @@ mod zustellung_tests {
             zustellen(&server("401 Unauthorized")),
             Zustellung::Abgelehnt(ApiError::Unauthenticated)
         ));
+    }
+}
+
+#[cfg(test)]
+mod einreichen_tests {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::{Arc, Mutex};
+
+    /// Beantwortet die Anfragen der Reihe nach mit (Statuszeile, Text, Pause)
+    /// und merkt sich die Anfragezeilen.
+    fn server(
+        antworten: Vec<(&'static str, &'static str, Duration)>,
+    ) -> (String, Arc<Mutex<Vec<String>>>) {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let adresse = format!("http://{}", l.local_addr().unwrap());
+        let gesehen = Arc::new(Mutex::new(Vec::new()));
+        let merker = gesehen.clone();
+        std::thread::spawn(move || {
+            for (status, text, pause) in antworten {
+                let Ok((mut s, _)) = l.accept() else { return };
+                let mut puffer = [0u8; 8192];
+                let n = s.read(&mut puffer).unwrap_or(0);
+                let anfrage = String::from_utf8_lossy(&puffer[..n]);
+                merker
+                    .lock()
+                    .unwrap()
+                    .push(anfrage.lines().next().unwrap_or("").to_string());
+                std::thread::sleep(pause);
+                let _ = write!(
+                    s,
+                    "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}",
+                    text.len()
+                );
+            }
+        });
+        (adresse, gesehen)
+    }
+
+    fn einreichen(basis: &str) -> Result<(), ApiError> {
+        let client = Client::new(Connection::new(basis, "test").unwrap()).unwrap();
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(client.file_pirep("P1", &FileBody::default()))
+    }
+
+    const SOFORT: Duration = Duration::ZERO;
+    const ABGELEHNT: (&str, &str, Duration) = (
+        "400 Bad Request",
+        r#"{"title":"PIREP is read-only"}"#,
+        SOFORT,
+    );
+
+    /// AVA281: abgelehnt, weil der erste Versuch schon angekommen war.
+    #[test]
+    fn abgelehnt_aber_eingereicht_ist_erfolg() {
+        for stand in [
+            r#"{"data":{"id":"P1","state":1}}"#,
+            r#"{"data":{"id":"P1","state":2}}"#,
+            r#"{"data":{"id":"P1","state":6}}"#,
+        ] {
+            let (basis, gesehen) = server(vec![ABGELEHNT, ("200 OK", stand, SOFORT)]);
+            assert!(einreichen(&basis).is_ok(), "{stand}");
+            let g = gesehen.lock().unwrap();
+            assert!(g[0].starts_with("POST /api/pireps/P1/file "), "{g:?}");
+            assert!(g[1].starts_with("GET /api/pireps/P1 "), "{g:?}");
+        }
+    }
+
+    /// Laeuft, storniert, geloescht, Entwurf, pausiert oder ohne Angabe:
+    /// der urspruengliche Fehler bleibt.
+    #[test]
+    fn nicht_eingereicht_behaelt_den_fehler() {
+        for stand in [
+            r#"{"data":{"id":"P1","state":0}}"#,
+            r#"{"data":{"id":"P1","state":3}}"#,
+            r#"{"data":{"id":"P1","state":4}}"#,
+            r#"{"data":{"id":"P1","state":5}}"#,
+            r#"{"data":{"id":"P1","state":7}}"#,
+            r#"{"data":{"id":"P1"}}"#,
+            "kein json",
+        ] {
+            let (basis, _) = server(vec![ABGELEHNT, ("200 OK", stand, SOFORT)]);
+            assert!(
+                matches!(einreichen(&basis), Err(ApiError::Server { status: 400, .. })),
+                "{stand}"
+            );
+        }
+    }
+
+    #[test]
+    fn ohne_auskunft_bleibt_der_fehler() {
+        let (basis, _) = server(vec![
+            ("503 Service Unavailable", "{}", SOFORT),
+            ("500 Internal Server Error", "{}", SOFORT),
+        ]);
+        assert!(matches!(
+            einreichen(&basis),
+            Err(ApiError::Server { status: 503, .. })
+        ));
+    }
+
+    /// Eine Antwort nach mehr als dem Standard-Limit zaehlt noch.
+    #[test]
+    fn langsame_annahme_wird_abgewartet() {
+        let (basis, gesehen) = server(vec![(
+            "200 OK",
+            "{}",
+            DEFAULT_TIMEOUT + Duration::from_secs(1),
+        )]);
+        assert!(einreichen(&basis).is_ok());
+        assert_eq!(gesehen.lock().unwrap().len(), 1);
     }
 }
 

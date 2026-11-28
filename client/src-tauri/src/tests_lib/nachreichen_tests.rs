@@ -44,6 +44,44 @@
         );
     }
 
+    /// AVA281: Das Protokoll traegt kein `pirep_filed`, also fragt der Client
+    /// phpVMS — fuer alle, juengste zuerst, nie fuer den laufenden Flug.
+    #[test]
+    fn unbestaetigte_alle_ohne_laufenden() {
+        let liste = [
+            p("bestaetigt", 1, true),
+            p("aktiv", 1, false),
+            p("alt", 30, false),
+            p("neu", 2, false),
+            p("mittel", 5, false),
+        ];
+        assert_eq!(
+            super::unbestaetigte_protokolle(&liste, Some("aktiv")),
+            vec!["neu", "mittel", "alt"]
+        );
+        // Zwoelf neuere duerfen den aeltesten nicht verdraengen.
+        let mut viele: Vec<_> = (1..=12).map(|i| p(&format!("A{i}"), i, false)).collect();
+        viele.push(p("eingereicht", 99, false));
+        assert!(super::unbestaetigte_protokolle(&viele, None).contains(&"eingereicht".to_string()));
+    }
+
+    /// Nur ein eingereichter Flug des angemeldeten Piloten zaehlt.
+    #[test]
+    fn nur_eigener_eingereichter_flug() {
+        let flug = |state: i32, user: Option<i64>| -> api_client::PirepFull {
+            serde_json::from_value(serde_json::json!({"id": "P1", "state": state, "user_id": user}))
+                .unwrap()
+        };
+        for state in [1, 2, 6] {
+            assert!(super::eigener_eingereichter_flug(&flug(state, Some(22)), 22));
+        }
+        for state in [0, 3, 4, 5, 7] {
+            assert!(!super::eigener_eingereichter_flug(&flug(state, Some(22)), 22));
+        }
+        assert!(!super::eigener_eingereichter_flug(&flug(2, Some(23)), 22));
+        assert!(!super::eigener_eingereichter_flug(&flug(2, None), 22));
+    }
+
     /// P-7.23: 30 Tage, ohne Stueckgrenze — 120 Kandidaten gehen in drei
     /// Abfragen, keiner faellt hinten runter, doppelte nur einmal, Diagnose
     /// zuerst. Gegenprobe: ein 31 Tage altes Protokoll bleibt draussen.
