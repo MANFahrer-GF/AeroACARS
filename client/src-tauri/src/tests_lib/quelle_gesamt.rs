@@ -385,6 +385,10 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// `divert_prefetch_kein_divert_fuer_umbenannten_platz`, `zweite_kennung_ist_ueberall_derselbe_platz`.
 /// — plus „Reiseflughöhe erreicht“ 26.11.: `kabinen_flugdaten` setzt `reisehoehe_ansage`.
 /// Tests `reisehoehe_*` (cabin-announcements), `reiseflughoehe_nennt_die_geflogene_hoehe_und_die_halbzeit_keine`.
+/// — plus Einreichen nachpruefen 28.11. (AVA281): in `lib_anmeldung_mqtt.rs` fragt
+/// `flug_logs_nachreichen` fuer Protokolle ohne `pirep_filed` phpVMS
+/// (`unbestaetigte_protokolle`, `eigener_eingereichter_flug`). Tests `nachreichen_tests::*`,
+/// `api-client` `einreichen_tests::*`.
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -395,4 +399,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "117c5bc0e2945035f9722b7213bfb77476344ed5326facf12a6d34ef6dc34766";
+const HASH_VOR_DER_ZERLEGUNG: &str = "d024742ceba16bfcaf61a2226daccbba25da6fa10c08936a4b2c5e36de87072f";
