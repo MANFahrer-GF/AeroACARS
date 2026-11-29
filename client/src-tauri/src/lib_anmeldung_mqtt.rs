@@ -856,8 +856,39 @@ fn unbestaetigte_protokolle(
 
 /// Nur der eigene Flug: Ein Protokoll eines anderen Kontos auf demselben
 /// Rechner darf nicht unter dem angemeldeten hochgehen.
-fn eigener_eingereichter_flug(p: &api_client::PirepFull, angemeldet: i64) -> bool {
-    p.ist_eingereicht() && p.user_id == Some(angemeldet)
+///
+/// `benutzer_id` ist die phpVMS-BENUTZER-ID (`users.id`, `Profile::id`), nicht
+/// die Pilotennummer `authenticated_pilot_id` (siehe
+/// `MQTT_KEYRING_PHPVMS_PILOT`): `pireps.user_id` zeigt auf den Benutzer.
+fn eigener_eingereichter_flug(p: &api_client::PirepFull, benutzer_id: i64) -> bool {
+    p.ist_eingereicht() && p.user_id == Some(benutzer_id)
+}
+
+/// Welche der `ids` fuehrt phpVMS als eingereichten Flug des angemeldeten
+/// Piloten (`angemeldet` = Pilotennummer)? Die Benutzer-ID dazu liefert das
+/// Profil; passt dessen Pilotennummer nicht, zaehlt nichts.
+async fn von_phpvms_bestaetigt(client: &Client, angemeldet: i64, ids: &[String]) -> Vec<String> {
+    let mut bestaetigt = Vec::new();
+    if ids.is_empty() {
+        return bestaetigt;
+    }
+    let benutzer_id = match client.get_profile().await {
+        Ok(p) if p.pilot_id == angemeldet => p.id,
+        Ok(_) => return bestaetigt,
+        Err(e) => {
+            tracing::warn!(error = %e, "Nachreichen: Profil nicht abrufbar — naechster Start");
+            return bestaetigt;
+        }
+    };
+    for id in ids {
+        match client.get_pirep(id).await {
+            Ok(p) if eigener_eingereichter_flug(&p, benutzer_id) => bestaetigt.push(id.clone()),
+            Ok(_) => {}
+            Err(e) => tracing::debug!(pirep_id = %id, error = %e, "Nachreichen: PIREP nicht abfragbar"),
+        }
+        tokio::time::sleep(NACHREICHEN_PHPVMS_PAUSE).await;
+    }
+    bestaetigt
 }
 
 fn fehlt_auf_dem_server(status: &[aeroacars_mqtt::pirep_status::PirepPruefstatus]) -> Vec<String> {
@@ -1089,16 +1120,12 @@ async fn flug_logs_nachreichen(app: &AppHandle) -> bool {
     // ohne Stueckgrenze: Abgebrochene Fluege duerfen keinen aelteren
     // eingereichten verdraengen.
     if let Some((client, pilot, _)) = aktuelle_session_atomar(&state) {
-        for id in fehlt_auf_dem_server(&status) {
-            if pilot != angemeldet || !unbestaetigt.contains(&id) {
-                continue;
-            }
-            match client.get_pirep(&id).await {
-                Ok(p) if eigener_eingereichter_flug(&p, angemeldet) => flug_kandidaten.push(id),
-                Ok(_) => {}
-                Err(e) => tracing::debug!(pirep_id = %id, error = %e, "Nachreichen: PIREP nicht abfragbar"),
-            }
-            tokio::time::sleep(NACHREICHEN_PHPVMS_PAUSE).await;
+        if pilot == angemeldet {
+            let offen: Vec<String> = fehlt_auf_dem_server(&status)
+                .into_iter()
+                .filter(|id| unbestaetigt.contains(id))
+                .collect();
+            flug_kandidaten.extend(von_phpvms_bestaetigt(&client, angemeldet, &offen).await);
         }
     }
     let fehlend = fehlt_auf_dem_server(&status).into_iter().filter(|id| flug_kandidaten.contains(id)).count();

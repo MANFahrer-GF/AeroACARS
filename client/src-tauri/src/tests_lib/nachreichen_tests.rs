@@ -82,6 +82,81 @@
         assert!(!super::eigener_eingereichter_flug(&flug(2, None), 22));
     }
 
+    /// phpVMS-Attrappe: beantwortet die Anfragen der Reihe nach und merkt sich
+    /// die Anfragezeilen. Gibt die bestaetigten IDs und die Anfragen zurueck.
+    fn bestaetigt(antworten: Vec<(&'static str, String)>, angemeldet: i64, ids: &[&str]) -> (Vec<String>, Vec<String>) {
+        use std::io::{Read, Write};
+        use std::sync::{Arc, Mutex};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let adresse = format!("http://{}", l.local_addr().unwrap());
+        let gesehen = Arc::new(Mutex::new(Vec::new()));
+        let merker = gesehen.clone();
+        std::thread::spawn(move || {
+            for (status, text) in antworten {
+                let Ok((mut s, _)) = l.accept() else { return };
+                let mut puffer = [0u8; 8192];
+                let n = s.read(&mut puffer).unwrap_or(0);
+                let anfrage = String::from_utf8_lossy(&puffer[..n]);
+                let zeile = anfrage.lines().next().unwrap_or("").to_string();
+                merker.lock().unwrap().push(zeile);
+                let _ = write!(
+                    s,
+                    "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}",
+                    text.len()
+                );
+            }
+        });
+        let client = api_client::Client::new(api_client::Connection::new(&adresse, "test").unwrap()).unwrap();
+        let ids: Vec<String> = ids.iter().map(|s| s.to_string()).collect();
+        let da = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(super::von_phpvms_bestaetigt(&client, angemeldet, &ids));
+        let anfragen = gesehen.lock().unwrap().clone();
+        (da, anfragen)
+    }
+
+    /// Michael (AVA281, 29.11.2026): Benutzer-ID 22, Pilotennummer 18.
+    fn profil() -> (&'static str, String) {
+        ("200 OK", r#"{"data":{"id":22,"pilot_id":18,"name":"M","email":null,"airline_id":null}}"#.to_string())
+    }
+
+    fn pirep(user: i64) -> (&'static str, String) {
+        ("200 OK", format!(r#"{{"data":{{"id":"P1","state":2,"user_id":{user}}}}}"#))
+    }
+
+    /// `pireps.user_id` ist die Benutzer-ID, angemeldet ist die Pilotennummer.
+    #[test]
+    fn eigener_flug_bei_abweichender_pilotennummer() {
+        let (da, anfragen) = bestaetigt(vec![profil(), pirep(22)], 18, &["P1"]);
+        assert_eq!(da, vec!["P1"]);
+        assert_eq!(anfragen.len(), 2);
+        assert!(anfragen[1].starts_with("GET /api/pireps/P1 "), "{anfragen:?}");
+    }
+
+    /// Gegenprobe: Der Flug des Benutzers 18 gehoert nicht dem Piloten Nr. 18.
+    #[test]
+    fn fremder_flug_bleibt_liegen() {
+        let (da, _) = bestaetigt(vec![profil(), pirep(18)], 18, &["P1"]);
+        assert!(da.is_empty());
+    }
+
+    #[test]
+    fn ohne_passendes_profil_wird_nichts_bestaetigt() {
+        // Anderes Konto angemeldet als erwartet.
+        let (da, anfragen) = bestaetigt(vec![profil(), pirep(22)], 19, &["P1"]);
+        assert!(da.is_empty());
+        assert_eq!(anfragen.len(), 1);
+        // Profil nicht abrufbar.
+        let (da, anfragen) = bestaetigt(vec![("401 Unauthorized", "{}".to_string()), pirep(22)], 18, &["P1"]);
+        assert!(da.is_empty());
+        assert_eq!(anfragen.len(), 1);
+        // Nichts offen: keine Anfrage.
+        let (da, anfragen) = bestaetigt(vec![profil()], 18, &[]);
+        assert!(da.is_empty() && anfragen.is_empty());
+    }
+
     /// P-7.23: 30 Tage, ohne Stueckgrenze — 120 Kandidaten gehen in drei
     /// Abfragen, keiner faellt hinten runter, doppelte nur einmal, Diagnose
     /// zuerst. Gegenprobe: ein 31 Tage altes Protokoll bleibt draussen.
