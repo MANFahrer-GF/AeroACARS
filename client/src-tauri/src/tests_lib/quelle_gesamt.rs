@@ -389,6 +389,10 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// `flug_logs_nachreichen` fuer Protokolle ohne `pirep_filed` phpVMS
 /// (`unbestaetigte_protokolle`, `eigener_eingereichter_flug`). Tests `nachreichen_tests::*`,
 /// `api-client` `einreichen_tests::*`.
+/// — plus Nachreichen bei abweichender Pilotennummer 29.11. (AVA281): neu
+/// `von_phpvms_bestaetigt` vergleicht `pireps.user_id` mit `Profile::id` statt
+/// mit der Pilotennummer. Tests `nachreichen_tests::eigener_flug_bei_abweichender_pilotennummer`,
+/// `fremder_flug_bleibt_liegen`, `ohne_passendes_profil_wird_nichts_bestaetigt`.
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -399,4 +403,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "d024742ceba16bfcaf61a2226daccbba25da6fa10c08936a4b2c5e36de87072f";
+const HASH_VOR_DER_ZERLEGUNG: &str = "176bd2d6c971de9dfd86e6f45e6fd84bc327691c53051fc81ee69bd6b3489f06";
