@@ -1890,6 +1890,31 @@ fn reaktion_takt(app: &AppHandle, flight: &Arc<ActiveFlight>, now: DateTime<Utc>
     }
 }
 
+/// Touch-and-Go (beim Wegsteigen erkannt): Die Kabine klatscht nicht fuer
+/// ihn. Was ansteht, verfaellt; eine laufende Aufnahme blendet der naechste
+/// Takt aus ([`reaktion_schritt`]); die echte Landung entscheidet neu (QS
+/// 02.12.2026: sonst lief der Applaus beim Durchstarten und die echte Landung
+/// bekam keinen).
+pub(crate) fn reaktion_touch_and_go(stats: &mut FlightStats) {
+    let r = &mut stats.kabinen_lauf.reaktion;
+    r.entschieden = false;
+    r.einsatz = None;
+}
+
+/// Wie lange die Reaktion Ansagen hoechstens aufhaelt, ueber die Frist
+/// `spaetestens_nach_aufsetzen_s` hinaus (s): genug fuer die laengste Aufnahme,
+/// danach spricht die Kabine auf jeden Fall.
+const REAKTION_HAELT_HOECHSTENS_S: i64 = 30;
+
+/// Haelt die Reaktion gerade die Ansagen auf? Nur wenn sie entschieden ist
+/// und ansteht (Pause vor dem Einsatz) oder laeuft, und nie laenger als
+/// Frist + [`REAKTION_HAELT_HOECHSTENS_S`] nach dem Aufsetzen.
+fn reaktion_haelt(stats: &FlightStats, jetzt_ms: i64) -> bool {
+    let r = &stats.kabinen_lauf.reaktion;
+    let ende = r.aufsetzen_ms + (cabin_announcements::tabelle().werte.spaetestens_nach_aufsetzen_s.wert + REAKTION_HAELT_HOECHSTENS_S) * 1000;
+    r.entschieden && jetzt_ms <= ende && (r.laeuft || r.einsatz.is_some())
+}
+
 /// Was der Host je Takt für die Reaktion weiß.
 struct ReaktionEingang<'a> {
     /// Ansagen an, Schalter an, nicht stumm.
@@ -1924,9 +1949,15 @@ fn reaktion_schritt(
         stats.kabinen_lauf.reaktion.einsatz = None;
         return if stats.kabinen_lauf.reaktion.laeuft { ReaktionTun::Aus } else { ReaktionTun::Nichts };
     }
+    // Touch-and-Go: die Landung ist weg, eine laufende Reaktion endet.
+    if stats.kabine_landung.is_none() && stats.kabinen_lauf.reaktion.laeuft {
+        stats.kabinen_lauf.reaktion.laeuft = false;
+        notiz(&mut stats.kabinen_lauf, "reaktion_ende", None, None, serde_json::json!({ "grund": "touch_and_go" }));
+        return ReaktionTun::Aus;
+    }
     let sperre = sperre_name(e.kabine_an, stats);
     if !stats.kabinen_lauf.reaktion.entschieden {
-        let Some(p) = stats.landung_payload.as_deref() else { return ReaktionTun::Nichts };
+        let Some(p) = stats.kabine_landung.as_deref() else { return ReaktionTun::Nichts };
         let pax = stats.pax_count.and_then(|n| u32::try_from(n).ok());
         if sperre.is_some() || !flugart::eingeordnet(stats.flight_type.as_deref(), pax) {
             return ReaktionTun::Nichts;
@@ -2539,7 +2570,14 @@ fn takt_schritt(
             - cabin_announcements::planer::platzbezug_ft(stats.kabinen_startplatz_ft.or(stats.kabinen_start_hoehe_ft))
             < 10_000.0
         && cabin_announcements::planer::rang(phase) < cabin_announcements::planer::rang(FlightPhase::Cruise);
-    let (gespielt, neu) = abspielen_schritt(&mut stats, jetzt, phase, ruhephase, tief_nach_start);
+    // Erst Applaus oder Raunen, dann die Landeansage (Thomas 02.12.2026): Steht
+    // die Reaktion an oder laeuft sie, wartet jede Ansage (KJFK 29.11.: die
+    // Landeansage begann 16 s nach dem Aufsetzen und haette sie verdraengt).
+    let (gespielt, neu) = if reaktion_haelt(&stats, now.timestamp_millis()) {
+        (None, false)
+    } else {
+        abspielen_schritt(&mut stats, jetzt, phase, ruhephase, tief_nach_start)
+    };
     verlauf_neu |= neu;
     wartegruende_notieren(&mut stats.kabinen_lauf, jetzt);
     if let Some(g) = &gespielt {
@@ -4781,6 +4819,10 @@ pub(crate) mod ausgabe {
     /// Färbt die Proben je nach Klang: Bordlautsprecher = Band 300–3.400 Hz
     /// (wie eine Kabinen-Durchsage), Tür = zusätzlich dumpf (Tiefpass
     /// 1.200 Hz). Etwas angehoben, damit es nicht leiser wirkt; begrenzt auf ±1.
+    ///
+    /// Der Ton-Server rechnet diesen Filter nach, damit angehobene Ansagen hier
+    /// nicht übersteuern (aeroacars-live `recorder/src/kabineLautheit.ts`,
+    /// `CLIENT_KLAENGE`, 02.12.2026): Ändert sich hier etwas, dort mitziehen.
     pub(crate) fn klang_anwenden(p: &mut [f32], rate: u32, klang: Klang) {
         let (unten, oben, verstaerkung) = match klang {
             Klang::Klar => return,
@@ -8100,7 +8142,7 @@ mod reaktion_tests {
         st.pax_count = pax;
         st.kabinen_lauf.beta = Beta::Ja;
         if let Some(n) = note {
-            st.landung_payload = Some(Box::new(aeroacars_mqtt::TouchdownPayload {
+            st.kabine_landung = Some(Box::new(aeroacars_mqtt::TouchdownPayload {
                 ts: AUFSETZEN_MS,
                 score_grade: Some(n.into()),
                 bounce_count: Some(hopser),
@@ -8125,6 +8167,67 @@ mod reaktion_tests {
 
     fn schritt(st: &mut FlightStats, e: ReaktionEingang<'_>, zuletzt: &mut Vec<(Art, usize)>) -> ReaktionTun {
         reaktion_schritt(st, e, &aufnahmen, zuletzt)
+    }
+
+    /// 02.12.2026: Die Zustellbestaetigung der Landung loescht `landung_payload`
+    /// nach Millisekunden (`lib_pirep_nutzlast::landung_zustellung_vermerken`).
+    /// Die Reaktion liest die eigene Kopie und entscheidet trotzdem (vorher:
+    /// 12 Fluege ohne Entscheidung, 6x A+).
+    #[test]
+    fn bestaetigte_landung_loescht_die_note_der_kabine_nicht() {
+        let mut st = stats("J", Some(150), Some("A+"), 0);
+        st.landung_payload = None; // wie nach dem PUBACK (die Kabine liest ihre Kopie)
+        let mut z = Vec::new();
+        schritt(&mut st, eingang(AUFSETZEN_MS + 9_000, "CFG", [0.0; 3]), &mut z);
+        assert!(st.kabinen_lauf.reaktion.entschieden);
+        assert_eq!(notizen(&st)[0].1["art"], "applaus-ferienflieger");
+    }
+
+    /// Erst Applaus, dann die Landeansage (Thomas 02.12.2026): haelt, solange
+    /// die Reaktion ansteht oder laeuft, nie laenger als Frist + 30 s, und
+    /// ohne Reaktion (B, C, Schalter aus) gar nicht.
+    #[test]
+    fn reaktion_haelt_die_ansagen_auf() {
+        let mut st = stats("J", Some(150), Some("A+"), 0);
+        let mut z = Vec::new();
+        let t0 = AUFSETZEN_MS + 9_000;
+        assert!(!reaktion_haelt(&st, t0), "noch nicht entschieden");
+        schritt(&mut st, eingang(t0, "CFG", [0.0; 3]), &mut z);
+        assert!(st.kabinen_lauf.reaktion.einsatz.is_some());
+        assert!(reaktion_haelt(&st, t0 + 1_000), "Pause vor dem Applaus: Ansage wartet");
+        assert!(matches!(schritt(&mut st, eingang(t0 + 2_600, "CFG", [0.0; 3]), &mut z), ReaktionTun::Spielen(_)));
+        assert!(reaktion_haelt(&st, t0 + 5_000), "Applaus laeuft: Ansage wartet");
+        let frist = cabin_announcements::tabelle().werte.spaetestens_nach_aufsetzen_s.wert;
+        assert!(!reaktion_haelt(&st, AUFSETZEN_MS + (frist + REAKTION_HAELT_HOECHSTENS_S) * 1000 + 1), "nie laenger");
+        let mut ende = eingang(t0 + 12_000, "CFG", [0.0; 3]);
+        ende.ende = Some("gespielt");
+        schritt(&mut st, ende, &mut z);
+        assert!(!reaktion_haelt(&st, t0 + 12_000), "Applaus vorbei: Ansage darf");
+        let mut still = stats("J", Some(150), Some("B"), 0);
+        schritt(&mut still, eingang(t0, "DLH", [0.0; 3]), &mut z);
+        assert!(still.kabinen_lauf.reaktion.entschieden && !reaktion_haelt(&still, t0 + 1_000), "B: keine Reaktion, kein Warten");
+    }
+
+    /// QS 02.12.2026: Touch-and-Go nach entschiedener Reaktion — keine
+    /// Wartesperre, laufende Aufnahme aus, die echte Landung entscheidet neu.
+    #[test]
+    fn touch_and_go_laesst_nicht_klatschen_und_die_landung_entscheidet_neu() {
+        let mut st = stats("J", Some(150), Some("A+"), 0);
+        let mut z = Vec::new();
+        let t0 = AUFSETZEN_MS + 9_000;
+        schritt(&mut st, eingang(t0, "CFG", [0.0; 3]), &mut z);
+        assert!(matches!(schritt(&mut st, eingang(t0 + 2_600, "CFG", [0.0; 3]), &mut z), ReaktionTun::Spielen(_)));
+        assert!(reaktion_haelt(&st, t0 + 3_000));
+        // Wie `landung_beim_wegsteigen_abschliessen`:
+        st.kabine_landung = None;
+        reaktion_touch_and_go(&mut st);
+        assert_eq!(schritt(&mut st, eingang(t0 + 4_000, "CFG", [0.0; 3]), &mut z), ReaktionTun::Aus, "laufender Applaus endet");
+        assert!(!reaktion_haelt(&st, t0 + 4_000), "Durchstarten-Ansage wartet nicht");
+        assert_eq!(notizen(&st).last().unwrap().1["grund"], "touch_and_go");
+        // Echte Landung spaeter: neue Note, neue Entscheidung.
+        let t1 = AUFSETZEN_MS + 600_000;
+        st.kabine_landung = stats("J", Some(150), Some("F"), 0).kabine_landung.map(|mut p| { p.ts = t1; p });
+        assert_eq!(schritt(&mut st, eingang(t1 + 9_000, "CFG", [0.0; 3]), &mut z), ReaktionTun::Spielen(PathBuf::from("raunen-hart-1.mp3")));
     }
 
     #[test]
@@ -8158,7 +8261,7 @@ mod reaktion_tests {
     /// Herkunft, die der Touchdown-Payload traegt.
     fn stats_mit_herkunft(note: &str, hopser: u8, status: &str) -> FlightStats {
         let mut st = stats("J", Some(150), Some(note), hopser);
-        st.landung_payload.as_mut().unwrap().bewertung_status = Some(status.into());
+        st.kabine_landung.as_mut().unwrap().bewertung_status = Some(status.into());
         st
     }
 
@@ -8229,7 +8332,7 @@ mod reaktion_tests {
         let mut z = Vec::new();
         assert_eq!(schritt(&mut st, eingang(AUFSETZEN_MS, "DLH", [0.0; 3]), &mut z), ReaktionTun::Nichts);
         assert!(!st.kabinen_lauf.reaktion.entschieden);
-        st.landung_payload = stats("J", Some(150), Some("F"), 0).landung_payload;
+        st.kabine_landung = stats("J", Some(150), Some("F"), 0).kabine_landung;
         assert_eq!(schritt(&mut st, eingang(AUFSETZEN_MS + 9_000, "DLH", [0.0; 3]), &mut z), ReaktionTun::Spielen(PathBuf::from("raunen-hart-1.mp3")));
     }
 

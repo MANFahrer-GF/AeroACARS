@@ -1563,6 +1563,11 @@ struct FlightStats {
     /// Fall, der bisher lautlos war — Client läuft, Leitung riss genau im
     /// Aufsetzmoment (AAL 1331, 20.09.2026).
     landung_payload: Option<Box<aeroacars_mqtt::TouchdownPayload>>,
+    /// Die Landung fuer die Kabine (Applaus, Raunen; Thomas 02.12.2026).
+    /// `landung_payload` loescht die Zustellbestaetigung nach Millisekunden
+    /// wieder — die Reaktion fand deshalb nie eine Note (12 Fluege ohne
+    /// Eintrag, 6x A+). Diese Kopie bleibt bis zum naechsten Aufsetzer.
+    kabine_landung: Option<Box<aeroacars_mqtt::TouchdownPayload>>,
     /// Hat der Broker die Landung bestätigt (PUBACK)?
     landung_live_bestaetigt: bool,
     /// Was an live als Landung ging: Aufsetz-Zeitpunkt (ms) und Sinkrate.

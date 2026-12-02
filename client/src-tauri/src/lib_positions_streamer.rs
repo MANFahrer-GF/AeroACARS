@@ -2384,6 +2384,7 @@ fn spawn_position_streamer(app: AppHandle, flight: Arc<ActiveFlight>, client: Cl
                         let mut st = flight.stats.lock().expect("flight stats lock");
                         st.gemeldete_landung = Some((payload.ts, payload.vs_fpm));
                         st.landung_payload = Some(Box::new(payload.clone()));
+                        st.kabine_landung = Some(Box::new(payload.clone()));
                         st.landung_live_bestaetigt = false;
                     }
                     let app_state = app.state::<AppState>();

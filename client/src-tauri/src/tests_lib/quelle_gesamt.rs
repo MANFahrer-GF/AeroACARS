@@ -393,6 +393,13 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// `von_phpvms_bestaetigt` vergleicht `pireps.user_id` mit `Profile::id` statt
 /// mit der Pilotennummer. Tests `nachreichen_tests::eigener_flug_bei_abweichender_pilotennummer`,
 /// `fremder_flug_bleibt_liegen`, `ohne_passendes_profil_wird_nichts_bestaetigt`.
+/// — plus Kabinen-Applaus 02.12.2026 (nie gehoert, 6x A+): neues Feld
+/// `kabine_landung` in `FlightStats`, gesetzt in `lib_positions_streamer.rs` neben
+/// `landung_payload` (die Zustellbestaetigung loescht nur `landung_payload`), beim
+/// Touch-and-Go in `lib_landung_abschliessen.rs` geleert, dort auch
+/// `kabinenansagen::reaktion_touch_and_go` (QS: kein Applaus beim Durchstarten). Tests
+/// `reaktion_tests::bestaetigte_landung_loescht_die_note_der_kabine_nicht`,
+/// `reaktion_tests::reaktion_haelt_die_ansagen_auf`.
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -403,4 +410,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "176bd2d6c971de9dfd86e6f45e6fd84bc327691c53051fc81ee69bd6b3489f06";
+const HASH_VOR_DER_ZERLEGUNG: &str = "2ded6be944e5deefa00095a4a61fb20ef3c21fba46c07dcf2f75707414b66c11";
