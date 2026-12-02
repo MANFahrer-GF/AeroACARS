@@ -1318,9 +1318,12 @@ pub(crate) fn takt(
     snap: &SimSnapshot,
     now: DateTime<Utc>,
 ) {
+    // Reaktion zuerst (QS 02.12.2026): In dem Takt, in dem die Landung
+    // eintrifft, entscheidet sie, bevor eine Ansage starten kann — sonst
+    // rutschte die Landeansage vor den Applaus ([`reaktion_haelt`]).
+    reaktion_takt(app, flight, now);
     takt_schritt(app, flight, client, snap, now);
     musik_takt(app, flight, snap, now);
-    reaktion_takt(app, flight, now);
     protokoll_leeren(app, flight);
 }
 
@@ -8206,6 +8209,18 @@ mod reaktion_tests {
         let mut still = stats("J", Some(150), Some("B"), 0);
         schritt(&mut still, eingang(t0, "DLH", [0.0; 3]), &mut z);
         assert!(still.kabinen_lauf.reaktion.entschieden && !reaktion_haelt(&still, t0 + 1_000), "B: keine Reaktion, kein Warten");
+    }
+
+    /// QS 02.12.2026 (N1): Im Takt entscheidet die Reaktion vor dem Abspielen,
+    /// sonst konnte im Takt der Landung eine Ansage vor den Applaus rutschen.
+    #[test]
+    fn takt_entscheidet_die_reaktion_vor_dem_abspielen() {
+        let quelle = include_str!("kabinenansagen.rs");
+        let takt = &quelle[quelle.find("pub(crate) fn takt(").expect("fn takt")..];
+        let takt = &takt[..takt.find("\n}\n").expect("Ende von takt")];
+        let reaktion = takt.find("reaktion_takt(app, flight, now);").expect("reaktion_takt");
+        let abspielen = takt.find("takt_schritt(app, flight, client, snap, now);").expect("takt_schritt");
+        assert!(reaktion < abspielen, "reaktion_takt muss vor takt_schritt stehen");
     }
 
     /// QS 02.12.2026: Touch-and-Go nach entschiedener Reaktion — keine
