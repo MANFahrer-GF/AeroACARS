@@ -16,10 +16,12 @@ use std::sync::{Arc, Mutex};
 
 use crate::kabinen_musik::{Dekoder, Umrechner};
 
-/// Anteil der Ansagen-Lautstärke. Gemessen 23.10.2026: normale Ansagen
-/// ~ −25 LUFS, Reaktionen −23 LUFS (Murmeln −25) → 0,7 (≈ −3 dB) legt sie
-/// etwa auf Ansagen-Höhe.
-pub(crate) const PEGEL: f32 = 0.7;
+/// Anteil der Ansagen-Lautstärke. Seit 02.12.2026 1,0 (Thomas: „Die müssen
+/// alle die gleiche Lautstärke haben“): Ansagen kommen vom Ton-Server mit
+/// −16 LUFS (aeroacars-live `kabineLautheit.ts`), die Aufnahmen hier sind auf
+/// −16 LUFS gebracht (vorher −25, mit 0,7 effektiv ~ −28: hinter dem
+/// Umkehrschub nicht zu hören).
+pub(crate) const PEGEL: f32 = 1.0;
 /// Ausblenden, wenn eine Ansage oder die Musik beginnt (s).
 pub(crate) const AUSBLENDEN_S: f32 = 2.0;
 /// Ordner der Aufnahmen unter den Programm-Ressourcen.

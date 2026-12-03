@@ -296,6 +296,10 @@ fn landung_beim_wegsteigen_abschliessen(stats: &mut FlightStats, snap: &SimSnaps
     // war) noch als Vergleichswert fuer den PIREP nehmen. Den Touch-and-Go
     // traegt der PIREP in `aufsetzer`.
     stats.landung_payload = None;
+    // Die Kabine klatscht nicht fuer den Touch-and-Go: Landung weg,
+    // anstehende Reaktion verfaellt, eine laufende blendet aus.
+    stats.kabine_landung = None;
+    crate::kabinenansagen::reaktion_touch_and_go(stats);
     stats.landung_live_bestaetigt = false;
     stats.gemeldete_landung = None;
     stats.landung_bewertung = None;
