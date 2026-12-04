@@ -298,7 +298,8 @@ mod tests {
         for b in text.bytes() {
             h = (h ^ b as u64).wrapping_mul(0x100000001b3);
         }
-        assert_eq!((h, text.len()), (0xc7418b04f8e745fc, 2955));
+        // 04.12.2026: Zeile E175 (zweite Schreibweise zu E75L) ergänzt.
+        assert_eq!((h, text.len()), (0xf4fbf98e4832b202, 2993));
     }
 
     #[test]
@@ -338,6 +339,19 @@ mod tests {
         let e = vref_bestimmen(Some("GLEX"), Some(26_500.0), None, Some(true)).unwrap();
         assert!((e.vref_kt - 112.9).abs() < 0.2, "{}", e.vref_kt);
         assert_eq!((e.quelle, e.toleranz_kt), ("faa_ungeprueft", None));
+    }
+
+    #[test]
+    fn e175_aus_dem_simulator_rechnet_wie_e75l() {
+        // Health-Report 04.12.2026: E75L 8/8 Landungen ohne Vref-Abweichung.
+        // Die FSS E-Jets melden als ATC-Modell nur „E175“ (Landung
+        // ByOZDNmxEpvlO96k, 03.12.2026: landing_vref_muster E175, Quelle
+        // „unknown“, Landegewicht 33 508 kg). FAA E75L: 126 kt bei 34 000 kg.
+        let e175 = vref_bestimmen(Some("E175"), Some(33_507.65), None, Some(true)).unwrap();
+        let e75l = vref_bestimmen(Some("E75L"), Some(33_507.65), None, Some(true)).unwrap();
+        assert!((e175.vref_kt - 125.1).abs() < 0.1, "{}", e175.vref_kt);
+        assert_eq!(e175.vref_kt, e75l.vref_kt);
+        assert_eq!((e175.quelle, e175.toleranz_kt), ("faa_ungeprueft", None));
     }
 
     #[test]
