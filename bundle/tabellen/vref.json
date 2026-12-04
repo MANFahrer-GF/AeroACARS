@@ -478,6 +478,20 @@
    }
   },
   {
+   "icao": "E175",
+   "vref_kt": 126.0,
+   "gewicht_kg": 34000.0,
+   "status": {
+    "art": "Ungeprueft"
+   },
+   "notiz": [
+    "Zweite Schreibweise zu E75L, Werte gleich der FAA-Zeile E75L.",
+    "Die FSS E-Jets (MSFS) melden als ATC-Modell nur „E175“; der Client",
+    "schlug damit nichts nach (Health-Report 04.12.2026: E75L 8/8 Landungen",
+    "ohne Vref-Abweichung, Quelle „unknown“). Wie in spurweiten.json."
+   ]
+  },
+  {
    "icao": "E190",
    "vref_kt": 124.0,
    "gewicht_kg": 43000.0,

@@ -1875,7 +1875,7 @@
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
     "neu_verstanden": "Ho capito",
-    "neu_text": "Novità: il comandante annuncia la quota di crociera già dopo 5 minuti alla stessa quota invece di 10, sui voli da 1,5 ore in su, anche sui business jet."
+    "neu_text": "Novità: l'Embraer E175 (FSS E-Jets) mostra ora all'atterraggio lo scostamento dalla velocità di avvicinamento Vref, come valore indicativo senza valutazione."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",
