@@ -368,6 +368,33 @@ pub enum FalseEdgeReason {
     /// (das heisst: es GAB genug Daten, und die Stimmen reichten trotzdem nicht).
     /// Siehe `validate_candidate`s MSFS-Zweig fuer die Herleitung.
     InsufficientTelemetry,
+    /// X-Plane: Fahrwerkskraft bestanden, aber die Sinkrate am Aufprall war
+    /// nicht negativ (Streifschuss, DAH 3181).
+    VsNotNegative,
+    /// X-Plane: Fahrwerkskraft und Sinkrate bestanden, aber die Maschine
+    /// blieb keine Sekunde unter der Tiefflug-Grenze — sie ist abgeprallt
+    /// (Hopser). Ein solcher Kontakt wird als Episodenkontakt gemerkt.
+    LowAglPersistenceFailed,
+}
+
+/// L1/L2 (Landeepisode, 06.12.2026): Ist ein verworfener Kandidat trotzdem ein
+/// echter Bodenkontakt mit Aufprallbeweis, der Teil einer Landeepisode wird,
+/// sobald ein späterer Kontakt validiert?
+///
+/// Ja nur, wenn die Sinkrate am Aufprall negativ war (kein Streifschuss) und
+/// der Aufprall belegt ist: X-Plane über die Fahrwerkskraft (dort Pflicht),
+/// MSFS über die G-Spitze. „Zu wenig Daten“ ist nie ein Kontakt. Der Kontakt
+/// allein wird nie gewertet (Phantomschutz bleibt): erst ein späterer
+/// validierter Kontakt macht ihn zum Teil der Landung.
+pub fn ist_episodenkontakt(sim: SimKind, reason: FalseEdgeReason, result: &ValidationDetail) -> bool {
+    if matches!(reason, FalseEdgeReason::InsufficientTelemetry) || !result.vs_negative_pass {
+        return false;
+    }
+    if sim.is_xplane() {
+        result.gear_force_pass
+    } else {
+        result.g_force_pass == Some(true)
+    }
 }
 
 /// Mass-aware gear-force threshold:
@@ -721,9 +748,18 @@ pub fn validate_candidate(
                     result: detail,
                 };
             }
-            if !low_agl_pass || !vs_negative_pass {
+            // L11 (Landeepisode, 06.12.2026): den Grund nennen, der wirklich
+            // durchfiel. Vorher stand hier auch bei Tiefflug-Fehler
+            // `GearForceBelowThreshold` (EPWA KgJV: Kraft bestanden).
+            if !vs_negative_pass {
                 return ValidationResult::FalseEdge {
-                    reason: FalseEdgeReason::GearForceBelowThreshold,
+                    reason: FalseEdgeReason::VsNotNegative,
+                    result: detail,
+                };
+            }
+            if !low_agl_pass {
+                return ValidationResult::FalseEdge {
+                    reason: FalseEdgeReason::LowAglPersistenceFailed,
                     result: detail,
                 };
             }

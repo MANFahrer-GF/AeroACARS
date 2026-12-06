@@ -59,8 +59,39 @@ fn landung_episode_zuruecksetzen(stats: &mut FlightStats) {
 /// Sampler auf demselben Tick, und der zweite Aufsetzer bekommt seinen
 /// eigenen Dump + seine eigene `apply_accident_heuristic`-Auswertung.
 fn touchdown_dump_faellig(elapsed_seit_touchdown_ms: i64, agl_jetzt_ft: f32, am_boden: bool) -> bool {
-    elapsed_seit_touchdown_ms >= crate::grenzwerte::grenzwerte().landung.touchdown_post_window_ms.wert
-        || wieder_weggestiegen(agl_jetzt_ft, am_boden)
+    landeepisode_dump_faellig(elapsed_seit_touchdown_ms, elapsed_seit_touchdown_ms, agl_jetzt_ft, am_boden)
+}
+
+/// L3 (Landeepisode, 06.12.2026): wie `touchdown_dump_faellig`, aber das
+/// Fenster schliesst nach den 10 s erst, wenn die Maschine seit
+/// `EPISODE_BODEN_RUHE_MS` keinen Luftmoment mehr hatte (`ruhe_ms`), spätestens
+/// nach `EPISODE_MAX_MS`. Wegsteigen über die T&G-Schwelle schliesst wie bisher
+/// sofort. EPWA KgJV: der dritte Hopser (31 ft, bis +21,7 s) lag hinter dem
+/// alten 10-s-Fenster und fehlte in Hopserzahl und Wertung.
+fn landeepisode_dump_faellig(elapsed_seit_touchdown_ms: i64, ruhe_ms: i64, agl_jetzt_ft: f32, am_boden: bool) -> bool {
+    wieder_weggestiegen(agl_jetzt_ft, am_boden)
+        || elapsed_seit_touchdown_ms >= EPISODE_MAX_MS
+        || (elapsed_seit_touchdown_ms >= crate::grenzwerte::grenzwerte().landung.touchdown_post_window_ms.wert
+            && ruhe_ms >= EPISODE_BODEN_RUHE_MS)
+}
+
+/// L2: Ein gemerkter Kontakt gehört nur so lange zur Episode, bis die Maschine
+/// über die T&G-Schwelle wegsteigt (dann war es ein Touch-and-Go/Durchstarten
+/// ohne gewertete Landung) oder `EPISODE_MAX_MS` vergangen sind.
+/// L1/L2: bis wann der Probenpuffer zurueckreicht. Normal `puffer` vor jetzt;
+/// steht ein gemerkter Episodenkontakt, zusaetzlich derselbe Vorlauf vor ihm
+/// wie beim normalen Validieren (Puffer minus 1,1 s). So bleibt die erste
+/// Bodenprobe (= Aufsetzpunkt, L4) im Puffer, bis ein Folgekontakt validiert.
+fn puffer_cutoff(now: DateTime<Utc>, puffer: chrono::Duration, kontakt_at: Option<DateTime<Utc>>) -> DateTime<Utc> {
+    let normal = now - puffer;
+    match kontakt_at {
+        Some(k) => normal.min(k - (puffer - chrono::Duration::milliseconds(1100))),
+        None => normal,
+    }
+}
+
+fn episodenkontakt_verfallen(kontakt_at: DateTime<Utc>, now: DateTime<Utc>, agl_jetzt_ft: f32, am_boden: bool) -> bool {
+    wieder_weggestiegen(agl_jetzt_ft, am_boden) || (now - kontakt_at).num_milliseconds() > EPISODE_MAX_MS
 }
 
 /// Ueber der T&G-Schwelle UND nicht am Boden. Meldet der Simulator Bodenkontakt,
@@ -86,6 +117,8 @@ fn open_touchdown_capture_window(stats: &mut FlightStats, now: DateTime<Utc>) {
     // GAF-707-Race: neue Episode, neuer Dump — die alten score-relevanten
     // Rohdaten gelten nicht mehr fuer DIESEN Touchdown.
     stats.touchdown_window_score_data_ready_at = None;
+    stats.episode_letzter_luftmoment = None;
+    stats.episode_bestaetigt_at = None;
 }
 
 /// Wie zuverlässig der Aufsetz-Sampler tatsächlich gelaufen ist.
@@ -1071,13 +1104,26 @@ fn spawn_touchdown_sampler(app: AppHandle, flight: Arc<ActiveFlight>) {
                         );
                         match validation {
                             touchdown_v2::ValidationResult::Validated { result } => {
+                                // L1/L4 (Landeepisode, 06.12.2026): gab es in dieser
+                                // Episode einen früheren, abgeprallten Kontakt mit
+                                // Aufprallbeweis, ist ER das Aufsetzen (Anker für
+                                // Aufsetzpunkt, Fenster, Metadaten). Ohne ihn bleibt
+                                // alles wie bisher (`anker == pending_at`).
+                                let gemerkt = stats.episoden_kontakt.take().filter(|k| k.at < pending_at);
+                                let anker = gemerkt.map_or(pending_at, |k| k.at);
+                                let impact_for_validation = match gemerkt {
+                                    Some(_) => touchdown_v2::compute_impact_frame(&v2_samples, anker)
+                                        .or(impact_for_validation),
+                                    None => impact_for_validation,
+                                };
                                 tracing::info!(
                                     pirep_id = %flight.pirep_id,
                                     edge_at = %pending_at,
+                                    anker_at = %anker,
                                     impact_vs = impact_vs,
                                     "v0.7.0 TD candidate VALIDATED — promoting to sampler_touchdown"
                                 );
-                                stats.sampler_touchdown_at = Some(pending_at);
+                                stats.sampler_touchdown_at = Some(anker);
                                 // Bug B (Codex, Vereinheitlichung 09/2026): eine
                                 // ggf. von einem frueheren Edge-Versuch stehen-
                                 // gebliebene Ablehnung ist jetzt ueberholt.
@@ -1085,16 +1131,21 @@ fn spawn_touchdown_sampler(app: AppHandle, flight: Arc<ActiveFlight>) {
                                 // Round-3 P2 fix: Premium-VS aus pending-state
                                 // (wurde beim Premium-Edge gespeichert weil
                                 // take_premium_touchdown() drain ist).
-                                let (vs, g) = td_werte_mit_premium(
-                                    &stats,
-                                    impact_vs,
-                                    result.g_force_peak_in_window,
-                                );
-                                stats.sampler_touchdown_vs_vom_plugin =
-                                    stats.pending_td_premium_vs.is_some_and(f32::is_finite);
+                                let ((vs, g), vom_plugin) = match gemerkt {
+                                    Some(k) => (
+                                        (k.premium_vs.unwrap_or(k.impact_vs), k.premium_g.unwrap_or(k.g_peak)),
+                                        k.premium_vs.is_some(),
+                                    ),
+                                    None => (
+                                        td_werte_mit_premium(&stats, impact_vs, result.g_force_peak_in_window),
+                                        stats.pending_td_premium_vs.is_some_and(f32::is_finite),
+                                    ),
+                                };
+                                stats.sampler_touchdown_vs_vom_plugin = vom_plugin;
                                 stats.sampler_touchdown_vs_fpm = Some(vs);
                                 stats.sampler_touchdown_g_force = Some(g);
-                                open_touchdown_capture_window(&mut stats, pending_at);
+                                open_touchdown_capture_window(&mut stats, anker);
+                                stats.episode_bestaetigt_at = gemerkt.map(|_| pending_at);
                                 stats.pending_td_at = None;
                                 stats.pending_td_premium_vs = None;
                                 stats.pending_td_premium_g = None;
@@ -1121,7 +1172,7 @@ fn spawn_touchdown_sampler(app: AppHandle, flight: Arc<ActiveFlight>) {
                                 // overwrites these with its own values — its
                                 // behaviour is unchanged.
                                 //
-                                // `pending_at` is the validated contact time —
+                                // `anker` is the validated contact time —
                                 // the same instant the FSM arm would use as
                                 // `actual_td_at` (it prefers
                                 // `sampler_touchdown_at` once set).
@@ -1140,7 +1191,7 @@ fn spawn_touchdown_sampler(app: AppHandle, flight: Arc<ActiveFlight>) {
                                     stamp_touchdown_metadata(
                                         &mut stats,
                                         &snap,
-                                        pending_at,
+                                        anker,
                                         td_buf_sample.as_ref(),
                                     );
                                     correlate_touchdown_runway(
@@ -1168,12 +1219,12 @@ fn spawn_touchdown_sampler(app: AppHandle, flight: Arc<ActiveFlight>) {
                                     // today (the `landing_lat.is_none()` guard
                                     // above keeps this stamp first-touchdown-
                                     // only, the FSM arm has no guard).
-                                    let td_ts = Some(pending_at);
+                                    let td_ts = Some(anker);
                                     let stab_window =
                                         chrono::Duration::seconds(crate::grenzwerte::grenzwerte().anflug_kern.sampler_stability_window_secs.wert);
                                     let windowed_buf = approach_buffer_window(
                                         &stats.approach_buffer,
-                                        pending_at,
+                                        anker,
                                         stab_window,
                                     );
                                     let (vs_sd, bank_sd) =
@@ -1208,7 +1259,7 @@ fn spawn_touchdown_sampler(app: AppHandle, flight: Arc<ActiveFlight>) {
                                     let spaetes = spaetes_final_erkennen(
                                         &stats,
                                         bezug_ft,
-                                        pending_at,
+                                        anker,
                                         Some(stab_window),
                                     );
                                     stats.approach_spaetes_final = spaetes;
@@ -1220,7 +1271,7 @@ fn spawn_touchdown_sampler(app: AppHandle, flight: Arc<ActiveFlight>) {
                                             .runway_nav_geometry
                                             .as_ref()
                                             .map(|g| g.glideslope_angle),
-                                        Some((pending_at, stab_window)),
+                                        Some((anker, stab_window)),
                                         konfig,
                                         spaetes.as_ref(),
                                     );
@@ -1303,7 +1354,7 @@ fn spawn_touchdown_sampler(app: AppHandle, flight: Arc<ActiveFlight>) {
                                 let impact_at_v = impact_for_validation
                                     .as_ref()
                                     .map(|r| r.impact_at)
-                                    .unwrap_or(pending_at);
+                                    .unwrap_or(anker);
                                 let (final_vs, final_src, final_conf) = match &landing_rate {
                                     Some(lr) => (
                                         lr.vs_fpm,
@@ -1323,7 +1374,7 @@ fn spawn_touchdown_sampler(app: AppHandle, flight: Arc<ActiveFlight>) {
                                     &FlightLogEvent::TouchdownDetected {
                                         timestamp: now,
                                         forensics_version: touchdown_v2::FORENSICS_VERSION,
-                                        contact_at: pending_at,
+                                        contact_at: anker,
                                         impact_at: impact_at_v,
                                         vs_fpm: final_vs,
                                         confidence: final_conf,
@@ -1370,6 +1421,29 @@ fn spawn_touchdown_sampler(app: AppHandle, flight: Arc<ActiveFlight>) {
                                     other => Some(other),
                                 };
                                 stats.ablehnung_gemeldet = false;
+                                // L1/L2 (Landeepisode, 06.12.2026): ein abgeprallter
+                                // Kontakt mit Aufprallbeweis (EPWA KgJV: −1.300 fpm,
+                                // 6,3 g, danach 5,4 ft Hopser) wird gemerkt statt
+                                // vergessen. Gewertet wird er nur, wenn ein späterer
+                                // Kontakt derselben Episode validiert. Der früheste
+                                // gemerkte Kontakt bleibt stehen.
+                                if stats.episoden_kontakt.is_none()
+                                    && touchdown_v2::ist_episodenkontakt(sim, reason, &result)
+                                {
+                                    stats.episoden_kontakt = Some(EpisodenKontakt {
+                                        at: pending_at,
+                                        premium_vs: stats.pending_td_premium_vs.filter(|v| v.is_finite()),
+                                        premium_g: stats.pending_td_premium_g.filter(|v| v.is_finite()),
+                                        impact_vs,
+                                        g_peak: result.g_force_peak_in_window,
+                                    });
+                                    tracing::info!(
+                                        pirep_id = %flight.pirep_id,
+                                        kontakt_at = %pending_at,
+                                        impact_vs = impact_vs,
+                                        "Landeepisode: verworfener Kontakt mit Aufprallbeweis gemerkt"
+                                    );
+                                }
                                 stats.pending_td_at = None;
                                 stats.pending_td_premium_vs = None;
                                 stats.pending_td_premium_g = None;
@@ -1481,7 +1555,13 @@ fn spawn_touchdown_sampler(app: AppHandle, flight: Arc<ActiveFlight>) {
                     // an `touchdown_dump_faellig`.
                     let agl_jetzt_ft = snap.altitude_agl_ft as f32;
                     let climbed_out_early = wieder_weggestiegen(agl_jetzt_ft, snap.on_ground);
-                    if touchdown_dump_faellig(elapsed_ms, agl_jetzt_ft, snap.on_ground) {
+                    // L3: Luftmomente nach dem Aufsetzen verlängern die Episode.
+                    let ueber_boden_ft = agl_jetzt_ft - stats.bodenhoehe.bodenhoehe_ft().unwrap_or(0.0);
+                    if !snap.on_ground && ueber_boden_ft >= EPISODE_LUFT_MIN_FT {
+                        stats.episode_letzter_luftmoment = Some(now);
+                    }
+                    let ruhe_ms = (now - stats.episode_letzter_luftmoment.unwrap_or(td_at)).num_milliseconds();
+                    if landeepisode_dump_faellig(elapsed_ms, ruhe_ms, agl_jetzt_ft, snap.on_ground) {
                         if climbed_out_early && elapsed_ms < crate::grenzwerte::grenzwerte().landung.touchdown_post_window_ms.wert {
                             tracing::info!(
                                 pirep_id = %flight.pirep_id,
@@ -1521,7 +1601,24 @@ fn spawn_touchdown_sampler(app: AppHandle, flight: Arc<ActiveFlight>) {
                 }
             };
 
-            let cutoff = now - chrono::Duration::seconds(crate::grenzwerte::grenzwerte().landung.touchdown_buffer_secs.wert);
+            let puffer = chrono::Duration::seconds(crate::grenzwerte::grenzwerte().landung.touchdown_buffer_secs.wert);
+            let mut cutoff = puffer_cutoff(now, puffer, None);
+            // L1/L2: ein gemerkter Kontakt verfällt, wenn die Maschine wieder
+            // wegsteigt oder die Episode zu lange dauert. Solange er steht,
+            // bleiben seine Proben samt demselben Vorlauf wie beim normalen
+            // Validieren (Puffer minus 1,1 s) im Puffer.
+            if let Some(k) = stats.episoden_kontakt {
+                if episodenkontakt_verfallen(k.at, now, snap.altitude_agl_ft as f32, snap.on_ground) {
+                    tracing::info!(
+                        pirep_id = %flight.pirep_id,
+                        kontakt_at = %k.at,
+                        "Landeepisode: gemerkter Kontakt verfallen (kein validierter Folgekontakt)"
+                    );
+                    stats.episoden_kontakt = None;
+                } else {
+                    cutoff = puffer_cutoff(now, puffer, Some(k.at));
+                }
+            }
             while stats.snapshot_buffer.front().is_some_and(|s| s.at < cutoff) {
                 stats.snapshot_buffer.pop_front();
             }
@@ -1587,10 +1684,11 @@ fn spawn_touchdown_sampler(app: AppHandle, flight: Arc<ActiveFlight>) {
                 // braeuchte eine zweite Sperre, zwischen der andere Leser
                 // `touchdown_window_dumped_at` ohne `landing_analysis` saehen;
                 // die Abtastung selbst steht ohnehin, weil dieser Faden rechnet.
-                let analysis = compute_landing_analysis_fuer(
+                let analysis = compute_landing_analysis_episode(
                     Some(&flight.pirep_id),
                     &samples,
                     edge_at,
+                    stats.episode_bestaetigt_at,
                     snap.simulator,
                     stats.landing_sim_referenz_fpm,
                 );
@@ -1765,8 +1863,12 @@ fn spawn_touchdown_sampler(app: AppHandle, flight: Arc<ActiveFlight>) {
                 //   3. landing_rate_fpm unveraendert (= SimVar-latched
                 //      Fallback wenn weder Edge noch v2 verfuegbar — sehr
                 //      selten, nur bei Pre-v0.5.43 oder Buffer-Dump-Fail)
+                // L5 (Landeepisode, 06.12.2026): gewertet wird der haerteste
+                // Kontakt der Episode; ohne Wiederkontakt ist das die Kante.
                 let edge_vs = analysis
-                    .get("vs_at_edge_fpm")
+                    .get("vs_haertester_kontakt_fpm")
+                    .filter(|v| !v.is_null())
+                    .or_else(|| analysis.get("vs_at_edge_fpm"))
                     .and_then(|v| v.as_f64())
                     .map(|x| x as f32)
                     .filter(|v| v.is_finite() && *v < 0.0);

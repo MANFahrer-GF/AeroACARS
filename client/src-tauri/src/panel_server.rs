@@ -750,6 +750,8 @@ mod debrief_tests {
             landing_score: Some(90.6),
             g_force: Some(1.12),
             bounce_count: Some(0),
+            kontakte_anzahl: None,
+            haertester_kontakt: None,
             score_text: Some("smooth".into()),
         }
     }
@@ -811,6 +813,8 @@ mod debrief_tests {
             landing_score: None,
             g_force: Some(1.3),
             bounce_count: Some(0),
+            kontakte_anzahl: None,
+            haertester_kontakt: None,
             score_text: Some("firm".into()),
         };
         let haltend = [

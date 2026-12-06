@@ -19,7 +19,7 @@ import { fmtSigned } from "../lib/landungsFormat";
 import { erzeugeProjektion } from "../lib/runwayProjection";
 import { useBahnZoom } from "../lib/useBahnZoom";
 import { RunwayDisciplinePanel, spurBereinigen, endpunktNummer, versatzUnglaubwuerdig, kanteTraegtNicht } from "./RunwayDisciplinePanel";
-import { BahnSpurOverlay, BahnSpurHinweise, bahnHinweise, spurImBild, textKasten, type BahnSpurOverlayProps, type Kasten } from "./BahnSpurOverlay";
+import { BahnSpurOverlay, BahnSpurHinweise, bahnHinweise, spurImBild, textKasten, type BahnSpurOverlayProps, type Kasten, KontaktStriche } from "./BahnSpurOverlay";
 import { ausfahrtenFuerAnzeige, bandFarbeFuer, DURCHGANG_FARBE, genutzteAusfahrt, rollwegQuelle } from "./bahnHilfen";
 import { querMassstab, bewertungsEnde, aussenkanteHalbM } from "../lib/bahnQuerMassstab";
 import { useTranslation } from "react-i18next";
@@ -66,6 +66,8 @@ const SCHMAL_PAD_X = 50;
 export const BAHN_GRUND = "#0c1628";
 
 export interface RunwayDiagramV2Props {
+  /** Landeepisode (D4): Bodenkontakte auf der Bahn (`kontakteAufDerBahn`). */
+  kontakte_bahn_m?: Array<{ nr: number; m: number; gewertet: boolean }> | null;
   /**
    * Mindest-Schriftgrösse in SVG-Einheiten — für den Druck.
    *
@@ -605,6 +607,7 @@ export function RunwayDiagramV2(props: RunwayDiagramV2Props) {
         overrunM: props.overrun_m ?? null,
         tdM: props.td_distance_from_threshold_m,
         tdOffsetM: props.td_centerline_offset_m,
+        kontakteM: props.kontakte_bahn_m ?? null,
         aufgesetztNebenM: aufgesetztNebenM,
         ersatzEndeX: rolloutEndeX,
         bandFarbe: props.surface_paved === false ? TOKENS.rollout : bandFarbeFuer(TOKENS, props.overrun_m, props.min_edge_clearance_m),
@@ -1308,6 +1311,10 @@ export function RunwayDiagramV2(props: RunwayDiagramV2Props) {
           {/* Variante B: die echte Spur mit Fahrwerksbreite bis zur Reifen-Aussenkante. */}
           {mitVariante && (
             <BahnSpurOverlay {...overlay!} />
+          )}
+          {/* Landeepisode (D4): ohne Spur die Kontakte direkt auf die Bahn. */}
+          {!mitVariante && (
+            <KontaktStriche kontakte={props.kontakte_bahn_m} mToX={mToX} oben={rwyTop} unten={rwyBot} sf={sf} />
           )}
           {mitVariante && (
             // Kopf (Entscheidung 7): „A320 · Spurweite 7,6 m · Bahn 45 m

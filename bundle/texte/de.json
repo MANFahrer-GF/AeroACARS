@@ -573,7 +573,9 @@
       "zahl_sprache": "de-DE",
       "bounce_leicht": "LEICHTER HOPSER × {{count}}",
       "go_around": "DURCHSTART × {{count}}",
-      "accident": "UNFALL"
+      "accident": "UNFALL",
+      "mehrfachkontakt": "Mehrfachkontakt",
+      "bounce_episode": "BOUNCE × {{n}} (höchster {{ft}} ft)"
     },
     "fuel": "Treibstoff",
     "plan_burn": "Plan",
@@ -1838,10 +1840,28 @@
       "punkte": "Punkte",
       "g": "G-Last",
       "springer": "Springer",
+      "kontakte": "Bodenkontakte",
+      "kontakte_wert": "{{n}} · gewertet Kontakt {{nr}}",
       "hinweis": "Im Shared Cockpit zählt die Landung des Gastgebers. Deine eigene Messung bleibt im Flugprotokoll.",
       "landung_von": "Shared Cockpit · Landung von {{name}}",
       "landung_gastgeber": "Shared Cockpit · Landung des Gastgebers",
       "ov_subtitle": "letzte {{eigene}} + {{sc}} Shared Cockpit · aus dem Recorder"
+    },
+    "ablauf": {
+      "titel": "Ablauf der Landung",
+      "kopf": "{{anzahl}} Bodenkontakte. Gewertet werden die härteste Sinkrate ({{vs}}, Kontakt {{nr}}) und das höchste G ({{g}}, Kontakt {{nr_g}}).",
+      "g_umgerechnet": "Für die Punkte zählt davon {{g}} (X-Plane-Messwert auf die MSFS-Messkette umgerechnet).",
+      "nr": "Kontakt",
+      "zeit": "Zeit",
+      "sinkrate": "Sinkrate",
+      "g": "G",
+      "hopser": "Hopser danach",
+      "hopser_wert": "{{ft}} für {{s}}",
+      "gewertet": "gewertet",
+      "bahn": "Bahn",
+      "bahn_ab_kontakt1": "{{m}} nach Kontakt 1",
+      "score_basis": "härtester Kontakt (Nr. {{nr}})",
+      "kurve_titel": "Touchdown-Nahaufnahme — ganze Landeepisode"
     }
   },
   "about": {

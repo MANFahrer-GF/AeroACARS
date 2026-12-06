@@ -406,6 +406,13 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// (`sim_endete_im_rollen_nach_landung`),
 /// `flight_end` schreibt `[SIM ENDED WHILE TAXIING]` in die Notiz. Test
 /// `sofortnote_abnehmer_tests::sim_weg_im_rollen_nach_landung_darf_automatisch_abgeben`.
+/// — plus Landeepisode 06.12.2026 (EPWA KgJV): neue Testmodule
+/// `landeepisode_tests` (Mehrfachkontakt, härtester Aufprall, Episodenende).
+/// — plus Landeepisode Anzeige 06.12.: `strecke_m` je Kontakt (Bahnposition D2/D4) in
+/// `lib_landeanalyse.rs`, `canonical_landing_rate_fpm` liest den haertesten Kontakt (L5).
+/// — plus Landeepisode Pruefbefunde 06.12.: `puffer_cutoff` in `lib_aufsetz_abtaster.rs`
+/// (Aufsetzpunkt bleibt Kontakt 1), `profil_ende_ms` in `lib_landeanalyse.rs` und
+/// `lib_landungsdatensatz.rs` (Profil reicht ueber die ganze Episode, D3).
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -416,4 +423,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "0ee8032b811756dd330e43efa00b54788740e36b62961ea4f15a38a3164dece2";
+const HASH_VOR_DER_ZERLEGUNG: &str = "ff69d441ec6aa6a274c39a476c0fc42e6a4e2bcd265a8145c383a1b2e215a6d4";

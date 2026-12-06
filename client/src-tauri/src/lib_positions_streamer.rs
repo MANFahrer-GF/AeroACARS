@@ -2257,6 +2257,8 @@ fn spawn_position_streamer(app: AppHandle, flight: Arc<ActiveFlight>, client: Cl
                                     "flare_quality_score",
                                 ),
                                 flare_detected: ana_bool(&stats.landing_analysis, "flare_detected"),
+                                kontakte: landekontakte(&stats.landing_analysis).0,
+                                haertester_kontakt_index: landekontakte(&stats.landing_analysis).1,
                                 bounce_max_agl_ft: aus_dem_fenster(
                                     &stats,
                                     ana_f32(&stats.landing_analysis, "bounce_max_agl_ft"),

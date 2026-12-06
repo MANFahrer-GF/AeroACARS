@@ -1667,6 +1667,11 @@ mod v163_mutationsluecken;
 mod touchdown_dump_faellig_tests;
 
 #[cfg(test)]
+/// Landeepisode (EPWA KgJV 06.12.2026): Mehrfachkontakt, härtester Aufprall.
+#[path = "tests_lib/landeepisode_tests.rs"]
+mod landeepisode_tests;
+
+#[cfg(test)]
 /// GAF-707-Folgefund (Bugreport 05.09.2026): Reproduktion des realen
 /// Befunds (PIREP JGXrGwlwa4aOGZpn, 31.08.2026, OY-SYA B763, AeroACARS
 /// 1.7.12, LIMJ/28). Der Touch-and-Go bei -1499 fpm/4,67 G blieb zu Recht

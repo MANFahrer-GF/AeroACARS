@@ -8,6 +8,7 @@
 // eigen (scripts/anzeige-sync.mjs, GETRENNT_3_0): gleiche Anzeige, je eigene
 // Quelle des Urteils; der Text wird im Gleichstand THY39 verglichen.
 
+import { hoechsterHopserFt, landeablauf } from "../lib/landeKontakte";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { LandingCategory, LandingRecord } from "../lib/landungsDatensatz";
@@ -759,6 +760,8 @@ export function QuickFlags({ record }: { record: LandingRecord }) {
           bounceCount: hopserGemessen ? (record.bounce_count ?? 0) : 0,
           forensicBounceCount: hopserGemessen ? record.forensic_bounce_count : 0,
           bounceMaxAglFt: record.bounce_max_agl_ft,
+          hoechsterHopserFt: hopserGemessen ? hoechsterHopserFt(landeablauf(record)) : null,
+          gewerteterKontakt: (landeablauf(record)?.haertester ?? -1) + 1 || null,
           lightBounceCount: hopserGemessen ? record.scored_light_bounce_count : 0,
           nebenDerBahnOrt: nebenDerBahnOrt(record),
         },
@@ -805,6 +808,12 @@ export function QuickFlags({ record }: { record: LandingRecord }) {
           : t("landing.flag.bounce_light"),
         tone: "warn",
       });
+    }
+
+    // Landeepisode (D6): der gewertete Kontakt war nicht der erste.
+    const ablauf = landeablauf(record);
+    if (ablauf != null && ablauf.haertester > 0) {
+      flags.push({ label: t("landing.flag.mehrfachkontakt"), tone: "warn" });
     }
 
     // OFF-CENTERLINE — > 5 m vom Centerline weg.

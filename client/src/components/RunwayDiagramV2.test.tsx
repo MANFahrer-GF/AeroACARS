@@ -444,3 +444,35 @@ describe("RunwayDiagramV2 — Zielpunkt-Beschriftung und Aufsetzzone", () => {
     expect(zeile({ aim_class: "severe", aim_delta_m: 600, td_in_tdz: false })).toContain("kritisch");
   });
 });
+
+// Landeepisode (06.12.2026, D4): Bodenkontakte als Striche „K1…Kn“ auf der Bahn.
+describe("Landeepisode: Kontakte auf der Bahn", () => {
+  it("zeichnet je Kontakt einen Strich, ohne Liste keinen", () => {
+    const kontakte = [
+      { nr: 1, m: 350, gewertet: true },
+      { nr: 2, m: 500, gewertet: false },
+      { nr: 3, m: 1040, gewertet: false },
+    ];
+    const mit = render(<RunwayDiagramV2 {...props({ kontakte_bahn_m: kontakte })} />).container;
+    const striche = mit.querySelectorAll('[data-rolle="kontakte"] [data-kontakt]');
+    expect([...striche].map((s) => s.textContent)).toEqual(["K1", "K2", "K3"]);
+    const ohne = render(<RunwayDiagramV2 {...props()} />).container;
+    expect(ohne.querySelector('[data-rolle="kontakte"]')).toBeNull();
+    // Mit Bahnbreite (Spur-Variante) zeichnet die Bahnspur dieselben Striche.
+    const spur = render(
+      <RunwayDiagramV2
+        {...props({
+          kontakte_bahn_m: kontakte,
+          runway_width_m: 45,
+          lateral_samples: [
+            { laengs_m: 350, quer_m: 1 },
+            { laengs_m: 900, quer_m: 0.5 },
+            { laengs_m: 1500, quer_m: 0 },
+          ],
+        } as never)}
+      />,
+    ).container;
+    expect(spur.querySelector('[data-rolle="spur-overlay"] [data-rolle="kontakte"]')).not.toBeNull();
+    expect(spur.querySelectorAll('[data-rolle="kontakte"]')).toHaveLength(1);
+  });
+});

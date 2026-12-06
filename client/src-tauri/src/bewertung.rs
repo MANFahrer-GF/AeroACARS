@@ -530,7 +530,7 @@ mod tests {
         let subs = landing_scoring::compute_sub_scores(&e);
         assert_eq!(a.teilnoten, subs);
         assert_eq!(a.gesamt, landing_scoring::aggregate_master_score(&subs));
-        assert_eq!(a.fassung, 27);
+        assert_eq!(a.fassung, 28);
         assert_eq!(status_text(&Some((a, status))), "endgueltig");
         assert_eq!(status_text(&None), "modulfehler");
     }
@@ -547,7 +547,7 @@ mod tests {
         assert_eq!(s, Status::Endgueltig, "Gegenprobe: Stand gilt");
         let _w = pin_erzwingen(PinStand::Fehlt);
         let (a, s) = bewerten_fuer("P", &e).expect("eingebaute Fassung rechnet");
-        assert_eq!((s, a.gesamt, a.fassung), (Status::Vorlaeufig, normal.gesamt, 27));
+        assert_eq!((s, a.gesamt, a.fassung), (Status::Vorlaeufig, normal.gesamt, 28));
         assert!(pin_fehlt("P"));
         let _w = pin_erzwingen(PinStand::Nachgeholt(crate::laufzeit_paket::eingebautes_bewertungsmodul().unwrap()));
         let (a, s) = bewerten_fuer("P", &e).expect("nachgeholtes Modul rechnet");

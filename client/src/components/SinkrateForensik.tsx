@@ -16,6 +16,7 @@
 // - CSS-Variablen statt Hex-Hardcodes
 // - Pattern wie StabilityIndicator/CoachTip/QuickFlags in LandingPanel.tsx
 
+import { haertesteSinkrate, landeablauf } from "../lib/landeKontakte";
 import { useTranslation } from "react-i18next";
 import "./landungForensik.css";
 // `istBewertbar` lebt in lib/landungsFormat.ts (ohne CSS, auch in reinen
@@ -229,7 +230,7 @@ export function vsTone(vs: number | null | undefined, gr: Grenzen = GRENZEN_ALTB
 
 export function scoreBasisVs(record: Pick<LandingRecord,
   "vs_at_edge_fpm" | "landing_peak_vs_fpm" | "landing_rate_fpm"
-> & { landung_nicht_bewertbar?: unknown }): number | null {
+> & Partial<Pick<LandingRecord, "kontakte" | "haertester_kontakt_index">> & { landung_nicht_bewertbar?: unknown }): number | null {
   // ⚠ Zuerst: Wurde die Landung überhaupt gemessen?
   //
   // Der Client rechnet für Altdatensätze selbst (Legacy-Pfad weiter unten
@@ -238,6 +239,10 @@ export function scoreBasisVs(record: Pick<LandingRecord,
   // Webapp „nicht bewertbar" sagen — genau die Art Riss, die den
   // PIA3452-Split ausgelöst hat (Log -233 gegen Karte -206).
   if (record.landung_nicht_bewertbar != null) return null;
+  // Landeepisode (L5/D5, 06.12.2026): gewertet wird der haerteste Kontakt;
+  // `vs_at_edge_fpm` ist bei Mehrfachkontakt der Wert von Kontakt 1.
+  const haertester = haertesteSinkrate(record);
+  if (haertester != null) return haertester;
   if (record.vs_at_edge_fpm != null && record.vs_at_edge_fpm < 0) {
     return record.vs_at_edge_fpm;
   }
@@ -448,6 +453,10 @@ export function SinkrateForensik({ record }: { record: LandingRecord }) {
           vs={scoreVs ?? null}
           quelle={record.vs_at_edge_quelle ?? null}
           landingSource={record.landing_source ?? null}
+          kontaktNr={(() => {
+            const a = landeablauf(record);
+            return a != null ? a.haertester + 1 : null;
+          })()}
         />
         {vorFlare != null && (
           <div className="sinkrate-forensik-pre-flare">
@@ -539,7 +548,10 @@ function ScoreBasisTile({
   vs,
   quelle,
   landingSource,
+  kontaktNr = null,
 }: {
+  /** Landeepisode (D5): Nummer des gewerteten Kontakts bei Mehrfachkontakt. */
+  kontaktNr?: number | null;
   /** `null`, wenn die Landung nicht gemessen werden konnte. */
   vs: number | null;
   /** v1.6.3: das MESSVERFAHREN (`hoehenkurve` / `simvar_fallback`). */
@@ -597,6 +609,11 @@ function ScoreBasisTile({
             <code className="sinkrate-score-tile__source-code">{landingSource}</code>
           </div>
         )
+      )}
+      {kontaktNr != null && (
+        <div className="sinkrate-score-tile__source sinkrate-score-tile__kontakt">
+          {t("landing.ablauf.score_basis", { nr: kontaktNr })}
+        </div>
       )}
       <div className="sinkrate-score-tile__hint">
         {quelle

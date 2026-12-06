@@ -85,8 +85,9 @@ fn announce_landing_score(app: &AppHandle, flight: &ActiveFlight) -> Option<Stri
     // Sample-Luecke, oder sampler ist abgestuerzt). Verhindert dass der
     // Touchdown bei einem fehlerhaften Buffer-Path nie gemeldet wird.
     if !stats.landing_score_finalized {
-        if let Some(td_at) = stats.sampler_touchdown_at {
-            let elapsed_ms = (Utc::now() - td_at).num_milliseconds();
+        if stats.sampler_touchdown_at.is_some() {
+            // L3: um Hopser verlängerte Wartezeit.
+            let elapsed_ms = sampler_dump_wartezeit_ms(&stats, Utc::now()).unwrap_or(0);
             if elapsed_ms < SAMPLER_DUMP_WAIT_TIMEOUT_MS {
                 return None; // weiter warten
             }

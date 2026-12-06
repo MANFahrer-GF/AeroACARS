@@ -33,8 +33,9 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 /// Fassung der Messregeln. 1 = unveraenderter Umzug aus Client 3.0.1;
-/// 2 = Ruckler vor dem Fenster zaehlt (siehe [`REGELN`]).
-pub const MESS_FASSUNG: u32 = 2;
+/// 2 = Ruckler vor dem Fenster zaehlt (siehe [`REGELN_FASSUNG_2`]);
+/// 3 = Instrumentenpaar an der Kante (siehe [`REGELN`]).
+pub const MESS_FASSUNG: u32 = 3;
 
 /// Eine Probe des Aufsetzfensters.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Default)]
@@ -165,11 +166,14 @@ pub struct Regeln {
     pub rueckblick: Rueckblick,
     /// Stillstands-Riegel auch im End-Fit-Fenster des Abfangens.
     pub abfang_stillstand: bool,
+    /// Instrumentenpaar (letzte Probe in der Luft, erste am Boden) an DER
+    /// Kante statt das erste Paar im ganzen Fenster (Fassung 3).
+    pub instrument_an_kante: bool,
 }
 
 /// Fassung 1 (Client 3.0.1) — fuer Gegenproben an Altdaten: dieselben
 /// Regeln ergeben dort die gespeicherte Zahl.
-pub const REGELN_FASSUNG_1: Regeln = Regeln { fassung: 1, rueckblick: Rueckblick::Keiner, abfang_stillstand: false };
+pub const REGELN_FASSUNG_1: Regeln = Regeln { fassung: 1, rueckblick: Rueckblick::Keiner, abfang_stillstand: false, instrument_an_kante: false };
 
 /// Die Regeln dieser Fassung (2, DLH9901 11.11.2026).
 ///
@@ -195,7 +199,21 @@ pub const REGELN_FASSUNG_1: Regeln = Regeln { fassung: 1, rueckblick: Rueckblick
 /// nur zusammen mit 86–94 anderen Landungen getroffen. Die Rueckblick-Regel
 /// nur ueber die Hoehe aenderte am Korpus dieselben drei, greift aber auch bei
 /// normaler Nachfuehrung; die Bild-Regel ist enger und physikalisch begruendet.
-pub const REGELN: Regeln = Regeln { fassung: MESS_FASSUNG, rueckblick: Rueckblick::Bild, abfang_stillstand: true };
+pub const REGELN_FASSUNG_2: Regeln = Regeln { fassung: 2, rueckblick: Rueckblick::Bild, abfang_stillstand: true, instrument_an_kante: false };
+
+/// Die Regeln dieser Fassung (3, Landeepisode EPWA KgJV 06.12.2026).
+///
+/// **Der Fehler.** Das Instrument nahm das ERSTE Luft→Boden-Paar im ganzen
+/// Fenster. Beginnt das Fenster vor einem abgeprallten Erstkontakt, gehoerte
+/// `vs_simvar_edge_fpm` zum ersten Kontakt (−945), die Hoehenkurve zur Kante
+/// (zweiter Kontakt, −348): eine Messung, zwei Kontakte. Und eine Messung an
+/// einem Wiederkontakt las immer den ersten.
+///
+/// **Die Regel.** Das Paar gehoert zur Kante: erste Bodenprobe ab der Kante
+/// mit einer Luftprobe direkt davor. Gibt es dort kein Paar, gilt wie bisher
+/// das erste Paar im Fenster. Ohne Kontakt vor der Kante (Normalfall) ist es
+/// dasselbe Paar wie in Fassung 2.
+pub const REGELN: Regeln = Regeln { fassung: MESS_FASSUNG, rueckblick: Rueckblick::Bild, abfang_stillstand: true, instrument_an_kante: true };
 
 /// Beginn des Stillstands, in dem `erste` steht, vor ihr zurueck gesucht.
 fn lauf_beginn(samples: &[Probe], erste: &Probe, regel: Rueckblick) -> i64 {
@@ -326,16 +344,24 @@ pub fn messen_mit(a: &Anfrage, r: Regeln) -> Option<Messung> {
 
     // Instrument am Aufsetzpunkt: Probenpaar (letzte in der Luft, erste am
     // Boden), lineare Interpolation auf die Kante.
-    let mut last_air: Option<&Probe> = None;
-    let mut first_ground: Option<&Probe> = None;
-    for s in samples {
-        if !s.on_ground {
-            last_air = Some(s);
-        } else if last_air.is_some() && first_ground.is_none() {
-            first_ground = Some(s);
-            break;
+    let paar_an_kante = || {
+        let g = samples.iter().position(|s| s.on_ground && s.t_ms >= edge_ms)?;
+        let a = samples[..g].last().filter(|a| !a.on_ground)?;
+        Some((a, &samples[g]))
+    };
+    let erstes_paar = || {
+        let mut last_air: Option<&Probe> = None;
+        for s in samples {
+            if !s.on_ground {
+                last_air = Some(s);
+            } else if let Some(a) = last_air {
+                return Some((a, s));
+            }
         }
-    }
+        None
+    };
+    let paar = if r.instrument_an_kante { paar_an_kante().or_else(erstes_paar) } else { erstes_paar() };
+    let (last_air, first_ground) = paar.map_or((None, None), |(a, g)| (Some(a), Some(g)));
     let vs_aus_simvar = match (last_air, first_ground) {
         (Some(a), Some(g)) => {
             let t_a = a.t_ms as f64;
@@ -928,6 +954,28 @@ mod tests {
         Anfrage { simulator: "Msfs2024".into(), proben, parameter: parameter(), kante_ms: 0 }
     }
 
+    /// Fassung 3 (Landeepisode, EPWA KgJV): Liegt im Fenster ein abgeprallter
+    /// Erstkontakt vor der Kante, gehoert das Instrumentenpaar zur Kante, nicht
+    /// zum ersten Luft→Boden-Wechsel. Fassung 2 las das erste Paar.
+    #[test]
+    fn instrumentenpaar_gehoert_zur_kante() {
+        let mut proben = sinkflug(-300.0);
+        for p in proben.iter_mut() {
+            // Erstkontakt bei −2000 ms mit −1300 fpm, danach bis −40 ms in der Luft.
+            if (-2000..-1940).contains(&p.t_ms) {
+                p.on_ground = true;
+                p.vs_fpm = -1300.0;
+            } else if p.t_ms == -2020 {
+                p.vs_fpm = -1300.0;
+            }
+        }
+        let neu = messen(&anfrage(proben.clone())).unwrap();
+        let alt = messen_mit(&anfrage(proben), REGELN_FASSUNG_2).unwrap();
+        assert_eq!(neu.messung_fassung, 3);
+        assert!((neu.vs_simvar_edge_fpm.unwrap() + 300.0).abs() < 1.0, "Kante: {:?}", neu.vs_simvar_edge_fpm);
+        assert!(alt.vs_simvar_edge_fpm.unwrap() < -1000.0, "Fassung 2 las den Erstkontakt: {:?}", alt.vs_simvar_edge_fpm);
+    }
+
     /// DLH9901: Der Ruckler beginnt vor dem 310-ms-Fenster. Fassung 2 liest
     /// das Instrument (−204), Fassung 1 las −661; die ungefilterte Gerade
     /// der Unfall-Erkennung bleibt hart (nie weichspuelen). Der Abfang-Pfad
@@ -935,7 +983,7 @@ mod tests {
     #[test]
     fn ruckler_vor_dem_fenster_liest_das_instrument() {
         let m = messen(&anfrage(dlh9901(false))).unwrap();
-        assert_eq!(m.messung_fassung, 2);
+        assert_eq!(m.messung_fassung, 3);
         assert_eq!(m.vs_at_edge_quelle, "simvar_fallback");
         let vs = m.vs_at_edge_fpm.unwrap();
         assert!((-215.0..=-190.0).contains(&vs), "{vs}");

@@ -261,6 +261,11 @@ export interface LandingRecord {
   /// >= 5 ft = sichtbar und seit Lernpaket AP3 (29.09.2026) auch gewertet;
   /// Altdatensaetze: gewertet erst ab 15 ft.
   bounce_max_agl_ft?: number | null;
+  /// Landeepisode (06.12.2026): die Kontakte der Landung, nur wenn es mehr
+  /// als einer war (Erstkontakt, Hopser, Wiederkontakte). Siehe `landeKontakte`.
+  kontakte?: LandeKontakt[] | null;
+  /// Index des haertesten (gewerteten) Kontakts in `kontakte`.
+  haertester_kontakt_index?: number | null;
   /// Anzahl Hopser >= 5 ft. Subset: forensic_bounce_count >= scored.
   /// Wenn > 0 aber bounce_count = 0 → rein score-freie Hopser.
   forensic_bounce_count?: number | null;
@@ -551,4 +556,18 @@ export interface ModulSollband {
   faktor: number;
   /** Halbe Breite des Bands in fpm. */
   toleranz: number;
+}
+
+/** Ein Bodenkontakt der Landeepisode (Feld `kontakte` des Datensatzes). */
+export interface LandeKontakt {
+  /** Millisekunden ab dem ersten Kontakt. */
+  t_ms: number;
+  /** Weg ueber Grund ab Kontakt 1 in Metern. */
+  strecke_m?: number | null;
+  vs_fpm: number | null;
+  /** G-Spitze des Kontakts (geglaettet, Simulator-Messkette). */
+  scored_g: number | null;
+  /** Hopser nach diesem Kontakt: Hoehe ueber Boden und Dauer. */
+  hopser_danach_ft: number | null;
+  hopser_danach_ms: number | null;
 }

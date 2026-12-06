@@ -178,6 +178,10 @@ export function landungsMarkenV19(
     bounceCount: number | null | undefined;
     forensicBounceCount?: number | null;
     bounceMaxAglFt?: number | null;
+    /** Landeepisode (D6): hoechster Hopser der Episode; nur bei Mehrfachkontakt gesetzt. */
+    hoechsterHopserFt?: number | null;
+    /** Landeepisode (D6): Nummer des gewerteten (haertesten) Kontakts; > 1 → Hinweis „Mehrfachkontakt“. */
+    gewerteterKontakt?: number | null;
     /** P1/8b: leichte Hopser (Score-Version 26). */
     lightBounceCount?: number | null;
     /** Wo „neben der Bahn“ geschah (Phase kommt aus `subs`). */
@@ -201,7 +205,13 @@ export function landungsMarkenV19(
   const n = e.bounceCount ?? 0;
   const leicht = e.lightBounceCount ?? 0;
   if (n > 0) {
-    marken.push({ label: `${t("landing.flag.bounce")} × ${n}`, tone: n >= 2 ? "err" : "warn" });
+    marken.push({
+      label:
+        e.hoechsterHopserFt != null
+          ? t("landing.flag.bounce_episode", { n, ft: Math.round(e.hoechsterHopserFt) })
+          : `${t("landing.flag.bounce")} × ${n}`,
+      tone: n >= 2 ? "err" : "warn",
+    });
   } else if (leicht > 0) {
     // P1/8b: gezählter leichter Hopser (zählt zur Note, 85/70).
     marken.push({ label: t("landing.flag.bounce_leicht", { count: leicht }), tone: "warn" });
@@ -214,6 +224,7 @@ export function landungsMarkenV19(
       tone: "warn",
     });
   }
+  if ((e.gewerteterKontakt ?? 0) > 1) marken.push({ label: t("landing.flag.mehrfachkontakt"), tone: "warn" });
   if (hat("vor_der_schwelle")) marken.push({ label: t("landing.flag.vor_der_schwelle"), tone: "err" });
   if (hat("overrun")) marken.push({ label: t("landing.flag.overrun"), tone: "err" });
   if (hat("neben_der_bahn"))

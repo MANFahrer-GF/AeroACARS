@@ -12,6 +12,7 @@ import { fensterWerteGueltig, fmtNumber, fmtSigned, scoreG } from "../lib/landun
 import { scoreBasisVs } from "./SinkrateForensik";
 import "./touchdownAbschnitt.css";
 import { InfoBadge } from "./InfoBadge";
+import { LandeAblauf } from "./LandeAblauf";
 
 // v0.12.8-dev: Wind-Visualisierung — animiertes Stromlinien-Feld. Der Wind
 // "weht" sichtbar über die Karte: Richtung = echte Anströmrichtung relativ
@@ -266,6 +267,8 @@ export function TouchdownAbschnitt({ record }: { record: LandingRecord }) {
           runwayIdent={record.runway_geometry_trusted === false ? null : (record.runway_match?.runway_ident ?? null)}
         />
       </div>
+      {/* Landeepisode (D2): volle Breite unter dem Raster. */}
+      <LandeAblauf record={record} />
     </section>
   );
 }

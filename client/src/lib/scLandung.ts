@@ -22,6 +22,9 @@ export type ScLandung =
       landing_score: number | null;
       g_force: number | null;
       bounce_count: number | null;
+      /** Landeepisode (D8): nur bei Mehrfachkontakt; fehlt bei aelterem live. */
+      kontakte_anzahl?: number | null;
+      haertester_kontakt?: number | null;
       score_text: string | null;
     }
   | {

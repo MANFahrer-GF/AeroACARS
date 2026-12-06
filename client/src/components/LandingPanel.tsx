@@ -1,4 +1,6 @@
 import { useAppVersion } from "../lib/appVersion";
+import { landeablauf } from "../lib/landeKontakte";
+import { LandeAblaufKopf } from "./LandeAblauf";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { AltbestandKontext } from "./InfoBadge";
 import { createPortal } from "react-dom";
@@ -687,6 +689,7 @@ function LandungsAbschnitte({
       <AccidentBanner record={record} />
       <OffAirportBanner record={record} />
       <QuickFlags record={record} />
+      <LandeAblaufKopf record={record} />
       <BewertungsAbschnitt record={record} subs={subs} />
 
       {/* Runway */}
@@ -786,6 +789,7 @@ function LandungsAbschnitte({
       />
       {/* Anfluggrafik + 50-Hz-Nahaufnahme: gespiegelt (AnflugGrafik.tsx). */}
       <AnflugGrafikAbschnitt
+        ablauf={landeablauf(record)}
         samples={record.approach_samples}
         profile={record.touchdown_profile}
         glideslopeAngleDeg={record.runway_match?.glideslope_angle_deg}

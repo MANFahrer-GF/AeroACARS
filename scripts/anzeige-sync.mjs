@@ -112,6 +112,7 @@ export const DATEIEN = [
   "lib/landungsUrteil.ts",
   // Gleichheitstest: dieselben Fälle und Erwartungen auf beiden Seiten.
   "lib/landungsFaelle.ts",
+  "lib/mehrfachAnzeige.ts",
   // 06.10.2026: die ganze Seite eines echten Flugs (THY39) — Zerlegung in
   // Zeilen und der erwartete Text, beide byte-gleich.
   "lib/seitenText.ts",
@@ -126,6 +127,9 @@ export const DATEIEN = [
   // aufgeklappt (Rohdaten, Sinkrate-Details).
   "lib/druck.ts",
   "components/TouchdownAbschnitt.tsx",
+  // 06.12.2026 Landeepisode: Ablauf der Landung bei Mehrfachkontakt.
+  "components/LandeAblauf.tsx",
+  "lib/landeKontakte.ts",
   "components/touchdownAbschnitt.css",
   "components/FlareAbschnitt.tsx",
   "components/flareAbschnitt.css",
