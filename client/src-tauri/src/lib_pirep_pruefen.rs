@@ -1,3 +1,19 @@
+/// Der Simulator ist im Rollen nach einer GEMESSENEN Landung weggefallen
+/// (QTR 812, 05.12.2026: MSFS beendet 0,4 NM vor dem Gate, Phase TaxiIn).
+/// Mehr als Blocks-on kann dieser Flug nicht mehr liefern; ohne diese
+/// Ausnahme blieb nur die manuelle Abgabe, die die Pruefung ganz umgeht.
+/// Der Abstand zum Ziel wird weiter vom Aufrufer geprueft (`not_at_arrival`),
+/// Blocks-on faellt auf die Landezeit zurueck (siehe `block_on_time`).
+fn sim_endete_im_rollen_nach_landung(stats: &FlightStats) -> bool {
+    stats.phase == FlightPhase::TaxiIn
+        && stats.paused_since.is_some()
+        // Nur ein wirklich beendeter Sim zaehlt. `paused_since` allein ist auch
+        // die Sim-Pause (Esc-Menue), bei der der Sim weiter Daten liefert —
+        // sonst waere Esc im Rollen der Weg an Blocks-on vorbei (Pruefer 06.12.).
+        && stats.disconnect_sim_liveness == Some(sim_core::process_probe::ProcessLiveness::Gone)
+        && landung_wurde_gemessen(stats)
+}
+
 /// Names of fields that failed validation, returned to the UI as the
 /// `details` payload of the `flight_validation_failed` UiError. The UI looks
 /// up `flight.validation.<key>` for the localized message and decides
@@ -25,7 +41,8 @@ fn validate_for_filing(
     if !matches!(
         stats.phase,
         FlightPhase::BlocksOn | FlightPhase::Arrived | FlightPhase::PirepSubmitted
-    ) {
+    ) && !sim_endete_im_rollen_nach_landung(stats)
+    {
         missing.push("not_arrived");
     }
     // Bid is required for a clean ACARS PIREP. `flight_adopt` falls back to

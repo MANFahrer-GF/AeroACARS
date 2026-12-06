@@ -839,6 +839,12 @@ async fn flight_end(
             notes = landung_fehlt_notiz(sprung_begruendung.as_deref(), &notes);
         }
         notes = nach_ankunft_notiz(&stats, &notes);
+        if sim_endete_im_rollen_nach_landung(&stats) {
+            notes.push_str(
+                "\n\n[SIM ENDED WHILE TAXIING] Simulator closed after the landing, \
+                 before blocks on; block-on time = landing time.",
+            );
+        }
         // Prepend a divert banner to the notes so the VA admin sees
         // immediately on the PIREP page that this wasn't a normal
         // arrival. Format mirrors what most ACARS clients write

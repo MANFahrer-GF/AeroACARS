@@ -580,6 +580,20 @@
    }
   },
   {
+   "icao": "35A",
+   "vref_kt": 128.0,
+   "gewicht_kg": 6486.0,
+   "status": {
+    "art": "Ungeprueft"
+   },
+   "notiz": [
+    "Zweite Schreibweise zu LJ35, Werte gleich der FAA-Zeile LJ35.",
+    "Das MSFS-Add-on meldet als ATC-Modell nur „35A“; der Client schlug",
+    "damit nichts nach (Health-Report 06.12.2026: LJ35 5/5 Landungen ohne",
+    "Vref-Abweichung, Quelle „unknown“). Wie E175 und spurweiten.json."
+   ]
+  },
+  {
    "icao": "MD11",
    "vref_kt": 158.0,
    "gewicht_kg": 195045.0,

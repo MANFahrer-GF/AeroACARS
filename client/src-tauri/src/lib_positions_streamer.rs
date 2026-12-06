@@ -104,6 +104,8 @@ fn spawn_position_streamer(app: AppHandle, flight: Arc<ActiveFlight>, client: Cl
         // cron never reaches the inactivity threshold. Initialised one
         // interval in the past so the first eligible tick triggers it.
         let mut last_heartbeat: std::time::Instant = std::time::Instant::now() - HEARTBEAT_INTERVAL;
+        // 06.12.2026: Prozessprobe waehrend einer Pause ohne Daten (siehe unten).
+        let mut letzte_prozessprobe: Option<std::time::Instant> = None;
         // Lebenszeichen und ACARS-Log gehen über einen eigenen Arbeiter an
         // phpVMS — siehe `spawn_phpvms_meldungen`. Der Streamer wartet nicht
         // mehr auf die Antwort.
@@ -685,6 +687,29 @@ fn spawn_position_streamer(app: AppHandle, flight: Arc<ActiveFlight>, client: Cl
                     // Body enthaelt eingefrorene Position/Alt/Fuel-
                     // Werte was korrekt ist: der Flieger steht zu
                     // dem Zeitpunkt eingefroren.
+                    // QTR 812 (06.12.2026): Wird der Sim aus einer Sim-Pause
+                    // (Esc-Menue) heraus beendet, erreicht die Disconnect-
+                    // Erkennung unten nie den Prozess-Check — der Pausengrund
+                    // bliebe `SimPause`. Ohne Daten also den Prozess alle 30 s
+                    // pruefen und ein „weg“ festhalten; die Abgabe-Pruefung
+                    // (`sim_endete_im_rollen_nach_landung`) liest genau das.
+                    if snapshot.is_none()
+                        && letzte_prozessprobe.map_or(true, |t| t.elapsed() >= Duration::from_secs(30))
+                    {
+                        letzte_prozessprobe = Some(std::time::Instant::now());
+                        let schon_weg = flight.stats.lock().expect("flight stats").disconnect_sim_liveness
+                            == Some(sim_core::process_probe::ProcessLiveness::Gone);
+                        if !schon_weg {
+                            let kind = read_sim_config(&app).kind;
+                            if sim_core::process_probe::sim_process_alive(kind)
+                                == sim_core::process_probe::ProcessLiveness::Gone
+                            {
+                                flight.stats.lock().expect("flight stats").disconnect_sim_liveness =
+                                    Some(sim_core::process_probe::ProcessLiveness::Gone);
+                                save_active_flight(&app, &flight);
+                            }
+                        }
+                    }
                     let hb_snap = snapshot.as_ref().or(last_good_snap.as_ref());
                     if let Some(hb) = hb_snap {
                         if last_heartbeat.elapsed() >= HEARTBEAT_INTERVAL {

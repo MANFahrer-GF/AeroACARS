@@ -481,6 +481,39 @@
         pflicht
     }
 
+    /// QTR 812 (05.12.2026): Sim weg im Rollen nach gemessener Landung ist
+    /// keine „nicht angekommen“-Abgabe mehr; ohne Landung, in der Luft oder
+    /// ohne Sim-Verlust bleibt die Sperre.
+    #[test]
+    fn sim_weg_im_rollen_nach_landung_darf_automatisch_abgeben() {
+        let f = fixture();
+        mit_landung(&f);
+        {
+            let mut st = f.stats.lock().unwrap();
+            st.phase = FlightPhase::TaxiIn;
+            assert!(validate_for_filing(&f, &st, 120).contains(&"not_arrived"), "Sim lief noch");
+            st.paused_since = Some(Utc::now());
+            // Sim-Pause (Esc) oder Verbindung weg bei laufendem Prozess: Sperre bleibt.
+            st.current_pause_reason = Some(PauseReason::SimPause);
+            assert!(validate_for_filing(&f, &st, 120).contains(&"not_arrived"), "Sim-Pause");
+            st.disconnect_sim_liveness = Some(sim_core::process_probe::ProcessLiveness::Alive);
+            assert!(validate_for_filing(&f, &st, 120).contains(&"not_arrived"), "Prozess laeuft noch");
+            // Prozess weg — auch wenn vorher eine Sim-Pause lief (Esc, dann Sim beendet).
+            st.disconnect_sim_liveness = Some(sim_core::process_probe::ProcessLiveness::Gone);
+            assert!(!validate_for_filing(&f, &st, 120).contains(&"not_arrived"));
+            st.phase = FlightPhase::Approach;
+            assert!(validate_for_filing(&f, &st, 120).contains(&"not_arrived"), "nicht gelandet");
+        }
+        let g = fixture();
+        {
+            let mut st = g.stats.lock().unwrap();
+            st.phase = FlightPhase::TaxiIn;
+            st.paused_since = Some(Utc::now());
+            st.disconnect_sim_liveness = Some(sim_core::process_probe::ProcessLiveness::Gone);
+            assert!(validate_for_filing(&g, &st, 120).contains(&"not_arrived"), "ohne gemessene Landung");
+        }
+    }
+
     #[test]
     fn abgabe_sperre_modul_rechnet() {
         let _ = sperre_unveraendert();

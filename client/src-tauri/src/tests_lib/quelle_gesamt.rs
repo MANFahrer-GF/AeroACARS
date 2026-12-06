@@ -400,6 +400,12 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// `kabinenansagen::reaktion_touch_and_go` (QS: kein Applaus beim Durchstarten). Tests
 /// `reaktion_tests::bestaetigte_landung_loescht_die_note_der_kabine_nicht`,
 /// `reaktion_tests::reaktion_haelt_die_ansagen_auf`.
+/// — plus Sim weg im Rollen 06.12.2026 (QTR 812): `validate_for_filing` nimmt TaxiIn nach
+/// gemessener Landung bei beendetem Sim-Prozess (`disconnect_sim_liveness == Gone`, nicht schon bei
+/// Sim-Pause; `lib_positions_streamer.rs` prueft den Prozess auch in der Pause alle 30 s) als angekommen
+/// (`sim_endete_im_rollen_nach_landung`),
+/// `flight_end` schreibt `[SIM ENDED WHILE TAXIING]` in die Notiz. Test
+/// `sofortnote_abnehmer_tests::sim_weg_im_rollen_nach_landung_darf_automatisch_abgeben`.
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -410,4 +416,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "2ded6be944e5deefa00095a4a61fb20ef3c21fba46c07dcf2f75707414b66c11";
+const HASH_VOR_DER_ZERLEGUNG: &str = "0ee8032b811756dd330e43efa00b54788740e36b62961ea4f15a38a3164dece2";
