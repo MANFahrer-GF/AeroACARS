@@ -1900,7 +1900,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "New: the Learjet 35 (MSFS) now shows the deviation from the Vref approach speed at landing, as a reference value without a rating."
+    "neu_text": "New: several ground contacts during one landing now count as one landing with bounces; the contacts are shown in the landing analysis. If AeroACARS detects an accident, it shows an accident card: after your click the flight is filed as an accident at the nearest airport, and the landing scores 0 points. Corrected landings carry a note."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",

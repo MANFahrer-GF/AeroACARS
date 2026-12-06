@@ -1900,7 +1900,7 @@
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
     "neu_verstanden": "Verstanden",
-    "neu_text": "Neu: Der Learjet 35 (MSFS) zeigt jetzt bei der Landung die Abweichung von der Anfluggeschwindigkeit Vref, als Richtwert ohne Bewertung."
+    "neu_text": "Neu: Mehrere Bodenkontakte bei einer Landung zählen jetzt als eine Landung mit Hopsern, die Kontakte siehst du in der Landungsanalyse. Erkennt AeroACARS einen Absturz, zeigt es eine Unfall-Karte: Nach deinem Klick wird der Flug als Unfall am nächsten Platz eingereicht, die Landung erhält 0 Punkte. Berichtigte Landungen tragen einen Vermerk."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",

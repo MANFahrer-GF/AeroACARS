@@ -1900,7 +1900,7 @@
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
     "neu_verstanden": "Ho capito",
-    "neu_text": "Novità: il Learjet 35 (MSFS) mostra ora all'atterraggio lo scostamento dalla velocità di avvicinamento Vref, come valore indicativo senza valutazione."
+    "neu_text": "Novità: più contatti con il suolo durante un atterraggio ora contano come un solo atterraggio con rimbalzi; i contatti sono visibili nell'analisi dell'atterraggio. Se AeroACARS rileva un incidente, mostra una scheda incidente: dopo il tuo clic il volo viene inviato come incidente all'aeroporto più vicino e l'atterraggio riceve 0 punti. Gli atterraggi corretti riportano una nota."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",
