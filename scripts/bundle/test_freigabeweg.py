@@ -43,6 +43,16 @@ class Freigabeweg(unittest.TestCase):
         self.assertEqual(self.lauf(m(ourairports__x="a"), gleich, "--unveraendert"), 1, "fehlende Datei")
         self.assertEqual(self.lauf(gleich, None, "--unveraendert"), 1, "ohne veroeffentlichten Stand weiterbauen")
 
+    def test_manifest_feld_zaehlt(self):
+        # 06.12.2026: Generation 120 trug score_version 27, das Modul rechnete 28.
+        # Die Korrektur aendert nur das Manifest-Feld und muss eine Generation erzeugen.
+        alt = {**m(module__bewertung_wasm="w"), "score_version": 27, "requires": ["a-1"]}
+        neu = {**alt, "score_version": 28}
+        self.assertEqual(self.lauf(neu, alt, "--unveraendert"), 1, "Fassung geaendert")
+        self.assertEqual(self.lauf(neu, alt), 1, "Fassung braucht Freigabe")
+        self.assertEqual(self.lauf({**alt, "requires": ["a-1", "b-1"]}, alt, "--unveraendert"), 1, "requires")
+        self.assertEqual(self.lauf({**alt, "generation": 9, "created_at": "x"}, alt, "--unveraendert"), 0, "Generation/Zeit zaehlen nicht")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -10,6 +10,11 @@ Mit --unveraendert (19.11.2026): Rueckgabe 0, wenn KEINE Datei abweicht — der
 Lauf erzeugt dann keine Generation (ein Versions-Commit baute vorher eine neue
 Generation ohne neuen Inhalt). Kein Stand lesbar -> 1, der Lauf geht weiter.
 
+Neben den Dateien zaehlen die Felder des Manifests, nach denen ein Client
+entscheidet oder die er zeigt (06.12.2026: Generation 120 trug die
+Bewertungs-Fassung 27, das Modul rechnete 28; eine reine Korrektur der Fassung
+haette sonst als „unveraendert“ gegolten und keine Generation erzeugt).
+
 Aufruf: python3 -I freigabeweg.py [--unveraendert] <paket/manifest.json> <live-basis | Manifest-Datei>
 Ist das zweite Argument eine Datei, wird sie als veroeffentlichtes Manifest
 gelesen (Tests); sonst wird es von <basis>/api/bundle/current geholt.
@@ -24,16 +29,26 @@ def dateien(manifest: dict) -> dict:
     return {d["path"]: d["sha256"] for d in manifest["files"]}
 
 
+# Generation, Zeiten, Quelle und Dateiliste gehoeren nicht dazu: die aendern
+# sich mit jedem Lauf oder stecken schon in `files`.
+FELDER = ("bundle_schema", "client_min", "client_max", "requires", "score_version", "input_schema")
+
+
+def felder(neu: dict, alt: dict) -> list:
+    """Manifest-Felder, die sich unterscheiden, als `manifest:<feld>`."""
+    return [f"manifest:{k}" for k in FELDER if neu.get(k) != alt.get(k)]
+
+
 def nur_ourairports(neu: dict, alt: dict) -> list:
-    """Pfade ausserhalb von ourairports/, die sich unterscheiden."""
+    """Pfade ausserhalb von ourairports/ und Manifest-Felder, die sich unterscheiden."""
     n, a = dateien(neu), dateien(alt)
-    return sorted(p for p in set(n) | set(a) if not p.startswith("ourairports/") and n.get(p) != a.get(p))
+    return felder(neu, alt) + sorted(p for p in set(n) | set(a) if not p.startswith("ourairports/") and n.get(p) != a.get(p))
 
 
 def abweichend(neu: dict, alt: dict) -> list:
-    """Alle Pfade, die sich unterscheiden (auch neue oder fehlende)."""
+    """Alle Pfade (auch neue oder fehlende) und Manifest-Felder, die sich unterscheiden."""
     n, a = dateien(neu), dateien(alt)
-    return sorted(p for p in set(n) | set(a) if n.get(p) != a.get(p))
+    return felder(neu, alt) + sorted(p for p in set(n) | set(a) if n.get(p) != a.get(p))
 
 
 def veroeffentlicht(quelle: str) -> dict:
