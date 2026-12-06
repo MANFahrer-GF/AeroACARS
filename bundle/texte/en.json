@@ -1854,8 +1854,8 @@
     },
     "ablauf": {
       "titel": "Landing sequence",
-      "kopf": "{{anzahl}} ground contacts. Scored are the hardest sink rate ({{vs}}, contact {{nr}}) and the highest G ({{g}}, contact {{nr_g}}).",
-      "g_umgerechnet": "For the points, {{g}} of this counts (X-Plane reading converted to the MSFS measuring chain).",
+      "kopf": "{{kontakte}}. Scored are the hardest sink rate ({{vs}}, contact {{nr}}) and the highest G ({{g}}, contact {{nr_g}}).",
+      "g_umgerechnet": "{{g}} counts for the points instead of the measured {{g_roh}}: X-Plane reads the part above 1 G a good twice as high as MSFS, so only that part is converted: 1 G + {{ueber}} × {{faktor}} = {{g}}.",
       "nr": "Contact",
       "zeit": "Time",
       "sinkrate": "Sink rate",
@@ -1866,7 +1866,19 @@
       "bahn": "Runway",
       "bahn_ab_kontakt1": "{{m}} after contact 1",
       "score_basis": "hardest contact (no. {{nr}})",
-      "kurve_titel": "Touchdown close-up — whole landing episode"
+      "kurve_titel": "Touchdown close-up — whole landing episode",
+      "g_gemessen": "Measured {{g_roh}} in X-Plane. Converted to MSFS for the points (only the part above 1 G): 1 G + {{ueber}} × {{faktor}} = {{g}}.",
+      "kontakte_nur_one": "{{count}} ground contact",
+      "kontakte_nur_other": "{{count}} ground contacts",
+      "teil_hopser_one": "{{count}} bounce",
+      "teil_hopser_other": "{{count}} bounces",
+      "teil_aufsetzen": "touchdown",
+      "teil_leicht_one": "{{count}} light bounce below 5 ft",
+      "teil_leicht_other": "{{count}} light bounces below 5 ft",
+      "teil_weiter_one": "{{count}} further contact without a bounce",
+      "teil_weiter_other": "{{count}} further contacts without a bounce",
+      "liste_und": "{{vorne}} and {{letzte}}",
+      "kontakte_aufteilung": "{{anzahl}} ground contacts: {{liste}}"
     }
   },
   "about": {
@@ -1900,7 +1912,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "New: several ground contacts during one landing now count as one landing with bounces; the contacts are shown in the landing analysis. If AeroACARS detects an accident, it shows an accident card: after your click the flight is filed as an accident at the nearest airport, and the landing scores 0 points. Corrected landings carry a note."
+    "neu_text": "New: the landing analysis explains the G-force so you can recalculate it. For X-Plane landings the sub-score shows the measured value and the conversion to MSFS used for the points (only the part above 1 G is converted). The landing sequence counts ground contacts with the same terms as the flag and the bounce sub-score: bounces from 5 ft, light bounces below."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",

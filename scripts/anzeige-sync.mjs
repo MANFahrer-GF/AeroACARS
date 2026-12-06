@@ -353,7 +353,12 @@ function sprachdatei(wurzel, sprache) {
 function hatSchluessel(baum, punktpfad) {
   let k = baum;
   for (const teil of punktpfad.split(".")) {
-    if (k == null || typeof k !== "object" || !(teil in k)) return false;
+    if (k == null || typeof k !== "object" || !(teil in k)) {
+      // i18next-Mehrzahl (07.12.2026): t("a.b", { count }) liest a.b_one /
+      // a.b_other; beide Formen muessen da sein.
+      return k != null && typeof k === "object" && typeof k[`${teil}_one`] === "string" && typeof k[`${teil}_other`] === "string"
+        && punktpfad.endsWith(`.${teil}`);
+    }
     k = k[teil];
   }
   return typeof k === "string";

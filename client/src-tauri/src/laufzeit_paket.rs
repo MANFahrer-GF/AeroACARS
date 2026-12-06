@@ -34,7 +34,8 @@ const PRUEFSCHLUESSEL: &[&str] = match option_env!("AEROACARS_OHNE_PAKETE") {
 /// Faehigkeiten dieses Programms fuer `requires` im Manifest (P-2.15).
 /// `ui-befehle-1` (P-8.11): die Befehlsliste befehle.json dieses Programms —
 /// ein Paket mit Oberflaeche (`ui/`) ruft genau diese Befehle. Neuer Befehl =
-/// Release + `ui-befehle-2` im Paket-Workflow.
+/// Release + Vermerk in ui-befehle-stand.json (Faehigkeit oder abgefangener
+/// Aufruf; Test `jeder_befehl_hat_einen_vermerk`, seit 07.12.2026).
 /// `ui-befehle-2` (P-9.22): `hilfe_vorschau`, `hilfe_anfordern` dazu; die
 /// Liste ist eine Obermenge von 1, ein Paket fuer 1 laeuft weiter.
 /// `ui-befehle-3` (30.10.2026): 17 Befehle von „system“ nach „fachlich“
@@ -1481,6 +1482,84 @@ fn bewertung_selbsttest(modul: &[u8], selftest: &[u8]) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    /// Waechter neuer Befehl (07.12.2026): Generation 120 brachte eine
+    /// Oberflaeche mit `landing_berichtigungen` und `unfall_warteschlange_offen`,
+    /// ohne dass irgendwo stand, was ein aelteres Programm (3.2.5) damit tut.
+    /// Jeder Befehl aus befehle.json steht in ui-befehle-stand.json genau
+    /// einmal: im Stand bis 3.2.5 oder als Nachtrag mit Version und Verhalten
+    /// ohne den Befehl (Faehigkeit dieses Programms oder abgefangener Aufruf).
+    #[test]
+    fn jeder_befehl_hat_einen_vermerk() {
+        use std::collections::BTreeSet;
+        let befehle: serde_json::Value = serde_json::from_str(include_str!("../befehle.json")).unwrap();
+        let stand: serde_json::Value = serde_json::from_str(include_str!("../ui-befehle-stand.json")).unwrap();
+        let ist: BTreeSet<&str> = befehle["befehle"].as_object().unwrap().keys().map(String::as_str).collect();
+        let alt: Vec<&str> = stand["bis_3_2_5"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+        let nach = stand["nachtraege"].as_object().unwrap();
+        let mut vermerkt: BTreeSet<&str> = BTreeSet::new();
+        for b in alt.iter().copied().chain(nach.keys().map(String::as_str)) {
+            assert!(vermerkt.insert(b), "{b} steht doppelt in ui-befehle-stand.json");
+        }
+        let ohne: Vec<_> = ist.difference(&vermerkt).collect();
+        assert!(
+            ohne.is_empty(),
+            "Neuer Befehl ohne Vermerk: {ohne:?}. Eintrag unter \"nachtraege\" in ui-befehle-stand.json mit \"seit\" \
+             (Client-Version) und \"ohne\": \"faehigkeit:<name>\" (in FAEHIGKEITEN, Oberflaeche fragt sie ab oder \
+             bundle.yml verlangt sie) oder \"abfangen\" (Oberflaeche faengt den abgelehnten Aufruf ab, \"ort\")."
+        );
+        let weg: Vec<_> = vermerkt.difference(&ist).collect();
+        assert!(weg.is_empty(), "ui-befehle-stand.json nennt Befehle, die es nicht mehr gibt: {weg:?}");
+        let version = |v: &str| -> Vec<u32> { v.split('.').map(|t| t.parse().unwrap()).collect() };
+        for (b, e) in nach {
+            let seit = e["seit"].as_str().unwrap_or_else(|| panic!("{b}: \"seit\" fehlt"));
+            assert!(version(seit) <= version(env!("CARGO_PKG_VERSION")), "{b}: seit {seit} ist neuer als dieses Programm");
+            match e["ohne"].as_str().unwrap_or_else(|| panic!("{b}: \"ohne\" fehlt")) {
+                "abfangen" => {
+                    let ort = e["ort"].as_str().unwrap_or_else(|| panic!("{b}: \"ort\" fehlt"));
+                    let quelle = std::fs::read_to_string(format!("{}/../{ort}", env!("CARGO_MANIFEST_DIR")))
+                        .unwrap_or_else(|_| panic!("{b}: {ort} fehlt"));
+                    // Der Aufruf muss den abgelehnten Befehl wirklich abfangen (Pruefer
+                    // 07.12.): ein `.catch(` an DERSELBEN Anweisung (bis zum `;` auf
+                    // oberster Klammerebene) oder ein `try {`, das den Aufruf umschliesst
+                    // (zwischen `try {` und Aufruf kein `}`). Ein inneres try/catch
+                    // daneben zaehlt nicht.
+                    let ruf = quelle.find(&format!("(\"{b}\")")).unwrap_or_else(|| panic!("{b}: {ort} ruft den Befehl nicht"));
+                    let mut tiefe = 0i32;
+                    let mut ende = quelle.len();
+                    for (i, c) in quelle[ruf..].char_indices() {
+                        match c {
+                            '(' | '{' | '[' => tiefe += 1,
+                            ')' | '}' | ']' => tiefe -= 1,
+                            ';' if tiefe <= 0 => { ende = ruf + i; break; }
+                            _ => {}
+                        }
+                        if tiefe < 0 { ende = ruf + i; break; }
+                    }
+                    let anweisung = &quelle[ruf..ende];
+                    let umschlossen = quelle[..ruf].rfind("try {").is_some_and(|t| !quelle[t + 5..ruf].contains('}'));
+                    assert!(
+                        anweisung.contains(".catch(") || umschlossen,
+                        "{b}: {ort} faengt den abgelehnten Aufruf nicht ab (kein .catch( an der Anweisung, kein umschliessendes try)"
+                    );
+                }
+                f => {
+                    let name = f.strip_prefix("faehigkeit:").unwrap_or_else(|| panic!("{b}: ohne = {f}?"));
+                    assert!(FAEHIGKEITEN.contains(&name), "{b}: Faehigkeit {name} fehlt in FAEHIGKEITEN");
+                    // Wirksam nur, wenn das Paket sie verlangt (bundle.yml REQUIRES)
+                    // oder die Oberflaeche sie vor dem Aufruf abfragt („ort“ nennt sie).
+                    let wf = include_str!("../../../.github/workflows/bundle.yml");
+                    let verlangt = wf.split("REQUIRES: ").nth(1).and_then(|r| r.split_whitespace().next())
+                        .is_some_and(|r| r.split(',').any(|f| f == name));
+                    let abgefragt = e["ort"].as_str().is_some_and(|ort| {
+                        std::fs::read_to_string(format!("{}/../{ort}", env!("CARGO_MANIFEST_DIR")))
+                            .is_ok_and(|q| q.contains(&format!("\"{name}\"")))
+                    });
+                    assert!(verlangt || abgefragt, "{b}: {name} weder in bundle.yml REQUIRES noch in \"ort\" abgefragt");
+                }
+            }
+        }
+    }
+
     /// Ein Paket aus dem Paket-Workflow verlangt nur, was dieses Programm
     /// kann — sonst lehnte der Client sein eigenes Paket ab (P-2.15). Mit
     /// Oberflaeche (ui/) gehoert die Befehlsliste dieses Stands dazu (P-8.11):
