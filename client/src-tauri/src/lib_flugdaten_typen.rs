@@ -98,6 +98,37 @@ struct TelemetrySample {
 /// Konstanten, damit beide Funktionen nie auseinanderlaufen koennen.
 const SAMPLER_DUMP_WAIT_TIMEOUT_MS: i64 = 12_000;
 
+/// L3 (Landeepisode, 06.12.2026): Die Landung endet erst, wenn die Maschine so
+/// lange durchgehend am Boden ist (kein Luftmoment mehr). Normale Landungen
+/// haben nach dem Aufsetzen keinen Luftmoment, ihr Fenster schliesst also
+/// unverändert nach `touchdown_post_window_ms` (10 s). Bei Hopsern (EPWA KgJV:
+/// 12 s Luftphase bis 31 ft) bleibt das Fenster bis zum letzten Kontakt plus
+/// diese Ruhezeit offen. Konstante statt Grenzwert, weil `grenzwerte::Landung`
+/// unbekannte Schlüssel ablehnt (alte Clients/Pakete).
+const EPISODE_BODEN_RUHE_MS: i64 = 5_000;
+/// Obergrenze der Landeepisode ab dem ersten Kontakt.
+const EPISODE_MAX_MS: i64 = 60_000;
+/// Ab dieser Höhe über der Bodenhöhe des Flugzeugs (und ohne Bodenkontakt)
+/// gilt ein Moment nach dem Aufsetzen als „in der Luft“. Darunter federt die
+/// Maschine nur (AGL-Rauschen beim Ausrollen schliesst sonst nie ab).
+const EPISODE_LUFT_MIN_FT: f32 = 3.0;
+
+/// L3: Ab wann seit dem Aufsetzen auf den Dump gewartet wird, verschoben um
+/// die Verlängerung durch Hopser. Die drei Warte-Stellen (Phasenlogik,
+/// Live-Meldung, Wegsteigen) vergleichen diesen Wert weiter mit
+/// `SAMPLER_DUMP_WAIT_TIMEOUT_MS`, sodass der Rückfall nie vor dem
+/// verlängerten Dump greift. Ohne Luftmoment ist er gleich der Zeit seit
+/// `sampler_touchdown_at` (bisheriges Verhalten).
+fn sampler_dump_wartezeit_ms(stats: &FlightStats, now: DateTime<Utc>) -> Option<i64> {
+    let td = stats.sampler_touchdown_at?;
+    let seit_td = (now - td).num_milliseconds();
+    let verschiebung = stats.episode_letzter_luftmoment.map_or(0, |luft| {
+        let faellig_ab_td = ((luft - td).num_milliseconds() + EPISODE_BODEN_RUHE_MS).min(EPISODE_MAX_MS);
+        (faellig_ab_td - crate::grenzwerte::grenzwerte().landung.touchdown_post_window_ms.wert).max(0)
+    });
+    Some(seit_td - verschiebung)
+}
+
 /// Wieviele Telemetrieproben die Replay-Erkennung vorhaelt. Bei der
 /// langsamsten Kadenz (3 s im Reiseflug) sind das rund drei Minuten — weit
 /// mehr als das Verfahren braucht, und immer noch winzig.
@@ -314,6 +345,18 @@ struct PauseSegment {
     altitude_delta_ft: Option<f64>,
     #[serde(default)]
     fuel_delta_kg: Option<f64>,
+}
+
+/// Ein verworfener, aber belegter Bodenkontakt (siehe `episoden_kontakt`).
+#[derive(Debug, Clone, Copy)]
+struct EpisodenKontakt {
+    at: DateTime<Utc>,
+    /// Plugin-Werte des Kontakts (X-Plane), sonst `None`.
+    premium_vs: Option<f32>,
+    premium_g: Option<f32>,
+    /// Sinkrate am Aufprall (`compute_impact_frame`) und G-Spitze im Fenster.
+    impact_vs: f32,
+    g_peak: f32,
 }
 
 #[derive(Default)]
@@ -892,6 +935,21 @@ struct FlightStats {
     /// ein Hopser-Echo an und ueberschriebe das endliche g der ersten
     /// Meldung (Cloud-QS 29.09.2026, N1).
     pending_td_premium_gesehen: bool,
+    /// L1/L2 (Landeepisode, 06.12.2026): der früheste verworfene Kontakt mit
+    /// Aufprallbeweis (`touchdown_v2::ist_episodenkontakt`), der noch auf
+    /// eine spätere Validierung derselben Episode wartet. Validiert ein
+    /// späterer Kontakt, wird dieser zum Aufsetz-Anker; sonst verfällt er
+    /// (Wegsteigen über die Touch-and-Go-Schwelle oder `EPISODE_MAX_MS`).
+    /// Solange er steht, hält der `snapshot_buffer` die Proben ab kurz vor
+    /// ihm fest. Nicht persistiert: nach einem Neustart gibt es keinen
+    /// Puffer mehr, zu dem er gehören könnte.
+    episoden_kontakt: Option<EpisodenKontakt>,
+    /// L3: letzter Moment nach dem Aufsetzen, in dem die Maschine in der Luft
+    /// war (siehe `EPISODE_LUFT_MIN_FT`). `None` = seit dem Aufsetzen am Boden.
+    episode_letzter_luftmoment: Option<DateTime<Utc>>,
+    /// L5: der vom Abtaster bestaetigte Kontakt, wenn der Anker auf einen
+    /// frueheren gemerkten Kontakt gerueckt ist; zaehlt in der Analyse immer.
+    episode_bestaetigt_at: Option<DateTime<Utc>>,
     /// v0.5.5: running peak-descent VS tracker. Updated every sampler
     /// tick while AGL ≤ 250 ft (low-altitude / final approach territory).
     /// Picks the most negative pitch-corrected VS seen ONLY in the
@@ -2552,6 +2610,18 @@ struct FlightStats {
     /// erweitert wenn beide Pfade greifen (z. B. Sim-Event +
     /// Heuristik) und der Worst-Case-Touchdown gewinnt.
     accident_reasons: Vec<String>,
+    /// Absturzstelle (Position beim Latch). Daraus bestimmt die
+    /// Unfall-Abgabe den naechsten Platz („Diversion Airport", E6 vom
+    /// 06.12.2026, Michel LOT 566).
+    accident_lat: Option<f64>,
+    accident_lon: Option<f64>,
+    /// Flanken-Merker fuer das Sim-Crash-Flag: erst wenn der Flug das Flag
+    /// einmal auf `false` gesehen hat, zaehlt ein `true` als Absturz. Ein
+    /// beim Flugstart noch stehendes Flag aus der Vorsitzung latcht so nicht
+    /// (Bauliste K1, docs/absturz-szenarien-2026-12-06.md).
+    crash_flag_frei_gesehen: bool,
+    /// Der Latch ging schon per MQTT an den Recorder (K7).
+    unfall_gemeldet: bool,
 }
 
 /// What kind of touchdown this is from the pilot's perspective.
@@ -3116,6 +3186,10 @@ pub struct ActiveFlightInfo {
     /// Warum der Pilot entscheiden muss: `sprung` oder `landung_fehlt`.
     /// `None` = die App darf selbst einreichen.
     abgabe_sperre: Option<String>,
+    /// Offener Absturz, aber phpVMS fuehrt den PIREP nicht mehr (entfernt
+    /// oder storniert): Einreichen geht nicht, die Unfall-Karte bietet
+    /// „Flug abschliessen" (`flight_forget`, erst nach Meldung, O2).
+    unfall_pirep_entfernt: bool,
     /// Worauf das Resume-Gate wartet (Text fuer den Piloten), solange der
     /// Flug nach einem Neustart noch nicht scharf ist.
     resume_wartet_grund: Option<String>,

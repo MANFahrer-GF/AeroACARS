@@ -24,6 +24,7 @@ import {
   TAKT_OFFEN_MS,
   TAKT_RUHIG_MS,
   grundSchluessel,
+  BEKANNTE_GRUENDE,
   pruefArt,
   usePirepPruefstatus,
   type PirepPruefstatus,
@@ -72,6 +73,18 @@ describe("pruefArt", () => {
   it("unbekannte Gründe bekommen den allgemeinen Text", () => {
     expect(grundSchluessel("no_touchdown_recorded")).toBe("landing.pruefstatus.grund.no_touchdown_recorded");
     expect(grundSchluessel("etwas_neues")).toBe("landing.pruefstatus.grund.sonstiges");
+  });
+
+  it("eine Unfall-Meldung hat ihren eigenen Grund in allen drei Sprachen", async () => {
+    expect(grundSchluessel("accident_reported")).toBe("landing.pruefstatus.grund.accident_reported");
+    for (const sprache of ["de", "en", "it"]) {
+      const texte = (await import(`../../../bundle/texte/${sprache}.json`)).default as {
+        landing: { pruefstatus: { grund: Record<string, string> } };
+      };
+      for (const code of BEKANNTE_GRUENDE) {
+        expect(texte.landing.pruefstatus.grund[code], `${sprache}: ${code}`).toBeTruthy();
+      }
+    }
   });
 });
 

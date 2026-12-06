@@ -868,7 +868,7 @@ where
         &stats.touchdown_profile,
         &stats.post_touchdown_buffer,
         touchdown_at,
-        crate::grenzwerte::grenzwerte().landung.post_td_profile_ms.wert,
+        profil_ende_ms(&stats.landing_analysis, crate::grenzwerte::grenzwerte().landung.post_td_profile_ms.wert),
     );
 
     // v0.7.1 Phase 1 (P1.1-D + P1.3-C): erweitert um t_ms, agl_ft,
@@ -1138,6 +1138,8 @@ where
         // bounce_max_agl_ft=14.05, aber UI zeigte bounce_count=0 →
         // Pilot dachte "nicht erkannt".
         bounce_max_agl_ft: ana_f32(&stats.landing_analysis, "bounce_max_agl_ft"),
+        kontakte: landekontakte(&stats.landing_analysis).0,
+        haertester_kontakt_index: landekontakte(&stats.landing_analysis).1,
         forensic_bounce_count: ana_u32(&stats.landing_analysis, "forensic_bounce_count")
             .map(|n| n.min(u8::MAX as u32) as u8),
         scored_bounce_count: ana_u32(&stats.landing_analysis, "scored_bounce_count")

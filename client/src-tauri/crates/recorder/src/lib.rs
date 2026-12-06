@@ -635,6 +635,16 @@ pub fn flight_logs_stats(app_data_dir: impl AsRef<Path>) -> Result<FlightLogStat
 /// the count of files actually removed (best-effort — read errors on
 /// individual files are skipped, not reported).
 pub fn flight_logs_delete_all(app_data_dir: impl AsRef<Path>) -> Result<u32, RecorderError> {
+    flight_logs_delete_all_ausser(app_data_dir, &std::collections::HashSet::new())
+}
+
+/// Wie [`flight_logs_delete_all`], laesst aber die Protokolle stehen, deren
+/// Dateiname (ohne `.jsonl`) in `behalten` steht: laufender Flug, Ablage
+/// (etwa ein Unfallflug, O3) und noch nicht hochgeladene Protokolle.
+pub fn flight_logs_delete_all_ausser(
+    app_data_dir: impl AsRef<Path>,
+    behalten: &std::collections::HashSet<String>,
+) -> Result<u32, RecorderError> {
     let dir = app_data_dir.as_ref().join(LOGS_SUBDIR);
     if !dir.exists() {
         return Ok(0);
@@ -643,7 +653,9 @@ pub fn flight_logs_delete_all(app_data_dir: impl AsRef<Path>) -> Result<u32, Rec
     for entry in std::fs::read_dir(&dir)? {
         let Ok(entry) = entry else { continue };
         let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) == Some("jsonl") {
+        if path.extension().and_then(|e| e.to_str()) == Some("jsonl")
+            && !path.file_stem().and_then(|e| e.to_str()).is_some_and(|stamm| behalten.contains(stamm))
+        {
             if std::fs::remove_file(&path).is_ok() {
                 removed += 1;
             }
@@ -746,6 +758,22 @@ mod purge_tests {
         assert_eq!(super::flight_logs_purge_older_than_ausser(&d, 30, &behalten).unwrap(), 1);
         assert!(d.join(super::LOGS_SUBDIR).join("offen.jsonl").exists());
         assert!(!d.join(super::LOGS_SUBDIR).join("fertig.jsonl").exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// O3: „Alle loeschen" laesst die Protokolle in `behalten` stehen.
+    #[test]
+    fn alle_loeschen_verschont_behaltene() {
+        let d = std::env::temp_dir().join(format!("aeroacars-alle-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join(super::LOGS_SUBDIR)).unwrap();
+        for name in ["unfall", "alt1", "alt2"] {
+            std::fs::File::create(d.join(super::LOGS_SUBDIR).join(format!("{name}.jsonl"))).unwrap();
+        }
+        let behalten: std::collections::HashSet<String> = ["unfall".to_string()].into();
+        assert_eq!(super::flight_logs_delete_all_ausser(&d, &behalten).unwrap(), 2);
+        assert!(d.join(super::LOGS_SUBDIR).join("unfall.jsonl").exists());
+        assert_eq!(super::flight_logs_delete_all(&d).unwrap(), 1);
         let _ = std::fs::remove_dir_all(&d);
     }
 }

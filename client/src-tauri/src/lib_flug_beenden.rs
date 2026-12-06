@@ -358,7 +358,15 @@ async fn flight_end(
     // Einfacher Kommentar, KEIN `///`: Doku-Kommentare sind an Parametern
     // nicht erlaubt (CI 23.09.2026).
     #[allow(non_snake_case)] sprungBegruendung: Option<String>,
+    // Schilderung des Piloten zum Absturz (Unfall-Karte, Freitext,
+    // freiwillig). Steht im Unfall-PIREP unter dem Unfall-Banner.
+    #[allow(non_snake_case)] unfallSchilderung: Option<String>,
 ) -> Result<(), UiError> {
+    let unfall_schilderung = unfallSchilderung
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
     let sprung_begruendung = sprungBegruendung
         .as_deref()
         .map(str::trim)
@@ -398,71 +406,30 @@ async fn flight_end(
         .as_deref()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
-    if let Some(decision) = accident_decision.as_deref() {
-        if decision == "as_hard_landing" {
-            // v0.7.19 (QS-R2 Finding 1): Override-MQTT-Event vorbereiten
-            // BEVOR wir den Stats-Latch clearen — damit wir die Original-
-            // Klassifikation fuer den `previous_*`-Audit-Trail kennen.
-            // Webapp persistierte beim Touchdown-Edge schon `accident=true`;
-            // dieser Korrektur-Event triggert den DB-Update.
-            let override_payload_opt = {
-                let guard = state.active_flight.lock().expect("active_flight lock");
-                if let Some(flight) = guard.as_ref() {
-                    let mut stats = flight.stats.lock().expect("flight stats");
-                    if stats.accident_detected
-                        || stats.accident_confidence.as_deref() == Some("medium")
-                    {
-                        let prev_kind = stats.accident_kind.clone().unwrap_or_default();
-                        let prev_conf = stats.accident_confidence.clone();
-                        let prev_reasons = stats.accident_reasons.join(", ");
-                        stats.accident_detected = false;
-                        stats.accident_kind = None;
-                        stats.accident_confidence = None;
-                        stats.accident_reasons = vec![format!(
-                            "pilot_override=as_hard_landing (was: {prev_kind}; reasons: {prev_reasons})"
-                        )];
-                        // accident_at wird NICHT geloescht — Audit-Spur fuer den
-                        // Override-Zeitpunkt bleibt. Notes-Builder ignoriert sie
-                        // wenn accident_detected=false.
-                        log_activity_t(
-                            &state,
-                            ActivityLevel::Warn, akt("activity.pirep.accident_widerspruch", &[]).und("activity.pirep.accident_widerspruch_detail", &[("kind", &prev_kind), ("reasons", &prev_reasons)]),
-                            "Pilot hat Accident-Klassifikation widersprochen — filing als harte Landung".to_string(),
-                            Some(format!(
-                                "Vorherige Klassifikation: kind={prev_kind}, reasons=[{prev_reasons}]"
-                            )),
-                        );
 
-                        Some(aeroacars_mqtt::TouchdownAccidentOverridePayload {
-                            ts: Utc::now().timestamp_millis(),
-                            pirep_id: flight.pirep_id.clone(),
-                            decision: "as_hard_landing".into(),
-                            accident: false,
-                            accident_kind: None,
-                            accident_confidence: None,
-                            accident_reasons: stats.accident_reasons.clone(),
-                            previous_kind: Some(prev_kind),
-                            previous_confidence: prev_conf,
-                        })
-                    } else {
-                        None
-                    }
-                } else {
-                    None
-                }
-            };
-
-            // MQTT-Publish OHNE Locks halten. Best-effort — Recorder
-            // retried den Touchdown-Row-Update unabhaengig.
-            if let Some(payload) = override_payload_opt {
-                let app_state = state.inner();
-                let mqtt_handle = app_state.mqtt.lock().await.clone();
-                if let Some(handle) = mqtt_handle {
-                    handle.touchdown_accident_override(payload);
-                }
-            }
-        }
-    }
+    // Absturz ist Absturz (Thomas 06.12.2026, Bauliste K5/K6). Drei Faelle:
+    // - offener Unfall, kein Override → Unfall-Abgabe: keine Ankunftshuerden,
+    //   „Diversion Airport" = naechster Platz zur Absturzstelle, Flugzeit bis
+    //   zum Absturz, Score 0; der PIREP geht ueber IntegrityGate an den Admin.
+    // - Override „harte Landung" bei Heuristik-Unfall/-Verdacht → normale
+    //   Abgabe; der Latch wird erst NACH bestandener Pruefung geloest, sonst
+    //   liesse sich der Flug nach gescheiterter Pruefung verwerfen.
+    // - Override bei Sim-Absturz → verweigert. Das entscheidet nur der Admin,
+    //   mit Rueckfragen an den Piloten (Thomas E5).
+    let (unfall_abgabe, override_hart, unfall_ort, dpt_icao) = {
+        let guard = state.active_flight.lock().expect("active_flight lock");
+        let flight = guard
+            .as_ref()
+            .ok_or_else(|| UiError::new("no_active_flight", "no flight is active"))?;
+        let stats = flight.stats.lock().expect("flight stats");
+        let (unfall_abgabe, override_hart) =
+            unfall_abgabe_entscheiden(&stats, accident_decision.as_deref())?;
+        let ort = stats
+            .accident_lat
+            .zip(stats.accident_lon)
+            .or_else(|| aircraft_position_for_gates(&stats));
+        (unfall_abgabe, override_hart, ort, flight.dpt_airport.clone())
+    };
 
     // Zeigt der Simulator nach dem Parken etwas anderes (Banner nach
     // Neustart, Pause), den Wechsel jetzt fuer die Notiz vermerken — bevor
@@ -564,6 +531,22 @@ async fn flight_end(
     // reason for it (trim + case, so " eddf " cannot slip past as a divert).
     let divert_to = divert_to.filter(|d| !d.trim().eq_ignore_ascii_case(arr_icao.trim()));
 
+    // Unfall-Abgabe (K5, Thomas E6 06.12.2026): Ankunft ist der naechste
+    // Platz zur Absturzstelle, sonst der Abflugplatz. phpVMS bucht ihn ueber
+    // „Diversion Airport" um und stellt Flugzeug und Pilot dorthin. Liegt
+    // er am Planziel, bleibt es eine Ankunft dort (kein Feld). Was die UI
+    // als Divert mitschickt, zaehlt hier nicht.
+    let unfall_platz: Option<String> =
+        unfall_abgabe.then(|| unfall_platz_bestimmen(unfall_ort, &dpt_icao));
+    let (divert_to, divert_reason, pilot_confirmed_planned) = match unfall_platz.as_deref() {
+        Some(platz) => {
+            let d = unfall_divert(platz, &arr_icao);
+            let grund = d.as_ref().map(|_| "Unfall (Absturz)".to_string());
+            (d, grund, false)
+        }
+        None => (divert_to, divert_reason, pilot_confirmed_planned),
+    };
+
     // A reason is required for a REAL divert (the one that rewrites the arrival
     // airport). Checked here, after normalization — see the note at the top of
     // this function.
@@ -606,7 +589,9 @@ async fn flight_end(
 
     // Validate WITHOUT removing the flight from state, so a failed validation
     // leaves the user able to retry, edit-and-file-manual, or cancel.
-    {
+    // Ein Unfall hat keine Ankunftshuerden (K5): kein Mindestflug, keine
+    // Distanz zum Ziel — er ist kein Ankunfts-PIREP, der Admin prueft ihn.
+    if !unfall_abgabe {
         let guard = state.active_flight.lock().expect("active_flight lock");
         let flight = guard
             .as_ref()
@@ -674,6 +659,35 @@ async fn flight_end(
     flight.positionen_nachsenden.store(true, Ordering::SeqCst);
     flight.stop.store(true, Ordering::SeqCst);
 
+    // Rennen (Pruefer N7): Aenderte sich der Unfall zwischen Entscheidung und
+    // Herausnehmen (neuer Latch, oder das Sim-Flag stufte einen Heuristik-
+    // Latch zu `sim_crash` hoch, den ein Override sonst loeschte), gilt die
+    // Entscheidung nicht mehr. Zurueckstellen, die Unfall-Karte zeigt den
+    // neuen Stand, der Pilot reicht dort ein.
+    if !entscheidung_unveraendert(
+        &flight.stats.lock().expect("flight stats"),
+        accident_decision.as_deref(),
+        (unfall_abgabe, override_hart),
+    ) {
+        restore_flight_for_retry(&app, state.inner(), &client, flight);
+        return Err(unfall_fehler(
+            "unfall_waehrend_abgabe",
+            "waehrend_abgabe",
+            "Waehrend des Einreichens wurde ein Absturz erkannt — bitte ueber die Unfall-Karte einreichen.".into(),
+            serde_json::json!({}),
+        ));
+    }
+
+    // Override „harte Landung" (K6, Pruefer B1): wirkt erst auf den lokalen,
+    // herausgenommenen Flug und wird nur bei erfolgreicher Abgabe (auch in die
+    // Warteschlange) gemeldet. Scheitert die Abgabe, kommt der Latch beim
+    // Zurueckstellen wieder — der Flug laesst sich weiter nur einreichen.
+    let override_stand = if override_hart {
+        override_anwenden(&mut flight.stats.lock().expect("flight stats"), &flight.pirep_id)
+    } else {
+        None
+    };
+
     // Snapshot all stats inside a single short-lived guard to avoid holding
     // the Mutex across an `await`.
     let body = {
@@ -720,6 +734,12 @@ async fn flight_end(
         );
         let pause_min = (pause_secs / 60).clamp(0, i32::MAX as i64) as i32;
         let flight_time = Some(raw_flight_time_min.saturating_sub(pause_min).max(0));
+        // Unfall: Flugzeit bis zum Absturz, nicht bis jetzt (K5).
+        let flight_time = if unfall_abgabe {
+            Some(unfall_flugzeit_min(&stats, flight.started_at, now_for_flight_time))
+        } else {
+            flight_time
+        };
 
         let fares = if flight.fares.is_empty() {
             None
@@ -791,6 +811,11 @@ async fn flight_end(
         // Score-Version 19: kein Rueckfall auf die Touchdown-Klasse.
         // Codex-Befund P-4.40: Score, Feld und Notiz aus EINER Bewertung.
         let (score, mut fields, mut notes) = pirep_bewertete_teile(&flight, &mut stats, effective_arr);
+        // Ein Unfall bekommt keine Landenote (K5).
+        let score = if unfall_abgabe { Some(0) } else { score };
+        if unfall_abgabe {
+            unfall_felder_setzen(&mut fields);
+        }
         let distance_nm = stats.distance_nm;
         // phpVMS does its own divert bookkeeping — but only if the PIREP carries
         // this custom field. `PirepService::handleDiversion()` looks it up by the
@@ -863,6 +888,12 @@ async fn flight_end(
             );
         }
 
+        // Unfall-Kopf ganz oben, vor dem DIVERT-Banner (K5): der Admin sieht
+        // sofort, dass dies ein Absturz ist, wo er war und was der Pilot sagt.
+        if unfall_abgabe {
+            notes = unfall_notiz(&stats, unfall_platz.as_deref(), unfall_schilderung.as_deref(), &notes);
+        }
+
         let body = FileBody {
             flight_time,
             fuel_used,
@@ -887,10 +918,13 @@ async fn flight_end(
             // block_off_time)` guard never fires) — every PIREP we filed
             // without these left block_off_time NULL in the DB.
             block_off_time: stats.block_off_at.map(|t| t.to_rfc3339()),
-            block_on_time: stats
-                .block_on_at
-                .or(stats.landing_at)
-                .map(|t| t.to_rfc3339()),
+            // Unfall: Block-on = Absturzzeit, das Wrack erreicht keinen Stand.
+            block_on_time: if unfall_abgabe {
+                stats.accident_at.or(stats.landing_at)
+            } else {
+                stats.block_on_at.or(stats.landing_at)
+            }
+            .map(|t| t.to_rfc3339()),
         };
         body
     };
@@ -936,6 +970,7 @@ async fn flight_end(
     landung_vor_dem_einreichen_nachschicken(&app, &flight).await;
     match file_pirep_with_retry(&client, &flight.pirep_id, &body).await {
         Ok(()) => {
+            override_melden(&state, override_stand.as_ref()).await;
             // Snapshot the landing into the local history file BEFORE
             // we drop the persisted flight — gives the new "Landung"
             // tab something to render even after the PIREP is filed
@@ -1148,6 +1183,11 @@ async fn flight_end(
                     // hat. Empty-String fuer pre-v0.7.7-Bids ist okay.
                     flight_id: flight.flight_id.clone(),
                     pirep_payload_json,
+                    // Pruefer B1: offene Unfall-Meldung reist mit.
+                    unfall_meldung: unfall_meldung_fuer_warteschlange(
+                        &flight.stats.lock().expect("flight stats"),
+                        &flight.pirep_id,
+                    ),
                     dead_letter_notified: false,
                     retry_not_before: None,
                     // Codex-Folgefund (adversarial, 05.09.2026, fuenfte
@@ -1178,9 +1218,11 @@ async fn flight_end(
                             e
                         )),
                     );
+                    override_zuruecknehmen(&flight, override_stand.as_ref());
                     restore_flight_for_retry(&app, state.inner(), &client, flight);
                     return Err(e.into());
                 }
+                override_melden(&state, override_stand.as_ref()).await;
                 // Erfolgreich gequeued: JETZT ist der Nachtrag dauerhaft, die
                 // Fahne darf fallen.
                 if queued.bahn_nachtrag.is_some() {
@@ -1235,9 +1277,214 @@ async fn flight_end(
                     "PIREP file failed",
                     Some(format!("{} — flight kept in state for retry", e)),
                 );
+                // O2: Unfall-Abgabe, aber phpVMS fuehrt den PIREP nicht mehr
+                // (404 / storniert). Als Fern-Abbruch vermerken — dann bietet
+                // die Unfall-Karte „Flug abschliessen" (nach der Meldung).
+                let pirep_entfernt = unfall_abgabe && pirep_serverseitig_beendet(&e);
+                let zurueck = Arc::clone(&flight);
+                override_zuruecknehmen(&flight, override_stand.as_ref());
                 restore_flight_for_retry(&app, state.inner(), &client, flight);
+                if pirep_entfernt {
+                    handle_remote_cancellation(&app, &zurueck, "flight_end (Unfall)");
+                    return Err(pirep_entfernt_fehler());
+                }
                 Err(e.into())
             }
         }
+    }
+}
+
+/// Suchradius fuer den „naechsten Platz" zur Absturzstelle (K5, E6).
+/// Weiter weg gilt der Abflugplatz — ein Wrack mitten auf dem Atlantik
+/// wird nicht an einen 400 nm entfernten Platz gebucht.
+const UNFALL_PLATZ_MAX_NM: f64 = 100.0;
+
+/// Flugzeit eines Unfalls in Minuten: vom Abheben (sonst Flugstart) bis zum
+/// Absturz, ohne Pausen. Ohne Absturzzeit zaehlt `jetzt`.
+fn unfall_flugzeit_min(
+    stats: &FlightStats,
+    started_at: DateTime<Utc>,
+    jetzt: DateTime<Utc>,
+) -> i32 {
+    let von = stats.takeoff_at.unwrap_or(started_at);
+    let bis = stats.accident_at.unwrap_or(jetzt).max(von);
+    let roh = (bis - von).num_minutes().clamp(0, i32::MAX as i64) as i32;
+    let pause_secs = pause_secs_within(
+        &stats.pause_segments,
+        stats.pause_total_duration_secs,
+        von,
+        bis,
+    );
+    let pause_min = (pause_secs / 60).clamp(0, i32::MAX as i64) as i32;
+    roh.saturating_sub(pause_min).max(0)
+}
+
+/// Kopf eines Unfall-PIREPs (K5): Zeit, Absturzstelle, gebuchter Platz und
+/// die Schilderung des Piloten (einzeilig, begrenzt — derselbe Riegel wie
+/// bei Sprung und Divert, der Text kann ueber die LAN-Bruecke kommen).
+/// O2: Fehler, wenn die Unfall-Abgabe auf einen beim Server entfernten
+/// PIREP trifft.
+fn pirep_entfernt_fehler() -> UiError {
+    unfall_fehler(
+        "pirep_entfernt",
+        "pirep_entfernt",
+        "phpVMS führt diesen PIREP nicht mehr (entfernt oder storniert). Der Absturz geht an den Admin; bitte den Flug abschließen.".into(),
+        serde_json::json!({}),
+    )
+}
+
+/// Pruefer N3: Das Feld „Landing Score" trug bei einer Unfall-Abgabe noch
+/// die Note der Aufsetz-Bewertung (etwa „A+ (smooth)") neben Score 0.
+fn unfall_felder_setzen(fields: &mut std::collections::HashMap<String, String>) {
+    fields.insert("Landing Score".to_string(), "0 — Absturz, keine Landenote".to_string());
+}
+
+fn unfall_notiz(
+    stats: &FlightStats,
+    platz: Option<&str>,
+    schilderung: Option<&str>,
+    notes: &str,
+) -> String {
+    let zeit = stats
+        .accident_at
+        .map(|t| t.format("%Y-%m-%d %H:%M:%S UTC").to_string())
+        .unwrap_or_else(|| "unbekannt".into());
+    let ort = stats
+        .accident_lat
+        .zip(stats.accident_lon)
+        .map(|(la, lo)| format!("{la:.4}, {lo:.4}"))
+        .unwrap_or_else(|| "unbekannt".into());
+    let platz = platz.unwrap_or("-");
+    let schilderung = match begruendungs_zeile_mit(schilderung, "Schilderung des Piloten").as_str() {
+        "" => "Schilderung des Piloten: (keine)\n".to_string(),
+        z => z.to_string(),
+    };
+    format!(
+        "UNFALL — Absturz {zeit}, Absturzstelle {ort}, gebucht nach {platz}.\n\
+         Bitte prüfen; Rückfragen an den Piloten.\n{schilderung}\n{notes}"
+    )
+}
+
+/// Die Unfall-Entscheidung von `flight_end`, ohne App (K5/K6), damit sie sich
+/// pruefen laesst. `Ok((unfall_abgabe, override_hart))`.
+/// - Override „harte Landung" bei Sim-Absturz → `override_nicht_erlaubt` (E5).
+/// - Override bei Heuristik-Unfall oder -Verdacht → normale Abgabe.
+/// - sonst offener Unfall → Unfall-Abgabe.
+fn unfall_abgabe_entscheiden(
+    stats: &FlightStats,
+    accident_decision: Option<&str>,
+) -> Result<(bool, bool), UiError> {
+    let sim_crash = stats.accident_detected
+        && stats.accident_kind.as_deref() == Some(accident::AccidentKind::SimCrash.as_wire_str());
+    let will_override = accident_decision == Some("as_hard_landing");
+    if will_override && sim_crash {
+        return Err(unfall_fehler(
+            "override_nicht_erlaubt",
+            "override_nicht_erlaubt",
+            "Ein vom Simulator gemeldeter Absturz kann nicht als harte Landung eingereicht werden.".into(),
+            serde_json::json!({}),
+        ));
+    }
+    let override_hart = will_override
+        && (stats.accident_detected || stats.accident_confidence.as_deref() == Some("medium"));
+    Ok((unfall_offen(stats) && !override_hart, override_hart))
+}
+
+/// Pruefer N7: Gilt die Unfall-Entscheidung von vorhin noch fuer den Stand
+/// nach dem Herausnehmen? Eine Verweigerung (Override auf `sim_crash`) zaehlt
+/// als geaendert.
+fn entscheidung_unveraendert(
+    stats: &FlightStats,
+    accident_decision: Option<&str>,
+    vorher: (bool, bool),
+) -> bool {
+    unfall_abgabe_entscheiden(stats, accident_decision).ok() == Some(vorher)
+}
+
+/// Gebuchter Platz eines Unfalls (E6): naechster Platz zur Absturzstelle im
+/// Suchradius, sonst der Abflugplatz.
+fn unfall_platz_bestimmen(ort: Option<(f64, f64)>, dpt_icao: &str) -> String {
+    ort.and_then(|(la, lo)| runway::nearest_airport_reference(la, lo, UNFALL_PLATZ_MAX_NM, ""))
+        .map(|(icao, _)| icao)
+        .unwrap_or_else(|| dpt_icao.to_string())
+}
+
+/// „Diversion Airport" fuer den Unfall: nur wenn der Platz nicht das
+/// Planziel ist — am Planziel bleibt es eine Ankunft dort.
+fn unfall_divert(platz: &str, arr_icao: &str) -> Option<String> {
+    Some(platz.to_string()).filter(|p| !p.eq_ignore_ascii_case(arr_icao.trim()))
+}
+
+/// Stand vor einem Override „harte Landung" und das Korrektur-Ereignis fuer
+/// den Recorder (K6, Pruefer B1).
+struct OverrideStand {
+    vorher_detected: bool,
+    vorher_kind: Option<String>,
+    vorher_confidence: Option<String>,
+    vorher_reasons: Vec<String>,
+    payload: aeroacars_mqtt::TouchdownAccidentOverridePayload,
+}
+
+/// Override auf die Stats anwenden (nur lokal). `None`, wenn nichts zu
+/// ueberstimmen war.
+fn override_anwenden(stats: &mut FlightStats, pirep_id: &str) -> Option<OverrideStand> {
+    if !stats.accident_detected && stats.accident_confidence.as_deref() != Some("medium") {
+        return None;
+    }
+    let prev_kind = stats.accident_kind.clone().unwrap_or_default();
+    let prev_reasons = stats.accident_reasons.join(", ");
+    let stand = OverrideStand {
+        vorher_detected: stats.accident_detected,
+        vorher_kind: stats.accident_kind.clone(),
+        vorher_confidence: stats.accident_confidence.clone(),
+        vorher_reasons: stats.accident_reasons.clone(),
+        payload: aeroacars_mqtt::TouchdownAccidentOverridePayload {
+            ts: Utc::now().timestamp_millis(),
+            pirep_id: pirep_id.to_string(),
+            decision: "as_hard_landing".into(),
+            accident: false,
+            accident_kind: None,
+            accident_confidence: None,
+            accident_reasons: vec![format!(
+                "pilot_override=as_hard_landing (was: {prev_kind}; reasons: {prev_reasons})"
+            )],
+            previous_kind: Some(prev_kind),
+            previous_confidence: stats.accident_confidence.clone(),
+        },
+    };
+    stats.accident_detected = false;
+    stats.accident_kind = None;
+    stats.accident_confidence = None;
+    stats.accident_reasons = stand.payload.accident_reasons.clone();
+    Some(stand)
+}
+
+/// Abgabe gescheitert: den Latch wiederherstellen, bevor der Flug zurueck
+/// in den Zustand geht.
+fn override_zuruecknehmen(flight: &ActiveFlight, stand: Option<&OverrideStand>) {
+    if let Some(v) = stand {
+        let mut st = flight.stats.lock().expect("flight stats");
+        st.accident_detected = v.vorher_detected;
+        st.accident_kind = v.vorher_kind.clone();
+        st.accident_confidence = v.vorher_confidence.clone();
+        st.accident_reasons = v.vorher_reasons.clone();
+    }
+}
+
+/// Abgabe erfolgreich (oder sicher in der Warteschlange): Override ins
+/// Protokoll und an den Recorder.
+async fn override_melden(state: &tauri::State<'_, AppState>, stand: Option<&OverrideStand>) {
+    let Some(v) = stand else { return };
+    let prev_kind = v.vorher_kind.clone().unwrap_or_default();
+    let prev_reasons = v.vorher_reasons.join(", ");
+    log_activity_t(
+        state,
+        ActivityLevel::Warn, akt("activity.pirep.accident_widerspruch", &[]).und("activity.pirep.accident_widerspruch_detail", &[("kind", &prev_kind), ("reasons", &prev_reasons)]),
+        "Pilot hat Accident-Klassifikation widersprochen — filing als harte Landung".to_string(),
+        Some(format!("Vorherige Klassifikation: kind={prev_kind}, reasons=[{prev_reasons}]")),
+    );
+    let mqtt_handle = state.inner().mqtt.lock().await.clone();
+    if let Some(handle) = mqtt_handle {
+        handle.touchdown_accident_override(v.payload.clone());
     }
 }

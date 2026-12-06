@@ -183,6 +183,11 @@ async fn try_resume_flight(app: &AppHandle, state: &tauri::State<'_, AppState>) 
             // filed / cancelled / accepted elsewhere — there's nothing for
             // us to resume into.
             if p.state.is_some() && p.state != Some(0) {
+                // H3: ein ungemeldeter Absturz verschwindet nicht mit der Ablage.
+                if !unfall_ablage_darf_weg(app, &persisted).await {
+                    tracing::warn!(pirep_id = %persisted.pirep_id, "Resume: Absturz nicht meldbar — Ablage bleibt");
+                    return;
+                }
                 tracing::info!(
                     pirep_id = %persisted.pirep_id,
                     state = ?p.state,
@@ -203,6 +208,10 @@ async fn try_resume_flight(app: &AppHandle, state: &tauri::State<'_, AppState>) 
             }
         }
         Err(ApiError::NotFound) => {
+            if !unfall_ablage_darf_weg(app, &persisted).await {
+                tracing::warn!(pirep_id = %persisted.pirep_id, "Resume: Absturz nicht meldbar — Ablage bleibt");
+                return;
+            }
             tracing::info!(
                 pirep_id = %persisted.pirep_id,
                 "persisted PIREP no longer on server (likely soft-deleted by cron), discarding resume"

@@ -109,6 +109,8 @@ import { ErrorReportingFirstRunBanner } from "./components/ErrorReportingFirstRu
 import { IntegrityBanner } from "./components/IntegrityBanner";
 import { CpdlcMessageBanner } from "./components/CpdlcMessageBanner";
 import { SprungBanner } from "./components/SprungBanner";
+import { UnfallBanner } from "./components/UnfallBanner";
+import { UnfallWarteschlangeBanner } from "./components/UnfallWarteschlangeBanner";
 import type { DatalinkMode } from "./components/CpdlcPanel";
 import { Notice, Button } from "./components/ui";
 import { useHoppieAttention } from "./hooks/useHoppieAttention";
@@ -1166,6 +1168,24 @@ function App() {
           onDiscarded={() => setActiveFlight(null)}
         />
       )}
+
+      {/* Absturz ist Absturz (K11): eine Karte, ein Ausgang — oben, damit sie
+          auf jedem Reiter sichtbar ist. */}
+      {status.kind === "loggedIn" && activeFlight && (
+        <UnfallBanner
+          activeFlight={activeFlight}
+          onFiledSuccess={(outcome) => {
+            setActiveFlight(null);
+            setAbschluss(outcome);
+            setTab("flug");
+          }}
+          onAbgeschlossen={() => setActiveFlight(null)}
+        />
+      )}
+
+      {/* Unfall-Eintrag in der Warteschlange, Meldung noch nicht beim Server
+          (Nachprüfung B1): sichtbar auf jedem Reiter, bis sie zugestellt ist. */}
+      {status.kind === "loggedIn" && <UnfallWarteschlangeBanner />}
 
       {status.kind === "loggedIn" && bilderAn && (isTauri || tab === "bilder") && <BilderHintergrund />}
       {status.kind === "loggedIn" && bilderAn && tab === "bilder" && (

@@ -1213,6 +1213,8 @@ pub fn run() {
             landing_get,
             landing_get_current,
             pirep_pruefstatus,
+            landing_berichtigungen,
+            unfall_warteschlange_offen,
             flugakte_laden,
             landing_delete,
             metar_get,
@@ -1383,6 +1385,10 @@ fn beenden_protokoll_plugin<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R
 #[cfg(test)]
 #[path = "tests_lib/takeoff_roll_demote_tests.rs"]
 mod takeoff_roll_demote_tests;
+
+#[cfg(test)]
+#[path = "tests_lib/absturz_nachstellung_tests.rs"]
+mod absturz_nachstellung_tests;
 
 /// v0.21.x — Plateau-Rückkante (Backtrack-Erkennung). Belegt an 673 Flügen:
 /// echte Startrollen ≥ 52 kt Peak, Fehl-Trips ≤ 33 kt.
@@ -1665,6 +1671,11 @@ mod v163_mutationsluecken;
 /// isoliert testbar — hier wird nur die Bedingung selbst geprueft.
 #[path = "tests_lib/touchdown_dump_faellig_tests.rs"]
 mod touchdown_dump_faellig_tests;
+
+#[cfg(test)]
+/// Landeepisode (EPWA KgJV 06.12.2026): Mehrfachkontakt, härtester Aufprall.
+#[path = "tests_lib/landeepisode_tests.rs"]
+mod landeepisode_tests;
 
 #[cfg(test)]
 /// GAF-707-Folgefund (Bugreport 05.09.2026): Reproduktion des realen

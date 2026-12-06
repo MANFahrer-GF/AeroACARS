@@ -9,8 +9,10 @@ import { describe, expect, it } from "vitest";
 import { render, waitFor } from "@testing-library/react";
 import { LandingDetail, type LandingRecord } from "../components/LandingPanel";
 import { MOCK_LANDING_OPTIONS } from "../dev/mockLandingRecords";
-import { LANDUNGS_FAELLE, type LandungsFall } from "./landungsFaelle";
+import { BERICHTIGUNGS_FALL, LANDUNGS_FAELLE, MEHRFACH_FAELLE, type LandungsFall } from "./landungsFaelle";
+import { berichtigungAus, mitBerichtigung } from "./berichtigung";
 import { seitenText } from "./seitenText";
+import { mehrfachAnzeige } from "./mehrfachAnzeige";
 import THY39 from "./landungsFaelle.thy39.json";
 import THY39_TEXT from "./landungsFaelle.thy39.txt?raw";
 
@@ -119,5 +121,59 @@ describe("Ganze Seite wie die Webapp — THY39", () => {
     expect(erwartet).toContain("Gleitpfad in Dots (Abweichung vom Gleitpfad der gelandeten Bahn)");
     expect(erwartet).toContain("💪 G-Kraft-Forensik");
     await waitFor(() => expect(seitenText(container, [".landing-detail__top"])).toEqual(erwartet));
+  });
+});
+
+
+// Landeepisode (06.12.2026): Mehrfachkontakt, gleiche Erwartung wie die Webapp.
+describe.each(MEHRFACH_FAELLE.map((f) => [f.name, f] as const))("Gleiche Anzeige wie die Webapp — Mehrfachkontakt %s", (_n, f) => {
+  it("Kopfzeile, Ablauf-Tabelle, alle Marken, Sinkrate-Kachel und Score-Basis", () => {
+    const r = {
+      ...datensatz(f.basis),
+      sim_kind: f.simulator,
+      bounce_count: f.bounce_count,
+      sub_scores: f.sub_scores,
+      kontakte: f.kontakte,
+      haertester_kontakt_index: f.haertester_kontakt_index,
+      td_distance_from_threshold_m: f.td_distance_from_threshold_m,
+      vs_at_edge_fpm: f.vs_at_edge_fpm,
+      forensic_sample_count: f.forensic_sample_count,
+      vs_at_edge_quelle: f.vs_at_edge_quelle,
+    } as unknown as LandingRecord;
+    const { container } = render(<LandingDetail record={r} allRecords={[r]} onBack={() => {}} />);
+    expect(mehrfachAnzeige(container)).toEqual(f.erwartet);
+  });
+});
+
+describe("Gleiche Anzeige wie die Webapp — Berichtigung KgJV", () => {
+  it("berichtigte Werte wie KgJV und derselbe Vermerk", () => {
+    const f = BERICHTIGUNGS_FALL.vorher;
+    const vorher = {
+      ...datensatz(f.basis),
+      sim_kind: f.simulator,
+      bounce_count: f.bounce_count,
+      sub_scores: f.sub_scores,
+      kontakte: f.kontakte,
+      haertester_kontakt_index: f.haertester_kontakt_index,
+      td_distance_from_threshold_m: f.td_distance_from_threshold_m,
+      vs_at_edge_fpm: f.vs_at_edge_fpm,
+      forensic_sample_count: f.forensic_sample_count,
+      vs_at_edge_quelle: f.vs_at_edge_quelle,
+    } as unknown as LandingRecord;
+    // Ohne Berichtigung: ein Kontakt, kein Ablauf, kein Vermerk (Gegenprobe).
+    const ohne = render(<LandingDetail record={vorher} allRecords={[vorher]} onBack={() => {}} />);
+    expect(ohne.container.querySelector("[data-testid=berichtigung-vermerk]")).toBeNull();
+    expect(mehrfachAnzeige(ohne.container).zeilen).toEqual([]);
+    ohne.unmount();
+    // Wie LandingPanel: dieselbe Funktion, dieselbe Pruefung wie die Webapp.
+    const r = mitBerichtigung(vorher, berichtigungAus(BERICHTIGUNGS_FALL.berichtigung));
+    const { container } = render(<LandingDetail record={r} allRecords={[r]} onBack={() => {}} />);
+    const ist = {
+      ...mehrfachAnzeige(container),
+      note: container.querySelector(".landing-headline")?.textContent?.includes(BERICHTIGUNGS_FALL.note) ? BERICHTIGUNGS_FALL.note : "FEHLT",
+      deckel: container.querySelector("[data-testid=kopf-deckel]")?.textContent ?? "FEHLT",
+      vermerk: container.querySelector("[data-testid=berichtigung-vermerk]")?.textContent ?? "FEHLT",
+    };
+    expect(ist).toEqual({ ...BERICHTIGUNGS_FALL.erwartet, note: BERICHTIGUNGS_FALL.note, deckel: BERICHTIGUNGS_FALL.deckel, vermerk: BERICHTIGUNGS_FALL.vermerk });
   });
 });

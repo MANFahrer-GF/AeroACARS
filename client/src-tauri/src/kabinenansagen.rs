@@ -2455,7 +2455,9 @@ fn takt_kern(
     }
     // Stumm: Fälliges wird gleich als übersprungen verbucht, nicht eingereiht
     // (kommt auch nach dem Aufheben nicht nach — Thomas 18.10.2026).
-    if STUMM.load(Ordering::SeqCst) {
+    // Nach einem Absturz schweigt die Kabine (K9, Michel LOT 566: „Türen
+    // entschärfen" und „Aussteigen" über dem Wrack).
+    if STUMM.load(Ordering::SeqCst) || stats.accident_detected {
         verlauf_neu |= stumm_anwenden(stats, jetzt);
         let (mut kapitaen, mut service) = (false, false);
         for f in faellig.drain(..) {
@@ -7092,6 +7094,40 @@ mod tests {
             let want = if erwartet { serde_json::Value::Null } else { serde_json::json!(35_000) };
             assert_eq!(halbzeit["flug"]["reiseflughoehe_ft"], want);
         }
+    }
+
+    /// „Absturz ist Absturz" (K9, Michel LOT 566: „Türen entschärfen" und
+    /// „Aussteigen" über dem Wrack): Nach dem Latch bestellt die Kabine
+    /// nichts mehr, das Fällige wird als stumm verbucht. Gleicher Ablauf wie
+    /// `reiseflughoehe_nennt_die_geflogene_hoehe_und_die_halbzeit_keine` —
+    /// der ist die Gegenprobe ohne Absturz.
+    #[test]
+    fn nach_absturz_schweigt_die_kabine() {
+        let mut flug = test_flug();
+        flug.planned_flight_time_min = Some(240);
+        let mut st = kern_stats(Beta::Ja, true);
+        st.planned_cruise_alt_ft = Some(35_000.0);
+        st.kabinen_planer = None;
+        let mut z = Zaehler::default();
+        let takt = |st: &mut FlightStats, z: &mut Zaehler, snap: &SimSnapshot, jetzt: i64| {
+            takt_kern(st, &flug, &Einstellungen::default(), snap, chrono::TimeZone::timestamp_opt(&Utc, jetzt, 0).unwrap(), None, z);
+        };
+        st.phase = crate::FlightPhase::Boarding;
+        takt(&mut st, &mut z, &gate_snap(false), 1_000);
+        let vorher = z.drehbuch.len();
+        st.phase = crate::FlightPhase::Cruise;
+        st.takeoff_at = chrono::TimeZone::timestamp_opt(&Utc, 1_100, 0).single();
+        st.accident_detected = true;
+        let snap = SimSnapshot { on_ground: false, altitude_msl_ft: 34_300.0, altitude_pressure_ft: Some(33_987.0), ..SimSnapshot::default() };
+        for jetzt in (2_000..=2_700).step_by(10) {
+            takt(&mut st, &mut z, &snap, jetzt);
+        }
+        assert_eq!(z.drehbuch.len(), vorher, "nach dem Absturz keine Bestellung: {:?}", &z.drehbuch[vorher..]);
+        let stumm: Vec<_> = st.kabinen_lauf.verlauf.iter()
+            .filter(|g| g.ergebnis.as_deref() == Some("stumm"))
+            .map(|g| g.slot)
+            .collect();
+        assert!(stumm.contains(&Slot::ReiseflughoeheErreicht), "das Fällige ist als stumm verbucht: {stumm:?}");
     }
 
     /// Prüfer B1: Auch nach einem Neustart nennt die Halbzeit keine zweite

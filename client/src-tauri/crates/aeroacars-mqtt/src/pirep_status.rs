@@ -56,6 +56,15 @@ pub struct PirepPruefstatus {
     pub reason_codes: Vec<String>,
     #[serde(default)]
     pub reviewed_at: Option<i64>,
+    /// 06.12.2026 „Absturz ist Absturz": Der Pilot hat fuer diesen PIREP
+    /// einen Absturz gemeldet (auch von einem anderen Geraet). Fehlt bei
+    /// einem alten Recorder → `false`.
+    #[serde(default)]
+    pub unfall: bool,
+    #[serde(default)]
+    pub unfall_art: Option<String>,
+    #[serde(default)]
+    pub unfall_zeit_ms: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -128,6 +137,20 @@ pub async fn pruefstatus_abrufen(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 06.12.2026: Unfall-Felder; ein alter Recorder ohne sie heisst „keine Meldung".
+    #[test]
+    fn unfall_felder_mit_und_ohne() {
+        let alt: PirepPruefstatus = serde_json::from_str(r#"{"pirep_id":"a","known":true}"#).unwrap();
+        assert!(!alt.unfall && alt.unfall_art.is_none() && alt.unfall_zeit_ms.is_none());
+        let neu: PirepPruefstatus = serde_json::from_str(
+            r#"{"pirep_id":"a","known":false,"unfall":true,"unfall_art":"sim_crash","unfall_zeit_ms":1765028499000}"#,
+        )
+        .unwrap();
+        assert!(neu.unfall);
+        assert_eq!(neu.unfall_art.as_deref(), Some("sim_crash"));
+        assert_eq!(neu.unfall_zeit_ms, Some(1_765_028_499_000));
+    }
 
     #[test]
     fn ungueltige_und_doppelte_ids_fallen_raus() {

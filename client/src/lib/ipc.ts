@@ -21,6 +21,7 @@
 // Tauri globals are absent). Instead we lazy `import()` the real APIs only on
 // the Tauri branch.
 
+import i18next from "i18next";
 import befehlsliste from "../../src-tauri/befehle.json";
 
 /** True when running inside the Tauri webview (native IPC available). */
@@ -528,11 +529,33 @@ async function rawInvoke<T>(
   werte?: Record<string, unknown>,
 ): Promise<T> {
   const [cmd, args] = aufrufZiel(befehl, werte);
-  if (isTauri) {
-    await ensureTauriInvoke();
-    return tauriInvoke!<T>(cmd, args);
+  try {
+    if (isTauri) {
+      await ensureTauriInvoke();
+      return await tauriInvoke!<T>(cmd, args);
+    }
+    return await browserInvoke<T>(cmd, args);
+  } catch (e) {
+    throw uebersetzterFehler(e);
   }
-  return browserInvoke<T>(cmd, args);
+}
+
+/**
+ * Ein Backend-Fehler mit Übersetzungsschlüssel (`details.schluessel`, z. B.
+ * die Unfall-Fehler `unfall.fehler.*`) kommt in der Sprache des Piloten an —
+ * an EINER Stelle, damit jede Anzeige (Karte, Gebotsliste, Tablet über die
+ * LAN-Brücke) denselben Text zeigt. Ohne Schlüssel oder ohne Text bleibt die
+ * Meldung des Backends stehen.
+ */
+export function uebersetzterFehler(e: unknown): unknown {
+  if (!e || typeof e !== "object") return e;
+  const details = (e as { details?: unknown }).details;
+  if (!details || typeof details !== "object") return e;
+  const schluessel = (details as { schluessel?: unknown }).schluessel;
+  if (typeof schluessel !== "string" || !i18next.exists(schluessel)) return e;
+  const werte = (details as { werte?: unknown }).werte;
+  const text = i18next.t(schluessel, (werte && typeof werte === "object" ? werte : {}) as Record<string, unknown>);
+  return { ...(e as object), message: String(text) };
 }
 
 /**

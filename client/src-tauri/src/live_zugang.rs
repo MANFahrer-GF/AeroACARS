@@ -59,6 +59,10 @@ pub(crate) fn pilot_token() -> Option<String> {
         .filter(|t| !t.trim().is_empty())
 }
 
+/// Berichtigungen der eigenen Landungen. Nur ueber `landing_berichtigungen`
+/// (mit Kontoabgleich, Fable-Hinweis H2), nicht ueber `live_inhalt`.
+pub(crate) const BERICHTIGUNGEN_PFAD: &str = "/api/landing-berichtigungen";
+
 /// Nur diese Inhalte darf das Frontend ueber `live_inhalt` holen. Alles
 /// andere wird abgewiesen — der Befehl ist kein allgemeiner Proxy mit
 /// unserem Token.
@@ -70,7 +74,9 @@ pub(crate) fn inhalt_pfad_pruefen(pfad: &str) -> Option<String> {
         None => (pfad, None),
     };
     match weg {
-        "/api/v2-skin" | "/api/basemap" | "/api/public/discord-rpc-config" => {
+        // Landeepisode (06.12.2026): Berichtigungen der eigenen Landungen
+        // (nur lesen; der Server liefert nur die des angemeldeten Piloten).
+        "/api/v2-skin" | "/api/basemap" | "/api/public/discord-rpc-config" | "/api/landing-berichtigungen" => {
             abfrage.is_none().then(|| weg.to_string())
         }
         // VATGlasses nimmt Hoehenband und Netz entgegen; nur diese beiden
@@ -93,6 +99,11 @@ pub(crate) fn inhalt_pfad_pruefen(pfad: &str) -> Option<String> {
     }
 }
 
+/// Pfade, die es nur ueber einen eigenen Befehl mit Kontoabgleich gibt.
+pub(crate) fn live_inhalt_verweigert(pfad: &str) -> bool {
+    pfad.split('?').next() == Some(BERICHTIGUNGEN_PFAD)
+}
+
 /// Holt einen der erlaubten Inhalte mit dem Pilot-Token.
 ///
 /// Fehlercodes fuer das Frontend:
@@ -105,6 +116,9 @@ pub(crate) fn inhalt_pfad_pruefen(pfad: &str) -> Option<String> {
 ///   * `live_fehler` — alles andere
 #[tauri::command]
 pub async fn live_inhalt(pfad: String) -> Result<serde_json::Value, UiError> {
+    if live_inhalt_verweigert(&pfad) {
+        return Err(UiError::new("live_pfad_unzulaessig", pfad));
+    }
     hole_inhalt(live_basis(), pilot_token(), &pfad).await
 }
 
@@ -231,6 +245,7 @@ mod tests {
             p("/api/public/discord-rpc-config").as_deref(),
             Some("/api/public/discord-rpc-config")
         );
+        assert_eq!(p("/api/landing-berichtigungen").as_deref(), Some("/api/landing-berichtigungen"));
         assert_eq!(p("/api/vatglasses").as_deref(), Some("/api/vatglasses"));
         assert_eq!(
             p("/api/vatglasses?fl=alle&netz=ivao").as_deref(),
@@ -242,6 +257,17 @@ mod tests {
         );
     }
 
+    /// Fable-Hinweis H2: Berichtigungen gibt es nur ueber den eigenen Befehl
+    /// mit Kontoabgleich; `live_inhalt` weist den Pfad ab, auch mit Abfrage.
+    #[test]
+    fn berichtigungen_nicht_ueber_live_inhalt() {
+        assert!(super::live_inhalt_verweigert("/api/landing-berichtigungen"));
+        assert!(super::live_inhalt_verweigert("/api/landing-berichtigungen?x=1"));
+        assert!(!super::live_inhalt_verweigert("/api/v2-skin"));
+        let r = tauri::async_runtime::block_on(super::live_inhalt("/api/landing-berichtigungen".into()));
+        assert_eq!(r.err().map(|e| e.code).unwrap_or_default(), "live_pfad_unzulaessig");
+    }
+
     #[test]
     fn alles_andere_wird_abgewiesen() {
         // Der Befehl darf kein Proxy mit unserem Token fuer beliebige Pfade sein.
@@ -250,6 +276,8 @@ mod tests {
             "/api/admin/pilots",
             "/api/client-update/latest.json",
             "/api/v2-skin?x=1",
+            "/api/landing-berichtigungen?pilot=1",
+            "/api/landing-berichtigungen/../admin",
             "/api/basemap/../admin",
             "/api/vatglasses?fl=1&token=x",
             "/api/vatglasses?fl=../../x",

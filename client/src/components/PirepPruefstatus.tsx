@@ -48,6 +48,9 @@ export function pruefArt(s: PirepPruefstatus | null | undefined): PruefArt {
 export const BEKANNTE_GRUENDE = [
   "no_touchdown_recorded",
   "sim_crash_signature_at_touchdown",
+  // Absturz ist Absturz (06.12.2026): Der Recorder setzt bei einer
+  // Unfall-Meldung immer „review“ mit diesem Grund.
+  "accident_reported",
 ] as const;
 
 export function grundSchluessel(code: string): string {

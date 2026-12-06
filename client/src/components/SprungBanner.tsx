@@ -74,6 +74,9 @@ export function SprungBanner({ activeFlight, onFiledSuccess, onDiscarded }: Prop
   // führen, dass „der Zustand sprang" behauptet wird, obwohl etwas
   // anderes gemeint war (Cloud-QS 23.09.2026).
   const gemeldet = activeFlight.abgabe_sperre;
+  // Ein Unfall hat seine eigene Karte (UnfallBanner) — hier sonst „Bitte
+  // entscheide“ mit Verwerfen-Knopf, den das Backend verweigert (K11).
+  if (gemeldet === "unfall" || activeFlight.accident_detected === true) return null;
   const grund =
     gemeldet === "sprung" || gemeldet === "landung_fehlt"
       ? gemeldet

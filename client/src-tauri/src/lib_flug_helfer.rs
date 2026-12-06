@@ -200,6 +200,8 @@ fn apply_accident_heuristic(stats: &mut FlightStats, analysis: &serde_json::Valu
             ana_f32(&Some(analysis.clone()), "vs_geometrie_fpm"),
             ana_f32(&Some(analysis.clone()), "vs_simvar_edge_fpm"),
             ana_f32(&Some(analysis.clone()), "vs_geometrie_ungefiltert_fpm"),
+            // L8 (Landeepisode): der haerteste Kontakt der ganzen Episode.
+            ana_f32(&Some(analysis.clone()), "vs_haertester_kontakt_fpm"),
         ];
         kandidaten
             .into_iter()
@@ -280,6 +282,13 @@ fn apply_accident_heuristic(stats: &mut FlightStats, analysis: &serde_json::Valu
                 stats.accident_confidence = Some("high".into());
                 stats.accident_at = stats.accident_at.or(stats.landing_at);
                 stats.accident_reasons.extend(reasons);
+                // Absturzstelle = Aufsetzpunkt (Pruefer N2): sonst bestimmte die
+                // Unfall-Abgabe den Platz aus der Position bei der Abgabe, nach
+                // einem Sim-Reload womoeglich anderswo.
+                if stats.accident_lat.is_none() {
+                    stats.accident_lat = stats.landing_lat;
+                    stats.accident_lon = stats.landing_lon;
+                }
                 tracing::warn!(
                     kind = kind.as_wire_str(),
                     reasons = ?stats.accident_reasons,
@@ -570,6 +579,9 @@ fn aufsetz_erkennung_ruht_nach_reload(stats: &mut FlightStats, sim_neu_geladen: 
     stats.pending_td_premium_g = None;
     stats.pending_td_premium_gesehen = false;
     stats.snapshot_buffer.clear();
+    stats.episoden_kontakt = None;
+    stats.episode_letzter_luftmoment = None;
+    stats.episode_bestaetigt_at = None;
     true
 }
 

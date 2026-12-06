@@ -379,6 +379,12 @@ pub(crate) enum ScLandung {
         landing_score: Option<f64>,
         g_force: Option<f64>,
         bounce_count: Option<u32>,
+        /// Landeepisode (D8): Anzahl Bodenkontakte und gewerteter Kontakt
+        /// (1-basiert), nur bei Mehrfachkontakt; fehlt bei aelterem live.
+        #[serde(default)]
+        kontakte_anzahl: Option<u32>,
+        #[serde(default)]
+        haertester_kontakt: Option<u32>,
         score_text: Option<String>,
     },
     /// Crew bekannt, der Gastgeber ist noch nicht gelandet.
@@ -830,9 +836,18 @@ mod tests {
                 landing_score: Some(83.0),
                 g_force: Some(1.14),
                 bounce_count: Some(0),
+                kontakte_anzahl: None,
+                haertester_kontakt: None,
                 score_text: Some("acceptable".into()),
             })
         );
+        // Landeepisode (D8): Kontakte kommen an, wenn live sie liefert; unbekannte
+        // Felder stoeren nicht (kein deny_unknown_fields, wie auf v3: aeltere Clients).
+        let mehrfach = r#"{"status":"gelandet","touchdown_id":2,"fuehrender_pirep_id":"H1","gastgeber_name":null,"rolle_gastgeber":null,"landing_rate_fpm":-669,"landing_score":0,"kontakte_anzahl":3,"haertester_kontakt":2,"kuenftiges_feld":true}"#;
+        assert!(matches!(
+            sc_landung_aus(200, mehrfach),
+            Some(ScLandung::Gelandet { kontakte_anzahl: Some(3), haertester_kontakt: Some(2), .. })
+        ));
         // Nullbare Felder duerfen null sein oder fehlen.
         let knapp = r#"{"status":"gelandet","touchdown_id":1,"fuehrender_pirep_id":"H1","gastgeber_name":null,"rolle_gastgeber":null,"landing_rate_fpm":-90,"landing_score":null}"#;
         assert!(matches!(sc_landung_aus(200, knapp), Some(ScLandung::Gelandet { gastgeber_name: None, g_force: None, .. })));
@@ -914,6 +929,8 @@ mod tests {
             landing_score: Some(91.0),
             g_force: Some(1.12),
             bounce_count: Some(0),
+            kontakte_anzahl: None,
+            haertester_kontakt: None,
             score_text: Some("smooth".into()),
         }
     }
@@ -1007,6 +1024,8 @@ mod tests {
             landing_score: note,
             g_force: Some(1.3),
             bounce_count: Some(0),
+            kontakte_anzahl: None,
+            haertester_kontakt: None,
             score_text: Some("firm".into()),
         }
     }
@@ -1164,7 +1183,7 @@ mod tests {
         assert_eq!(d["eingabe"]["meta"]["art"], "landung");
         assert_eq!(d["eingabe"]["meta"]["input_sha256"].as_str().unwrap().len(), 64);
         assert_eq!(d["eingabe"]["eingang"]["landung"]["vs_fpm"], -200.0);
-        assert_eq!(d["ergebnis"]["fassung"], 27);
+        assert_eq!(d["ergebnis"]["fassung"], 28);
         assert_eq!(d["ergebnis"]["bewertung_status"], "endgueltig");
         assert!(d["fenster"]["proben"].as_array().unwrap().is_empty());
         assert_eq!(d["eingabe"]["herkunft"], h);

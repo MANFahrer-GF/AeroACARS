@@ -463,6 +463,7 @@
       "suspected_title": "Möglicher Absturz — Review empfohlen",
       "suspected_body": "Indizien deuten auf einen Unfall hin, aber die Schwellen für eine bestätigte Klassifikation sind nicht alle erreicht. Der Pilot bestätigt oder verwirft die Einordnung im Filing-Dialog.",
       "kind_label": "Art",
+      "zeit_label": "Zeit",
       "kind": {
         "sim_crash": "Simulator-Crash-Event",
         "impact": "Harter Aufschlag",
@@ -573,7 +574,9 @@
       "zahl_sprache": "de-DE",
       "bounce_leicht": "LEICHTER HOPSER × {{count}}",
       "go_around": "DURCHSTART × {{count}}",
-      "accident": "UNFALL"
+      "accident": "UNFALL",
+      "mehrfachkontakt": "Mehrfachkontakt",
+      "bounce_episode": "BOUNCE × {{n}} (höchster {{ft}} ft)"
     },
     "fuel": "Treibstoff",
     "plan_burn": "Plan",
@@ -1473,7 +1476,8 @@
       "grund": {
         "no_touchdown_recorded": "Beim Einreichen lag dem Server keine Landung vor.",
         "sim_crash_signature_at_touchdown": "Beim Aufsetzen sah es nach einem Simulator-Absturz aus.",
-        "sonstiges": "Ein weiterer automatischer Prüfgrund lag vor."
+        "sonstiges": "Ein weiterer automatischer Prüfgrund lag vor.",
+        "accident_reported": "Ein Absturz wurde gemeldet. Die VA prüft den Flug und meldet sich bei Rückfragen."
       }
     },
     "deckel": {
@@ -1838,10 +1842,31 @@
       "punkte": "Punkte",
       "g": "G-Last",
       "springer": "Springer",
+      "kontakte": "Bodenkontakte",
+      "kontakte_wert": "{{n}} · gewertet Kontakt {{nr}}",
       "hinweis": "Im Shared Cockpit zählt die Landung des Gastgebers. Deine eigene Messung bleibt im Flugprotokoll.",
       "landung_von": "Shared Cockpit · Landung von {{name}}",
       "landung_gastgeber": "Shared Cockpit · Landung des Gastgebers",
       "ov_subtitle": "letzte {{eigene}} + {{sc}} Shared Cockpit · aus dem Recorder"
+    },
+    "berichtigt": {
+      "vermerk": "Berichtigt am {{am}}: {{grund}} Vorher: {{vs}} · {{note}}/100."
+    },
+    "ablauf": {
+      "titel": "Ablauf der Landung",
+      "kopf": "{{anzahl}} Bodenkontakte. Gewertet werden die härteste Sinkrate ({{vs}}, Kontakt {{nr}}) und das höchste G ({{g}}, Kontakt {{nr_g}}).",
+      "g_umgerechnet": "Für die Punkte zählt davon {{g}} (X-Plane-Messwert auf die MSFS-Messkette umgerechnet).",
+      "nr": "Kontakt",
+      "zeit": "Zeit",
+      "sinkrate": "Sinkrate",
+      "g": "G",
+      "hopser": "Hopser danach",
+      "hopser_wert": "{{ft}} für {{s}}",
+      "gewertet": "gewertet",
+      "bahn": "Bahn",
+      "bahn_ab_kontakt1": "{{m}} nach Kontakt 1",
+      "score_basis": "härtester Kontakt (Nr. {{nr}})",
+      "kurve_titel": "Touchdown-Nahaufnahme — ganze Landeepisode"
     }
   },
   "about": {
@@ -1875,7 +1900,7 @@
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
     "neu_verstanden": "Verstanden",
-    "neu_text": "Neu: Der Learjet 35 (MSFS) zeigt jetzt bei der Landung die Abweichung von der Anfluggeschwindigkeit Vref, als Richtwert ohne Bewertung."
+    "neu_text": "Neu: Mehrere Bodenkontakte bei einer Landung zählen jetzt als eine Landung mit Hopsern, die Kontakte siehst du in der Landungsanalyse. Erkennt AeroACARS einen Absturz, zeigt es eine Unfall-Karte: Nach deinem Klick wird der Flug als Unfall am nächsten Platz eingereicht, die Landung erhält 0 Punkte. Berichtigte Landungen tragen einen Vermerk."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",
@@ -5979,6 +6004,41 @@
       "zaehler": "{{n}} von {{m}}",
       "volle_groesse": "Volle Größe",
       "einpassen": "Einpassen"
+    }
+  },
+  "unfall": {
+    "titel": "Absturz erkannt",
+    "text_sim": "Der Simulator hat einen Absturz gemeldet. Der Flug kann nicht verworfen oder fortgesetzt werden. Bitte reiche ihn als Unfall ein. Die VA prüft ihn und meldet sich bei Rückfragen bei dir.",
+    "text_heuristik": "Beim Aufsetzen wurde ein Aufprall gemessen, der als Absturz gilt. Der Flug kann nicht verworfen werden. Bitte reiche ihn als Unfall ein. Die VA prüft ihn. War es nur eine harte Landung, kannst du widersprechen.",
+    "zeit": "Absturz um {{zeit}}",
+    "schilderung_label": "Was ist passiert? (freiwillig, geht an die VA)",
+    "schilderung_platzhalter": "z. B. beim Steigen die Kontrolle verloren",
+    "einreichen": "Unfall einreichen",
+    "harte_landung": "Es war nur eine harte Landung",
+    "laeuft": "einen Moment …",
+    "divert_grund": "Harte Landung auf anderem Platz (Unfall-Erkennung widersprochen)",
+    "text_entfernt": "Der Absturz geht an den Admin, aber phpVMS führt diesen PIREP nicht mehr (entfernt oder storniert). Einreichen geht nicht mehr – bitte den Flug abschließen. Das Flugprotokoll geht als Beleg mit.",
+    "abschliessen": "Flug abschließen",
+    "hinweis_cockpit": "Absturz — bitte über die Unfall-Karte oben einreichen.",
+    "warteschlange_titel": "Absturz noch nicht an den Server gemeldet",
+    "warteschlange_text": "{{flug}} ({{dep}}–{{arr}}) ist als Unfall gespeichert, aber die Meldung ist noch nicht beim Live-Server angekommen. AeroACARS versucht es automatisch weiter. Der Flug bleibt bis dahin gespeichert und kann nicht gelöscht werden.",
+    "warteschlange_tipp": "Klappt es länger nicht: einmal ab- und wieder anmelden, damit der Live-Zugang neu eingerichtet wird. Hilft das nicht, bitte beim VA-Team melden (PIREP-ID {{pirep}}).",
+    "fehler": {
+      "sperre": "Dieser Flug hat einen Absturz. Er kann nicht verworfen oder fortgesetzt werden – bitte den Unfall einreichen.",
+      "nicht_gemeldet": "Der Absturz ist noch nicht beim Server angekommen. Bitte die Verbindung prüfen und es gleich noch einmal versuchen.",
+      "nicht_pruefbar": "Ob für diesen Flug ein Absturz gemeldet ist, lässt sich gerade nicht prüfen. Bitte gleich noch einmal versuchen.",
+      "anderer_flug": "Auf diesem Rechner liegt noch Flug {{nr}} mit einem Absturz. Bitte zuerst diesen Flug übernehmen und den Unfall einreichen.",
+      "ablage_ungemeldet": "Flug {{nr}} hat einen Absturz, der noch nicht gemeldet ist. Bitte diesen Flug fortsetzen und den Unfall einreichen.",
+      "ablage_fremd": "Auf diesem Rechner liegt Flug {{nr}} eines anderen Piloten mit einem Absturz, der noch nicht gemeldet ist. Dieser Pilot muss sich anmelden und den Unfall einreichen.",
+      "pirep_offen": "Flug {{nr}} hat einen Absturz, sein Flugbericht ist noch offen. Bitte diesen Flug fortsetzen und den Unfall einreichen.",
+      "pirep_nicht_pruefbar": "Flug {{nr}} hat einen Absturz. Ob sein Flugbericht noch offen ist, lässt sich gerade nicht prüfen. Bitte gleich noch einmal versuchen.",
+      "meldung_liegt_vor": "Für diesen Flug liegt eine Absturz-Meldung vor. Bitte den Flug übernehmen und den Unfall einreichen.",
+      "ohne_live_zugang": "Ohne Zugang zum Live-Server lässt sich nicht prüfen, ob für diesen Flug ein Absturz gemeldet ist. Bitte ab- und wieder anmelden.",
+      "uebernehmen": "Dieser Flug hat einen Absturz. Bitte den Flug übernehmen und den Unfall einreichen.",
+      "warteschlange": "In der Warteschlange liegt der Unfall-PIREP dieses Flugs. Er wird automatisch nachgereicht und kann nicht verworfen werden.",
+      "waehrend_abgabe": "Während des Einreichens wurde ein Absturz erkannt – bitte über die Unfall-Karte einreichen.",
+      "pirep_entfernt": "phpVMS führt diesen PIREP nicht mehr (entfernt oder storniert). Der Absturz geht an den Admin – bitte den Flug abschließen.",
+      "override_nicht_erlaubt": "Ein vom Simulator gemeldeter Absturz kann nicht als harte Landung eingereicht werden."
     }
   }
 }

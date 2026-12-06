@@ -419,6 +419,22 @@ async fn flight_adopt(
     if let Some(b) = matching_bid {
         kabinen_eckdaten_aus_bid(&mut flight.stats.lock().expect("flight stats lock"), &b.flight);
     }
+    // Absturz aus der lokalen Ablage mitnehmen, bevor sie ueberschrieben
+    // wird (Pruefer B3).
+    if unfall_aus_ablage_uebernehmen(
+        &mut flight.stats.lock().expect("flight stats lock"),
+        read_persisted_flight(&app).as_ref(),
+        &pirep_id,
+    )? {
+        tracing::warn!(pirep_id = %pirep_id, "Adopt: Absturz aus der Ablage uebernommen");
+    }
+    // G1: Meldung beim Recorder (anderes Geraet, Ablage weg). Vor dem
+    // Speichern; nicht pruefbar → Uebernahme verweigert, nichts gespeichert.
+    if let Some(u) = unfall_status_fuer_uebernahme(&app, &pirep_id).await? {
+        if unfall_vom_server_uebernehmen(&mut flight.stats.lock().expect("flight stats lock"), &u) {
+            tracing::warn!(pirep_id = %pirep_id, "Adopt: Absturz-Meldung des Recorders uebernommen");
+        }
+    }
     save_active_flight(&app, &flight);
     // v0.8.0: parallel-fetch dep/arr/alt-Navdata vom VPS. Non-blocking
     // (Background-Task), Failure → OurAirports-Fallback (transparent).
@@ -586,6 +602,14 @@ async fn flight_start_mit(
             ));
         }
     }
+    // Liegt auf der Platte ein Absturz, der noch nicht beim Server ist,
+    // startet kein neuer Flug — er wuerde die Ablage ueberschreiben (Pruefer
+    // R1). VOR dem ersten schreibenden Server-Aufruf, damit kein PIREP
+    // angelegt wird.
+    // Folgepaket G1/G2: melden, Eigentuemer und offenen PIREP pruefen
+    // (`unfall_ablage_vor_start`); nur lesende Server-Aufrufe.
+    let client = current_client(&state)?;
+    unfall_ablage_vor_start(&app, &client).await?;
 
     // v0.13.16: VPS-Aircraft-Aliase JETZT auffrischen — nebenläufig, damit
     // ein vom VA-Admin frisch eingetragener Alias (z.B. E55P→PHENOM 300)
@@ -607,7 +631,6 @@ async fn flight_start_mit(
         })
     };
 
-    let client = current_client(&state)?;
     let bids = client.get_bids().await?;
     let bid = bids
         .into_iter()
@@ -809,6 +832,12 @@ async fn flight_start_mit(
     let adoptable = existing
         .into_iter()
         .find(|p| pirep_ist_uebernehmbar(p, &body, airline_id));
+    // G1: Absturz-Meldung des Recorders zum uebernommenen PIREP (anderes
+    // Geraet, Ablage weg) — vor dem Anlegen, damit nichts entsteht.
+    let unfall_server = match &adoptable {
+        Some(p) => unfall_status_fuer_uebernahme(&app, &p.id).await?,
+        None => None,
+    };
 
     if let Some(p) = &adoptable {
         tracing::info!(pirep_id = %p.id, "adopting existing in-progress PIREP");
@@ -1252,6 +1281,18 @@ async fn flight_start_mit(
         .map(|id| id.to_string());
     // Kabinenansagen (Beta): Flugart und Airline-Name, auch ohne OFP.
     kabinen_eckdaten_aus_bid(&mut flight.stats.lock().expect("flight stats lock"), &bid.flight);
+    // Uebernimmt der Start einen laufenden PIREP, wandert dessen Absturz aus
+    // der Ablage mit (Pruefer R1, wie `flight_adopt`).
+    unfall_aus_ablage_uebernehmen(
+        &mut flight.stats.lock().expect("flight stats lock"),
+        read_persisted_flight(&app).as_ref(),
+        &flight.pirep_id,
+    )?;
+    if let Some(u) = &unfall_server {
+        if unfall_vom_server_uebernehmen(&mut flight.stats.lock().expect("flight stats lock"), u) {
+            tracing::warn!(pirep_id = %flight.pirep_id, "Start: Absturz-Meldung des Recorders uebernommen");
+        }
+    }
     save_active_flight(&app, &flight);
 
     // v1.7.0 Schritt 11 — Spurweite aus der Flugzeugdatei (Spec §5.3 B).
@@ -1800,6 +1841,14 @@ async fn flight_start_manual(
             ));
         }
     }
+    // Liegt auf der Platte ein Absturz, der noch nicht beim Server ist,
+    // startet kein neuer Flug — er wuerde die Ablage ueberschreiben (Pruefer
+    // R1). VOR dem ersten schreibenden Server-Aufruf, damit kein PIREP
+    // angelegt wird.
+    // Folgepaket G1/G2: melden, Eigentuemer und offenen PIREP pruefen
+    // (`unfall_ablage_vor_start`); nur lesende Server-Aufrufe.
+    let client = current_client(&state)?;
+    unfall_ablage_vor_start(&app, &client).await?;
 
     // v0.13.16: VPS-Aircraft-Aliase nebenläufig auffrischen (analog
     // flight_start), damit ein frisch eingetragener Alias auf DIESEN
@@ -1817,7 +1866,6 @@ async fn flight_start_manual(
         })
     };
 
-    let client = current_client(&state)?;
     let bids = client.get_bids().await?;
     let bid = bids
         .into_iter()
@@ -1962,6 +2010,12 @@ async fn flight_start_manual(
             && p.flight_number.as_deref() == Some(body.flight_number.as_str())
             && (p.airline_id.is_none() || p.airline_id == Some(airline_id))
     });
+    // G1: Absturz-Meldung des Recorders zum uebernommenen PIREP (anderes
+    // Geraet, Ablage weg) — vor dem Anlegen, damit nichts entsteht.
+    let unfall_server = match &adoptable {
+        Some(p) => unfall_status_fuer_uebernahme(&app, &p.id).await?,
+        None => None,
+    };
     let pirep = if let Some(adopt) = adoptable {
         api_client::PirepCreated { id: adopt.id }
     } else {
@@ -2117,6 +2171,18 @@ async fn flight_start_manual(
         .map(|id| id.to_string());
     // Kabinenansagen (Beta): Flugart und Airline-Name, auch ohne OFP.
     kabinen_eckdaten_aus_bid(&mut flight.stats.lock().expect("flight stats lock"), &bid.flight);
+    // Uebernimmt der Start einen laufenden PIREP, wandert dessen Absturz aus
+    // der Ablage mit (Pruefer R1, wie `flight_adopt`).
+    unfall_aus_ablage_uebernehmen(
+        &mut flight.stats.lock().expect("flight stats lock"),
+        read_persisted_flight(&app).as_ref(),
+        &flight.pirep_id,
+    )?;
+    if let Some(u) = &unfall_server {
+        if unfall_vom_server_uebernehmen(&mut flight.stats.lock().expect("flight stats lock"), u) {
+            tracing::warn!(pirep_id = %flight.pirep_id, "Start: Absturz-Meldung des Recorders uebernommen");
+        }
+    }
     save_active_flight(&app, &flight);
     // v0.8.0: parallel-fetch dep/arr/alt-Navdata vom VPS. Non-blocking
     // (Background-Task), Failure → OurAirports-Fallback (transparent).

@@ -311,6 +311,8 @@ mod tests {
             landing_score: Some(91.0),
             g_force: Some(1.12),
             bounce_count: Some(0),
+            kontakte_anzahl: None,
+            haertester_kontakt: None,
             score_text: Some("firm".into()),
         }
     }

@@ -340,6 +340,9 @@ async fn flight_resume_after_disconnect(
         .as_ref()
         .map(Arc::clone)
         .ok_or_else(|| UiError::new("no_active_flight", "no flight is active"))?;
+    // Nach einem Absturz wird nicht weitergeflogen (K4, Michel LOT 566:
+    // Sim-Neustart, App verband sich von selbst wieder).
+    unfall_sperre_pruefen(&state, false)?;
 
     // Pre-Check: Pause-State muss aktiv sein, sonst UI-Fehler zurueck.
     // Der Helper unten returnt sonst nur None und der Caller wuesste

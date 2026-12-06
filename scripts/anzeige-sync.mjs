@@ -112,6 +112,7 @@ export const DATEIEN = [
   "lib/landungsUrteil.ts",
   // Gleichheitstest: dieselben Fälle und Erwartungen auf beiden Seiten.
   "lib/landungsFaelle.ts",
+  "lib/mehrfachAnzeige.ts",
   // 06.10.2026: die ganze Seite eines echten Flugs (THY39) — Zerlegung in
   // Zeilen und der erwartete Text, beide byte-gleich.
   "lib/seitenText.ts",
@@ -126,6 +127,11 @@ export const DATEIEN = [
   // aufgeklappt (Rohdaten, Sinkrate-Details).
   "lib/druck.ts",
   "components/TouchdownAbschnitt.tsx",
+  // 06.12.2026 Landeepisode: Ablauf der Landung bei Mehrfachkontakt.
+  "components/LandeAblauf.tsx",
+  "lib/landeKontakte.ts",
+  "lib/berichtigung.ts",
+  "components/BerichtigungsVermerk.tsx",
   "components/touchdownAbschnitt.css",
   "components/FlareAbschnitt.tsx",
   "components/flareAbschnitt.css",
@@ -594,7 +600,24 @@ function schreibe() {
   else console.log(`${n} Datei(en) übernommen, ${k} Beschriftung(en) ergänzt.`);
 }
 
+/**
+ * Erlaubt ist nur `--schreiben`. Unbekannte Schalter werden abgelehnt: Am
+ * 06.12.2026 lief `--webapp <pfad>` still ins Leere, und `--schreiben`
+ * schrieb in den voreingestellten Haupt-Checkout statt in den Worktree.
+ * Der Ort kommt ausschließlich aus `ANZEIGE_SYNC_WEBAPP`.
+ */
+export function unbekannteSchalter(args) {
+  return args.filter((a) => a !== "--schreiben");
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const fremd = unbekannteSchalter(process.argv.slice(2));
+  if (fremd.length > 0) {
+    console.error(`Unbekannte Angabe(n): ${fremd.join(" ")}`);
+    console.error("Erlaubt ist nur --schreiben. Den Webapp-Ort setzt ANZEIGE_SYNC_WEBAPP=<pfad zu webapp/src>.");
+    process.exit(2);
+  }
+  console.log(`Webapp: ${WEBAPP}`);
   if (!existsSync(WEBAPP)) {
     console.log(`Webapp nicht gefunden (${WEBAPP}) — nichts abgeglichen.`);
     process.exit(0);

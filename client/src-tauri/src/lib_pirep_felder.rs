@@ -347,7 +347,8 @@ fn build_pirep_fields_mit(
         if let Some(t) = stats.accident_at {
             f.insert(
                 "Accident Detected At".into(),
-                t.format("%H:%M:%S UTC").to_string(),
+                // Mit Datum (K10): ein Flug kann ueber Mitternacht gehen.
+                t.format("%Y-%m-%d %H:%M:%S UTC").to_string(),
             );
         }
     }
@@ -1001,7 +1002,10 @@ fn build_pirep_notes_mit(
         // Touchdown-KLASSE (numeric ∈ {100,80,60,30,0}) → auf derselben
         // phpVMS-Seite stand "A+ (SMOOTH, 100/100)" neben
         // "A (smooth) — 92/100".
-        if let Some(verdict) = bewertung.and_then(|b| b.verdict) {
+        // Absturz: keine Landenote, auch nicht in der Notiz (Pruefer N3).
+        if stats.accident_detected {
+            let _ = writeln!(s, "  Grade         — (Absturz, keine Landenote)");
+        } else if let Some(verdict) = bewertung.and_then(|b| b.verdict) {
             let _ = writeln!(
                 s,
                 "  Grade         {} ({}, {}/100)",

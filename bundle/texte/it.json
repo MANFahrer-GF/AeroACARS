@@ -463,6 +463,7 @@
       "suspected_title": "Possibile incidente — revisione consigliata",
       "suspected_body": "Gli indicatori suggeriscono un incidente, ma non tutte le soglie 'confermate' sono state superate. Il pilota conferma o annulla la classificazione nel dialogo di filing.",
       "kind_label": "Tipo",
+      "zeit_label": "Ora",
       "kind": {
         "sim_crash": "Evento crash del simulatore",
         "impact": "Impatto duro",
@@ -573,7 +574,9 @@
       "zahl_sprache": "it-IT",
       "bounce_leicht": "RIMBALZO LEGGERO × {{count}}",
       "go_around": "RIATTACCATA × {{count}}",
-      "accident": "INCIDENTE"
+      "accident": "INCIDENTE",
+      "mehrfachkontakt": "Contatti multipli",
+      "bounce_episode": "BOUNCE × {{n}} (il più alto {{ft}} ft)"
     },
     "fuel": "Carburante",
     "plan_burn": "Piano",
@@ -1473,7 +1476,8 @@
       "grund": {
         "no_touchdown_recorded": "Al momento dell'invio il server non aveva registrato alcun atterraggio.",
         "sim_crash_signature_at_touchdown": "L'atterraggio sembrava un crash del simulatore.",
-        "sonstiges": "Si è applicato un altro motivo di verifica automatica."
+        "sonstiges": "Si è applicato un altro motivo di verifica automatica.",
+        "accident_reported": "È stato segnalato un incidente. La VA verifica il volo e ti contatterà in caso di domande."
       }
     },
     "deckel": {
@@ -1838,10 +1842,31 @@
       "punkte": "Punti",
       "g": "Carico G",
       "springer": "Rimbalzi",
+      "kontakte": "Contatti al suolo",
+      "kontakte_wert": "{{n}} · valutato contatto {{nr}}",
       "hinweis": "Nello Shared Cockpit conta l’atterraggio dell’host. La tua misurazione resta nel registro di volo.",
       "landung_von": "Shared Cockpit · Atterraggio di {{name}}",
       "landung_gastgeber": "Shared Cockpit · Atterraggio del pilota ospitante",
       "ov_subtitle": "ultimi {{eigene}} + {{sc}} Shared Cockpit · dal recorder"
+    },
+    "berichtigt": {
+      "vermerk": "Corretto il {{am}}: {{grund}} Prima: {{vs}} · {{note}}/100."
+    },
+    "ablauf": {
+      "titel": "Sequenza dell’atterraggio",
+      "kopf": "{{anzahl}} contatti con il suolo. Vengono valutati il rateo di discesa più duro ({{vs}}, contatto {{nr}}) e il G più alto ({{g}}, contatto {{nr_g}}).",
+      "g_umgerechnet": "Per i punti conta {{g}} (valore X-Plane convertito sulla catena di misura MSFS).",
+      "nr": "Contatto",
+      "zeit": "Tempo",
+      "sinkrate": "Rateo di discesa",
+      "g": "G",
+      "hopser": "Rimbalzo dopo",
+      "hopser_wert": "{{ft}} per {{s}}",
+      "gewertet": "valutato",
+      "bahn": "Pista",
+      "bahn_ab_kontakt1": "{{m}} dopo il contatto 1",
+      "score_basis": "contatto più duro (n. {{nr}})",
+      "kurve_titel": "Primo piano del touchdown — intero episodio di atterraggio"
     }
   },
   "about": {
@@ -1875,7 +1900,7 @@
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
     "neu_verstanden": "Ho capito",
-    "neu_text": "Novità: il Learjet 35 (MSFS) mostra ora all'atterraggio lo scostamento dalla velocità di avvicinamento Vref, come valore indicativo senza valutazione."
+    "neu_text": "Novità: più contatti con il suolo durante un atterraggio ora contano come un solo atterraggio con rimbalzi; i contatti sono visibili nell'analisi dell'atterraggio. Se AeroACARS rileva un incidente, mostra una scheda incidente: dopo il tuo clic il volo viene inviato come incidente all'aeroporto più vicino e l'atterraggio riceve 0 punti. Gli atterraggi corretti riportano una nota."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",
@@ -5979,6 +6004,41 @@
       "zaehler": "{{n}} di {{m}}",
       "volle_groesse": "Dimensione piena",
       "einpassen": "Adatta alla finestra"
+    }
+  },
+  "unfall": {
+    "titel": "Incidente rilevato",
+    "text_sim": "Il simulatore ha segnalato un incidente. Il volo non può essere scartato né proseguito. Invialo come incidente. La VA lo esaminerà e ti contatterà in caso di domande.",
+    "text_heuristik": "All'atterraggio è stato misurato un impatto che vale come incidente. Il volo non può essere scartato. Invialo come incidente. La VA lo esaminerà. Se è stato solo un atterraggio duro, puoi contestarlo.",
+    "zeit": "Incidente alle {{zeit}}",
+    "schilderung_label": "Cosa è successo? (facoltativo, inviato alla VA)",
+    "schilderung_platzhalter": "es. perso il controllo in salita",
+    "einreichen": "Invia incidente",
+    "harte_landung": "È stato solo un atterraggio duro",
+    "laeuft": "un momento …",
+    "divert_grund": "Atterraggio duro in un altro aeroporto (rilevamento incidente contestato)",
+    "text_entfernt": "L'incidente va all'admin, ma phpVMS non gestisce più questo PIREP (rimosso o annullato). Non può più essere inviato: chiudi il volo. Il registro di volo viene inviato come prova.",
+    "abschliessen": "Chiudi volo",
+    "hinweis_cockpit": "Incidente — invialo dalla scheda incidente in alto.",
+    "warteschlange_titel": "Incidente non ancora segnalato al server",
+    "warteschlange_text": "{{flug}} ({{dep}}–{{arr}}) è salvato come incidente, ma la segnalazione non è ancora arrivata al server live. AeroACARS continua a riprovare automaticamente. Fino ad allora il volo resta salvato e non può essere eliminato.",
+    "warteschlange_tipp": "Se continua a non funzionare: esci e accedi di nuovo una volta, così l'accesso live viene configurato di nuovo. Se non basta, contatta il team della VA (ID PIREP {{pirep}}).",
+    "fehler": {
+      "sperre": "Questo volo ha avuto un incidente. Non può essere scartato né proseguito – invia l'incidente.",
+      "nicht_gemeldet": "L'incidente non è ancora arrivato al server. Controlla la connessione e riprova tra poco.",
+      "nicht_pruefbar": "Al momento non è possibile verificare se per questo volo è stato segnalato un incidente. Riprova tra poco.",
+      "anderer_flug": "Su questo computer c'è ancora il volo {{nr}} con un incidente. Prendi prima in carico quel volo e invia l'incidente.",
+      "ablage_ungemeldet": "Il volo {{nr}} ha avuto un incidente non ancora segnalato. Riprendi questo volo e invia l'incidente.",
+      "ablage_fremd": "Su questo computer c'è il volo {{nr}} di un altro pilota con un incidente non ancora segnalato. Quel pilota deve accedere e inviare l'incidente.",
+      "pirep_offen": "Il volo {{nr}} ha avuto un incidente e il suo rapporto di volo è ancora aperto. Riprendi questo volo e invia l'incidente.",
+      "pirep_nicht_pruefbar": "Il volo {{nr}} ha avuto un incidente. Al momento non è possibile verificare se il suo rapporto di volo è ancora aperto. Riprova tra poco.",
+      "meldung_liegt_vor": "Per questo volo esiste una segnalazione di incidente. Prendi in carico il volo e invia l'incidente.",
+      "ohne_live_zugang": "Senza accesso al server live non è possibile verificare se per questo volo è stato segnalato un incidente. Esci e accedi di nuovo.",
+      "uebernehmen": "Questo volo ha avuto un incidente. Prendi in carico il volo e invia l'incidente.",
+      "warteschlange": "Il PIREP dell'incidente di questo volo è in coda. Verrà inviato automaticamente e non può essere scartato.",
+      "waehrend_abgabe": "Durante l'invio è stato rilevato un incidente – invialo tramite la scheda incidente.",
+      "pirep_entfernt": "phpVMS non gestisce più questo PIREP (rimosso o annullato). L'incidente va all'amministratore – chiudi il volo.",
+      "override_nicht_erlaubt": "Un incidente segnalato dal simulatore non può essere inviato come atterraggio duro."
     }
   }
 }

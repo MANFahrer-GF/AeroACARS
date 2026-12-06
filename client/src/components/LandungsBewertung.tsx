@@ -8,6 +8,7 @@
 // eigen (scripts/anzeige-sync.mjs, GETRENNT_3_0): gleiche Anzeige, je eigene
 // Quelle des Urteils; der Text wird im Gleichstand THY39 verglichen.
 
+import { hoechsterHopserFt, landeablauf } from "../lib/landeKontakte";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { LandingCategory, LandingRecord } from "../lib/landungsDatensatz";
@@ -533,7 +534,7 @@ export function CoachTip({ subs }: { subs: SubScore[] }) {
  * - Sonst: kein Banner.
  */
 export function AccidentBanner({ record }: { record: LandingRecord }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const isConfirmed = record.accident === true;
   const isSuspected =
@@ -558,6 +559,13 @@ export function AccidentBanner({ record }: { record: LandingRecord }) {
 
   const reasons = record.accident_reasons ?? [];
 
+  // Unfallzeit (Absturz ist Absturz, 06.12.2026): Client und Webapp zeigen
+  // sie gleich, in UTC wie die Unfall-Karte des Clients.
+  const zeitMs = record.accident_at ? Date.parse(record.accident_at) : NaN;
+  const zeit = Number.isFinite(zeitMs)
+    ? new Date(zeitMs).toLocaleTimeString(i18n.language, { hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC"
+    : null;
+
   if (isConfirmed) {
     return (
       <div className="accident-banner accident-banner--confirmed" role="alert">
@@ -570,6 +578,11 @@ export function AccidentBanner({ record }: { record: LandingRecord }) {
         {kindLabel && (
           <div className="accident-banner__kind">
             <strong>{t("landing.accident.kind_label")}:</strong> {kindLabel}
+          </div>
+        )}
+        {zeit && (
+          <div className="accident-banner__kind" data-testid="accident-zeit">
+            <strong>{t("landing.accident.zeit_label")}:</strong> {zeit}
           </div>
         )}
         {reasons.length > 0 && (
@@ -759,6 +772,8 @@ export function QuickFlags({ record }: { record: LandingRecord }) {
           bounceCount: hopserGemessen ? (record.bounce_count ?? 0) : 0,
           forensicBounceCount: hopserGemessen ? record.forensic_bounce_count : 0,
           bounceMaxAglFt: record.bounce_max_agl_ft,
+          hoechsterHopserFt: hopserGemessen ? hoechsterHopserFt(landeablauf(record)) : null,
+          gewerteterKontakt: (landeablauf(record)?.haertester ?? -1) + 1 || null,
           lightBounceCount: hopserGemessen ? record.scored_light_bounce_count : 0,
           nebenDerBahnOrt: nebenDerBahnOrt(record),
         },
@@ -805,6 +820,12 @@ export function QuickFlags({ record }: { record: LandingRecord }) {
           : t("landing.flag.bounce_light"),
         tone: "warn",
       });
+    }
+
+    // Landeepisode (D6): der gewertete Kontakt war nicht der erste.
+    const ablauf = landeablauf(record);
+    if (ablauf != null && ablauf.haertester > 0) {
+      flags.push({ label: t("landing.flag.mehrfachkontakt"), tone: "warn" });
     }
 
     // OFF-CENTERLINE — > 5 m vom Centerline weg.

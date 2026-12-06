@@ -9,6 +9,21 @@ async fn pirep_pruefstatus(
     app: AppHandle,
     pirep_ids: Vec<String>,
 ) -> Result<Vec<aeroacars_mqtt::pirep_status::PirepPruefstatus>, UiError> {
+    match pruefstatus_des_angemeldeten(&app, &pirep_ids).await {
+        Ok(s) => Ok(s.unwrap_or_default()),
+        Err(e) if e.code == "sitzung_gewechselt" => Ok(Vec::new()),
+        Err(e) => Err(e),
+    }
+}
+
+/// Pruefstatus mit dem Recorder-Zugang des angemeldeten Piloten.
+/// `Ok(None)`: kein Zugang (nicht angemeldet, nicht provisioniert oder der
+/// Schluesselbund gehoert einem anderen Piloten). `Err`: Abfrage gescheitert
+/// oder die Sitzung wechselte waehrenddessen (`sitzung_gewechselt`).
+async fn pruefstatus_des_angemeldeten(
+    app: &AppHandle,
+    pirep_ids: &[String],
+) -> Result<Option<Vec<aeroacars_mqtt::pirep_status::PirepPruefstatus>>, UiError> {
     // Codex-Abnahme 15.09.2026: Die Zugangsdaten im Schlüsselbund können
     // noch einem VORHERIGEN Piloten gehören (Kontowechsel ohne Abmelden,
     // fehlgeschlagenes Löschen). Dann würde als dieser abgefragt — seine
@@ -22,13 +37,13 @@ async fn pirep_pruefstatus(
         .lock()
         .expect("authenticated_pilot_id lock");
     let Some(angemeldet) = angemeldet else {
-        return Ok(Vec::new());
+        return Ok(None);
     };
     let (Some(username), Some(password)) = (
         secrets::load_api_key(MQTT_KEYRING_USERNAME).ok().flatten(),
         secrets::load_api_key(MQTT_KEYRING_PASSWORD).ok().flatten(),
     ) else {
-        return Ok(Vec::new());
+        return Ok(None);
     };
     // Befund 21.09.2026: vorher Recorder-ID gegen Pilotennummer — bei 13
     // von 17 GSG-Piloten nie gleich, der Pruefstatus blieb fuer sie immer
@@ -40,16 +55,109 @@ async fn pirep_pruefstatus(
         tracing::debug!(
             "pirep_pruefstatus: Schlüsselbund gehört nicht zum angemeldeten Piloten — übersprungen"
         );
-        return Ok(Vec::new());
+        return Ok(None);
     }
     let antwort =
-        aeroacars_mqtt::pirep_status::pruefstatus_abrufen(&pirep_ids, &username, &password, None)
+        aeroacars_mqtt::pirep_status::pruefstatus_abrufen(pirep_ids, &username, &password, None)
             .await
             .map_err(|e| UiError::new("pirep_pruefstatus", e.to_string()))?;
     if *state.session_epoch.lock().expect("session_epoch lock") != epoche_vorher {
-        return Ok(Vec::new());
+        return Err(UiError::new("sitzung_gewechselt", "Die Anmeldung hat während der Abfrage gewechselt."));
     }
-    Ok(antwort)
+    Ok(Some(antwort))
+}
+
+/// Berichtigungen der eigenen Landungen (Landeepisode, 06.12.2026) samt
+/// der Piloten-ID, unter der der Client sie merkt.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct LandingBerichtigungen {
+    pub pilot_id: Option<i64>,
+    pub antwort: Option<serde_json::Value>,
+}
+
+/// Fable-Hinweis H2: Berichtigungen nur mit dem Zugang des angemeldeten
+/// Piloten holen (wie `pirep_pruefstatus`) und eine Antwort verwerfen, wenn
+/// die Sitzung waehrenddessen wechselte. Die Piloten-ID geht mit, damit der
+/// Client je Pilot merkt — ein anderer Pilot am selben Rechner sieht nie die
+/// gemerkten Werte des vorigen. `antwort: None`: nicht geholt (offline,
+/// fremder Schluesselbund) — der Client zeigt dann seinen Merker fuer
+/// `pilot_id`.
+#[tauri::command]
+async fn landing_berichtigungen(app: AppHandle) -> Result<LandingBerichtigungen, UiError> {
+    let state = app.state::<AppState>();
+    let epoche_vorher = *state.session_epoch.lock().expect("session_epoch lock");
+    let angemeldet = *state
+        .authenticated_pilot_id
+        .lock()
+        .expect("authenticated_pilot_id lock");
+    let Some(angemeldet) = angemeldet else {
+        return Ok(LandingBerichtigungen { pilot_id: None, antwort: None });
+    };
+    let schluessel_nr = secrets::load_api_key(MQTT_KEYRING_PHPVMS_PILOT).ok().flatten();
+    let antwort = if mqtt_cache_gehoert_angemeldetem(schluessel_nr.as_deref(), angemeldet) {
+        crate::live_zugang::hole_inhalt(
+            crate::live_zugang::live_basis(),
+            crate::live_zugang::pilot_token(),
+            crate::live_zugang::BERICHTIGUNGEN_PFAD,
+        )
+        .await
+        .ok()
+    } else {
+        None
+    };
+    if *state.session_epoch.lock().expect("session_epoch lock") != epoche_vorher {
+        return Ok(LandingBerichtigungen { pilot_id: None, antwort: None });
+    }
+    Ok(LandingBerichtigungen { pilot_id: Some(angemeldet), antwort })
+}
+
+/// Ein eingereihter Unfall-PIREP, dessen Meldung noch nicht beim Recorder ist.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct UnfallWarteschlangeEintrag {
+    pub pirep_id: String,
+    pub airline_icao: String,
+    pub flight_number: String,
+    pub dpt_airport: String,
+    pub arr_airport: String,
+    pub queued_at: String,
+}
+
+/// Fable-Hinweis zur Nachpruefung B1: Ein Unfall-Eintrag bleibt in der
+/// Warteschlange, bis seine Meldung zugestellt ist (E1). Ohne Recorder-Zugang
+/// kann das dauern — der Pilot soll das sehen, nicht nur im Log. Gezeigt
+/// werden nur Eintraege des angemeldeten Piloten; Alt-Eintraege ohne
+/// Eigentuemer zaehlen wie beim Worker als „unbekannt“ und erscheinen nicht.
+fn unfall_warteschlange_offen_aus(
+    eintraege: &[pirep_queue::QueuedPirep],
+    angemeldet: Option<i64>,
+) -> Vec<UnfallWarteschlangeEintrag> {
+    let Some(angemeldet) = angemeldet else {
+        return Vec::new();
+    };
+    let ich = angemeldet.to_string();
+    eintraege
+        .iter()
+        .filter(|q| q.unfall_meldung.is_some())
+        .filter(|q| pirep_queue_eintrag_gehoert_aktuellem_piloten(q.owner_identity.as_deref(), &ich))
+        .map(|q| UnfallWarteschlangeEintrag {
+            pirep_id: q.pirep_id.clone(),
+            airline_icao: q.airline_icao.clone(),
+            flight_number: q.flight_number.clone(),
+            dpt_airport: q.dpt_airport.clone(),
+            arr_airport: q.arr_airport.clone(),
+            queued_at: q.queued_at.to_rfc3339(),
+        })
+        .collect()
+}
+
+#[tauri::command]
+fn unfall_warteschlange_offen(app: AppHandle) -> Vec<UnfallWarteschlangeEintrag> {
+    let state = app.state::<AppState>();
+    let angemeldet = *state
+        .authenticated_pilot_id
+        .lock()
+        .expect("authenticated_pilot_id lock");
+    unfall_warteschlange_offen_aus(&pirep_queue::list_all(&app), angemeldet)
 }
 
 /// Flugakte eines eigenen PIREPs für die Flugkarte (Etappe 3, 28.10.2026).

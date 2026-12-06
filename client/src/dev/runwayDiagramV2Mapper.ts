@@ -4,6 +4,7 @@
 // einen separaten Mapper aus TouchdownDto.payload — siehe Spec
 // §Mapping aus TouchdownDto.payload.
 
+import { kontakteAufDerBahn } from "../lib/landeKontakte";
 import type {
   RunwayDiagramV2Props,
   AimClass,
@@ -59,6 +60,8 @@ export function mapLandingRecordToV2Props(
     // Herleitung braucht die Navdaten-Geometrie, die hier fehlt.
     spur_nullpunkt_versatz_m: record.spur_nullpunkt_versatz_m ?? null,
     td_distance_from_threshold_m,
+    // Landeepisode (D4): Kontakte relativ zum Aufsetzpunkt dieser Skizze.
+    kontakte_bahn_m: kontakteAufDerBahn({ ...record, td_distance_from_threshold_m }),
     td_centerline_offset_m: rw.centerline_distance_m,
     td_in_tdz: record.td_in_tdz ?? null,
     td_third: (record.td_third ?? null) as 1 | 2 | 3 | null,

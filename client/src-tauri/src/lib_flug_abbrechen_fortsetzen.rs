@@ -45,6 +45,8 @@ async fn flight_end_manual(
     // the empty `active_flight` slot while this call is still in flight.
     let client = current_client(&state)?;
     let _lifecycle_guard = FlightSetupGuard::try_acquire(&state.flight_setup_in_progress)?;
+    // Ein Absturz geht nur ueber die Unfall-Abgabe in `flight_end` (K4).
+    unfall_sperre_pruefen(&state, false)?;
     // Boarding-Musik (2.1.1): Flugende, Abbruch und Vergessen stoppen sie sofort.
     kabinen_musik::aus();
 
@@ -695,6 +697,8 @@ async fn flight_cancel(
     state: tauri::State<'_, AppState>,
     force: Option<bool>,
 ) -> Result<FlightCancelOutcome, UiError> {
+    // Ein Absturz wird nie verworfen, auch nicht mit `force` (K4, E1).
+    unfall_sperre_pruefen(&state, false)?;
     // SCHRITT 1: Nur LESEN, damit wir is_finalizable bestimmen können.
     // guard.take() machen wir erst beim eigentlichen Wegräumen weiter
     // unten — sonst wäre der Flight bei einem zwischenzeitlichen Fehler
@@ -754,7 +758,7 @@ async fn flight_cancel(
         //                             Kein Auto-Cancel mehr (R2-1 UX-Fix).
         //                             active_flight bleibt erhalten, Pilot
         //                             entscheidet im Frontend nochmal.
-        match flight_end(app.clone(), state.clone(), None, None, None, None).await {
+        match flight_end(app.clone(), state.clone(), None, None, None, None, None).await {
             Ok(()) => {
                 // flight_end hat erfolgreich gefilt ODER gequeued. In
                 // beiden Faellen ist active_flight geleert, der PIREP
@@ -974,6 +978,8 @@ async fn flight_resume_confirm(
     // true nur vom Knopf „Vom Boden weiterfliegen" (GAF 278).
     #[allow(non_snake_case)] vomBoden: Option<bool>,
 ) -> Result<(), UiError> {
+    // Ein abgestuerzter Flug wird nicht weitergeflogen (K4, Befund B5).
+    unfall_sperre_pruefen(&state, false)?;
     let flight = {
         let guard = state.active_flight.lock().expect("active_flight lock");
         guard

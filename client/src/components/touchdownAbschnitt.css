@@ -259,3 +259,43 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Landeepisode (06.12.2026): Ablauf der Landung, nur bei Mehrfachkontakt. */
+.lande-ablauf {
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+.lande-ablauf h4 {
+  margin: 0 0 0.4rem;
+}
+.lande-ablauf__kopf {
+  margin: 0 0 0.6rem;
+}
+.lande-ablauf__tabelle td {
+  white-space: nowrap;
+}
+/* D1: Zeile unter den Hinweisen im Kopf. */
+.lande-ablauf-kopf {
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.45rem 0.75rem;
+  border-left: 3px solid var(--warn);
+  background: var(--surface);
+  border-radius: var(--r-sm, 4px);
+}
+.lande-ablauf__tabelle {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.lande-ablauf__tabelle th,
+.lande-ablauf__tabelle td {
+  text-align: left;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.lande-ablauf__gewertet,
+.lande-ablauf__haertester td {
+  font-weight: 600;
+  color: var(--warn);
+}

@@ -37,7 +37,7 @@ fn korpus_regeln_vergleichen() {
     let mut ziel = std::io::BufWriter::new(std::fs::File::create(aus).unwrap());
     let varianten = [
         ("K", REGELN_FASSUNG_1),
-        ("B", Regeln { fassung: 2, rueckblick: Rueckblick::Bild, abfang_stillstand: false }),
+        ("B", Regeln { fassung: 2, rueckblick: Rueckblick::Bild, abfang_stillstand: false, instrument_an_kante: false }),
         ("BF", REGELN),
     ];
     let parameter = parameter();

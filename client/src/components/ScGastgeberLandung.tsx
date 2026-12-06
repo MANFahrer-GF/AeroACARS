@@ -46,6 +46,12 @@ export function ScGastgeberLandung({ landung }: { landung: ScPartnerLandung }) {
             <dd>{landung.bounce_count}</dd>
           </>
         )}
+        {landung.kontakte_anzahl != null && landung.haertester_kontakt != null && (
+          <>
+            <dt>{t("landing.sc.kontakte")}</dt>
+            <dd>{t("landing.sc.kontakte_wert", { n: landung.kontakte_anzahl, nr: landung.haertester_kontakt })}</dd>
+          </>
+        )}
       </dl>
       <p>{t("landing.sc.hinweis")}</p>
     </section>

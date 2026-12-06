@@ -826,7 +826,7 @@
         let edge = chrono::DateTime::parse_from_rfc3339(f["edge_at"].as_str().unwrap()).unwrap().with_timezone(&Utc);
         let a = compute_landing_analysis(&samples, edge, Simulator::Msfs2024, None);
         assert_eq!(a["messung_quelle"], "paket", "gemessen im Paketmodul");
-        assert_eq!(a["messung_fassung"], 2);
+        assert_eq!(a["messung_fassung"], 3);
         assert_eq!(a["vs_at_edge_quelle"], "simvar_fallback");
         let vs = a["vs_at_edge_fpm"].as_f64().unwrap();
         assert!((-206.0..=-203.0).contains(&vs), "Instrument am Aufsetzpunkt, nicht {vs}");

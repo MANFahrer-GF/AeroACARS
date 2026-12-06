@@ -316,3 +316,464 @@ export const LANDUNGS_FAELLE: readonly LandungsFall[] = [
     },
   },
 ];
+
+/**
+ * Landeepisode (06.12.2026, Konzept Kap. 4a): Mehrfachkontakt. Note und
+ * Teilnoten von QAF434 (G-Teilnote wie KgJV, X-Plane), damit nur der Ablauf
+ * neu ist. Beide Seiten pruefen gegen dieselbe Erwartung: Kopf, Tabelle, alle
+ * Marken, die Sinkrate der Touchdown-Kachel und die Score-Basis-Kachel —
+ * also auch die je Seite gepflegten Teile (SinkrateForensik, Marken, Mapper).
+ */
+const MEHRFACH_BASIS = LANDUNGS_FAELLE[0]!;
+/** G-Teilnote wie bei KgJV (X-Plane): 4,80 G gemessen, 2,65 G auf der MSFS-Messkette. */
+const MEHRFACH_SUBS = MEHRFACH_BASIS.sub_scores.map((s) => (s.key === "g_force" ? { ...s, value: "2.65 G" } : s));
+
+export interface MehrfachFall {
+  name: string;
+  basis: LandungsFall;
+  sub_scores: LandungsFall["sub_scores"];
+  /** Simulator wie im Payload (`simulator`), Client `sim_kind`. */
+  simulator: string;
+  bounce_count: number;
+  haertester_kontakt_index: number;
+  td_distance_from_threshold_m: number;
+  /** Forensik-Felder (Kontakt 1 und Fenster), damit die Score-Basis-Kachel erscheint. */
+  vs_at_edge_fpm: number;
+  forensic_sample_count: number;
+  vs_at_edge_quelle: string;
+  kontakte: Array<{ t_ms: number; strecke_m: number; vs_fpm: number; scored_g: number; hopser_danach_ft: number | null; hopser_danach_ms: number | null }>;
+  erwartet: { kopf: string; zeilen: string[]; marken: string[]; sinkrate: string; score_basis: string };
+}
+
+export const MEHRFACH_FAELLE: readonly MehrfachFall[] = [
+  {
+    // Echte Rust-Ausgabe fuer KgJVojQZoD13W948 (LOT 566, EPWA): Kontakt 1 ist der haerteste.
+    name: "KgJV",
+    basis: MEHRFACH_BASIS,
+    sub_scores: MEHRFACH_SUBS,
+    simulator: "xplane",
+    bounce_count: 2,
+    haertester_kontakt_index: 0,
+    td_distance_from_threshold_m: 699,
+    vs_at_edge_fpm: -1261.9,
+    forensic_sample_count: 50,
+    vs_at_edge_quelle: "vs_at_impact",
+    kontakte: [
+      { t_ms: 0, strecke_m: 0, vs_fpm: -1261.9, scored_g: 4.8, hopser_danach_ft: 5.7, hopser_danach_ms: 1936 },
+      { t_ms: 2248, strecke_m: 137.8, vs_fpm: -347.8, scored_g: 1.59, hopser_danach_ft: 8.14, hopser_danach_ms: 4907 },
+      { t_ms: 10859, strecke_m: 670.9, vs_fpm: -473.5, scored_g: 1.95, hopser_danach_ft: null, hopser_danach_ms: null },
+    ],
+    erwartet: {
+      kopf: "Fest, positiv aufgesetzt · 3 Bodenkontakte. Gewertet werden die härteste Sinkrate (-1262 fpm, Kontakt 1) und das höchste G (4.80 G, Kontakt 1). Für die Punkte zählt davon 2.65 G (X-Plane-Messwert auf die MSFS-Messkette umgerechnet).",
+      zeilen: ["1 · gewertet | 0.0 s | -1262 fpm | 4.80 G | 699 m | 5.7 ft für 1.9 s", "2 | 2.2 s | -348 fpm | 1.59 G | 837 m | 8.1 ft für 4.9 s", "3 | 10.9 s | -474 fpm | 1.95 G | 1370 m | —"],
+      marken: ["BOUNCE × 2 (höchster 8 ft)", "ANFLUG TEILWEISE STABIL"],
+      sinkrate: "-1262 fpm",
+      score_basis: "Bewertete SinkrateScore-Basis-1262 fpmQuelle:vs_at_impacthärtester Kontakt (Nr. 1)Basis für den Sinkraten-Sub-Score (Engineering-Standard nach FAR 25.473).",
+    },
+  },
+  {
+    // Harter Wiederkontakt nach einem Hopser (wie DAH 3181): Kontakt 2 ist der haerteste.
+    name: "Kontakt 2 gewertet",
+    basis: MEHRFACH_BASIS,
+    sub_scores: MEHRFACH_BASIS.sub_scores.map((s) => (s.key === "g_force" ? { ...s, value: "1.39 G" } : s)),
+    simulator: "xplane",
+    bounce_count: 2,
+    haertester_kontakt_index: 1,
+    td_distance_from_threshold_m: 420,
+    vs_at_edge_fpm: -87,
+    forensic_sample_count: 50,
+    vs_at_edge_quelle: "vs_at_impact",
+    kontakte: [
+      { t_ms: 0, strecke_m: 0, vs_fpm: -87, scored_g: 1.3, hopser_danach_ft: 8.0, hopser_danach_ms: 2000 },
+      { t_ms: 2248, strecke_m: 140, vs_fpm: -669, scored_g: 1.9, hopser_danach_ft: 2.5, hopser_danach_ms: 1200 },
+      { t_ms: 4500, strecke_m: 290, vs_fpm: -120, scored_g: 1.1, hopser_danach_ft: null, hopser_danach_ms: null },
+    ],
+    erwartet: {
+      kopf: "Fest, positiv aufgesetzt · 3 Bodenkontakte. Gewertet werden die härteste Sinkrate (-669 fpm, Kontakt 2) und das höchste G (1.90 G, Kontakt 2). Für die Punkte zählt davon 1.39 G (X-Plane-Messwert auf die MSFS-Messkette umgerechnet).",
+      zeilen: ["1 | 0.0 s | -87 fpm | 1.30 G | 420 m | 8.0 ft für 2.0 s", "2 · gewertet | 2.2 s | -669 fpm | 1.90 G | 560 m | 2.5 ft für 1.2 s", "3 | 4.5 s | -120 fpm | 1.10 G | 710 m | —"],
+      marken: ["BOUNCE × 2 (höchster 8 ft)", "Mehrfachkontakt", "ANFLUG TEILWEISE STABIL"],
+      sinkrate: "-669 fpm",
+      score_basis: "Bewertete SinkrateScore-Basis-669 fpmQuelle:vs_at_impacthärtester Kontakt (Nr. 2)Basis für den Sinkraten-Sub-Score (Engineering-Standard nach FAR 25.473).",
+    },
+  },
+];
+
+/**
+ * Berichtigung (06.12.2026, KgJV, Touchdown 2606): Vorher wie auf live (ein
+ * Kontakt, Kontakt 2 gewertet: -348 fpm, 75/B, alte Teilnoten und Deckel).
+ * Die Berichtigung bringt die VOLLEN Werte der Datei
+ * recorder/berichtigungen/2606-KgJVojQZoD13W948.json (aeroacars-live).
+ * Beide Seiten legen sie mit `mitBerichtigung` darueber (Webapp aus
+ * `payload.berichtigung`, Client aus `/api/landing-berichtigungen`) und
+ * muessen danach dieselbe Seite zeigen, dazu denselben Vermerk.
+ */
+/** Echte Teilnoten von live (mit `messwert`/`value_key` der Fassung 27). */
+const KGJV_ALT_SUBS = [
+  {
+    "band": "good",
+    "key": "landing_rate",
+    "label_key": "landing.sub.landing_rate",
+    "points": 80,
+    "rationale_key": "landing.rat.above_target",
+    "score": 80,
+    "skipped": false,
+    "tip_key": "landing.tip.above_target",
+    "value": "-348 fpm"
+  },
+  {
+    "band": "good",
+    "key": "g_force",
+    "label_key": "landing.sub.g_force",
+    "messwert": 1.2573821544647217,
+    "points": 80,
+    "rationale_key": "landing.rat.comfortable_g",
+    "score": 80,
+    "skipped": false,
+    "tip_key": "landing.tip.comfortable_g",
+    "value": "1.26 G"
+  },
+  {
+    "band": "ok",
+    "key": "bounces",
+    "label_key": "landing.sub.bounces",
+    "points": 70,
+    "rationale_key": "landing.rat.one_bounce",
+    "score": 70,
+    "skipped": false,
+    "tip_key": "landing.tip.one_bounce",
+    "value": "1"
+  },
+  {
+    "band": "good",
+    "gate": [
+      {
+        "gut_unter": 1.0,
+        "key": "gleitpfad",
+        "stufe": "schlecht",
+        "wert": 3.5799999237060547
+      },
+      {
+        "gut_unter": 5.0,
+        "key": "fahrt",
+        "stufe": "gut",
+        "wert": 2.7238502502441406
+      },
+      {
+        "gut_unter": 3.0,
+        "key": "querneigung",
+        "stufe": "gut",
+        "wert": 1.2361851930618286
+      },
+      {
+        "gut_unter": 100.0,
+        "key": "ruck",
+        "stufe": "gut",
+        "wert": 44.532264709472656
+      },
+      {
+        "key": "sinken",
+        "stufe": "gut"
+      },
+      {
+        "key": "konfiguration",
+        "stufe": "gut"
+      }
+    ],
+    "key": "stability",
+    "label_key": "landing.sub.stability",
+    "points": 80,
+    "rationale_key": "landing.rat.partly_stable",
+    "score": 80,
+    "skipped": false,
+    "tip_key": "landing.tip.partly_stable",
+    "value": "σ 235 fpm / 1.2°",
+    "warning": "anflug_partial"
+  },
+  {
+    "band": "good",
+    "key": "rollout",
+    "label_key": "landing.sub.runway_discipline",
+    "points": 100,
+    "rationale_key": "landing.rat.centered",
+    "score": 100,
+    "skipped": false,
+    "tip_key": "landing.tip.centered",
+    "value": "11.8 m Versatz · äußeres Rad 14.9 m von der Mitte · Rand +15.1 m",
+    "value_key": "landing.wert.bahn_versatz",
+    "value_params": {
+      "aussen": "14.9",
+      "rand": "+15.1",
+      "versatz": "11.8"
+    }
+  },
+  {
+    "band": "good",
+    "key": "alignment",
+    "label_key": "landing.sub.alignment",
+    "messwert": 0.04132537916302681,
+    "points": 100,
+    "rationale_key": "landing.rat.aligned_on_centerline",
+    "score": 100,
+    "skipped": false,
+    "tip_key": "landing.tip.aligned_on_centerline",
+    "value": "1 m · 0.8° (−1.3° XW)"
+  },
+  {
+    "band": "good",
+    "key": "touchdown_point",
+    "label_key": "landing.sub.touchdown_point",
+    "points": 100,
+    "rationale_key": "landing.rat.on_aim",
+    "score": 100,
+    "skipped": false,
+    "tip_key": "landing.tip.on_aim",
+    "value": "274 m · Ziel 400 m · Δ -126 m",
+    "value_key": "landing.wert.td_ziel",
+    "value_params": {
+      "delta": "-126",
+      "td": "274",
+      "ziel": "400"
+    }
+  },
+  {
+    "band": "good",
+    "key": "abfangen",
+    "label_key": "landing.sub.abfangen",
+    "messwert": 4.300000190734863,
+    "points": 100,
+    "rationale_key": "landing.rat.flare_normal",
+    "score": 100,
+    "skipped": false,
+    "tip_key": "landing.tip.flare_normal",
+    "value": "4.3 s ab 50 ft",
+    "value_key": "landing.abfangen.teil_wert",
+    "value_params": {
+      "s": "4.3"
+    }
+  }
+] as unknown as LandungsFall["sub_scores"];
+export const BERICHTIGUNGS_FALL = {
+  name: "KgJV berichtigt",
+  vorher: {
+    ...MEHRFACH_FAELLE[0]!,
+    basis: { ...MEHRFACH_BASIS, landing_score: 75, landing_score_label: "acceptable", landing_score_grade: "B", landing_score_deckel: "teil_mittel_bounces_abzug+anflug_partial_abzug" },
+    sub_scores: KGJV_ALT_SUBS,
+    bounce_count: 1,
+    haertester_kontakt_index: 0,
+    td_distance_from_threshold_m: 273.764036867571,
+    vs_at_edge_fpm: -347.84649658203125,
+    kontakte: [],
+  },
+  berichtigung: {
+  "am": "2026-12-06",
+  "grund": "Mehrfachkontakt nachgerechnet: gewertet ist der härteste Kontakt (Kontakt 1, -1262 fpm, 4.80 G) statt Kontakt 2.",
+  "vorher": {
+    "landing_rate_fpm": -347.8,
+    "score_numeric": 75
+  },
+  "werte": {
+    "score_numeric": 0,
+    "grade_letter": "F",
+    "score_label": "severe",
+    "score_deckel": "ueberlast_abzug+anflug_partial_abzug",
+    "sub_scores": [
+      {
+        "key": "landing_rate",
+        "score": 0,
+        "points": 0,
+        "band": "bad",
+        "label_key": "landing.sub.landing_rate",
+        "value": "-1262 fpm",
+        "rationale_key": "landing.rat.severe_inspection",
+        "tip_key": "landing.tip.severe_inspection",
+        "skipped": false
+      },
+      {
+        "key": "g_force",
+        "score": 0,
+        "points": 0,
+        "band": "bad",
+        "label_key": "landing.sub.g_force",
+        "value": "2.65 G",
+        "rationale_key": "landing.rat.severe_g",
+        "tip_key": "landing.tip.severe_g",
+        "skipped": false,
+        "messwert": 2.6527615
+      },
+      {
+        "key": "bounces",
+        "score": 40,
+        "points": 40,
+        "band": "bad",
+        "label_key": "landing.sub.bounces",
+        "value": "2",
+        "rationale_key": "landing.rat.two_bounces",
+        "tip_key": "landing.tip.two_bounces",
+        "skipped": false
+      },
+      {
+        "key": "stability",
+        "score": 80,
+        "points": 80,
+        "band": "good",
+        "label_key": "landing.sub.stability",
+        "value": "σ 235 fpm / 1.2°",
+        "rationale_key": "landing.rat.partly_stable",
+        "tip_key": "landing.tip.partly_stable",
+        "skipped": false,
+        "warning": "anflug_partial",
+        "gate": [
+          {
+            "key": "gleitpfad",
+            "stufe": "schlecht",
+            "wert": 3.58,
+            "gut_unter": 1.0
+          },
+          {
+            "key": "fahrt",
+            "stufe": "gut",
+            "wert": 2.7238503,
+            "gut_unter": 5.0
+          },
+          {
+            "key": "querneigung",
+            "stufe": "gut",
+            "wert": 1.2361852,
+            "gut_unter": 3.0
+          },
+          {
+            "key": "ruck",
+            "stufe": "gut",
+            "wert": 44.532265,
+            "gut_unter": 100.0
+          },
+          {
+            "key": "sinken",
+            "stufe": "gut"
+          },
+          {
+            "key": "konfiguration",
+            "stufe": "gut"
+          }
+        ]
+      },
+      {
+        "key": "rollout",
+        "score": 100,
+        "points": 100,
+        "band": "good",
+        "label_key": "landing.sub.runway_discipline",
+        "value": "11.8 m Versatz · äußeres Rad 14.9 m von der Mitte · Rand +15.1 m",
+        "rationale_key": "landing.rat.centered",
+        "tip_key": "landing.tip.centered",
+        "skipped": false,
+        "value_key": "landing.wert.bahn_versatz",
+        "value_params": {
+          "aussen": "14.9",
+          "rand": "+15.1",
+          "versatz": "11.8"
+        }
+      },
+      {
+        "key": "alignment",
+        "score": 100,
+        "points": 100,
+        "band": "good",
+        "label_key": "landing.sub.alignment",
+        "value": "1 m · 0.8° (−1.3° XW)",
+        "rationale_key": "landing.rat.aligned_on_centerline",
+        "tip_key": "landing.tip.aligned_on_centerline",
+        "skipped": false,
+        "messwert": 0.04132538
+      },
+      {
+        "key": "touchdown_point",
+        "score": 100,
+        "points": 100,
+        "band": "good",
+        "label_key": "landing.sub.touchdown_point",
+        "value": "274 m · Ziel 400 m · Δ -126 m",
+        "rationale_key": "landing.rat.on_aim",
+        "tip_key": "landing.tip.on_aim",
+        "skipped": false,
+        "value_key": "landing.wert.td_ziel",
+        "value_params": {
+          "delta": "-126",
+          "td": "274",
+          "ziel": "400"
+        }
+      },
+      {
+        "key": "abfangen",
+        "score": 100,
+        "points": 100,
+        "band": "good",
+        "label_key": "landing.sub.abfangen",
+        "value": "4.3 s ab 50 ft",
+        "rationale_key": "landing.rat.flare_normal",
+        "tip_key": "landing.tip.flare_normal",
+        "skipped": false,
+        "messwert": 4.3,
+        "value_key": "landing.abfangen.teil_wert",
+        "value_params": {
+          "s": "4.3"
+        }
+      }
+    ],
+    "landing_rate_fpm": -1261.9,
+    "vs_at_edge_fpm": -1261.865966796875,
+    "landing_scored_g_force": 4.802917957305908,
+    "bounce_count": 2,
+    "forensic_bounce_count": 2,
+    "scored_bounce_count": 2,
+    "vs_at_edge_quelle": "hoehenkurve",
+    "kontakte": [
+      {
+        "hopser_danach_ft": 5.696839809417725,
+        "hopser_danach_ms": 1936,
+        "scored_g": 4.802917957305908,
+        "strecke_m": 0.0,
+        "t_ms": 0,
+        "vs_fpm": -1261.865966796875
+      },
+      {
+        "hopser_danach_ft": 8.143902778625488,
+        "hopser_danach_ms": 4907,
+        "scored_g": 1.592222809791565,
+        "strecke_m": 137.8,
+        "t_ms": 2248,
+        "vs_fpm": -347.84649658203125
+      },
+      {
+        "hopser_danach_ft": null,
+        "hopser_danach_ms": null,
+        "scored_g": 1.9463590383529663,
+        "strecke_m": 670.9,
+        "t_ms": 10859,
+        "vs_fpm": -473.5389404296875
+      }
+    ],
+    "haertester_kontakt_index": 0,
+    "td_distance_from_threshold_m": 273.764036867571
+  }
+},
+  erwartet: {
+    "kopf": "Schwere Landung — strukturelle Prüfung · 3 Bodenkontakte. Gewertet werden die härteste Sinkrate (-1262 fpm, Kontakt 1) und das höchste G (4.80 G, Kontakt 1). Für die Punkte zählt davon 2.65 G (X-Plane-Messwert auf die MSFS-Messkette umgerechnet).",
+    "zeilen": [
+      "1 · gewertet | 0.0 s | -1262 fpm | 4.80 G | 274 m | 5.7 ft für 1.9 s",
+      "2 | 2.2 s | -348 fpm | 1.59 G | 412 m | 8.1 ft für 4.9 s",
+      "3 | 10.9 s | -474 fpm | 1.95 G | 945 m | —"
+    ],
+    "marken": [
+      "SCHWERE LANDUNG",
+      "BOUNCE × 2 (höchster 8 ft)",
+      "ANFLUG TEILWEISE STABIL"
+    ],
+    "sinkrate": "-1262 fpm",
+    "score_basis": "Bewertete SinkrateScore-Basis-1262 fpmQuelle:Höhenverlaufhärtester Kontakt (Nr. 1)Ausgleichsgerade über die letzte Drittelsekunde des Höhenverlaufs — Basis für den Sinkraten-Sub-Score (Engineering-Standard nach FAR 25.473)."
+  },
+  /** Wort und Note im Kopf (bei Fassung 27 liest die Webapp das Wort sonst aus dem Modul). */
+  note: "UNGENÜGEND · 0/100",
+  deckel: "50 Punkte Abzug: Überlast ab 2,6 g. 5 Punkte Abzug: Anflug nur teilweise stabil (Stable Gate nicht erreicht).",
+  vermerk: "Berichtigt am 06.12.2026: Mehrfachkontakt nachgerechnet: gewertet ist der härteste Kontakt (Kontakt 1, -1262 fpm, 4.80 G) statt Kontakt 2. Vorher: -348 fpm · 75/100.",
+} as const;

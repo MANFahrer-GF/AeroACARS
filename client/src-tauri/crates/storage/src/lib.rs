@@ -679,6 +679,15 @@ pub struct LandingRecord {
     /// „Hopser X ft erkannt"-Label im UI bei score-freien Bounces.
     #[serde(default)]
     pub bounce_max_agl_ft: Option<f32>,
+    /// Landeepisode (06.12.2026, L10): die Kontakte der Landung, wenn es mehr
+    /// als einer war — je Eintrag `t_ms` (ab dem ersten Kontakt), `vs_fpm`,
+    /// `scored_g`, `hopser_danach_ft`, `hopser_danach_ms`. Unveraendert aus der
+    /// Analyse; Client und Webapp zeigen dieselbe Liste.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kontakte: Option<serde_json::Value>,
+    /// Index des haertesten Kontakts in `kontakte` (der gewertete).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub haertester_kontakt_index: Option<u32>,
     /// Anzahl forensisch erkannter Hopser (>= 5 ft AGL). Subset:
     /// `forensic_bounce_count >= scored_bounce_count`. Wenn
     /// `bounce_count = 0` aber `forensic_bounce_count > 0`: rein

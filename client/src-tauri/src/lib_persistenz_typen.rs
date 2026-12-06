@@ -377,6 +377,27 @@ struct PersistedFlightStats {
     /// Streamer konnte nach dem Neustart nie mehr `spur_fertig` sehen.
     #[serde(default)]
     rollout_finalized: bool,
+    /// Absturz-Latch ueberlebt den App-Neustart (Bauliste K2, 06.12.2026):
+    /// ohne ihn kam ein abgestuerzter Flug nach dem Neustart als normaler
+    /// Flug zurueck und liess sich verwerfen oder als Ankunft einreichen.
+    #[serde(default)]
+    accident_detected: bool,
+    #[serde(default)]
+    accident_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    accident_kind: Option<String>,
+    #[serde(default)]
+    accident_confidence: Option<String>,
+    #[serde(default)]
+    accident_reasons: Vec<String>,
+    #[serde(default)]
+    accident_lat: Option<f64>,
+    #[serde(default)]
+    accident_lon: Option<f64>,
+    #[serde(default)]
+    crash_flag_frei_gesehen: bool,
+    #[serde(default)]
+    unfall_gemeldet: bool,
     #[serde(default)]
     bahn_spur: Vec<(f32, f32)>,
     /// Spuren früherer Durchgänge (durchgestartet) — überlebt den Neustart
@@ -913,6 +934,15 @@ impl PersistedFlightStats {
             approach_bank_stddev_filtered_deg: stats.approach_bank_stddev_filtered_deg,
             rollout_distance_m: stats.rollout_distance_m,
             rollout_finalized: stats.rollout_finalized,
+            accident_detected: stats.accident_detected,
+            accident_at: stats.accident_at,
+            accident_kind: stats.accident_kind.clone(),
+            accident_confidence: stats.accident_confidence.clone(),
+            accident_reasons: stats.accident_reasons.clone(),
+            accident_lat: stats.accident_lat,
+            accident_lon: stats.accident_lon,
+            crash_flag_frei_gesehen: stats.crash_flag_frei_gesehen,
+            unfall_gemeldet: stats.unfall_gemeldet,
             bahn_spur: stats.bahn_spur.clone(),
             abflug_icao: stats.abflug_icao.clone(),
             bahn_vorige_spuren: stats.bahn_vorige_spuren.clone(),
@@ -1214,6 +1244,15 @@ impl PersistedFlightStats {
         stats.approach_bank_stddev_filtered_deg = self.approach_bank_stddev_filtered_deg;
         stats.rollout_distance_m = self.rollout_distance_m;
         stats.rollout_finalized = self.rollout_finalized;
+        stats.accident_detected = self.accident_detected;
+        stats.accident_at = self.accident_at;
+        stats.accident_kind = self.accident_kind;
+        stats.accident_confidence = self.accident_confidence;
+        stats.accident_reasons = self.accident_reasons;
+        stats.accident_lat = self.accident_lat;
+        stats.accident_lon = self.accident_lon;
+        stats.crash_flag_frei_gesehen = self.crash_flag_frei_gesehen;
+        stats.unfall_gemeldet = self.unfall_gemeldet;
         stats.bahn_spur = self.bahn_spur;
         stats.abflug_icao = self.abflug_icao;
         stats.bahn_vorige_spuren = self.bahn_vorige_spuren;

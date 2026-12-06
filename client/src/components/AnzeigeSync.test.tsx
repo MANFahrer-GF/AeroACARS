@@ -21,6 +21,7 @@ import { resolve } from "node:path";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-expect-error — reines JS-Werkzeug ohne Typen, bewusst.
 import {
+  unbekannteSchalter,
   vergleiche,
   fehlendeSchluessel,
   DATEIEN,
@@ -124,3 +125,14 @@ describe("Anzeige Client ↔ Webapp", () => {
     ).toEqual([]);
   });
 });
+
+// 06.12.2026: `--webapp <pfad>` wurde still übergangen, `--schreiben` schrieb
+// dann in den Haupt-Checkout. Unbekannte Angaben werden jetzt abgelehnt.
+describe("Abgleich-Skript: Schalter", () => {
+  it("nur --schreiben ist erlaubt, alles andere wird gemeldet", () => {
+    expect(unbekannteSchalter([])).toEqual([]);
+    expect(unbekannteSchalter(["--schreiben"])).toEqual([]);
+    expect(unbekannteSchalter(["--schreiben", "--webapp", "/x/webapp/src"])).toEqual(["--webapp", "/x/webapp/src"]);
+  });
+});
+
