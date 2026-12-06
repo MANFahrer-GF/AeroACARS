@@ -200,6 +200,7 @@
     "allow-ui-state-get-all",
     "allow-ui-state-seed",
     "allow-ui-state-set",
+    "allow-unfall-warteschlange-offen",
     "allow-update-installieren",
     "allow-uploads-ausstehend",
     "allow-va-live-flights",

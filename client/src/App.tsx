@@ -110,6 +110,7 @@ import { IntegrityBanner } from "./components/IntegrityBanner";
 import { CpdlcMessageBanner } from "./components/CpdlcMessageBanner";
 import { SprungBanner } from "./components/SprungBanner";
 import { UnfallBanner } from "./components/UnfallBanner";
+import { UnfallWarteschlangeBanner } from "./components/UnfallWarteschlangeBanner";
 import type { DatalinkMode } from "./components/CpdlcPanel";
 import { Notice, Button } from "./components/ui";
 import { useHoppieAttention } from "./hooks/useHoppieAttention";
@@ -1181,6 +1182,10 @@ function App() {
           onAbgeschlossen={() => setActiveFlight(null)}
         />
       )}
+
+      {/* Unfall-Eintrag in der Warteschlange, Meldung noch nicht beim Server
+          (Nachprüfung B1): sichtbar auf jedem Reiter, bis sie zugestellt ist. */}
+      {status.kind === "loggedIn" && <UnfallWarteschlangeBanner />}
 
       {status.kind === "loggedIn" && bilderAn && (isTauri || tab === "bilder") && <BilderHintergrund />}
       {status.kind === "loggedIn" && bilderAn && tab === "bilder" && (

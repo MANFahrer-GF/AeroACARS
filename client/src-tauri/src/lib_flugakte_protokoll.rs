@@ -111,6 +111,55 @@ async fn landing_berichtigungen(app: AppHandle) -> Result<LandingBerichtigungen,
     Ok(LandingBerichtigungen { pilot_id: Some(angemeldet), antwort })
 }
 
+/// Ein eingereihter Unfall-PIREP, dessen Meldung noch nicht beim Recorder ist.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct UnfallWarteschlangeEintrag {
+    pub pirep_id: String,
+    pub airline_icao: String,
+    pub flight_number: String,
+    pub dpt_airport: String,
+    pub arr_airport: String,
+    pub queued_at: String,
+}
+
+/// Fable-Hinweis zur Nachpruefung B1: Ein Unfall-Eintrag bleibt in der
+/// Warteschlange, bis seine Meldung zugestellt ist (E1). Ohne Recorder-Zugang
+/// kann das dauern — der Pilot soll das sehen, nicht nur im Log. Gezeigt
+/// werden nur Eintraege des angemeldeten Piloten; Alt-Eintraege ohne
+/// Eigentuemer zaehlen wie beim Worker als „unbekannt“ und erscheinen nicht.
+fn unfall_warteschlange_offen_aus(
+    eintraege: &[pirep_queue::QueuedPirep],
+    angemeldet: Option<i64>,
+) -> Vec<UnfallWarteschlangeEintrag> {
+    let Some(angemeldet) = angemeldet else {
+        return Vec::new();
+    };
+    let ich = angemeldet.to_string();
+    eintraege
+        .iter()
+        .filter(|q| q.unfall_meldung.is_some())
+        .filter(|q| pirep_queue_eintrag_gehoert_aktuellem_piloten(q.owner_identity.as_deref(), &ich))
+        .map(|q| UnfallWarteschlangeEintrag {
+            pirep_id: q.pirep_id.clone(),
+            airline_icao: q.airline_icao.clone(),
+            flight_number: q.flight_number.clone(),
+            dpt_airport: q.dpt_airport.clone(),
+            arr_airport: q.arr_airport.clone(),
+            queued_at: q.queued_at.to_rfc3339(),
+        })
+        .collect()
+}
+
+#[tauri::command]
+fn unfall_warteschlange_offen(app: AppHandle) -> Vec<UnfallWarteschlangeEintrag> {
+    let state = app.state::<AppState>();
+    let angemeldet = *state
+        .authenticated_pilot_id
+        .lock()
+        .expect("authenticated_pilot_id lock");
+    unfall_warteschlange_offen_aus(&pirep_queue::list_all(&app), angemeldet)
+}
+
 /// Flugakte eines eigenen PIREPs für die Flugkarte (Etappe 3, 28.10.2026).
 ///
 /// Der Live-Server rechnet sie aus dem hochgeladenen Flugprotokoll — dieselbe

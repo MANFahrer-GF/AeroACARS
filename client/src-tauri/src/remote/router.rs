@@ -457,7 +457,9 @@ async fn cmd_handler(
             // `invoke` rejects with, so the SPA's `.catch` is unchanged.
             (
                 StatusCode::UNPROCESSABLE_ENTITY,
-                Json(json!({ "code": ui.code, "message": ui.message })),
+                // Wie Tauris `invoke`: das ganze UiError, also auch `details`
+                // (Uebersetzungsschluessel der Unfall-Fehler).
+                Json(serde_json::to_value(&ui).unwrap_or_else(|_| json!({ "code": ui.code, "message": ui.message }))),
             )
                 .into_response()
         }
@@ -552,7 +554,7 @@ async fn cmd_batch_handler(
             bridge::Dispatch::Handled(Ok(value)) => json!({ "status": 200, "value": value }),
             bridge::Dispatch::Handled(Err(ui)) => json!({
                 "status": 422,
-                "error": { "code": ui.code, "message": ui.message }
+                "error": serde_json::to_value(&ui).unwrap_or_else(|_| json!({ "code": ui.code, "message": ui.message }))
             }),
             bridge::Dispatch::Unknown => json!({
                 "status": 404,

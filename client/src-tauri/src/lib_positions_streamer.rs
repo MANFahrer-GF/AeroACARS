@@ -244,10 +244,7 @@ async fn unfall_status_fuer_uebernahme(
         Ok(st) => Ok(st.and_then(|st| server_unfall(&st, pirep_id).cloned())),
         Err(e) => {
             tracing::warn!(pirep_id, error = %e.message, "Unfall-Status beim Recorder nicht pruefbar — Uebernahme verweigert");
-            Err(UiError::new(
-                "unfall_nicht_pruefbar",
-                "Ob für diesen Flug ein Absturz gemeldet ist, lässt sich gerade nicht prüfen. Bitte gleich noch einmal versuchen.",
-            ))
+            Err(unfall_nicht_pruefbar_fehler())
         }
     }
 }

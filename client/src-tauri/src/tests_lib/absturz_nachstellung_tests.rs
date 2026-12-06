@@ -934,6 +934,34 @@
         assert!(alt.unfall_meldung.is_none());
     }
 
+    /// Nachpruefung B1, Hinweis: Der Pilot sieht einen Unfall-Eintrag, dessen
+    /// Meldung noch offen ist — nur seinen eigenen, nie einen fremden oder
+    /// einen ohne Eigentuemer, und nichts ohne Anmeldung.
+    #[test]
+    fn haengender_unfall_eintrag_wird_dem_piloten_gezeigt() {
+        let m = unfall_meldung_fuer_warteschlange(&mit_unfall(false).stats.lock().unwrap(), "o0VYx4j8bxG28nm6")
+            .expect("Meldung");
+        let mut eigen = warteschlangen_eintrag(Some(m.clone()));
+        eigen.owner_identity = Some("42".into());
+        let mut fremd = warteschlangen_eintrag(Some(m.clone()));
+        fremd.pirep_id = "fremd".into();
+        fremd.owner_identity = Some("7".into());
+        let mut ohne_eigentuemer = warteschlangen_eintrag(Some(m));
+        ohne_eigentuemer.pirep_id = "alt".into();
+        let mut gemeldet = warteschlangen_eintrag(None);
+        gemeldet.pirep_id = "gemeldet".into();
+        gemeldet.owner_identity = Some("42".into());
+        let alle = vec![eigen, fremd, ohne_eigentuemer, gemeldet];
+
+        let offen = unfall_warteschlange_offen_aus(&alle, Some(42));
+        assert_eq!(offen.len(), 1, "nur der eigene Eintrag mit offener Meldung");
+        assert_eq!(offen[0].pirep_id, "o0VYx4j8bxG28nm6");
+        assert_eq!((offen[0].airline_icao.as_str(), offen[0].flight_number.as_str()), ("LOT", "566"));
+        assert_eq!((offen[0].dpt_airport.as_str(), offen[0].arr_airport.as_str()), ("LHBP", "LHBP"));
+        assert!(unfall_warteschlange_offen_aus(&alle, Some(7)).iter().all(|e| e.pirep_id == "fremd"));
+        assert!(unfall_warteschlange_offen_aus(&alle, None).is_empty(), "ohne Anmeldung nichts");
+    }
+
     /// B1-Waechter: flight_end legt die Meldung in den Eintrag; der Worker
     /// stellt sie nach der Eigentuemerpruefung zu und entfernt einen
     /// abgelehnten Eintrag nur, wenn keine Meldung mehr offen ist.
@@ -1016,4 +1044,38 @@
         let mut felder = std::collections::HashMap::new();
         unfall_felder_setzen(&mut felder);
         assert_eq!(felder.get("Landing Score").map(String::as_str), Some("0 — Absturz, keine Landenote"));
+    }
+
+    /// „Live und AeroACARS sprechen eine Sprache“ (Thomas 06.12.): Jeder
+    /// Unfall-Fehler traegt einen Uebersetzungsschluessel, und den gibt es in
+    /// de, en und it mit denselben Platzhaltern. Gelesen aus dem echten
+    /// Quelltext, damit ein neuer Unfall-Fehler ohne Text auffaellt.
+    #[test]
+    fn jeder_unfall_fehler_hat_seinen_text_in_drei_sprachen() {
+        let re = regex::Regex::new(r#"unfall_fehler\(\s*"[a-z_]+",\s*"([a-z_]+)",\s*(?s:.*?)serde_json::json!\(\{([^}]*)\}\)"#).unwrap();
+        let mut gefunden = Vec::new();
+        for c in re.captures_iter(crate::quelle_gesamt::PRODUKTION) {
+            gefunden.push((c[1].to_string(), c[2].contains("\"nr\"")));
+        }
+        assert!(gefunden.len() >= 15, "zu wenige Unfall-Fehler gefunden: {gefunden:?}");
+        // Kein Unfall-Fehler mehr ohne Schluessel.
+        let alt = regex::Regex::new(r#"UiError::new\(\s*"(unfall_[a-z_]+|pirep_entfernt|override_nicht_erlaubt)""#).unwrap();
+        assert!(alt.find(crate::quelle_gesamt::PRODUKTION).is_none(), "Unfall-Fehler ohne Uebersetzungsschluessel");
+        for (sprache, roh) in [
+            ("de", include_str!("../../../../bundle/texte/de.json")),
+            ("en", include_str!("../../../../bundle/texte/en.json")),
+            ("it", include_str!("../../../../bundle/texte/it.json")),
+        ] {
+            let j: serde_json::Value = serde_json::from_str(roh).unwrap();
+            for (schluessel, mit_nr) in &gefunden {
+                let text = j["unfall"]["fehler"][schluessel].as_str().unwrap_or_else(|| panic!("{sprache}: unfall.fehler.{schluessel} fehlt"));
+                assert_eq!(text.contains("{{nr}}"), *mit_nr, "{sprache}: Platzhalter nr in unfall.fehler.{schluessel}");
+            }
+        }
+        // Der Schluessel reist im Fehler mit (Tauri und LAN-Bruecke serialisieren das ganze UiError).
+        let v = serde_json::to_value(unfall_offen_fehler()).unwrap();
+        assert_eq!(v["code"], "unfall_offen");
+        assert_eq!(v["details"]["schluessel"], "unfall.fehler.sperre");
+        let v = serde_json::to_value(unfall_nicht_pruefbar_fehler()).unwrap();
+        assert_eq!(v["details"]["schluessel"], "unfall.fehler.nicht_pruefbar");
     }

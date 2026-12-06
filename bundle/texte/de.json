@@ -463,6 +463,7 @@
       "suspected_title": "Möglicher Absturz — Review empfohlen",
       "suspected_body": "Indizien deuten auf einen Unfall hin, aber die Schwellen für eine bestätigte Klassifikation sind nicht alle erreicht. Der Pilot bestätigt oder verwirft die Einordnung im Filing-Dialog.",
       "kind_label": "Art",
+      "zeit_label": "Zeit",
       "kind": {
         "sim_crash": "Simulator-Crash-Event",
         "impact": "Harter Aufschlag",
@@ -1475,7 +1476,8 @@
       "grund": {
         "no_touchdown_recorded": "Beim Einreichen lag dem Server keine Landung vor.",
         "sim_crash_signature_at_touchdown": "Beim Aufsetzen sah es nach einem Simulator-Absturz aus.",
-        "sonstiges": "Ein weiterer automatischer Prüfgrund lag vor."
+        "sonstiges": "Ein weiterer automatischer Prüfgrund lag vor.",
+        "accident_reported": "Ein Absturz wurde gemeldet. Die VA prüft den Flug und meldet sich bei Rückfragen."
       }
     },
     "deckel": {
@@ -6017,6 +6019,26 @@
     "divert_grund": "Harte Landung auf anderem Platz (Unfall-Erkennung widersprochen)",
     "text_entfernt": "Der Absturz geht an den Admin, aber phpVMS führt diesen PIREP nicht mehr (entfernt oder storniert). Einreichen geht nicht mehr – bitte den Flug abschließen. Das Flugprotokoll geht als Beleg mit.",
     "abschliessen": "Flug abschließen",
-    "hinweis_cockpit": "Absturz — bitte über die Unfall-Karte oben einreichen."
+    "hinweis_cockpit": "Absturz — bitte über die Unfall-Karte oben einreichen.",
+    "warteschlange_titel": "Absturz noch nicht an den Server gemeldet",
+    "warteschlange_text": "{{flug}} ({{dep}}–{{arr}}) ist als Unfall gespeichert, aber die Meldung ist noch nicht beim Live-Server angekommen. AeroACARS versucht es automatisch weiter. Der Flug bleibt bis dahin gespeichert und kann nicht gelöscht werden.",
+    "warteschlange_tipp": "Klappt es länger nicht: einmal ab- und wieder anmelden, damit der Live-Zugang neu eingerichtet wird. Hilft das nicht, bitte beim VA-Team melden (PIREP-ID {{pirep}}).",
+    "fehler": {
+      "sperre": "Dieser Flug hat einen Absturz. Er kann nicht verworfen oder fortgesetzt werden – bitte den Unfall einreichen.",
+      "nicht_gemeldet": "Der Absturz ist noch nicht beim Server angekommen. Bitte die Verbindung prüfen und es gleich noch einmal versuchen.",
+      "nicht_pruefbar": "Ob für diesen Flug ein Absturz gemeldet ist, lässt sich gerade nicht prüfen. Bitte gleich noch einmal versuchen.",
+      "anderer_flug": "Auf diesem Rechner liegt noch Flug {{nr}} mit einem Absturz. Bitte zuerst diesen Flug übernehmen und den Unfall einreichen.",
+      "ablage_ungemeldet": "Flug {{nr}} hat einen Absturz, der noch nicht gemeldet ist. Bitte diesen Flug fortsetzen und den Unfall einreichen.",
+      "ablage_fremd": "Auf diesem Rechner liegt Flug {{nr}} eines anderen Piloten mit einem Absturz, der noch nicht gemeldet ist. Dieser Pilot muss sich anmelden und den Unfall einreichen.",
+      "pirep_offen": "Flug {{nr}} hat einen Absturz, sein Flugbericht ist noch offen. Bitte diesen Flug fortsetzen und den Unfall einreichen.",
+      "pirep_nicht_pruefbar": "Flug {{nr}} hat einen Absturz. Ob sein Flugbericht noch offen ist, lässt sich gerade nicht prüfen. Bitte gleich noch einmal versuchen.",
+      "meldung_liegt_vor": "Für diesen Flug liegt eine Absturz-Meldung vor. Bitte den Flug übernehmen und den Unfall einreichen.",
+      "ohne_live_zugang": "Ohne Zugang zum Live-Server lässt sich nicht prüfen, ob für diesen Flug ein Absturz gemeldet ist. Bitte ab- und wieder anmelden.",
+      "uebernehmen": "Dieser Flug hat einen Absturz. Bitte den Flug übernehmen und den Unfall einreichen.",
+      "warteschlange": "In der Warteschlange liegt der Unfall-PIREP dieses Flugs. Er wird automatisch nachgereicht und kann nicht verworfen werden.",
+      "waehrend_abgabe": "Während des Einreichens wurde ein Absturz erkannt – bitte über die Unfall-Karte einreichen.",
+      "pirep_entfernt": "phpVMS führt diesen PIREP nicht mehr (entfernt oder storniert). Der Absturz geht an den Admin – bitte den Flug abschließen.",
+      "override_nicht_erlaubt": "Ein vom Simulator gemeldeter Absturz kann nicht als harte Landung eingereicht werden."
+    }
   }
 }

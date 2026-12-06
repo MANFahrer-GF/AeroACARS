@@ -1214,6 +1214,7 @@ pub fn run() {
             landing_get_current,
             pirep_pruefstatus,
             landing_berichtigungen,
+            unfall_warteschlange_offen,
             flugakte_laden,
             landing_delete,
             metar_get,

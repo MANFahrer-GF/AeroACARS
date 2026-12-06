@@ -650,19 +650,44 @@ fn unfall_offen(stats: &FlightStats) -> bool {
     stats.accident_detected
 }
 
+/// Unfall-Fehler mit Uebersetzungsschluessel: Der Client zeigt den Text in
+/// der Sprache des Piloten (`bundle/texte/*.json`, `unfall.fehler.*`), auch
+/// ueber die LAN-Bruecke. `message` bleibt der deutsche Rueckfall fuer Log
+/// und aeltere Oberflaechen.
+fn unfall_fehler(code: &str, schluessel: &str, message: String, werte: serde_json::Value) -> UiError {
+    UiError::new(code, message).with_details(serde_json::json!({
+        "schluessel": format!("unfall.fehler.{schluessel}"),
+        "werte": werte,
+    }))
+}
+
 /// Fehlertext, den jeder gesperrte Befehl bei offenem Unfall liefert.
 fn unfall_offen_fehler() -> UiError {
-    UiError::new(
+    unfall_fehler(
         "unfall_offen",
-        "Dieser Flug hat einen Absturz. Er kann nicht verworfen oder fortgesetzt werden — bitte den Unfall einreichen.",
+        "sperre",
+        "Dieser Flug hat einen Absturz. Er kann nicht verworfen oder fortgesetzt werden — bitte den Unfall einreichen.".into(),
+        serde_json::json!({}),
+    )
+}
+
+/// Fehlertext, wenn sich ein gemeldeter Absturz gerade nicht pruefen laesst.
+fn unfall_nicht_pruefbar_fehler() -> UiError {
+    unfall_fehler(
+        "unfall_nicht_pruefbar",
+        "nicht_pruefbar",
+        "Ob für diesen Flug ein Absturz gemeldet ist, lässt sich gerade nicht prüfen. Bitte gleich noch einmal versuchen.".into(),
+        serde_json::json!({}),
     )
 }
 
 /// Fehlertext, wenn ein Absturz noch nicht beim Server angekommen ist.
 fn unfall_nicht_gemeldet_fehler() -> UiError {
-    UiError::new(
+    unfall_fehler(
         "unfall_nicht_gemeldet",
-        "Der Absturz ist noch nicht beim Server angekommen. Bitte die Verbindung prüfen und es gleich noch einmal versuchen.",
+        "nicht_gemeldet",
+        "Der Absturz ist noch nicht beim Server angekommen. Bitte die Verbindung prüfen und es gleich noch einmal versuchen.".into(),
+        serde_json::json!({}),
     )
 }
 
@@ -717,12 +742,14 @@ fn unfall_aus_ablage_uebernehmen(
         if a.stats.unfall_gemeldet {
             return Ok(false);
         }
-        return Err(UiError::new(
+        return Err(unfall_fehler(
             "unfall_offen",
+            "anderer_flug",
             format!(
                 "Auf diesem Rechner liegt noch Flug {} mit einem Absturz. Bitte zuerst diesen Flug übernehmen und den Unfall einreichen.",
                 a.flight_number
             ),
+            serde_json::json!({ "nr": a.flight_number }),
         ));
     }
     let s = &a.stats;
@@ -767,27 +794,38 @@ fn unfall_ablage_start_entscheiden(
     };
     let nr = &a.flight_number;
     if !a.stats.unfall_gemeldet {
-        return Err(UiError::new(
-            "unfall_offen",
-            if eigen {
-                format!("Flug {nr} hat einen Absturz, der noch nicht gemeldet ist. Bitte diesen Flug fortsetzen und den Unfall einreichen.")
-            } else {
-                format!("Auf diesem Rechner liegt Flug {nr} eines anderen Piloten mit einem Absturz, der noch nicht gemeldet ist. Dieser Pilot muss sich anmelden und den Unfall einreichen.")
-            },
-        ));
+        return Err(if eigen {
+            unfall_fehler(
+                "unfall_offen",
+                "ablage_ungemeldet",
+                format!("Flug {nr} hat einen Absturz, der noch nicht gemeldet ist. Bitte diesen Flug fortsetzen und den Unfall einreichen."),
+                serde_json::json!({ "nr": nr }),
+            )
+        } else {
+            unfall_fehler(
+                "unfall_offen",
+                "ablage_fremd",
+                format!("Auf diesem Rechner liegt Flug {nr} eines anderen Piloten mit einem Absturz, der noch nicht gemeldet ist. Dieser Pilot muss sich anmelden und den Unfall einreichen."),
+                serde_json::json!({ "nr": nr }),
+            )
+        });
     }
     if !eigen {
         return Ok(());
     }
     match pirep_lebt {
         Some(false) => Ok(()),
-        Some(true) => Err(UiError::new(
+        Some(true) => Err(unfall_fehler(
             "unfall_offen",
+            "pirep_offen",
             format!("Flug {nr} hat einen Absturz, sein Flugbericht ist noch offen. Bitte diesen Flug fortsetzen und den Unfall einreichen."),
+            serde_json::json!({ "nr": nr }),
         )),
-        None => Err(UiError::new(
+        None => Err(unfall_fehler(
             "unfall_nicht_pruefbar",
+            "pirep_nicht_pruefbar",
             format!("Flug {nr} hat einen Absturz. Ob sein Flugbericht noch offen ist, lässt sich gerade nicht prüfen. Bitte gleich noch einmal versuchen."),
+            serde_json::json!({ "nr": nr }),
         )),
     }
 }
@@ -839,19 +877,20 @@ fn orphan_abbruch_server_pruefen(
     pirep_id: &str,
 ) -> Result<(), UiError> {
     match status {
-        Ok(Some(st)) if server_unfall(st, pirep_id).is_some() => Err(UiError::new(
+        Ok(Some(st)) if server_unfall(st, pirep_id).is_some() => Err(unfall_fehler(
             "unfall_offen",
-            "Für diesen Flug liegt eine Absturz-Meldung vor. Bitte den Flug übernehmen und den Unfall einreichen.",
+            "meldung_liegt_vor",
+            "Für diesen Flug liegt eine Absturz-Meldung vor. Bitte den Flug übernehmen und den Unfall einreichen.".into(),
+            serde_json::json!({}),
         )),
         Ok(Some(_)) => Ok(()),
-        Ok(None) => Err(UiError::new(
+        Ok(None) => Err(unfall_fehler(
             "unfall_nicht_pruefbar",
-            "Ohne Zugang zum Live-Server lässt sich nicht prüfen, ob für diesen Flug ein Absturz gemeldet ist. Bitte ab- und wieder anmelden.",
+            "ohne_live_zugang",
+            "Ohne Zugang zum Live-Server lässt sich nicht prüfen, ob für diesen Flug ein Absturz gemeldet ist. Bitte ab- und wieder anmelden.".into(),
+            serde_json::json!({}),
         )),
-        Err(_) => Err(UiError::new(
-            "unfall_nicht_pruefbar",
-            "Ob für diesen Flug ein Absturz gemeldet ist, lässt sich gerade nicht prüfen. Bitte gleich noch einmal versuchen.",
-        )),
+        Err(_) => Err(unfall_nicht_pruefbar_fehler()),
     }
 }
 
@@ -860,9 +899,11 @@ fn orphan_abbruch_server_pruefen(
 /// wird verweigert — der Weg geht ueber Uebernehmen und Unfall einreichen.
 fn orphan_abbruch_pruefen(ablage: Option<&PersistedFlight>, pirep_id: &str) -> Result<(), UiError> {
     if ablage.is_some_and(|a| a.pirep_id == pirep_id && a.stats.accident_detected) {
-        return Err(UiError::new(
+        return Err(unfall_fehler(
             "unfall_offen",
-            "Dieser Flug hat einen Absturz. Bitte den Flug übernehmen und den Unfall einreichen.",
+            "uebernehmen",
+            "Dieser Flug hat einen Absturz. Bitte den Flug übernehmen und den Unfall einreichen.".into(),
+            serde_json::json!({}),
         ));
     }
     Ok(())
@@ -877,9 +918,11 @@ fn warteschlange_unfall_pruefen(eintraege: &[pirep_queue::QueuedPirep], pirep_id
             && q.body.fields.as_ref().and_then(|f| f.get("Accident")).map(String::as_str) == Some("TRUE")
     });
     if unfall {
-        return Err(UiError::new(
+        return Err(unfall_fehler(
             "unfall_offen",
-            "In der Warteschlange liegt der Unfall-PIREP dieses Flugs. Er wird automatisch nachgereicht und kann nicht verworfen werden.",
+            "warteschlange",
+            "In der Warteschlange liegt der Unfall-PIREP dieses Flugs. Er wird automatisch nachgereicht und kann nicht verworfen werden.".into(),
+            serde_json::json!({}),
         ));
     }
     Ok(())

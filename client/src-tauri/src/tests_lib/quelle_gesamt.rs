@@ -436,6 +436,10 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// `warteschlange_eintrag_darf_weg`), Orphan-Abbruch ohne Zugang verweigert, Befehl
 /// `landing_berichtigungen` mit Kontoabgleich (`live_inhalt_verweigert`), voller Upload beim
 /// Ende der Unfall-Ablage, `pirep_lebt_aus`.
+/// — Nachpruefung 2 (Thomas: „eine Sprache“): Befehl `unfall_warteschlange_offen`
+/// (`unfall_warteschlange_offen_aus`), Unfall-Fehler ueber `unfall_fehler` mit
+/// Uebersetzungsschluessel (`unfall_nicht_pruefbar_fehler`, auch `override_nicht_erlaubt`),
+/// LAN-Bruecke schickt `details`.
 /// — plus Landeepisode 06.12.2026 (EPWA KgJV): neue Testmodule
 /// `landeepisode_tests` (Mehrfachkontakt, härtester Aufprall, Episodenende).
 /// — plus Landeepisode Anzeige 06.12.: `strecke_m` je Kontakt (Bahnposition D2/D4) in
@@ -453,4 +457,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "9564701ea15d5a1c41a43f6807a2159e714a36a9ce86afb33ed284dca6f93895";
+const HASH_VOR_DER_ZERLEGUNG: &str = "1b137d8ebb3cb787c4393c4a2be2492e1c56ecce3b6039e1c73b8a8591119c4d";

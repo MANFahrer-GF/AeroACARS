@@ -534,7 +534,7 @@ export function CoachTip({ subs }: { subs: SubScore[] }) {
  * - Sonst: kein Banner.
  */
 export function AccidentBanner({ record }: { record: LandingRecord }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const isConfirmed = record.accident === true;
   const isSuspected =
@@ -559,6 +559,13 @@ export function AccidentBanner({ record }: { record: LandingRecord }) {
 
   const reasons = record.accident_reasons ?? [];
 
+  // Unfallzeit (Absturz ist Absturz, 06.12.2026): Client und Webapp zeigen
+  // sie gleich, in UTC wie die Unfall-Karte des Clients.
+  const zeitMs = record.accident_at ? Date.parse(record.accident_at) : NaN;
+  const zeit = Number.isFinite(zeitMs)
+    ? new Date(zeitMs).toLocaleTimeString(i18n.language, { hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC"
+    : null;
+
   if (isConfirmed) {
     return (
       <div className="accident-banner accident-banner--confirmed" role="alert">
@@ -571,6 +578,11 @@ export function AccidentBanner({ record }: { record: LandingRecord }) {
         {kindLabel && (
           <div className="accident-banner__kind">
             <strong>{t("landing.accident.kind_label")}:</strong> {kindLabel}
+          </div>
+        )}
+        {zeit && (
+          <div className="accident-banner__kind" data-testid="accident-zeit">
+            <strong>{t("landing.accident.zeit_label")}:</strong> {zeit}
           </div>
         )}
         {reasons.length > 0 && (

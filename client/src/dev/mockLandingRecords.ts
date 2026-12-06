@@ -471,6 +471,7 @@ export type MockKey =
   | "d_mittig"
   | "d_kante"
   | "mehrfachkontakt"
+  | "unfall_episode"
   | "d_daneben"
   | "d_overrun"
   | "d_gras"
@@ -955,6 +956,24 @@ const ROH_OPTIONEN: MockOption[] = [
       r.haertester_kontakt_index = 0;
       r.bounce_count = 2;
       r.score_algorithm_version = 28;
+      return r;
+    },
+  },
+  {
+    key: "unfall_episode",
+    label: "Absturz mit Mehrfachkontakt (Vorschau Absturz ist Absturz)",
+    hint: "Wie die Landeepisode, aber als bestätigter Absturz: Score 0, Art „Harter Aufschlag“, Unfallzeit in UTC.",
+    build: () => {
+      const r = ROH_OPTIONEN.find((o) => o.key === "mehrfachkontakt")!.build();
+      r.accident = true;
+      r.accident_kind = "impact";
+      r.accident_confidence = "high";
+      r.accident_reasons = [];
+      r.accident_at = "2026-12-06T10:05:30Z";
+      // Wie der Client ableitet (lib_landungen_befehle): 0 → „severe“, F.
+      r.score_numeric = 0;
+      r.score_label = "severe";
+      r.grade_letter = "F";
       return r;
     },
   },

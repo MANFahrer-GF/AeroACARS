@@ -670,9 +670,11 @@ async fn flight_end(
         (unfall_abgabe, override_hart),
     ) {
         restore_flight_for_retry(&app, state.inner(), &client, flight);
-        return Err(UiError::new(
+        return Err(unfall_fehler(
             "unfall_waehrend_abgabe",
-            "Waehrend des Einreichens wurde ein Absturz erkannt — bitte ueber die Unfall-Karte einreichen.",
+            "waehrend_abgabe",
+            "Waehrend des Einreichens wurde ein Absturz erkannt — bitte ueber die Unfall-Karte einreichen.".into(),
+            serde_json::json!({}),
         ));
     }
 
@@ -1323,9 +1325,11 @@ fn unfall_flugzeit_min(
 /// O2: Fehler, wenn die Unfall-Abgabe auf einen beim Server entfernten
 /// PIREP trifft.
 fn pirep_entfernt_fehler() -> UiError {
-    UiError::new(
+    unfall_fehler(
         "pirep_entfernt",
-        "phpVMS führt diesen PIREP nicht mehr (entfernt oder storniert). Der Absturz geht an den Admin; bitte den Flug abschließen.",
+        "pirep_entfernt",
+        "phpVMS führt diesen PIREP nicht mehr (entfernt oder storniert). Der Absturz geht an den Admin; bitte den Flug abschließen.".into(),
+        serde_json::json!({}),
     )
 }
 
@@ -1374,9 +1378,11 @@ fn unfall_abgabe_entscheiden(
         && stats.accident_kind.as_deref() == Some(accident::AccidentKind::SimCrash.as_wire_str());
     let will_override = accident_decision == Some("as_hard_landing");
     if will_override && sim_crash {
-        return Err(UiError::new(
+        return Err(unfall_fehler(
             "override_nicht_erlaubt",
-            "Ein vom Simulator gemeldeter Absturz kann nicht als harte Landung eingereicht werden.",
+            "override_nicht_erlaubt",
+            "Ein vom Simulator gemeldeter Absturz kann nicht als harte Landung eingereicht werden.".into(),
+            serde_json::json!({}),
         ));
     }
     let override_hart = will_override

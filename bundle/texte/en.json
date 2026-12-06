@@ -463,6 +463,7 @@
       "suspected_title": "Possible accident — review recommended",
       "suspected_body": "Indicators point to an accident, but not all 'confirmed' thresholds were met. The pilot confirms or overrides the classification in the filing dialog.",
       "kind_label": "Kind",
+      "zeit_label": "Time",
       "kind": {
         "sim_crash": "Simulator crash event",
         "impact": "Hard impact",
@@ -1475,7 +1476,8 @@
       "grund": {
         "no_touchdown_recorded": "The server had no landing on record when the PIREP was filed.",
         "sim_crash_signature_at_touchdown": "The touchdown looked like a simulator crash.",
-        "sonstiges": "Another automatic review reason applied."
+        "sonstiges": "Another automatic review reason applied.",
+        "accident_reported": "An accident was reported. The VA reviews the flight and will contact you if they have questions."
       }
     },
     "deckel": {
@@ -6005,18 +6007,38 @@
     }
   },
   "unfall": {
-    "titel": "Crash detected",
+    "titel": "Accident detected",
     "text_sim": "The simulator reported a crash. This flight cannot be discarded or continued. Please file it as an accident. The VA will review it and contact you if they have questions.",
-    "text_heuristik": "An impact was measured at touchdown that counts as a crash. This flight cannot be discarded. Please file it as an accident. The VA will review it. If it was only a hard landing, you can object.",
-    "zeit": "Crash at {{zeit}}",
+    "text_heuristik": "An impact was measured at touchdown that counts as an accident. This flight cannot be discarded. Please file it as an accident. The VA will review it. If it was only a hard landing, you can object.",
+    "zeit": "Accident at {{zeit}}",
     "schilderung_label": "What happened? (optional, sent to the VA)",
     "schilderung_platzhalter": "e.g. lost control in the climb",
     "einreichen": "File accident",
     "harte_landung": "It was only a hard landing",
     "laeuft": "one moment …",
     "divert_grund": "Hard landing at another airport (accident detection disputed)",
-    "text_entfernt": "The crash goes to the admin, but phpVMS no longer holds this PIREP (removed or cancelled). It can no longer be filed – please close the flight. The flight log is sent along as evidence.",
+    "text_entfernt": "The accident goes to the admin, but phpVMS no longer holds this PIREP (removed or cancelled). It can no longer be filed – please close the flight. The flight log is sent along as evidence.",
     "abschliessen": "Close flight",
-    "hinweis_cockpit": "Crash — please file via the accident card above."
+    "hinweis_cockpit": "Accident — please file via the accident card above.",
+    "warteschlange_titel": "Accident not yet reported to the server",
+    "warteschlange_text": "{{flug}} ({{dep}}–{{arr}}) is saved as an accident, but the report has not reached the live server yet. AeroACARS keeps trying automatically. Until then the flight stays saved and cannot be deleted.",
+    "warteschlange_tipp": "If it keeps failing: log out and back in once so the live access is set up again. If that does not help, please contact the VA team (PIREP ID {{pirep}}).",
+    "fehler": {
+      "sperre": "This flight had an accident. It cannot be discarded or continued – please file the accident.",
+      "nicht_gemeldet": "The accident has not reached the server yet. Please check the connection and try again in a moment.",
+      "nicht_pruefbar": "Whether an accident was reported for this flight cannot be checked right now. Please try again in a moment.",
+      "anderer_flug": "Flight {{nr}} with an accident is still stored on this computer. Please take over that flight first and file the accident.",
+      "ablage_ungemeldet": "Flight {{nr}} had an accident that has not been reported yet. Please resume this flight and file the accident.",
+      "ablage_fremd": "Flight {{nr}} of another pilot with an unreported accident is stored on this computer. That pilot has to log in and file the accident.",
+      "pirep_offen": "Flight {{nr}} had an accident and its flight report is still open. Please resume this flight and file the accident.",
+      "pirep_nicht_pruefbar": "Flight {{nr}} had an accident. Whether its flight report is still open cannot be checked right now. Please try again in a moment.",
+      "meldung_liegt_vor": "An accident report exists for this flight. Please take over the flight and file the accident.",
+      "ohne_live_zugang": "Without access to the live server it cannot be checked whether an accident was reported for this flight. Please log out and back in.",
+      "uebernehmen": "This flight had an accident. Please take over the flight and file the accident.",
+      "warteschlange": "The accident PIREP of this flight is in the queue. It will be filed automatically and cannot be discarded.",
+      "waehrend_abgabe": "An accident was detected while filing – please file it via the accident card.",
+      "pirep_entfernt": "phpVMS no longer holds this PIREP (removed or cancelled). The accident goes to the admin – please close the flight.",
+      "override_nicht_erlaubt": "An accident reported by the simulator cannot be filed as a hard landing."
+    }
   }
 }

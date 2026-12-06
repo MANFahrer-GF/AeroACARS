@@ -463,6 +463,7 @@
       "suspected_title": "Possibile incidente — revisione consigliata",
       "suspected_body": "Gli indicatori suggeriscono un incidente, ma non tutte le soglie 'confermate' sono state superate. Il pilota conferma o annulla la classificazione nel dialogo di filing.",
       "kind_label": "Tipo",
+      "zeit_label": "Ora",
       "kind": {
         "sim_crash": "Evento crash del simulatore",
         "impact": "Impatto duro",
@@ -1475,7 +1476,8 @@
       "grund": {
         "no_touchdown_recorded": "Al momento dell'invio il server non aveva registrato alcun atterraggio.",
         "sim_crash_signature_at_touchdown": "L'atterraggio sembrava un crash del simulatore.",
-        "sonstiges": "Si è applicato un altro motivo di verifica automatica."
+        "sonstiges": "Si è applicato un altro motivo di verifica automatica.",
+        "accident_reported": "È stato segnalato un incidente. La VA verifica il volo e ti contatterà in caso di domande."
       }
     },
     "deckel": {
@@ -6017,6 +6019,26 @@
     "divert_grund": "Atterraggio duro in un altro aeroporto (rilevamento incidente contestato)",
     "text_entfernt": "L'incidente va all'admin, ma phpVMS non gestisce più questo PIREP (rimosso o annullato). Non può più essere inviato: chiudi il volo. Il registro di volo viene inviato come prova.",
     "abschliessen": "Chiudi volo",
-    "hinweis_cockpit": "Incidente — invialo dalla scheda incidente in alto."
+    "hinweis_cockpit": "Incidente — invialo dalla scheda incidente in alto.",
+    "warteschlange_titel": "Incidente non ancora segnalato al server",
+    "warteschlange_text": "{{flug}} ({{dep}}–{{arr}}) è salvato come incidente, ma la segnalazione non è ancora arrivata al server live. AeroACARS continua a riprovare automaticamente. Fino ad allora il volo resta salvato e non può essere eliminato.",
+    "warteschlange_tipp": "Se continua a non funzionare: esci e accedi di nuovo una volta, così l'accesso live viene configurato di nuovo. Se non basta, contatta il team della VA (ID PIREP {{pirep}}).",
+    "fehler": {
+      "sperre": "Questo volo ha avuto un incidente. Non può essere scartato né proseguito – invia l'incidente.",
+      "nicht_gemeldet": "L'incidente non è ancora arrivato al server. Controlla la connessione e riprova tra poco.",
+      "nicht_pruefbar": "Al momento non è possibile verificare se per questo volo è stato segnalato un incidente. Riprova tra poco.",
+      "anderer_flug": "Su questo computer c'è ancora il volo {{nr}} con un incidente. Prendi prima in carico quel volo e invia l'incidente.",
+      "ablage_ungemeldet": "Il volo {{nr}} ha avuto un incidente non ancora segnalato. Riprendi questo volo e invia l'incidente.",
+      "ablage_fremd": "Su questo computer c'è il volo {{nr}} di un altro pilota con un incidente non ancora segnalato. Quel pilota deve accedere e inviare l'incidente.",
+      "pirep_offen": "Il volo {{nr}} ha avuto un incidente e il suo rapporto di volo è ancora aperto. Riprendi questo volo e invia l'incidente.",
+      "pirep_nicht_pruefbar": "Il volo {{nr}} ha avuto un incidente. Al momento non è possibile verificare se il suo rapporto di volo è ancora aperto. Riprova tra poco.",
+      "meldung_liegt_vor": "Per questo volo esiste una segnalazione di incidente. Prendi in carico il volo e invia l'incidente.",
+      "ohne_live_zugang": "Senza accesso al server live non è possibile verificare se per questo volo è stato segnalato un incidente. Esci e accedi di nuovo.",
+      "uebernehmen": "Questo volo ha avuto un incidente. Prendi in carico il volo e invia l'incidente.",
+      "warteschlange": "Il PIREP dell'incidente di questo volo è in coda. Verrà inviato automaticamente e non può essere scartato.",
+      "waehrend_abgabe": "Durante l'invio è stato rilevato un incidente – invialo tramite la scheda incidente.",
+      "pirep_entfernt": "phpVMS non gestisce più questo PIREP (rimosso o annullato). L'incidente va all'amministratore – chiudi il volo.",
+      "override_nicht_erlaubt": "Un incidente segnalato dal simulatore non può essere inviato come atterraggio duro."
+    }
   }
 }
