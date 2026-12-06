@@ -1162,6 +1162,12 @@ pub struct TouchdownPayload {
     /// Bounce-Hoehe (max AGL ueber alle Excursionen post-TD, >5 ft Filter).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bounce_max_agl_ft: Option<f32>,
+    /// Landeepisode (06.12.2026, L10): Kontakte der Landung (mehr als einer),
+    /// siehe `storage::LandingRecord::kontakte`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kontakte: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub haertester_kontakt_index: Option<u32>,
     /// Anzahl Samples im 50-Hz-Buffer (5 s pre + 10 s post). >500 = OK.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub forensic_sample_count: Option<u32>,
@@ -1976,7 +1982,7 @@ pub struct TouchdownAccidentOverridePayload {
 /// Absturz gelatcht (Bauliste K7, Thomas E2 06.12.2026): Der Recorder
 /// erfaehrt den Unfall sofort, nicht erst mit dem PIREP — der Admin sieht
 /// ihn auch dann, wenn der Pilot nie einreicht.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, serde::Deserialize, PartialEq)]
 pub struct UnfallPayload {
     pub ts: i64,
     pub pirep_id: String,

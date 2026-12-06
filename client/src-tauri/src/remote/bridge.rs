@@ -1186,6 +1186,8 @@ pub async fn dispatch(ctx: &RemoteContext, name: &str, body: &Value) -> Dispatch
                 Err(e) => Err(e),
             }
         }
+        // Berichtigungen der Landungen, mit dem Zugang des HOSTS (wie der Prüfstatus).
+        "landing_berichtigungen" => from_uierr(crate::landing_berichtigungen(app.clone()).await),
         // Flugkarte: Akte vom Live-Server, mit dem Zugang des HOSTS (wie der Prüfstatus).
         "flugakte_laden" => {
             #[derive(Deserialize)]

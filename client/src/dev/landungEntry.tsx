@@ -22,7 +22,8 @@ void i18n.use(initReactI18next).init({
 });
 applyTheme("dark");
 
-const opt = MOCK_LANDING_OPTIONS.find((o) => o.key === "d_kante") ?? MOCK_LANDING_OPTIONS[0]!;
+const fall = new URLSearchParams(location.search).get("fall") ?? "d_kante";
+const opt = MOCK_LANDING_OPTIONS.find((o) => o.key === fall) ?? MOCK_LANDING_OPTIONS[0]!;
 const record = { ...(opt.build() as unknown as LandingRecord), pirep_id: "BEISPIEL" };
 
 createRoot(document.getElementById("root")!).render(

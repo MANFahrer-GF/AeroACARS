@@ -647,6 +647,9 @@ fn bodenneustart_vorbereiten(stats: &mut FlightStats, jetzt: DateTime<Utc>) {
     // Was zum abgebrochenen Anflug gehoert.
     stats.pending_td_at = None;
     stats.snapshot_buffer.clear();
+    stats.episoden_kontakt = None;
+    stats.episode_letzter_luftmoment = None;
+    stats.episode_bestaetigt_at = None;
     clear_approach_stability_and_rollout(stats);
     stats.lowest_agl_during_approach_ft = None;
     stats.tiefster_anflugpunkt = None;

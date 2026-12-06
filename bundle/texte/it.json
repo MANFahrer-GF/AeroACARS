@@ -573,7 +573,9 @@
       "zahl_sprache": "it-IT",
       "bounce_leicht": "RIMBALZO LEGGERO × {{count}}",
       "go_around": "RIATTACCATA × {{count}}",
-      "accident": "INCIDENTE"
+      "accident": "INCIDENTE",
+      "mehrfachkontakt": "Contatti multipli",
+      "bounce_episode": "BOUNCE × {{n}} (il più alto {{ft}} ft)"
     },
     "fuel": "Carburante",
     "plan_burn": "Piano",
@@ -1838,10 +1840,31 @@
       "punkte": "Punti",
       "g": "Carico G",
       "springer": "Rimbalzi",
+      "kontakte": "Contatti al suolo",
+      "kontakte_wert": "{{n}} · valutato contatto {{nr}}",
       "hinweis": "Nello Shared Cockpit conta l’atterraggio dell’host. La tua misurazione resta nel registro di volo.",
       "landung_von": "Shared Cockpit · Atterraggio di {{name}}",
       "landung_gastgeber": "Shared Cockpit · Atterraggio del pilota ospitante",
       "ov_subtitle": "ultimi {{eigene}} + {{sc}} Shared Cockpit · dal recorder"
+    },
+    "berichtigt": {
+      "vermerk": "Corretto il {{am}}: {{grund}} Prima: {{vs}} · {{note}}/100."
+    },
+    "ablauf": {
+      "titel": "Sequenza dell’atterraggio",
+      "kopf": "{{anzahl}} contatti con il suolo. Vengono valutati il rateo di discesa più duro ({{vs}}, contatto {{nr}}) e il G più alto ({{g}}, contatto {{nr_g}}).",
+      "g_umgerechnet": "Per i punti conta {{g}} (valore X-Plane convertito sulla catena di misura MSFS).",
+      "nr": "Contatto",
+      "zeit": "Tempo",
+      "sinkrate": "Rateo di discesa",
+      "g": "G",
+      "hopser": "Rimbalzo dopo",
+      "hopser_wert": "{{ft}} per {{s}}",
+      "gewertet": "valutato",
+      "bahn": "Pista",
+      "bahn_ab_kontakt1": "{{m}} dopo il contatto 1",
+      "score_basis": "contatto più duro (n. {{nr}})",
+      "kurve_titel": "Primo piano del touchdown — intero episodio di atterraggio"
     }
   },
   "about": {
@@ -5992,6 +6015,8 @@
     "harte_landung": "È stato solo un atterraggio duro",
     "laeuft": "un momento …",
     "divert_grund": "Atterraggio duro in un altro aeroporto (rilevamento incidente contestato)",
+    "text_entfernt": "L'incidente va all'admin, ma phpVMS non gestisce più questo PIREP (rimosso o annullato). Non può più essere inviato: chiudi il volo. Il registro di volo viene inviato come prova.",
+    "abschliessen": "Chiudi volo",
     "hinweis_cockpit": "Incidente — invialo dalla scheda incidente in alto."
   }
 }

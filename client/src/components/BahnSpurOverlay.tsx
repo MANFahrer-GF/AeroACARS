@@ -41,6 +41,8 @@ export interface BahnSpurOverlayProps {
   overrunM: number | null;
   tdM: number;
   tdOffsetM: number;
+  /** Landeepisode (D4): Bodenkontakte in m hinter der Schwelle, nur bei Mehrfachkontakt. */
+  kontakteM?: Array<{ nr: number; m: number; gewertet: boolean }> | null;
   /**
    * „aufgesetzt X m neben der Bahn“ — nur gesetzt, wenn die Achse
    * Ausrichtung `off_runway_surface` meldet (Entscheidung 11). Sonst null.
@@ -213,6 +215,44 @@ export function marke2Farbe(
   return bandFarbeFuer(tokens, null, randabstandM);
 }
 
+/**
+ * Landeepisode (D4): jeder Bodenkontakt als Strich „K1…Kn“ ueber der oberen
+ * Bahnkante (eigene Form, die Marken 1–3 bedeuten anderes). Auch ohne Spur
+ * gezeichnet (RunwayDiagramV2 ohne Bahnbreite).
+ */
+export function KontaktStriche({
+  kontakte,
+  mToX,
+  oben,
+  unten,
+  sf,
+}: {
+  kontakte: Array<{ nr: number; m: number; gewertet: boolean }> | null | undefined;
+  mToX: (m: number) => number;
+  oben: number;
+  unten: number;
+  sf: (g: number) => number;
+}) {
+  if (kontakte == null || kontakte.length < 2) return null;
+  const halo = { stroke: "#0c1628", strokeWidth: sf(0) > 0 ? 1.2 : 3, paintOrder: "stroke" as const };
+  return (
+    <g data-rolle="kontakte">
+      {kontakte.map((k) => {
+        const kx = mToX(k.m);
+        const farbe = k.gewertet ? "#f59e0b" : "#cbd5e1";
+        return (
+          <g key={k.nr} data-kontakt={k.nr}>
+            <line x1={kx} y1={oben - 8} x2={kx} y2={unten} stroke={farbe} strokeWidth={1.2} strokeDasharray="3 3" />
+            <text x={kx} y={oben - 11} textAnchor="middle" fontSize={sf(10)} fontWeight={700} fill={farbe} {...halo}>
+              {`K${k.nr}`}
+            </text>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
 export function BahnSpurOverlay(p: BahnSpurOverlayProps) {
   const { t } = useTranslation();
   const clipId = `bahn-${useId().replace(/:/g, "")}`;
@@ -232,6 +272,9 @@ export function BahnSpurOverlay(p: BahnSpurOverlayProps) {
     paintOrder: "stroke" as const,
     strokeLinejoin: "round" as const,
   };
+  const kontaktStriche = () => (
+    <KontaktStriche kontakte={p.kontakteM} mToX={p.projektion.mToX} oben={kanteOben} unten={kanteUnten} sf={p.sf} />
+  );
   /** x eines Textes so setzen, dass er ganz im Zeichenbereich liegt. */
   const imBild = (xx: number, text: string, schrift: number, anker: "start" | "middle" | "end") => {
     const b = breite(text, schrift);
@@ -280,6 +323,7 @@ export function BahnSpurOverlay(p: BahnSpurOverlayProps) {
     return (
       <g data-rolle="ohne-spur">
         {skala()}
+        {kontaktStriche()}
         {p.ersatzEndeX != null && p.ersatzEndeX > tdX && (
           <line
             data-rolle="ersatz-linie"
@@ -585,6 +629,7 @@ export function BahnSpurOverlay(p: BahnSpurOverlayProps) {
   return (
     <g data-rolle="spur-overlay">
       {skala()}
+      {kontaktStriche()}
       {endeX != null && (
         <defs>
           {/* Als Pfad, nicht als Rechteck: Prüfungen suchen die Bahn als

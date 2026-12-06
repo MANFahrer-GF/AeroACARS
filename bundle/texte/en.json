@@ -573,7 +573,9 @@
       "zahl_sprache": "en-GB",
       "bounce_leicht": "LIGHT BOUNCE × {{count}}",
       "go_around": "GO-AROUND × {{count}}",
-      "accident": "ACCIDENT"
+      "accident": "ACCIDENT",
+      "mehrfachkontakt": "Multiple contacts",
+      "bounce_episode": "BOUNCE × {{n}} (highest {{ft}} ft)"
     },
     "fuel": "Fuel",
     "plan_burn": "Plan",
@@ -1838,10 +1840,31 @@
       "punkte": "Points",
       "g": "G-load",
       "springer": "Bounces",
+      "kontakte": "Ground contacts",
+      "kontakte_wert": "{{n}} · scored contact {{nr}}",
       "hinweis": "In a Shared Cockpit the host’s landing counts. Your own measurement stays in the flight log.",
       "landung_von": "Shared Cockpit · Landing by {{name}}",
       "landung_gastgeber": "Shared Cockpit · Landing by the host",
       "ov_subtitle": "last {{eigene}} + {{sc}} Shared Cockpit · from the recorder"
+    },
+    "berichtigt": {
+      "vermerk": "Corrected on {{am}}: {{grund}} Before: {{vs}} · {{note}}/100."
+    },
+    "ablauf": {
+      "titel": "Landing sequence",
+      "kopf": "{{anzahl}} ground contacts. Scored are the hardest sink rate ({{vs}}, contact {{nr}}) and the highest G ({{g}}, contact {{nr_g}}).",
+      "g_umgerechnet": "For the points, {{g}} of this counts (X-Plane reading converted to the MSFS measuring chain).",
+      "nr": "Contact",
+      "zeit": "Time",
+      "sinkrate": "Sink rate",
+      "g": "G",
+      "hopser": "Bounce after",
+      "hopser_wert": "{{ft}} for {{s}}",
+      "gewertet": "scored",
+      "bahn": "Runway",
+      "bahn_ab_kontakt1": "{{m}} after contact 1",
+      "score_basis": "hardest contact (no. {{nr}})",
+      "kurve_titel": "Touchdown close-up — whole landing episode"
     }
   },
   "about": {
@@ -5992,6 +6015,8 @@
     "harte_landung": "It was only a hard landing",
     "laeuft": "one moment …",
     "divert_grund": "Hard landing at another airport (accident detection disputed)",
+    "text_entfernt": "The crash goes to the admin, but phpVMS no longer holds this PIREP (removed or cancelled). It can no longer be filed – please close the flight. The flight log is sent along as evidence.",
+    "abschliessen": "Close flight",
     "hinweis_cockpit": "Crash — please file via the accident card above."
   }
 }

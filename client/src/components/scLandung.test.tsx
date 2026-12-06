@@ -102,6 +102,22 @@ describe("Landungsansicht beim Partner", () => {
     expect(lage.aufrufe).toEqual([{ pirepId: REC.pirep_id }]);
   });
 
+  it("Landeepisode (D8): Mehrfachkontakt des Gastgebers zeigt Kontakte und den gewerteten", async () => {
+    lage.sc = [{ ...GELANDET, landing_rate_fpm: -669, kontakte_anzahl: 3, haertester_kontakt: 2 }];
+    render(<LandingDetail record={REC} allRecords={[REC]} onBack={() => {}} isPreview={false} />);
+    await ruhe();
+    const karte = screen.getByTestId("sc-landung");
+    expect(karte.textContent).toContain("Bodenkontakte");
+    expect(karte.textContent).toContain("3 · gewertet Kontakt 2");
+  });
+
+  it("ohne Kontaktfelder (aelteres live, Einzelkontakt) keine Kontaktzeile", async () => {
+    lage.sc = [GELANDET];
+    render(<LandingDetail record={REC} allRecords={[REC]} onBack={() => {}} isPreview={false} />);
+    await ruhe();
+    expect(screen.getByTestId("sc-landung").textContent).not.toContain("Bodenkontakte");
+  });
+
   it("Rate des Gastgebers null oder fehlend: „--“, nie 0 und nie die eigene Messung", async () => {
     const { landing_rate_fpm: _weg, ...ohneFeld } = GELANDET;
     void _weg;

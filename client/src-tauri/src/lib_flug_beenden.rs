@@ -1181,6 +1181,11 @@ async fn flight_end(
                     // hat. Empty-String fuer pre-v0.7.7-Bids ist okay.
                     flight_id: flight.flight_id.clone(),
                     pirep_payload_json,
+                    // Pruefer B1: offene Unfall-Meldung reist mit.
+                    unfall_meldung: unfall_meldung_fuer_warteschlange(
+                        &flight.stats.lock().expect("flight stats"),
+                        &flight.pirep_id,
+                    ),
                     dead_letter_notified: false,
                     retry_not_before: None,
                     // Codex-Folgefund (adversarial, 05.09.2026, fuenfte
@@ -1270,8 +1275,17 @@ async fn flight_end(
                     "PIREP file failed",
                     Some(format!("{} — flight kept in state for retry", e)),
                 );
+                // O2: Unfall-Abgabe, aber phpVMS fuehrt den PIREP nicht mehr
+                // (404 / storniert). Als Fern-Abbruch vermerken — dann bietet
+                // die Unfall-Karte „Flug abschliessen" (nach der Meldung).
+                let pirep_entfernt = unfall_abgabe && pirep_serverseitig_beendet(&e);
+                let zurueck = Arc::clone(&flight);
                 override_zuruecknehmen(&flight, override_stand.as_ref());
                 restore_flight_for_retry(&app, state.inner(), &client, flight);
+                if pirep_entfernt {
+                    handle_remote_cancellation(&app, &zurueck, "flight_end (Unfall)");
+                    return Err(pirep_entfernt_fehler());
+                }
                 Err(e.into())
             }
         }
@@ -1306,6 +1320,15 @@ fn unfall_flugzeit_min(
 /// Kopf eines Unfall-PIREPs (K5): Zeit, Absturzstelle, gebuchter Platz und
 /// die Schilderung des Piloten (einzeilig, begrenzt — derselbe Riegel wie
 /// bei Sprung und Divert, der Text kann ueber die LAN-Bruecke kommen).
+/// O2: Fehler, wenn die Unfall-Abgabe auf einen beim Server entfernten
+/// PIREP trifft.
+fn pirep_entfernt_fehler() -> UiError {
+    UiError::new(
+        "pirep_entfernt",
+        "phpVMS führt diesen PIREP nicht mehr (entfernt oder storniert). Der Absturz geht an den Admin; bitte den Flug abschließen.",
+    )
+}
+
 /// Pruefer N3: Das Feld „Landing Score" trug bei einer Unfall-Abgabe noch
 /// die Note der Aufsetz-Bewertung (etwa „A+ (smooth)") neben Score 0.
 fn unfall_felder_setzen(fields: &mut std::collections::HashMap<String, String>) {

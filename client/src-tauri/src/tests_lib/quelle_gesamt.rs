@@ -423,6 +423,26 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// — Nachpruefung: `unfall_ablage_start_pruefen` und Uebernahme in `flight_start_mit`/
 /// `flight_start_manual`, `unfall_aus_ablage_melden`/`unfall_zustellen`,
 /// `entscheidung_unveraendert` nach `take()`, `UNFALL_MELDUNG_PAUSE`.
+/// — Folgepaket (O2/O3/P10/G1/G2/H3): `unfall_pirep_entfernt` und Fern-Abbruch bei
+/// Unfall-Abgabe auf entfernten PIREP (`pirep_entfernt_fehler`), `flight_logs_delete_all`
+/// schont laufenden Flug/Ablage/offene Protokolle, `flight_forget` laedt das volle Protokoll
+/// eines Unfallflugs; `pruefstatus_des_angemeldeten`, `unfall_ablage_vor_start`/
+/// `unfall_ablage_start_entscheiden` (ersetzt `unfall_ablage_start_pruefen`),
+/// `ablage_gehoert_angemeldetem`/`unfall_ablage_melden_mit`, `unfall_status_fuer_uebernahme`/
+/// `unfall_vom_server_uebernehmen` in Adopt und beiden Starts, `unfall_frei_fuer_aufraeumen`
+/// im Sweep, `orphan_abbruch_server_pruefen`, `unfall_ablage_darf_weg` im Resume.
+/// — Gesamtpruefung (Fable B1/H1/H2/H4/H5): `unfall_meldung` im Warteschlangen-Eintrag
+/// (`unfall_meldung_fuer_warteschlange`, `warteschlange_unfall_zustellen`,
+/// `warteschlange_eintrag_darf_weg`), Orphan-Abbruch ohne Zugang verweigert, Befehl
+/// `landing_berichtigungen` mit Kontoabgleich (`live_inhalt_verweigert`), voller Upload beim
+/// Ende der Unfall-Ablage, `pirep_lebt_aus`.
+/// — plus Landeepisode 06.12.2026 (EPWA KgJV): neue Testmodule
+/// `landeepisode_tests` (Mehrfachkontakt, härtester Aufprall, Episodenende).
+/// — plus Landeepisode Anzeige 06.12.: `strecke_m` je Kontakt (Bahnposition D2/D4) in
+/// `lib_landeanalyse.rs`, `canonical_landing_rate_fpm` liest den haertesten Kontakt (L5).
+/// — plus Landeepisode Pruefbefunde 06.12.: `puffer_cutoff` in `lib_aufsetz_abtaster.rs`
+/// (Aufsetzpunkt bleibt Kontakt 1), `profil_ende_ms` in `lib_landeanalyse.rs` und
+/// `lib_landungsdatensatz.rs` (Profil reicht ueber die ganze Episode, D3).
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -433,4 +453,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "b6272bbaa93e0bb7a366ae0224fa41e0670c92b199773e4820afccd2e27a58fe";
+const HASH_VOR_DER_ZERLEGUNG: &str = "9564701ea15d5a1c41a43f6807a2159e714a36a9ce86afb33ed284dca6f93895";

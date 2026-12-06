@@ -64,16 +64,7 @@ async fn unfall_melden(app: &AppHandle, flight: &Arc<ActiveFlight>) -> bool {
         if stats.unfall_gemeldet {
             return true;
         }
-        aeroacars_mqtt::UnfallPayload {
-            ts: Utc::now().timestamp_millis(),
-            pirep_id: flight.pirep_id.clone(),
-            accident_kind: stats.accident_kind.clone(),
-            accident_reasons: stats.accident_reasons.clone(),
-            accident_at: stats.accident_at.map(|t| t.timestamp_millis()),
-            lat: stats.accident_lat,
-            lon: stats.accident_lon,
-            phase: phase_to_str(stats.phase).to_string(),
-        }
+        unfall_payload(&stats, &flight.pirep_id)
     };
     if !unfall_zustellen(app, payload).await {
         return false;
@@ -84,14 +75,75 @@ async fn unfall_melden(app: &AppHandle, flight: &Arc<ActiveFlight>) -> bool {
     true
 }
 
+/// Die Unfall-Meldung aus den Flugwerten (eine Stelle fuer alle Wege).
+fn unfall_payload(stats: &FlightStats, pirep_id: &str) -> aeroacars_mqtt::UnfallPayload {
+    aeroacars_mqtt::UnfallPayload {
+        ts: Utc::now().timestamp_millis(),
+        pirep_id: pirep_id.to_string(),
+        accident_kind: stats.accident_kind.clone(),
+        accident_reasons: stats.accident_reasons.clone(),
+        accident_at: stats.accident_at.map(|t| t.timestamp_millis()),
+        lat: stats.accident_lat,
+        lon: stats.accident_lon,
+        phase: phase_to_str(stats.phase).to_string(),
+    }
+}
+
+/// Pruefer B1: Meldung, die mit einem Unfall-PIREP in die Warteschlange
+/// geht — nur, solange sie noch nicht zugestellt ist.
+fn unfall_meldung_fuer_warteschlange(stats: &FlightStats, pirep_id: &str) -> Option<aeroacars_mqtt::UnfallPayload> {
+    (stats.accident_detected && !stats.unfall_gemeldet).then(|| unfall_payload(stats, pirep_id))
+}
+
+/// Pruefer B1: Darf der Worker einen endgueltig abgelehnten Eintrag
+/// entfernen? Nicht, solange eine Unfall-Meldung offen ist.
+fn warteschlange_eintrag_darf_weg(q: &pirep_queue::QueuedPirep) -> bool {
+    q.unfall_meldung.is_none()
+}
+
+/// Pruefer B1: offene Unfall-Meldung eines Warteschlangen-Eintrags zustellen
+/// und den Eintrag ohne sie neu schreiben. Der Worker ruft das erst nach der
+/// Eigentuemerpruefung (Meldung laeuft ueber den Zugang des Angemeldeten).
+async fn warteschlange_unfall_zustellen(app: &AppHandle, q: &mut pirep_queue::QueuedPirep) {
+    let Some(payload) = q.unfall_meldung.clone() else {
+        return;
+    };
+    if !unfall_zustellen(app, payload).await {
+        tracing::warn!(pirep_id = %q.pirep_id, "Warteschlange: Unfall-Meldung noch nicht zugestellt");
+        return;
+    }
+    q.unfall_meldung = None;
+    if let Err(e) = pirep_queue::enqueue(app, q) {
+        tracing::warn!(pirep_id = %q.pirep_id, error = %e, "Warteschlange: Eintrag nach Unfall-Meldung nicht neu geschrieben");
+    }
+    tracing::info!(pirep_id = %q.pirep_id, "Absturz aus der Warteschlange gemeldet (PUBACK)");
+}
+
 /// Wie `unfall_melden`, aber fuer einen Absturz, der nur noch in der lokalen
 /// Ablage liegt (kein aktiver Flug, Pruefer R1): Der Flugstart versucht es
 /// hier, bevor er verweigert. Bei Zustellung wird die Ablage mit
 /// `unfall_gemeldet` neu geschrieben.
 async fn unfall_aus_ablage_melden(app: &AppHandle) -> bool {
-    let Some(mut ablage) = read_persisted_flight(app) else {
+    let Some(ablage) = read_persisted_flight(app) else {
         return false;
     };
+    unfall_ablage_melden_mit(app, ablage).await
+}
+
+/// Meldet den Absturz einer Ablage und schreibt sie mit `unfall_gemeldet`
+/// zurueck. Nur fuer die Ablage des angemeldeten Piloten (Folgepaket G2):
+/// Die Meldung laeuft ueber DESSEN Recorder-Zugang und wuerde einen fremden
+/// Absturz sonst dem falschen Piloten zuschreiben.
+async fn unfall_ablage_melden_mit(app: &AppHandle, mut ablage: PersistedFlight) -> bool {
+    let angemeldet = *app
+        .state::<AppState>()
+        .authenticated_pilot_id
+        .lock()
+        .expect("authenticated_pilot_id lock");
+    if !ablage_gehoert_angemeldetem(&ablage, angemeldet) {
+        tracing::warn!(pirep_id = %ablage.pirep_id, "Absturz der Ablage gehoert einem anderen Piloten — nicht gemeldet");
+        return false;
+    }
     let st = &ablage.stats;
     if !st.accident_detected {
         return false;
@@ -116,6 +168,88 @@ async fn unfall_aus_ablage_melden(app: &AppHandle) -> bool {
     let ok = write_persisted_flight(app, &ablage).is_ok();
     tracing::info!(pirep_id = %ablage.pirep_id, ok, "Absturz aus der Ablage gemeldet (PUBACK)");
     ok
+}
+
+/// Pruefer R1, Folgepaket G1/G2: Vorabpruefung jedes Flugstarts gegen eine
+/// Ablage mit Absturz (Regeln in `unfall_ablage_start_entscheiden`). Erst
+/// melden versuchen (sonst saesse der Pilot ohne Ausweg fest), dann bei
+/// gemeldetem eigenem Absturz phpVMS fragen, ob der PIREP noch laeuft.
+async fn unfall_ablage_vor_start(app: &AppHandle, client: &Client) -> Result<(), UiError> {
+    let Some(a) = read_persisted_flight(app).filter(|a| a.stats.accident_detected) else {
+        return Ok(());
+    };
+    if !a.stats.unfall_gemeldet {
+        unfall_ablage_melden_mit(app, a).await;
+    }
+    let Some(a) = read_persisted_flight(app) else {
+        return Ok(());
+    };
+    let angemeldet = *app
+        .state::<AppState>()
+        .authenticated_pilot_id
+        .lock()
+        .expect("authenticated_pilot_id lock");
+    let eigen = ablage_gehoert_angemeldetem(&a, angemeldet);
+    let pirep_lebt = if eigen && a.stats.accident_detected && a.stats.unfall_gemeldet {
+        pirep_lebt_aus(client.get_pirep(&a.pirep_id).await.map(|p| p.state).as_ref())
+    } else {
+        None
+    };
+    unfall_ablage_start_entscheiden(Some(&a), eigen, pirep_lebt)?;
+    if eigen && a.stats.accident_detected {
+        // Pruefer H4: Der Start ueberschreibt die Ablage eines gemeldeten
+        // Unfallflugs, dessen PIREP weg ist — das volle Protokoll geht mit.
+        spawn_flight_log_upload(app, a.pirep_id.clone(), a.owner_identity.clone(), false);
+    }
+    Ok(())
+}
+
+/// G1: Laeuft der PIREP bei phpVMS noch? Wie der Resume-Pfad: nur
+/// IN_PROGRESS (0) oder ein unbekannter Zustand gilt als laufend; entfernt
+/// oder abgebrochen nicht; jeder andere Fehler heisst „nicht pruefbar".
+fn pirep_lebt_aus(antwort: Result<&Option<i32>, &ApiError>) -> Option<bool> {
+    match antwort {
+        Ok(state) => Some(state.is_none() || *state == Some(0)),
+        Err(e) if pirep_serverseitig_beendet(e) => Some(false),
+        Err(_) => None,
+    }
+}
+
+/// H3: Der Resume-Pfad raeumt die Ablage weg, wenn phpVMS den PIREP nicht
+/// mehr als laufend fuehrt. Ein Absturz darf dabei nicht verschwinden:
+/// noch nicht gemeldet → jetzt melden; scheitert das, bleibt die Ablage
+/// (`false`), und der naechste Start versucht es wieder.
+async fn unfall_ablage_darf_weg(app: &AppHandle, ablage: &PersistedFlight) -> bool {
+    if !ablage.stats.accident_detected {
+        return true;
+    }
+    let gemeldet = ablage.stats.unfall_gemeldet || unfall_ablage_melden_mit(app, ablage.clone()).await;
+    if gemeldet {
+        // Pruefer H4: Mit der Ablage endet der Unfallflug — das volle
+        // Protokoll geht als Beleg mit (wie bei `flight_forget`, P10).
+        spawn_flight_log_upload(app, ablage.pirep_id.clone(), ablage.owner_identity.clone(), false);
+    }
+    gemeldet
+}
+
+/// G1: Unfall-Meldung des Recorders fuer einen PIREP, den ein Flug gleich
+/// uebernimmt. `Ok(None)`: keine Meldung oder kein Recorder-Zugang. `Err`:
+/// nicht pruefbar — die Uebernahme wartet, sonst ginge ein Absturz als
+/// normale Landung durch.
+async fn unfall_status_fuer_uebernahme(
+    app: &AppHandle,
+    pirep_id: &str,
+) -> Result<Option<aeroacars_mqtt::pirep_status::PirepPruefstatus>, UiError> {
+    match pruefstatus_des_angemeldeten(app, &[pirep_id.to_string()]).await {
+        Ok(st) => Ok(st.and_then(|st| server_unfall(&st, pirep_id).cloned())),
+        Err(e) => {
+            tracing::warn!(pirep_id, error = %e.message, "Unfall-Status beim Recorder nicht pruefbar — Uebernahme verweigert");
+            Err(UiError::new(
+                "unfall_nicht_pruefbar",
+                "Ob für diesen Flug ein Absturz gemeldet ist, lässt sich gerade nicht prüfen. Bitte gleich noch einmal versuchen.",
+            ))
+        }
+    }
 }
 
 /// Sendet die Meldung und wartet auf die Zustellung (PUBACK, hoechstens 30 s).
@@ -2369,6 +2503,8 @@ fn spawn_position_streamer(app: AppHandle, flight: Arc<ActiveFlight>, client: Cl
                                     "flare_quality_score",
                                 ),
                                 flare_detected: ana_bool(&stats.landing_analysis, "flare_detected"),
+                                kontakte: landekontakte(&stats.landing_analysis).0,
+                                haertester_kontakt_index: landekontakte(&stats.landing_analysis).1,
                                 bounce_max_agl_ft: aus_dem_fenster(
                                     &stats,
                                     ana_f32(&stats.landing_analysis, "bounce_max_agl_ft"),

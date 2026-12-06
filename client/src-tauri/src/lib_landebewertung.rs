@@ -1236,7 +1236,12 @@ fn muster_fuer_landung<'a>(stats: &'a FlightStats, buchung_icao: &'a str) -> Opt
 /// 27 (3.0, P-4.50): erste Fassung im WASM-Bewertungsmodul; dieselbe Zahl
 /// steht im Modul (`landing_scoring::wasm::FASSUNG`) und kommt mit jeder
 /// Ausgabe — Test `bewertung::tests::fassung_gleich_modul`.
-const SCORE_ALGORITHMUS_VERSION: u8 = 27;
+///
+/// 28 (Landeepisode, EPWA KgJV 06.12.2026): Die Landung ist eine Episode.
+/// Aufsetzpunkt = erster Kontakt mit Aufprallbeweis (auch wenn er abprallte),
+/// Landerate und G = haertester Kontakt, Hopser ueber die ganze Episode,
+/// Instrumentenpaar an der Kante (Messfassung 3). Altbestand bleibt.
+const SCORE_ALGORITHMUS_VERSION: u8 = 28;
 
 /// Die beiden Ziele einer Landung — geplant und eingereicht.
 ///

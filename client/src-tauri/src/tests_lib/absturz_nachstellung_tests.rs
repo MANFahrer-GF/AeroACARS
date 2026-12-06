@@ -519,6 +519,8 @@
             ("async fn flight_cancel_orphan(", "warteschlange_unfall_pruefen("),
             ("async fn flight_forget_remote(", "warteschlange_unfall_pruefen("),
             ("async fn flight_adopt(", "unfall_aus_ablage_uebernehmen("),
+            ("async fn flight_adopt(", "unfall_status_fuer_uebernahme(&app, &pirep_id).await?"),
+            ("async fn flight_cancel_orphan(", "orphan_abbruch_server_pruefen("),
         ] {
             assert!(rumpf(kopf).contains(aufruf), "{kopf} ruft {aufruf} nicht");
         }
@@ -595,40 +597,159 @@
 
     // ─── Nachpruefung R1/R2 und Hinweise ────────────────────────────────
 
-    /// R1: Flugstart verweigert bei ungemeldetem Absturz in der Ablage.
+    /// R1 + G1/G2: Startentscheidung bei einer Ablage mit Absturz.
     #[test]
-    fn flugstart_verweigert_bei_ungemeldetem_absturz_in_der_ablage() {
+    fn flugstart_entscheidung_bei_absturz_in_der_ablage() {
         let ungemeldet = mit_unfall(false);
-        let a = ablage("o0VYx4j8bxG28nm6", &ungemeldet.stats.lock().unwrap());
-        assert_eq!(code(unfall_ablage_start_pruefen(Some(&a))).as_deref(), Some("unfall_offen"));
+        let u = ablage("o0VYx4j8bxG28nm6", &ungemeldet.stats.lock().unwrap());
         let gemeldet = mit_unfall(true);
-        let a = ablage("o0VYx4j8bxG28nm6", &gemeldet.stats.lock().unwrap());
-        assert!(unfall_ablage_start_pruefen(Some(&a)).is_ok(), "gemeldet: der Admin hat ihn");
-        assert!(unfall_ablage_start_pruefen(Some(&ablage("p", &FlightStats::new()))).is_ok());
-        assert!(unfall_ablage_start_pruefen(None).is_ok());
+        let g = ablage("o0VYx4j8bxG28nm6", &gemeldet.stats.lock().unwrap());
+        let fehler = |r: Result<(), UiError>| r.err().map(|e| (e.code.to_string(), e.message));
+
+        // nicht gemeldet: nie, eigen wie fremd, egal was phpVMS sagt
+        for lebt in [None, Some(true), Some(false)] {
+            let (c, m) = fehler(unfall_ablage_start_entscheiden(Some(&u), true, lebt)).expect("eigen");
+            assert_eq!(c, "unfall_offen");
+            assert!(m.contains("fortsetzen"), "{m}");
+            let (c, m) = fehler(unfall_ablage_start_entscheiden(Some(&u), false, lebt)).expect("fremd");
+            assert_eq!(c, "unfall_offen");
+            assert!(m.contains("anderen Piloten"), "{m}");
+        }
+        // gemeldet, fremd: frei (der PIREP gehoert dem anderen)
+        assert!(unfall_ablage_start_entscheiden(Some(&g), false, None).is_ok());
+        // gemeldet, eigen: nur wenn der PIREP nicht mehr laeuft (G1)
+        assert!(unfall_ablage_start_entscheiden(Some(&g), true, Some(false)).is_ok());
+        assert_eq!(code(unfall_ablage_start_entscheiden(Some(&g), true, Some(true))).as_deref(), Some("unfall_offen"));
+        assert_eq!(code(unfall_ablage_start_entscheiden(Some(&g), true, None)).as_deref(), Some("unfall_nicht_pruefbar"));
+        // ohne Absturz / ohne Ablage: frei
+        assert!(unfall_ablage_start_entscheiden(Some(&ablage("p", &FlightStats::new())), true, Some(true)).is_ok());
+        assert!(unfall_ablage_start_entscheiden(None, true, None).is_ok());
     }
 
-    /// R1-Waechter: beide Startbefehle pruefen vor dem Server und uebernehmen
-    /// den Unfall vor dem Speichern; `flight_adopt` prueft NICHT vorab (sonst
-    /// liesse sich der abgestuerzte Flug selbst nicht mehr uebernehmen).
+    /// G2: Eigentuemer der Ablage gegen den angemeldeten Piloten.
+    #[test]
+    fn ablage_eigentuemer_gegen_angemeldeten() {
+        let mut a = ablage("p", &FlightStats::new());
+        assert!(ablage_gehoert_angemeldetem(&a, Some(7)), "Alt-Ablage ohne Eigentuemer gilt als eigen");
+        a.owner_identity = Some("7".into());
+        assert!(ablage_gehoert_angemeldetem(&a, Some(7)));
+        assert!(!ablage_gehoert_angemeldetem(&a, Some(8)));
+        assert!(!ablage_gehoert_angemeldetem(&a, None));
+    }
+
+    fn server(id: &str, unfall: bool) -> aeroacars_mqtt::pirep_status::PirepPruefstatus {
+        serde_json::from_value(serde_json::json!({
+            "pirep_id": id, "known": false, "unfall": unfall,
+            "unfall_art": if unfall { Some("sim_crash") } else { None },
+            "unfall_zeit_ms": if unfall { Some(1_765_028_499_000_i64) } else { None },
+        }))
+        .expect("Status")
+    }
+
+    /// G1: Uebernahme eines PIREP mit Meldung beim Recorder (anderes Geraet,
+    /// Ablage weg) setzt den Latch — der Flug kann dann weder verworfen noch
+    /// normal eingereicht werden, und ohne Widerspruch (Sim-Absturz, E5).
+    #[test]
+    fn uebernahme_setzt_den_latch_aus_der_recorder_meldung() {
+        let flight = flug("EPWA");
+        {
+            let mut st = flight.stats.lock().unwrap();
+            assert!(unfall_vom_server_uebernehmen(&mut st, &server("o0VYx4j8bxG28nm6", true)));
+            assert!(st.accident_detected && st.unfall_gemeldet);
+            assert_eq!(st.accident_kind.as_deref(), Some("sim_crash"));
+            assert_eq!(st.accident_confidence.as_deref(), Some("high"));
+            assert_eq!(st.accident_at.map(|t| t.timestamp_millis()), Some(1_765_028_499_000));
+            assert!(st.accident_reasons.iter().any(|r| r == "quelle=recorder_meldung"));
+            assert_eq!(abgabe_sperre(&st), Some(AbgabeSperre::Unfall));
+        }
+        assert_eq!(code(unfall_sperre(&aktiv(flight), false)).as_deref(), Some("unfall_offen"));
+
+        // Gegenprobe: ohne Meldung bleibt alles, ein lokaler Latch geht vor.
+        let mut frisch = FlightStats::new();
+        assert!(!unfall_vom_server_uebernehmen(&mut frisch, &server("x", false)));
+        assert!(!frisch.accident_detected);
+        let lokal = mit_unfall(false);
+        let mut st = lokal.stats.lock().unwrap();
+        let art = st.accident_kind.clone();
+        assert!(!unfall_vom_server_uebernehmen(&mut st, &server("x", true)));
+        assert_eq!(st.accident_kind, art);
+        assert!(!st.unfall_gemeldet, "lokaler Stand bleibt unveraendert");
+    }
+
+    /// G1: Automatisches Aufraeumen bricht keinen Unfall-PIREP ab, und ohne
+    /// Antwort des Recorders gar keinen.
+    #[test]
+    fn aufraeumen_laesst_unfall_pireps_stehen() {
+        let st = vec![server("crash", true), server("normal", false)];
+        assert!(!unfall_frei_fuer_aufraeumen(Some(&st), "crash"));
+        assert!(unfall_frei_fuer_aufraeumen(Some(&st), "normal"));
+        assert!(unfall_frei_fuer_aufraeumen(Some(&st), "nicht_in_antwort"));
+        assert!(!unfall_frei_fuer_aufraeumen(None, "normal"), "Recorder nicht fragbar");
+    }
+
+    /// G1: Abbruch eines verwaisten PIREP von Hand.
+    #[test]
+    fn orphan_abbruch_fragt_den_recorder() {
+        let st = vec![server("crash", true)];
+        let err = UiError::new("pirep_pruefstatus", "Netz weg");
+        assert_eq!(code(orphan_abbruch_server_pruefen(Ok(Some(&st)), "crash")).as_deref(), Some("unfall_offen"));
+        assert!(orphan_abbruch_server_pruefen(Ok(Some(&st)), "anders").is_ok());
+        assert_eq!(code(orphan_abbruch_server_pruefen(Ok(None), "crash")).as_deref(), Some("unfall_nicht_pruefbar"), "H1: ohne Zugang verweigert");
+        assert_eq!(code(orphan_abbruch_server_pruefen(Err(&err), "crash")).as_deref(), Some("unfall_nicht_pruefbar"));
+    }
+
+    fn rumpf_von(kopf: &str) -> String {
+        let q = crate::quelle_gesamt::PRODUKTION;
+        let ab = q.split(kopf).nth(1).unwrap_or_else(|| panic!("{kopf} fehlt"));
+        ab.split("\nasync fn ").next().unwrap().split("#[tauri::command]").next().unwrap().to_string()
+    }
+
+    /// R1/G1-Waechter: beide Startbefehle pruefen vor dem ersten Bid-Abruf,
+    /// fragen den Recorder vor dem Anlegen eines PIREP und uebernehmen beide
+    /// Latches vor dem ersten Speichern; `flight_adopt` prueft NICHT vorab
+    /// (sonst liesse sich der abgestuerzte Flug selbst nicht uebernehmen).
     #[test]
     fn startbefehle_schuetzen_die_ablage() {
-        let q = crate::quelle_gesamt::PRODUKTION;
-        let rumpf = |kopf: &str| -> String {
-            let ab = q.split(kopf).nth(1).unwrap_or_else(|| panic!("{kopf} fehlt"));
-            ab.split("#[tauri::command]").next().unwrap().to_string()
-        };
         for kopf in ["async fn flight_start_mit(", "async fn flight_start_manual("] {
-            let r = rumpf(kopf);
-            let pruef = r.find("unfall_ablage_start_pruefen(").unwrap_or_else(|| panic!("{kopf}: keine Vorab-Pruefung"));
+            let r = rumpf_von(kopf);
+            let pruef = r.find("unfall_ablage_vor_start(&app, &client).await?").unwrap_or_else(|| panic!("{kopf}: keine Vorab-Pruefung"));
             let server = r.find("client.get_bids()").expect("Server-Aufruf");
-            assert!(pruef < server, "{kopf}: Pruefung muss vor dem ersten Server-Aufruf stehen");
-            let uebernahme = r.find("unfall_aus_ablage_uebernehmen(").unwrap_or_else(|| panic!("{kopf}: keine Uebernahme"));
-            let speichern = r[uebernahme..].find("save_active_flight(&app, &flight)");
-            assert!(speichern.is_some(), "{kopf}: Uebernahme vor dem ersten Speichern");
-            assert!(!r[..uebernahme].contains("save_active_flight(&app, &flight)"), "{kopf}: vorher gespeichert");
+            assert!(pruef < server, "{kopf}: Pruefung muss vor dem Bid-Abruf stehen");
+            let frage = r.find("unfall_status_fuer_uebernahme(").unwrap_or_else(|| panic!("{kopf}: Recorder nicht gefragt"));
+            let anlegen = r.find("prefile_pirep(").expect("prefile");
+            assert!(frage < anlegen, "{kopf}: Recorder-Frage vor dem Anlegen");
+            for latch in ["unfall_aus_ablage_uebernehmen(", "unfall_vom_server_uebernehmen("] {
+                let i = r.find(latch).unwrap_or_else(|| panic!("{kopf}: {latch} fehlt"));
+                assert!(r[i..].contains("save_active_flight(&app, &flight)"), "{kopf}: {latch} vor dem Speichern");
+                assert!(!r[..i].contains("save_active_flight(&app, &flight)"), "{kopf}: vor {latch} gespeichert");
+            }
         }
-        assert!(!rumpf("async fn flight_adopt(").contains("unfall_ablage_start_pruefen("));
+        let adopt = rumpf_von("async fn flight_adopt(");
+        assert!(!adopt.contains("unfall_ablage_vor_start("));
+        let i = adopt.find("unfall_vom_server_uebernehmen(").expect("Adopt: Server-Latch");
+        assert!(!adopt[..i].contains("save_active_flight(&app, &flight)"), "Adopt: vor dem Speichern");
+    }
+
+    /// G1/G2/H3-Waechter: Aufraeumen und Orphan-Abbruch fragen den Recorder
+    /// vor dem Abbruch; die Meldung prueft den Eigentuemer vor dem Senden;
+    /// der Resume-Pfad raeumt die Ablage nie ohne `unfall_ablage_darf_weg`.
+    #[test]
+    fn abbruch_meldung_und_resume_sind_geschuetzt() {
+        let sweep = rumpf_von("async fn sweep_stale_orphans_before_prefile(");
+        let i = sweep.find("unfall_frei_fuer_aufraeumen(").expect("Sweep fragt nicht");
+        assert!(i < sweep.find("client.cancel_pirep(").unwrap(), "Sweep: Frage vor dem Abbruch");
+        let orphan = rumpf_von("async fn flight_cancel_orphan(");
+        let i = orphan.find("orphan_abbruch_server_pruefen(").expect("Orphan fragt nicht");
+        assert!(i < orphan.find("client.cancel_pirep(").unwrap(), "Orphan: Frage vor dem Abbruch");
+        let melden = rumpf_von("async fn unfall_ablage_melden_mit(");
+        let i = melden.find("ablage_gehoert_angemeldetem(").expect("G2: Eigentuemer");
+        assert!(i < melden.find("unfall_zustellen(").unwrap(), "G2: vor dem Senden");
+        let resume = rumpf_von("async fn try_resume_flight(");
+        let teile: Vec<&str> = resume.split("clear_persisted_flight(").collect();
+        assert!(teile.len() >= 3, "Resume: Raeumstellen nicht gefunden");
+        for (n, vorher) in teile[..teile.len() - 1].iter().enumerate() {
+            assert!(vorher.contains("unfall_ablage_darf_weg(app, &persisted)"), "Resume-Raeumstelle {n} ohne Unfall-Schutz");
+        }
     }
 
     /// R2: Override anwenden und zuruecknehmen stellt den Latch genau wieder her.
@@ -720,4 +841,179 @@
         assert!(notes.contains("Grade         — (Absturz, keine Landenote)"), "{notes}");
         st.accident_detected = false;
         assert!(!build_pirep_notes(&flight, &st, "LHBP").contains("keine Landenote"));
+    }
+
+    // ─── Folgepaket O2/O3/P10 ───────────────────────────────────────────
+
+    #[test]
+    fn alle_loeschen_behaelt_laufenden_flug_ablage_und_offene_o3() {
+        let b = protokolle_behalten(["offen".to_string()].into(), Some("o0VYx4j8bxG28nm6"), Some("ab/lage"));
+        assert!(b.contains("offen") && b.contains("o0VYx4j8bxG28nm6") && b.contains("ab_lage"), "{b:?}");
+        assert_eq!(protokolle_behalten(Default::default(), None, None).len(), 0);
+    }
+
+    /// O2: Unfall-Abgabe auf entfernten PIREP → Fern-Abbruch vermerken und
+    /// eigener Fehlercode; die Karte zeigt dann „Flug abschliessen".
+    #[test]
+    fn unfall_abgabe_auf_entfernten_pirep_wird_fern_abbruch() {
+        let q = crate::quelle_gesamt::PRODUKTION;
+        let ab = q.split("async fn flight_end(").nth(1).expect("flight_end");
+        let rumpf = ab.split("#[tauri::command]").next().unwrap();
+        let i = rumpf.find("unfall_abgabe && pirep_serverseitig_beendet(&e)").expect("O2-Zweig");
+        let rest = &rumpf[i..];
+        let fern = rest.find("handle_remote_cancellation(").expect("Fern-Abbruch");
+        let fehler = rest.find("pirep_entfernt_fehler()").expect("Fehlercode");
+        assert!(fern < fehler);
+        assert_eq!(pirep_entfernt_fehler().code.to_string(), "pirep_entfernt");
+        assert!(pirep_serverseitig_beendet(&api_client::ApiError::NotFound));
+    }
+
+    #[test]
+    fn karte_erfaehrt_den_entfernten_pirep() {
+        let flight = mit_unfall(true);
+        assert!(!flight_info(&flight, false, None).unfall_pirep_entfernt);
+        flight.cancelled_remotely.store(true, Ordering::SeqCst);
+        assert!(flight_info(&flight, false, None).unfall_pirep_entfernt);
+        let ohne = flug("EPWA");
+        ohne.cancelled_remotely.store(true, Ordering::SeqCst);
+        assert!(!flight_info(&ohne, false, None).unfall_pirep_entfernt, "nur mit Unfall");
+    }
+
+    /// P10: Vergessen eines Unfallflugs laedt das volle Protokoll hoch.
+    #[test]
+    fn vergessen_eines_unfallflugs_laedt_das_volle_protokoll() {
+        let q = crate::quelle_gesamt::PRODUKTION;
+        let ab = q.split("async fn flight_forget(").nth(1).expect("flight_forget");
+        let rumpf = ab.split("#[tauri::command]").next().unwrap();
+        let ende = rumpf.find("FlightOutcome::Forgotten").expect("Ende-Ereignis");
+        let upload = rumpf.find("spawn_flight_log_upload(&app, flight.pirep_id.clone(), besitzer, false)").expect("voller Upload");
+        assert!(ende < upload, "Upload nach dem Ende-Ereignis");
+        assert!(rumpf[..upload].contains("accident_detected"));
+    }
+
+    // ─── Gesamtpruefung (Fable): B1, H1, H4, H5, H6 ─────────────────────
+
+    fn warteschlangen_eintrag(meldung: Option<aeroacars_mqtt::UnfallPayload>) -> pirep_queue::QueuedPirep {
+        let mut q: pirep_queue::QueuedPirep = serde_json::from_value(serde_json::json!({
+            "pirep_id": "o0VYx4j8bxG28nm6", "bid_id": 1, "airline_icao": "LOT", "flight_number": "566",
+            "dpt_airport": "LHBP", "arr_airport": "LHBP", "body": { "fields": { "Accident": "TRUE" } },
+            "queued_at": Utc::now(), "attempt_count": 3,
+        }))
+        .expect("Eintrag");
+        q.unfall_meldung = meldung;
+        q
+    }
+
+    /// B1: Ein Unfall-PIREP, dessen Meldung noch nicht beim Recorder ist,
+    /// nimmt sie mit in die Warteschlange; der Worker entfernt ihn erst nach
+    /// der Zustellung. Alte Eintraege ohne das Feld bleiben lesbar.
+    #[test]
+    fn eingereihter_unfall_traegt_seine_meldung_b1() {
+        let ungemeldet = mit_unfall(false);
+        let st = ungemeldet.stats.lock().unwrap();
+        let m = unfall_meldung_fuer_warteschlange(&st, "o0VYx4j8bxG28nm6").expect("offene Meldung reist mit");
+        assert_eq!(m.pirep_id, "o0VYx4j8bxG28nm6");
+        assert_eq!(m.accident_kind, st.accident_kind);
+        assert_eq!(m.accident_at, st.accident_at.map(|t| t.timestamp_millis()));
+        drop(st);
+        let gemeldet = mit_unfall(true);
+        assert!(unfall_meldung_fuer_warteschlange(&gemeldet.stats.lock().unwrap(), "x").is_none(), "schon gemeldet");
+        assert!(unfall_meldung_fuer_warteschlange(&FlightStats::new(), "x").is_none(), "kein Unfall");
+
+        let offen = warteschlangen_eintrag(Some(m.clone()));
+        assert!(!warteschlange_eintrag_darf_weg(&offen), "Meldung offen: Eintrag bleibt");
+        assert!(warteschlange_eintrag_darf_weg(&warteschlangen_eintrag(None)));
+
+        // Rundlauf ueber die Platte, und Alt-Eintrag ohne Feld.
+        let json = serde_json::to_value(&offen).unwrap();
+        let zurueck: pirep_queue::QueuedPirep = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(zurueck.unfall_meldung, Some(m));
+        let mut alt = json;
+        alt.as_object_mut().unwrap().remove("unfall_meldung");
+        let alt: pirep_queue::QueuedPirep = serde_json::from_value(alt).unwrap();
+        assert!(alt.unfall_meldung.is_none());
+    }
+
+    /// B1-Waechter: flight_end legt die Meldung in den Eintrag; der Worker
+    /// stellt sie nach der Eigentuemerpruefung zu und entfernt einen
+    /// abgelehnten Eintrag nur, wenn keine Meldung mehr offen ist.
+    #[test]
+    fn warteschlange_verwirft_keinen_unfall_b1() {
+        let q = crate::quelle_gesamt::PRODUKTION;
+        let ende = rumpf_von("async fn flight_end(");
+        assert!(ende.contains("unfall_meldung: unfall_meldung_fuer_warteschlange("), "flight_end legt die Meldung nicht ein");
+        let worker = q.split("for mut q in queued {").nth(1).expect("Worker-Schleife");
+        let quarantaene = worker.find("Quarantaene, weder eingereicht noch geloescht").expect("Eigentuemerpruefung");
+        let zustellen = worker.find("warteschlange_unfall_zustellen(&app, &mut q).await").expect("Zustellung");
+        assert!(quarantaene < zustellen, "Zustellung erst nach der Eigentuemerpruefung");
+        let sperre = worker.find("!warteschlange_eintrag_darf_weg(&q)").expect("Sperre vor dem Entfernen");
+        let ablehnung = worker.find("if !is_transient_pirep_error(&e) {\n").expect("Ablehnungszweig");
+        let entfernen = ablehnung + worker[ablehnung..].find("pirep_queue::remove(&app, &q.pirep_id)").expect("Entfernen");
+        assert!(sperre < ablehnung, "Sperre muss vor dem Ablehnungszweig stehen");
+        assert_eq!(worker[..ablehnung].matches("!warteschlange_eintrag_darf_weg(&q)").count(), 1);
+        let zweig = &worker[sperre..entfernen];
+        assert!(zweig.contains("continue;"), "gesperrter Eintrag springt weiter, statt entfernt zu werden");
+    }
+
+    /// H1: Ohne Recorder-Zugang wird ein Orphan nicht von Hand abgebrochen.
+    #[test]
+    fn orphan_abbruch_ohne_zugang_verweigert_h1() {
+        assert_eq!(code(orphan_abbruch_server_pruefen(Ok(None), "crash")).as_deref(), Some("unfall_nicht_pruefbar"));
+        assert!(orphan_abbruch_server_pruefen(Ok(Some(&[])), "crash").is_ok());
+    }
+
+    /// H5: Abbildung der phpVMS-Antwort fuer die Startentscheidung.
+    #[test]
+    fn pirep_lebt_aus_der_phpvms_antwort_h5() {
+        assert_eq!(pirep_lebt_aus(Ok(&Some(0))), Some(true), "IN_PROGRESS laeuft");
+        assert_eq!(pirep_lebt_aus(Ok(&None)), Some(true), "unbekannter Zustand gilt als laufend");
+        for s in [1, 2, 3, 6] {
+            assert_eq!(pirep_lebt_aus(Ok(&Some(s))), Some(false), "Zustand {s} laeuft nicht");
+        }
+        assert_eq!(pirep_lebt_aus(Err(&ApiError::NotFound)), Some(false), "entfernt");
+        assert_eq!(pirep_lebt_aus(Err(&ApiError::Unauthenticated)), None, "nicht pruefbar");
+    }
+
+    /// H4-Waechter: Wo die Ablage eines Unfallflugs endet (Resume raeumt,
+    /// Start ueberschreibt), geht das volle Protokoll mit.
+    #[test]
+    fn ende_der_unfall_ablage_laedt_das_protokoll_h4() {
+        let weg = rumpf_von("async fn unfall_ablage_darf_weg(");
+        assert!(weg.contains("spawn_flight_log_upload(app, ablage.pirep_id.clone(), ablage.owner_identity.clone(), false)"));
+        let start = rumpf_von("async fn unfall_ablage_vor_start(");
+        let entscheid = start.find("unfall_ablage_start_entscheiden(Some(&a), eigen, pirep_lebt)?").expect("Entscheidung");
+        let upload = start.find("spawn_flight_log_upload(app, a.pirep_id.clone()").expect("Upload beim Start");
+        assert!(entscheid < upload, "Upload erst, wenn der Start erlaubt ist");
+    }
+
+    /// H6: Zusammenspiel mit der Landeepisode. Weicher erster Kontakt,
+    /// harter zweiter: Der haerteste Kontakt loest den Unfall aus, die
+    /// Abgabe geht als Unfall mit Score 0.
+    #[test]
+    fn mehrfachkontakt_mit_hartem_zweitem_kontakt_ist_ein_unfall_h6() {
+        let basis = || FlightStats {
+            landing_simulator: Some("Msfs2024"),
+            // g-Spitze ueber die ganze Episode (Maximum, `lib_flug_helfer.rs`),
+            // also die des harten zweiten Kontakts.
+            landing_peak_g_force: Some(4.0),
+            ..Default::default()
+        };
+        let weich = serde_json::json!({
+            "vs_at_edge_fpm": -280.0, "vs_geometrie_fpm": -280.0, "vs_simvar_edge_fpm": -280.0,
+        });
+        let mut ohne = basis();
+        apply_accident_heuristic(&mut ohne, &weich);
+        assert!(!ohne.accident_detected, "Gegenprobe: nur der weiche Kontakt ist kein Unfall");
+
+        let mut episode = weich.clone();
+        episode["vs_haertester_kontakt_fpm"] = serde_json::json!(-3200.0);
+        let mut stats = basis();
+        apply_accident_heuristic(&mut stats, &episode);
+        assert!(stats.accident_detected, "haertester Kontakt der Episode muss den Unfall ausloesen");
+        assert_eq!(abgabe_sperre(&stats), Some(AbgabeSperre::Unfall));
+        let (unfall, _) = unfall_abgabe_entscheiden(&stats, None).expect("Abgabe");
+        assert!(unfall, "geht als Unfall");
+        let mut felder = std::collections::HashMap::new();
+        unfall_felder_setzen(&mut felder);
+        assert_eq!(felder.get("Landing Score").map(String::as_str), Some("0 — Absturz, keine Landenote"));
     }

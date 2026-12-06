@@ -50,6 +50,13 @@
         /// „kein MQTT-Publish" statt zu crashen.
         #[serde(default)]
         pub pirep_payload_json: serde_json::Value,
+        /// 06.12.2026 „Absturz ist Absturz" (Pruefer B1): die noch nicht
+        /// zugestellte Unfall-Meldung. Der Worker stellt sie zu, sobald er
+        /// kann, und entfernt einen abgelehnten Unfall-PIREP erst danach —
+        /// sonst verschwaende ein Absturz spurlos, wenn phpVMS den PIREP
+        /// inzwischen entfernt hat. `None`: schon gemeldet oder kein Unfall.
+        #[serde(default)]
+        pub unfall_meldung: Option<aeroacars_mqtt::UnfallPayload>,
         /// v1.7.17 (Nachgereicht, externe Gegenpruefung Codex, adversarial):
         /// vorher gab der Worker nach `MAX_FAST_ATTEMPTS` (50, ~50 Minuten
         /// bei festem 60s-Takt) fuer immer und STILL auf — nur eine

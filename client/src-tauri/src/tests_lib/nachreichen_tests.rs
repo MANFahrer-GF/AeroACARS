@@ -204,6 +204,9 @@
             review_decision: None,
             reason_codes: vec![],
             reviewed_at: None,
+            unfall: false,
+            unfall_art: None,
+            unfall_zeit_ms: None,
         }
     }
 

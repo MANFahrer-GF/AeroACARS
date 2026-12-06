@@ -6,6 +6,8 @@
 // eigene Portierung (_ApproachChart.tsx) mit anderen Beschriftungen und
 // Legenden. Jetzt zeigen Client und Webapp dieselbe Grafik aus diesem Code.
 
+import { KontaktMarken } from "./LandeAblauf";
+import { kurvenEndeMs, type Landeablauf } from "../lib/landeKontakte";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDruck } from "../lib/druck";
@@ -25,14 +27,16 @@ import { InfoBadge } from "./InfoBadge";
 // v0.12.8: Touchdown-Nahaufnahme — 50-Hz-Window, exakt wie auf dem VPS.
 // Zeitbasierte X-Achse (−4 s … +3 s), Touchdown als senkrechte Linie,
 // Auto-Zoom-Y, Gridlines, Zonen vor-Flare/Flare/nach-TD, Hover-Tooltip.
-export function VsCurveChart({ profile }: { profile: LandingProfilePoint[] }) {
+export function VsCurveChart({ profile, ablauf }: { profile: LandingProfilePoint[]; ablauf?: Landeablauf | null }) {
   const { t } = useTranslation();
   const [hover, setHover] = useState<number | null>(null);
 
   // Auf das vereinbarte Fenster −4 s … +3 s beschneiden.
   // v0.12.8: Fenster −4 s … +10 s nach TD (zeigt, was der 50-Hz-Buffer
   // hergibt — typischerweise ~8 s post-TD).
-  const data = profile.filter((p) => p.t_ms >= -4000 && p.t_ms <= 10000);
+  // Landeepisode (D3): bei Mehrfachkontakt bis 3 s nach dem letzten Kontakt.
+  const ende = kurvenEndeMs(ablauf);
+  const data = profile.filter((p) => p.t_ms >= -4000 && p.t_ms <= ende);
   if (data.length < 5) {
     return (
       <div className="landing-chart landing-chart--empty">
@@ -131,6 +135,9 @@ export function VsCurveChart({ profile }: { profile: LandingProfilePoint[] }) {
       </text>
 
       <path d={path} fill="none" stroke="#38bdf8" strokeWidth="2" />
+
+      {/* Landeepisode (D3): Kontakte der Episode nummeriert. */}
+      <KontaktMarken ablauf={ablauf} x={x} t0={t0} t1={t1} oben={pad.top} hoehe={innerH} />
 
       <text x={pad.left} y={h - 28} fontSize="12" fill="#94a3b8" className="ag-achse">
         {(t0 / 1000).toFixed(1)} s
@@ -695,6 +702,7 @@ export function ApproachChart({
  *  Jede Grafik erscheint, sobald ihre Messpunkte reichen (Anflug ab 3,
  *  Nahaufnahme ab 5) — unabhängig voneinander. */
 export function AnflugGrafikAbschnitt({
+  ablauf,
   samples,
   profile,
   glideslopeAngleDeg,
@@ -702,6 +710,8 @@ export function AnflugGrafikAbschnitt({
   wind,
   modulSollband,
 }: {
+  /** Landeepisode (D3): Kontakte fuer die Kurve, `null` bei einem Kontakt. */
+  ablauf?: Landeablauf | null;
   samples: ApproachSample[] | null | undefined;
   profile: LandingProfilePoint[] | null | undefined;
   glideslopeAngleDeg?: number | null;
@@ -754,11 +764,11 @@ export function AnflugGrafikAbschnitt({
       {nah && (
         <>
           <h3 style={anflug ? { marginTop: 18 } : undefined}>
-            {t("landing.vs_curve_section")}
+            {ablauf != null ? t("landing.ablauf.kurve_titel") : t("landing.vs_curve_section")}
             <InfoBadge explanation={t("landing.erklaer.grafik.nah")} />
           </h3>
           <div className="landing-stability-chart">
-            <VsCurveChart profile={profile} />
+            <VsCurveChart profile={profile} ablauf={ablauf} />
           </div>
         </>
       )}

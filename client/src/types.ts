@@ -502,6 +502,8 @@ export interface ActiveFlightInfo {
    *  Zustand sprang beim Wiederaufnehmen) oder "landung_fehlt" (der Flug
    *  war unterbrochen und das Aufsetzen wurde nie gemessen). */
   abgabe_sperre?: "sprung" | "landung_fehlt" | "unfall" | null;
+  /** Offener Absturz, aber phpVMS fuehrt den PIREP nicht mehr (O2). */
+  unfall_pirep_entfernt?: boolean;
   /** Worauf der Flug nach einem Neustart wartet, bevor er wieder
    *  aufzeichnet (z. B. „Der Simulator lädt noch"), und seit wann. */
   resume_wartet_grund?: string | null;

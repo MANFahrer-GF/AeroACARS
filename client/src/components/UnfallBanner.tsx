@@ -9,6 +9,8 @@ interface Props {
   /** Der Unfall-PIREP ist eingereicht — Elternteil zeigt das Erfolgs-Banner
    *  und räumt den Flug weg (gleiche Zusage wie beim Sprung-Banner). */
   onFiledSuccess: (outcome: FlightEndOutcome) => void;
+  /** PIREP beim Server entfernt, Flug abgeschlossen (O2) — Elternteil räumt weg. */
+  onAbgeschlossen: () => void;
 }
 
 /**
@@ -29,14 +31,18 @@ interface Props {
  * Hängt in App.tsx oben, nicht im Cockpit-Reiter: wer auf einem anderen
  * Reiter steht, sähe sonst nichts (gleiche Lehre wie beim Sprung-Banner).
  */
-export function UnfallBanner({ activeFlight, onFiledSuccess }: Props) {
+export function UnfallBanner({ activeFlight, onFiledSuccess, onAbgeschlossen }: Props) {
   const { t, i18n } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [schilderung, setSchilderung] = useState("");
+  const [entferntGemeldet, setEntferntGemeldet] = useState(false);
 
   if (activeFlight.accident_detected !== true) return null;
   const vomSimulator = activeFlight.accident_kind === "sim_crash";
+  // O2: phpVMS fuehrt den PIREP nicht mehr — Einreichen geht nicht, der
+  // einzige Ausgang ist „Flug abschließen" (Backend erst nach Meldung).
+  const pirepEntfernt = activeFlight.unfall_pirep_entfernt === true || entferntGemeldet;
 
   const zeit = activeFlight.accident_at
     ? new Date(activeFlight.accident_at).toLocaleTimeString(i18n.language, {
@@ -74,11 +80,23 @@ export function UnfallBanner({ activeFlight, onFiledSuccess }: Props) {
         arr: activeFlight.arr_airport,
       });
     } catch (e) {
-      const m =
-        typeof e === "object" && e !== null && "message" in e
-          ? String((e as { message: string }).message)
-          : String(e);
-      setError(m);
+      if (typeof e === "object" && e !== null && (e as { code?: unknown }).code === "pirep_entfernt") {
+        setEntferntGemeldet(true);
+      }
+      setError(fehlerText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const abschliessen = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await invoke("flight_forget");
+      onAbgeschlossen();
+    } catch (e) {
+      setError(fehlerText(e));
     } finally {
       setBusy(false);
     }
@@ -93,42 +111,70 @@ export function UnfallBanner({ activeFlight, onFiledSuccess }: Props) {
         <h2 className="divert-banner__title">{t("unfall.titel")}</h2>
       </header>
       <p className="divert-banner__body">
-        {vomSimulator ? t("unfall.text_sim") : t("unfall.text_heuristik")}
+        {pirepEntfernt
+          ? t("unfall.text_entfernt")
+          : vomSimulator
+            ? t("unfall.text_sim")
+            : t("unfall.text_heuristik")}
       </p>
       {zeit && <p className="divert-banner__body">{t("unfall.zeit", { zeit })}</p>}
-      <label className="sprung-banner__feld">
-        <span>{t("unfall.schilderung_label")}</span>
-        <textarea
-          className="sprung-banner__eingabe"
-          rows={3}
-          maxLength={500}
-          value={schilderung}
-          disabled={busy}
-          placeholder={t("unfall.schilderung_platzhalter")}
-          onChange={(e) => setSchilderung(e.target.value)}
-        />
-      </label>
-      {error && <p className="divert-banner__error">{error}</p>}
-      <div className="divert-banner__actions">
-        <button
-          type="button"
-          className="button button--primary"
-          disabled={busy}
-          onClick={() => void einreichen(false)}
-        >
-          {busy ? t("unfall.laeuft") : t("unfall.einreichen")}
-        </button>
-        {!vomSimulator && (
-          <button
-            type="button"
-            className="button button--ghost"
-            disabled={busy}
-            onClick={() => void einreichen(true)}
-          >
-            {t("unfall.harte_landung")}
-          </button>
-        )}
-      </div>
+      {pirepEntfernt ? (
+        <>
+          {error && <p className="divert-banner__error">{error}</p>}
+          <div className="divert-banner__actions">
+            <button
+              type="button"
+              className="button button--primary"
+              disabled={busy}
+              onClick={() => void abschliessen()}
+            >
+              {busy ? t("unfall.laeuft") : t("unfall.abschliessen")}
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <label className="sprung-banner__feld">
+            <span>{t("unfall.schilderung_label")}</span>
+            <textarea
+              className="sprung-banner__eingabe"
+              rows={3}
+              maxLength={500}
+              value={schilderung}
+              disabled={busy}
+              placeholder={t("unfall.schilderung_platzhalter")}
+              onChange={(e) => setSchilderung(e.target.value)}
+            />
+          </label>
+          {error && <p className="divert-banner__error">{error}</p>}
+          <div className="divert-banner__actions">
+            <button
+              type="button"
+              className="button button--primary"
+              disabled={busy}
+              onClick={() => void einreichen(false)}
+            >
+              {busy ? t("unfall.laeuft") : t("unfall.einreichen")}
+            </button>
+            {!vomSimulator && (
+              <button
+                type="button"
+                className="button button--ghost"
+                disabled={busy}
+                onClick={() => void einreichen(true)}
+              >
+                {t("unfall.harte_landung")}
+              </button>
+            )}
+          </div>
+        </>
+      )}
     </section>
   );
+}
+
+function fehlerText(e: unknown): string {
+  return typeof e === "object" && e !== null && "message" in e
+    ? String((e as { message: string }).message)
+    : String(e);
 }

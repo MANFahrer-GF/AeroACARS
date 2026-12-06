@@ -285,6 +285,10 @@ fn spawn_pirep_queue_worker(app: AppHandle) {
                         continue;
                     }
                 }
+                // Pruefer B1: eine offene Unfall-Meldung zuerst zustellen —
+                // unabhaengig von Wartezeiten, der Admin soll den Absturz
+                // so frueh wie moeglich haben.
+                warteschlange_unfall_zustellen(&app, &mut q).await;
                 // Nachgereicht (externe Gegenpruefung Codex, adversarial):
                 // eine Wartezeit (Retry-After oder der langsame Takt nach
                 // der Dead-Letter-Warnung) ist noch nicht abgelaufen —
@@ -557,6 +561,21 @@ fn spawn_pirep_queue_worker(app: AppHandle) {
                         // Eintrag verwerfen + EINEN sauberen Activity-Log-
                         // Hinweis schreiben. Bei transienten Fehlern (Netz
                         // weg, 5xx, 408, 429) bleibt das alte Verhalten.
+                        if !is_transient_pirep_error(&e) && !warteschlange_eintrag_darf_weg(&q) {
+                            // Pruefer B1: phpVMS lehnt den Unfall-PIREP ab
+                            // (z. B. entfernt), die Meldung ist noch nicht
+                            // beim Recorder. Der Eintrag bleibt, bis sie
+                            // zugestellt ist — dann erst wird er entfernt.
+                            tracing::warn!(
+                                pirep_id = %q.pirep_id,
+                                error = %e,
+                                "Unfall-PIREP abgelehnt, Meldung noch offen — Eintrag bleibt"
+                            );
+                            if let Err(pe) = pirep_queue::enqueue(&app, &q) {
+                                tracing::warn!(pirep_id = %q.pirep_id, error = %pe, "pirep_queue: Unfall-Eintrag nicht neu geschrieben");
+                            }
+                            continue;
+                        }
                         if !is_transient_pirep_error(&e) {
                             pirep_queue::remove(&app, &q.pirep_id);
                             tracing::warn!(

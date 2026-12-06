@@ -1213,6 +1213,7 @@ pub fn run() {
             landing_get,
             landing_get_current,
             pirep_pruefstatus,
+            landing_berichtigungen,
             flugakte_laden,
             landing_delete,
             metar_get,
@@ -1669,6 +1670,11 @@ mod v163_mutationsluecken;
 /// isoliert testbar — hier wird nur die Bedingung selbst geprueft.
 #[path = "tests_lib/touchdown_dump_faellig_tests.rs"]
 mod touchdown_dump_faellig_tests;
+
+#[cfg(test)]
+/// Landeepisode (EPWA KgJV 06.12.2026): Mehrfachkontakt, härtester Aufprall.
+#[path = "tests_lib/landeepisode_tests.rs"]
+mod landeepisode_tests;
 
 #[cfg(test)]
 /// GAF-707-Folgefund (Bugreport 05.09.2026): Reproduktion des realen

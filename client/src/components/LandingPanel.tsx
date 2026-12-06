@@ -1,4 +1,8 @@
 import { useAppVersion } from "../lib/appVersion";
+import { landeablauf } from "../lib/landeKontakte";
+import { LandeAblaufKopf } from "./LandeAblauf";
+import { BerichtigungsVermerk } from "./BerichtigungsVermerk";
+import { berichtigungenNachPirep, mitBerichtigung, type Berichtigung } from "../lib/berichtigung";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { AltbestandKontext } from "./InfoBadge";
 import { createPortal } from "react-dom";
@@ -687,6 +691,8 @@ function LandungsAbschnitte({
       <AccidentBanner record={record} />
       <OffAirportBanner record={record} />
       <QuickFlags record={record} />
+      <LandeAblaufKopf record={record} />
+      <BerichtigungsVermerk record={record} />
       <BewertungsAbschnitt record={record} subs={subs} />
 
       {/* Runway */}
@@ -786,6 +792,7 @@ function LandungsAbschnitte({
       />
       {/* Anfluggrafik + 50-Hz-Nahaufnahme: gespiegelt (AnflugGrafik.tsx). */}
       <AnflugGrafikAbschnitt
+        ablauf={landeablauf(record)}
         samples={record.approach_samples}
         profile={record.touchdown_profile}
         glideslopeAngleDeg={record.runway_match?.glideslope_angle_deg}
@@ -1121,10 +1128,49 @@ function useOverviewStats(records: LandingRecord[]) {
 
 const OVERVIEW_PAGE_SIZE = 15;
 
+/** Letzte Antwort von `/api/landing-berichtigungen` (ohne Netz weiter gezeigt),
+ *  je Pilot gemerkt (Fable-Hinweis H2): Ein anderer Pilot am selben Rechner
+ *  sieht nie die gemerkten Werte des vorigen. */
+export const BERICHTIGUNGEN_SPEICHER = "aeroacars.landingBerichtigungen";
+export const berichtigungenSpeicher = (pilotId: number) => `${BERICHTIGUNGEN_SPEICHER}.${pilotId}`;
+
 export function LandingPanel({ fokusPirepId = null, onFokusVerbraucht }: { fokusPirepId?: string | null; onFokusVerbraucht?: () => void } = {}) {
   const { t } = useTranslation();
   const { confirm, dialog: confirmDialog } = useConfirm();
-  const [records, setRecords] = useState<LandingRecord[]>([]);
+  const [rohRecords, setRecords] = useState<LandingRecord[]>([]);
+  // Berichtigungen von live (06.12.2026, lib/berichtigung.ts): einmal je
+  // Öffnen geholt und über Liste und Detail gelegt — dieselbe Funktion wie
+  // in der Webapp. Die letzte Antwort bleibt lokal gemerkt: ohne Netz zeigt
+  // der Client die zuletzt geholte Berichtigung, nicht die alten Werte.
+  const [berichtigungen, setBerichtigungen] = useState<Map<string, Berichtigung>>(() => new Map());
+  useEffect(() => {
+    let weg = false;
+    // Alter, kontoloser Merker (vor H2) wird nie mehr gelesen.
+    try { localStorage.removeItem(BERICHTIGUNGEN_SPEICHER); } catch { /* egal */ }
+    invoke<{ pilot_id: number | null; antwort: unknown }>("landing_berichtigungen")
+      .then(({ pilot_id, antwort }) => {
+        if (weg || pilot_id == null) return;
+        const schluessel = berichtigungenSpeicher(pilot_id);
+        const gueltig = (a: unknown) =>
+          a !== null && typeof a === "object" && Array.isArray((a as { berichtigungen?: unknown }).berichtigungen);
+        if (gueltig(antwort)) {
+          try { localStorage.setItem(schluessel, JSON.stringify(antwort)); } catch { /* voller Speicher: nur ohne Merken */ }
+          setBerichtigungen(berichtigungenNachPirep(antwort));
+          return;
+        }
+        // Ohne Netz: der Merker DIESES Piloten.
+        try {
+          const gemerkt = JSON.parse(localStorage.getItem(schluessel) ?? "null");
+          if (gueltig(gemerkt)) setBerichtigungen(berichtigungenNachPirep(gemerkt));
+        } catch { /* kaputter Merker: ohne Berichtigung */ }
+      })
+      .catch(() => {});
+    return () => { weg = true; };
+  }, []);
+  const records = useMemo(
+    () => (berichtigungen.size === 0 ? rohRecords : rohRecords.map((r) => mitBerichtigung(r, berichtigungen.get(r.pirep_id)))),
+    [rohRecords, berichtigungen],
+  );
   const [preview, setPreview] = useState<LandingRecord | null>(null);
   // Sprung aus dem Logbuch („Landung ansehen“): gleich dieser Flug, einmalig
   const [selectedId, setSelectedId] = useState<string | null>(fokusPirepId);
@@ -1337,7 +1383,7 @@ export function LandingPanel({ fokusPirepId = null, onFokusVerbraucht }: { fokus
         </section>
       );
     }
-    const rec = voll.rec;
+    const rec = voll.rec ? mitBerichtigung(voll.rec, berichtigungen.get(voll.rec.pirep_id)) : voll.rec;
     if (!rec) {
       return (
         <section className="landing-panel">

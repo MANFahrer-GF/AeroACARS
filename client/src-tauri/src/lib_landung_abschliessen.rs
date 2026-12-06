@@ -103,7 +103,7 @@ fn wegsteigen_nach_aufsetzen(stats: &FlightStats, snap: &SimSnapshot, now: DateT
         return false;
     }
     match (stats.sampler_touchdown_at, stats.touchdown_window_dumped_at) {
-        (Some(td), None) => (now - td).num_milliseconds() >= SAMPLER_DUMP_WAIT_TIMEOUT_MS,
+        (Some(_), None) => sampler_dump_wartezeit_ms(stats, now).unwrap_or(0) >= SAMPLER_DUMP_WAIT_TIMEOUT_MS,
         _ => true,
     }
 }
@@ -315,6 +315,9 @@ fn landung_beim_wegsteigen_abschliessen(stats: &mut FlightStats, snap: &SimSnaps
     stats.sampler_touchdown_g_force = None;
     stats.pending_td_at = None;
     stats.touchdown_window_dumped_at = None;
+    stats.episoden_kontakt = None;
+    stats.episode_letzter_luftmoment = None;
+    stats.episode_bestaetigt_at = None;
     // GAF-707-Race: neue Episode, alte Rohdaten sind nicht mehr gueltig.
     stats.touchdown_window_score_data_ready_at = None;
     stats.post_touchdown_buffer.clear();

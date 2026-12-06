@@ -131,6 +131,7 @@
     "allow-kabinen-zustand",
     "allow-landing-backup-now",
     "allow-landing-backup-restore",
+    "allow-landing-berichtigungen",
     "allow-landing-get",
     "allow-landing-get-current",
     "allow-landing-list",

@@ -1178,6 +1178,7 @@ function App() {
             setAbschluss(outcome);
             setTab("flug");
           }}
+          onAbgeschlossen={() => setActiveFlight(null)}
         />
       )}
 

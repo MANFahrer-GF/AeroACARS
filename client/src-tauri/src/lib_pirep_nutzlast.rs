@@ -500,10 +500,17 @@ impl FlightStats {
         // wandern. Bleibt kein Kandidat uebrig, gibt es KEINE Landerate — das
         // ist ehrlicher als eine erfundene Zahl (touchdown_v2 lehnt aus genau
         // diesem Grund seit jeher ab, statt zu raten).
+        // L5 (Landeepisode, 06.12.2026): gewertet wird der HAERTESTE Kontakt
+        // der Episode. `vs_at_edge_fpm` bleibt der Wert von Kontakt 1
+        // (Aufsetzpunkt, Abfangen); ohne Wiederkontakt sind beide gleich.
         let edge = self
             .landing_analysis
             .as_ref()
-            .and_then(|v| v.get("vs_at_edge_fpm"))
+            .and_then(|v| {
+                v.get("vs_haertester_kontakt_fpm")
+                    .filter(|x| !x.is_null())
+                    .or_else(|| v.get("vs_at_edge_fpm"))
+            })
             .and_then(|v| v.as_f64())
             .map(|x| x as f32);
         // v0.20 (QS-Fix, fallback_zero-Score-Bug): `landing_peak_vs_fpm`/

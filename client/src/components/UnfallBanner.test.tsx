@@ -56,10 +56,14 @@ const MICHEL = {
 } as unknown as ActiveFlightInfo;
 
 const eingereicht = vi.fn();
+const abgeschlossen = vi.fn();
 
 function zeige(patch: Partial<ActiveFlightInfo> = {}) {
   eingereicht.mockReset();
-  return render(<UnfallBanner activeFlight={{ ...MICHEL, ...patch }} onFiledSuccess={eingereicht} />);
+  abgeschlossen.mockReset();
+  return render(
+    <UnfallBanner activeFlight={{ ...MICHEL, ...patch }} onFiledSuccess={eingereicht} onAbgeschlossen={abgeschlossen} />,
+  );
 }
 
 describe("Unfall-Karte", () => {
@@ -142,6 +146,31 @@ describe("Unfall-Karte", () => {
       unfallSchilderung: null,
       accidentDecision: "as_accident",
     });
+  });
+
+  it("PIREP beim Server entfernt: nur „Flug abschließen“, ruft flight_forget (O2)", async () => {
+    zeige({ unfall_pirep_entfernt: true } as Partial<ActiveFlightInfo>);
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Flug abschließen"]);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await userEvent.click(screen.getByText("Flug abschließen"));
+    expect(invokeMock).toHaveBeenCalledWith("flight_forget");
+    expect(abgeschlossen).toHaveBeenCalled();
+  });
+
+  it("Fehler pirep_entfernt beim Einreichen schaltet auf „Flug abschließen“ um", async () => {
+    invokeMock.mockRejectedValueOnce({ code: "pirep_entfernt", message: "phpVMS führt diesen PIREP nicht mehr" });
+    zeige();
+    await userEvent.click(screen.getByText("Unfall einreichen"));
+    expect(await screen.findByText("Flug abschließen")).toBeTruthy();
+    expect(screen.queryByText("Unfall einreichen")).toBeNull();
+  });
+
+  it("Abschließen verweigert (noch nicht gemeldet): Fehler sichtbar, Karte bleibt", async () => {
+    invokeMock.mockRejectedValueOnce({ code: "unfall_nicht_gemeldet", message: "noch nicht beim Server" });
+    zeige({ unfall_pirep_entfernt: true } as Partial<ActiveFlightInfo>);
+    await userEvent.click(screen.getByText("Flug abschließen"));
+    expect(await screen.findByText("noch nicht beim Server")).toBeTruthy();
+    expect(abgeschlossen).not.toHaveBeenCalled();
   });
 
   it("Fehler des Backends bleibt sichtbar, kein Erfolg", async () => {

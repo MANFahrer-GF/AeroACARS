@@ -479,9 +479,10 @@ fn finalize_landing_score_if_due(
     // sind noch nicht vollstaendig geschrieben. Auf das spaete, praezise
     // Signal warten statt mit der groeberen FSM-Landing-Arm-Schaetzung
     // vorzupreschen — bis zur gemeinsamen Fallback-Grenze.
-    if let Some(sampler_td_at) = stats.sampler_touchdown_at {
+    if stats.sampler_touchdown_at.is_some() {
         if stats.touchdown_window_score_data_ready_at.is_none() {
-            let elapsed_since_sampler_td_ms = (now - sampler_td_at).num_milliseconds();
+            // L3: um Hopser verlängerte Wartezeit (siehe `sampler_dump_wartezeit_ms`).
+            let elapsed_since_sampler_td_ms = sampler_dump_wartezeit_ms(&stats, now).unwrap_or(0);
             if elapsed_since_sampler_td_ms < SAMPLER_DUMP_WAIT_TIMEOUT_MS {
                 return; // weiter auf die Rohdaten warten.
             }

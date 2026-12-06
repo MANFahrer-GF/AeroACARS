@@ -476,12 +476,55 @@ fn compute_landing_analysis(
     compute_landing_analysis_fuer(None, samples, edge_at, simulator, sim_referenz)
 }
 
+/// Landeepisode (L10): Kontaktliste und Index des haertesten Kontakts fuer
+/// Datensatz und Payload — nur, wenn es mehr als einen Kontakt gab (sonst
+/// bleibt die Anzeige wie bisher, D2/D7).
+/// Landeepisode (D3): Das Aufsetzprofil reicht normal `standard_ms` (10 s)
+/// nach Kontakt 1. Bei Mehrfachkontakt bis 3 s nach dem letzten Kontakt,
+/// damit die Kurve die ganze Episode zeigt (hoechstens `EPISODE_MAX_MS`).
+fn profil_ende_ms(analysis: &Option<serde_json::Value>, standard_ms: i32) -> i32 {
+    let letzter = landekontakte(analysis)
+        .0
+        .and_then(|k| k.as_array().and_then(|l| l.last().and_then(|x| x["t_ms"].as_i64())));
+    match letzter {
+        Some(t) => standard_ms.max(((t + 3_000).min(EPISODE_MAX_MS)) as i32),
+        None => standard_ms,
+    }
+}
+
+fn landekontakte(analysis: &Option<serde_json::Value>) -> (Option<serde_json::Value>, Option<u32>) {
+    let Some(a) = analysis.as_ref() else { return (None, None) };
+    let kontakte = a.get("kontakte").filter(|k| k.as_array().is_some_and(|l| l.len() > 1)).cloned();
+    let index = kontakte
+        .as_ref()
+        .and(a.get("haertester_kontakt_index"))
+        .and_then(|v| v.as_u64())
+        .map(|v| v as u32);
+    (kontakte, index)
+}
+
 /// Wie [`compute_landing_analysis`], gemessen mit dem Modul des Flugs
 /// `pirep_id` (gepinnter oder nachgeholter Stand, wie die Note).
 fn compute_landing_analysis_fuer(
     pirep_id: Option<&str>,
     samples: &[TouchdownWindowSample],
     edge_at: DateTime<Utc>,
+    simulator: Simulator,
+    sim_referenz: Option<f32>,
+) -> serde_json::Value {
+    compute_landing_analysis_episode(pirep_id, samples, edge_at, None, simulator, sim_referenz)
+}
+
+/// Wie [`compute_landing_analysis_fuer`], mit dem vom Abtaster bestaetigten
+/// Kontakt, wenn der Anker (L4, Landeepisode) auf einen frueheren, abgeprallten
+/// Kontakt gerueckt ist. Der bestaetigte Kontakt zaehlt dann immer als eigener
+/// Kontakt (L5): sonst koennte ein weicher Erstkontakt die Landung weicher
+/// machen als vorher (Korpus 06.12.: −151 → −84 fpm).
+fn compute_landing_analysis_episode(
+    pirep_id: Option<&str>,
+    samples: &[TouchdownWindowSample],
+    edge_at: DateTime<Utc>,
+    bestaetigt_at: Option<DateTime<Utc>>,
     simulator: Simulator,
     // v1.6.9 — die vom Simulator gemeldete Aufsetzgeschwindigkeit, falls
     // vorhanden (MSFS). Wandert unveraendert in die Analyse, damit der
@@ -864,6 +907,10 @@ fn compute_landing_analysis_fuer(
     let mut in_bounce = false;
     let mut current_bounce_max: f32 = 0.0;
     let mut bounce_start_ms: i64 = 0;
+    // L5/L6/L10 (Landeepisode, 06.12.2026): jeder Wiederkontakt nach einem
+    // echten Hopser (Dauer- und Hoehen-Riegel wie beim Hopser) ist ein eigener
+    // Kontakt der Episode: (Zeit, Hopserhoehe davor, Hopserdauer davor).
+    let mut wiederkontakte: Vec<(i64, f32, i64)> = Vec::new();
     for s in samples {
         let ts = s.at.timestamp_millis();
         if ts < edge_ms {
@@ -885,6 +932,17 @@ fn compute_landing_analysis_fuer(
             // vorbei. Bei THY42 waren es 40 und 160 ms.
             let dauer_ms = ts - bounce_start_ms;
             if dauer_ms >= crate::grenzwerte::grenzwerte().landung.bounce_min_dauer_ms.wert {
+                // Nur nach einem echten oder leichten Hopser (Schwellen der Wertung) ist
+                // der Wiederkontakt ein eigener Kontakt. Flattert nur der
+                // Bodenschalter (MSFS, Federung), ist es derselbe Kontakt
+                // (Korpus 06.12.: sonst aendern sich 74 Landungen ohne Hopser).
+                let gw = crate::grenzwerte::grenzwerte();
+                let echter_hopser = current_bounce_max >= gw.aufsetzen.bounce_forensic_min_agl_ft.wert
+                    || (dauer_ms >= gw.landung.bounce_light_min_dauer_ms.wert
+                        && current_bounce_max >= gw.landung.bounce_light_min_agl_ft.wert);
+                if echter_hopser {
+                    wiederkontakte.push((ts, current_bounce_max, dauer_ms));
+                }
                 if current_bounce_max >= crate::grenzwerte::grenzwerte().aufsetzen.bounce_forensic_min_agl_ft.wert {
                     forensic_bounces += 1;
                     if current_bounce_max > bounce_max_agl {
@@ -916,7 +974,65 @@ fn compute_landing_analysis_fuer(
     // Fenster-Peak statt rohem 50-Hz-Einzelframe-Peak. Einzige
     // Berechnungsstelle (LE8); alle Consumer lesen `scored_g` aus dieser
     // Analyse-Map.
-    let scored = recorder::compute_scored_g(samples, edge_at);
+    let scored_kante = recorder::compute_scored_g(samples, edge_at);
+    if let Some(b) = bestaetigt_at.map(|b| b.timestamp_millis()).filter(|&b| b > edge_ms) {
+        let mindestabstand = crate::grenzwerte::grenzwerte().landung.bounce_min_dauer_ms.wert;
+        if !wiederkontakte.iter().any(|&(t, _, _)| (t - b).abs() < mindestabstand) {
+            let davor = wiederkontakte.iter().map(|&(t, _, _)| t).filter(|&t| t < b).max().unwrap_or(edge_ms);
+            wiederkontakte.push((b, 0.0, b - davor));
+            wiederkontakte.sort_by_key(|&(t, _, _)| t);
+        }
+    }
+
+    // L5 (Landeepisode): Landerate und G des HAERTESTEN Kontakts. Kontakt 1 ist
+    // die Kante (erster Kontakt, L4), jeder Wiederkontakt wird mit derselben
+    // Aufsetz-Messung an SEINER Kante gemessen (L7: alle Werte eines Kontakts
+    // gehoeren zu diesem Kontakt). Ohne Wiederkontakt aendert sich nichts.
+    let mut kontakte: Vec<serde_json::Value> = Vec::new();
+    let mut haertester_index = 0_usize;
+    let mut vs_haertester = vs_at_edge;
+    let mut scored = scored_kante;
+    {
+        let hopser_nach = |i: usize| wiederkontakte.get(i).map(|&(_, h, d)| (h, d));
+        // D2/D4 (Landeepisode): Weg ueber Grund ab Kontakt 1 entlang der
+        // Fensterspur, damit Client und Webapp jeden Kontakt auf der Bahn
+        // zeigen (Aufsetzdistanz von Kontakt 1 + dieser Weg).
+        let strecke_bis = |ts: i64| -> f64 {
+            samples
+                .windows(2)
+                .filter(|w| w[0].at.timestamp_millis() >= edge_ms && w[1].at.timestamp_millis() <= ts)
+                .map(|w| crate::runway::distance_m(w[0].lat, w[0].lon, w[1].lat, w[1].lon))
+                .sum()
+        };
+        let eintrag = |t_ms: i64, vs: Option<f32>, g: f32, nach: Option<(f32, i64)>| {
+            json!({
+                "t_ms": t_ms,
+                "strecke_m": (strecke_bis(edge_ms + t_ms) * 10.0).round() / 10.0,
+                "vs_fpm": vs,
+                "scored_g": g,
+                "hopser_danach_ft": nach.map(|(h, _)| h),
+                "hopser_danach_ms": nach.map(|(_, d)| d),
+            })
+        };
+        kontakte.push(eintrag(0, vs_at_edge, scored_kante.scored_g, hopser_nach(0)));
+        for (i, &(ts, _, _)) in wiederkontakte.iter().enumerate() {
+            let vs_k = crate::bewertung::messen(pirep_id, |g| mess_anfrage(samples, ts, simulator, g))
+                .and_then(|(m, _)| m.vs_at_edge_fpm)
+                .filter(|v| v.is_finite());
+            let kontakt_at = DateTime::<Utc>::from_timestamp_millis(ts).unwrap_or(edge_at);
+            let g_k = recorder::compute_scored_g(samples, kontakt_at);
+            if vs_k.is_some_and(|v| vs_haertester.is_none_or(|h| v < h)) {
+                vs_haertester = vs_k;
+                haertester_index = i + 1;
+            }
+            // Worst Case beim G unabhaengig von der Sinkrate (Spec 0.7.19,
+            // Leitentscheidung 7).
+            if g_k.scored_g.is_finite() && g_k.scored_g > scored.scored_g {
+                scored = g_k;
+            }
+            kontakte.push(eintrag(ts - edge_ms, vs_k, g_k.scored_g, hopser_nach(i + 1)));
+        }
+    }
 
     let mut analysis = json!({
         "vs_at_edge_fpm": vs_at_edge,
@@ -988,6 +1104,13 @@ fn compute_landing_analysis_fuer(
         "pre_edge_sample_count": pre_count,
         "post_edge_sample_count": post_count,
     });
+    // L10 (Landeepisode): Kontaktliste der Episode, Index des haertesten
+    // (ausserhalb von `json!`, dessen Makro-Rekursion sonst ueberlaeuft).
+    if let Some(m) = analysis.as_object_mut() {
+        m.insert("kontakte".to_string(), json!(kontakte));
+        m.insert("haertester_kontakt_index".to_string(), json!(haertester_index));
+        m.insert("vs_haertester_kontakt_fpm".to_string(), json!(vs_haertester));
+    }
 
     // v0.16.22: Herkunft der MSFS-Abfang-Endpunkte — nur bei MSFS, bei
     // X-Plane / Other fehlen die Schluessel wie bisher. Dazu, wer gemessen

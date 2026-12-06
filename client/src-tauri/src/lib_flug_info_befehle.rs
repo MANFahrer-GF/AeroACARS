@@ -374,6 +374,7 @@ fn flight_info(
         // darf dort keine Frage ausloesen.
         unmoeglicher_sprung: sperrender_sprung(&stats),
         abgabe_sperre: abgabe_sperre(&stats).map(|g| g.code().to_string()),
+        unfall_pirep_entfernt: unfall_offen(&stats) && flight.cancelled_remotely.load(Ordering::SeqCst),
         resume_wartet_grund: stats.resume_wartet.as_ref().map(|(g, _)| g.clone()),
         resume_wartet_s: stats.resume_wartet.as_ref().map(|(_, s)| *s),
         resume_gate_laeuft: stats.resume_gate_laeuft,
@@ -1075,16 +1076,25 @@ struct DeletedDto {
 }
 
 /// Delete every per-flight JSONL recorder file. Triggered manually from
-/// Settings — never automatically — so the active flight's log (if it
-/// exists) gets removed too. The streamer just recreates it on the
-/// next event append.
+/// Settings — never automatically. O3 (Absturz ist Absturz): das Protokoll
+/// des laufenden Flugs, das der Ablage (etwa ein noch nicht eingereichter
+/// Unfallflug) und noch nicht hochgeladene bleiben stehen — sie sind Beleg.
 #[tauri::command(async)]
 fn flight_logs_delete_all(app: AppHandle) -> Result<DeletedDto, UiError> {
     let dir = app
         .path()
         .app_data_dir()
         .map_err(|_| UiError::new("no_app_data_dir", "no app data dir"))?;
-    let n = recorder::flight_logs_delete_all(dir).map_err(|e| {
+    let aktiv = app
+        .state::<AppState>()
+        .active_flight
+        .lock()
+        .expect("active_flight lock")
+        .as_ref()
+        .map(|f| f.pirep_id.clone());
+    let ablage = read_persisted_flight(&app).map(|a| a.pirep_id);
+    let behalten = protokolle_behalten(upload_warteschlange::offene_protokolle(&dir), aktiv.as_deref(), ablage.as_deref());
+    let n = recorder::flight_logs_delete_all_ausser(dir, &behalten).map_err(|e| {
         UiError::new(
             "flight_logs_delete_failed",
             format!("could not delete flight logs: {e}"),
@@ -1092,6 +1102,16 @@ fn flight_logs_delete_all(app: AppHandle) -> Result<DeletedDto, UiError> {
     })?;
     tracing::info!(deleted = n, "flight logs purged (manual)");
     Ok(DeletedDto { deleted: n })
+}
+
+/// O3: Dateinamen, die „Alle loeschen" stehen laesst.
+fn protokolle_behalten(
+    mut offene: std::collections::HashSet<String>,
+    aktiv: Option<&str>,
+    ablage: Option<&str>,
+) -> std::collections::HashSet<String> {
+    offene.extend([aktiv, ablage].into_iter().flatten().map(upload_warteschlange::protokoll_stamm));
+    offene
 }
 
 /// Delete per-flight JSONL files older than `older_than_days` (mtime).
