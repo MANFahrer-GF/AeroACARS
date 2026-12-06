@@ -2552,6 +2552,18 @@ struct FlightStats {
     /// erweitert wenn beide Pfade greifen (z. B. Sim-Event +
     /// Heuristik) und der Worst-Case-Touchdown gewinnt.
     accident_reasons: Vec<String>,
+    /// Absturzstelle (Position beim Latch). Daraus bestimmt die
+    /// Unfall-Abgabe den naechsten Platz („Diversion Airport", E6 vom
+    /// 06.12.2026, Michel LOT 566).
+    accident_lat: Option<f64>,
+    accident_lon: Option<f64>,
+    /// Flanken-Merker fuer das Sim-Crash-Flag: erst wenn der Flug das Flag
+    /// einmal auf `false` gesehen hat, zaehlt ein `true` als Absturz. Ein
+    /// beim Flugstart noch stehendes Flag aus der Vorsitzung latcht so nicht
+    /// (Bauliste K1, docs/absturz-szenarien-2026-12-06.md).
+    crash_flag_frei_gesehen: bool,
+    /// Der Latch ging schon per MQTT an den Recorder (K7).
+    unfall_gemeldet: bool,
 }
 
 /// What kind of touchdown this is from the pilot's perspective.

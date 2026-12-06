@@ -47,6 +47,94 @@ impl Taktuhr {
 #[path = "tests_lib/taktuhr_tests.rs"]
 mod taktuhr_tests;
 
+/// Pause nach einer nicht zugestellten Unfall-Meldung.
+const UNFALL_MELDUNG_PAUSE: Duration = Duration::from_secs(30);
+
+/// Meldet einen gelatchten Absturz dem Recorder (K7) und wartet auf die
+/// Zustellung (PUBACK, Pruefer N1). `true`, wenn der Absturz beim Server
+/// ist — schon vorher oder jetzt. Erst dann setzt sie `unfall_gemeldet`
+/// und speichert. Genutzt vom Streamer (im Hintergrund) und von
+/// `flight_forget` nach einem Fern-Abbruch, dort abgewartet.
+async fn unfall_melden(app: &AppHandle, flight: &Arc<ActiveFlight>) -> bool {
+    let payload = {
+        let stats = flight.stats.lock().expect("flight stats");
+        if !stats.accident_detected {
+            return false;
+        }
+        if stats.unfall_gemeldet {
+            return true;
+        }
+        aeroacars_mqtt::UnfallPayload {
+            ts: Utc::now().timestamp_millis(),
+            pirep_id: flight.pirep_id.clone(),
+            accident_kind: stats.accident_kind.clone(),
+            accident_reasons: stats.accident_reasons.clone(),
+            accident_at: stats.accident_at.map(|t| t.timestamp_millis()),
+            lat: stats.accident_lat,
+            lon: stats.accident_lon,
+            phase: phase_to_str(stats.phase).to_string(),
+        }
+    };
+    if !unfall_zustellen(app, payload).await {
+        return false;
+    }
+    flight.stats.lock().expect("flight stats").unfall_gemeldet = true;
+    save_active_flight(app, flight);
+    tracing::info!(pirep_id = %flight.pirep_id, "Absturz dem Recorder gemeldet (PUBACK)");
+    true
+}
+
+/// Wie `unfall_melden`, aber fuer einen Absturz, der nur noch in der lokalen
+/// Ablage liegt (kein aktiver Flug, Pruefer R1): Der Flugstart versucht es
+/// hier, bevor er verweigert. Bei Zustellung wird die Ablage mit
+/// `unfall_gemeldet` neu geschrieben.
+async fn unfall_aus_ablage_melden(app: &AppHandle) -> bool {
+    let Some(mut ablage) = read_persisted_flight(app) else {
+        return false;
+    };
+    let st = &ablage.stats;
+    if !st.accident_detected {
+        return false;
+    }
+    if st.unfall_gemeldet {
+        return true;
+    }
+    let payload = aeroacars_mqtt::UnfallPayload {
+        ts: Utc::now().timestamp_millis(),
+        pirep_id: ablage.pirep_id.clone(),
+        accident_kind: st.accident_kind.clone(),
+        accident_reasons: st.accident_reasons.clone(),
+        accident_at: st.accident_at.map(|t| t.timestamp_millis()),
+        lat: st.accident_lat,
+        lon: st.accident_lon,
+        phase: phase_to_str(st.phase).to_string(),
+    };
+    if !unfall_zustellen(app, payload).await {
+        return false;
+    }
+    ablage.stats.unfall_gemeldet = true;
+    let ok = write_persisted_flight(app, &ablage).is_ok();
+    tracing::info!(pirep_id = %ablage.pirep_id, ok, "Absturz aus der Ablage gemeldet (PUBACK)");
+    ok
+}
+
+/// Sendet die Meldung und wartet auf die Zustellung (PUBACK, hoechstens 30 s).
+async fn unfall_zustellen(app: &AppHandle, payload: aeroacars_mqtt::UnfallPayload) -> bool {
+    let quittung = {
+        let app_state = app.state::<AppState>();
+        let mqtt = app_state.mqtt.lock().await;
+        mqtt.as_ref().map(|handle| handle.unfall(payload))
+    };
+    let Some(quittung) = quittung else {
+        return false;
+    };
+    tokio::time::timeout(Duration::from_secs(30), quittung)
+        .await
+        .ok()
+        .and_then(|r| r.ok())
+        .unwrap_or(false)
+}
+
 fn spawn_position_streamer(app: AppHandle, flight: Arc<ActiveFlight>, client: Client) {
     let Some(meine_generation) = startsperre_nehmen(&flight, &flight.streamer_spawned) else {
         tracing::debug!(
@@ -145,6 +233,8 @@ fn spawn_position_streamer(app: AppHandle, flight: Arc<ActiveFlight>, client: Cl
         // Ausloeser des Ausfahrten-Vorwaermens — siehe
         // `ausfahrten_im_hintergrund`.
         let mut ausfahrten_ausloeser: Option<VorwaermAusloeser> = None;
+        // Eine Unfall-Meldung zur Zeit (sie wartet auf den PUBACK).
+        let unfall_unterwegs = Arc::new(AtomicBool::new(false));
         let mut ausfahrten_laeufer: Option<std::thread::JoinHandle<()>> = None;
         // Damit die Warnung „keine MQTT-Verbindung" nicht bei jedem Tick
         // kommt, solange die Sperre nicht faellt.
@@ -1223,6 +1313,28 @@ fn spawn_position_streamer(app: AppHandle, flight: Arc<ActiveFlight>, client: Cl
             if let Some(h) = nachtanken_hinweis {
                 let (zeile, detail, text) = nachtanken_luft_hinweis_text(&h);
                 log_activity_uebersetzbar(&app, ActivityLevel::Warn, zeile, Some(detail), Some(text), false);
+            }
+            // Absturz gelatcht (Sim-Event hier im Takt, Heuristik im
+            // Aufsetz-Abtaster): sofort speichern (K2) und dem Recorder
+            // melden (K7). Die Meldung laeuft im Hintergrund und gilt erst
+            // mit dem PUBACK als zugestellt (Pruefer N1); bis dahin bleibt
+            // der Merker offen und der naechste Takt versucht es wieder.
+            let unfall_offen_ungemeldet = {
+                let stats = flight.stats.lock().expect("flight stats");
+                stats.accident_detected && !stats.unfall_gemeldet
+            };
+            if unfall_offen_ungemeldet && !unfall_unterwegs.swap(true, Ordering::SeqCst) {
+                save_active_flight(&app, &flight);
+                let (app_m, flight_m, unterwegs) =
+                    (app.clone(), Arc::clone(&flight), Arc::clone(&unfall_unterwegs));
+                tauri::async_runtime::spawn(async move {
+                    // Fehlversuch (Leitung liegt): 30 s Pause statt jede
+                    // Sekunde Warnzeile und Speichern (Pruefer, Nachpruefung).
+                    if !unfall_melden(&app_m, &flight_m).await {
+                        tokio::time::sleep(UNFALL_MELDUNG_PAUSE).await;
+                    }
+                    unterwegs.store(false, Ordering::SeqCst);
+                });
             }
             takt_uhr.abschnitt("step_flight");
             // Kabinenansagen (Beta): hier und nicht in `phasen_takt`, das

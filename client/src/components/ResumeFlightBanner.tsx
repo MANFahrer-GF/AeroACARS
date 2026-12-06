@@ -428,6 +428,9 @@ export function ResumeFlightBanner({
   ) : null;
 
   if (mode.kind === "idle") return null;
+  // Nach einem Absturz gibt es nichts fortzusetzen oder zu verwerfen —
+  // die Unfall-Karte oben hat den einzigen Ausgang (K11, Michel LOT 566).
+  if (activeFlight?.accident_detected === true) return null;
 
   // v0.13.12: lokale JSX-Variable umbenannt — `positionSuspect` ist jetzt
   // oben als reactive Value definiert. Diese hier kombiniert sie mit dem

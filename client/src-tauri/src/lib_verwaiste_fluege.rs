@@ -12,6 +12,25 @@ async fn flight_forget(app: AppHandle, state: tauri::State<'_, AppState>) -> Res
     // Dauer halten, damit ein gleichzeitiger `flight_start`/`flight_adopt`
     // entweder klar VOR oder klar NACH dieser Funktion laeuft, nie waehrend.
     let _lifecycle_guard = FlightSetupGuard::try_acquire(&state.flight_setup_in_progress)?;
+    // Ein Absturz wird nicht vergessen (K4, E1) — ausser phpVMS hat den
+    // PIREP schon selbst entfernt UND der Absturz ist beim Recorder. Ist er
+    // dort noch nicht, jetzt melden und auf die Zustellung warten (B3).
+    let noch_zu_melden = state
+        .active_flight
+        .lock()
+        .expect("active_flight lock")
+        .as_ref()
+        .filter(|f| {
+            f.cancelled_remotely.load(Ordering::SeqCst) && {
+                let st = f.stats.lock().expect("flight stats");
+                st.accident_detected && !st.unfall_gemeldet
+            }
+        })
+        .cloned();
+    if let Some(f) = noch_zu_melden {
+        unfall_melden(&app, &f).await;
+    }
+    unfall_sperre_pruefen(&state, true)?;
     // Boarding-Musik (2.1.1): Flugende, Abbruch und Vergessen stoppen sie sofort.
     kabinen_musik::aus();
     let forgotten_pirep_id = if let Some(flight) = state
@@ -357,6 +376,9 @@ async fn flight_cancel_orphan(
     flight_id: Option<String>,
 ) -> Result<(), UiError> {
     let client = current_client(&state)?;
+    // Absturz in der lokalen Ablage dieses PIREP: nicht abbrechen (B3).
+    orphan_abbruch_pruefen(read_persisted_flight(&app).as_ref(), &pirep_id)?;
+    warteschlange_unfall_pruefen(&pirep_queue::list_all(&app), &pirep_id)?;
 
     // Sicherheits-Check: NICHT den aktiv laufenden Flight versehentlich
     // ueber den Orphan-Pfad cancellen. Der hat `flight_cancel`.
@@ -511,6 +533,7 @@ async fn flight_forget_remote(
         }
     }
 
+    warteschlange_unfall_pruefen(&pirep_queue::list_all(&app), &pirep_id)?;
     discard_queued_positions_for(&app, &pirep_id);
     pirep_queue::remove(&app, &pirep_id);
 

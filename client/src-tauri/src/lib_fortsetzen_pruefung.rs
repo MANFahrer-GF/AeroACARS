@@ -311,6 +311,9 @@ enum AbgabeSperre {
     /// zurueck, die Phasen liefen im Stand bis „Arrived" durch, und die App
     /// reichte einen Flug ein, dessen Aufsetzen sie nie gesehen hat.
     LandungFehlt,
+    /// Bestaetigter Absturz (Bauliste K4, Thomas E1/E2 06.12.2026): Ein
+    /// Unfall-PIREP geht nur nach Klick des Piloten raus, nie automatisch.
+    Unfall,
 }
 
 impl AbgabeSperre {
@@ -318,6 +321,7 @@ impl AbgabeSperre {
         match self {
             AbgabeSperre::Sprung => "sprung",
             AbgabeSperre::LandungFehlt => "landung_fehlt",
+            AbgabeSperre::Unfall => "unfall",
         }
     }
 }
@@ -566,7 +570,7 @@ fn auto_file_versuchen(app: &AppHandle, flight: &Arc<ActiveFlight>, beim_wechsel
             let flight_af = Arc::clone(flight);
             tauri::async_runtime::spawn(async move {
                 let st = app_af.state::<AppState>();
-                match flight_end(app_af.clone(), st, None, None, None, None).await {
+                match flight_end(app_af.clone(), st, None, None, None, None, None).await {
                     Ok(()) => {
                         // LE7-Erfolgs-Banner: das Frontend hoert auf dieses
                         // Event und zeigt das gruene ✅ — sonst verschwaende
@@ -636,11 +640,160 @@ fn auto_file_entscheiden(
     }
 }
 
+/// Die eine Stelle fuer „dieser Flug hat einen bestaetigten Absturz und
+/// ist noch nicht als Unfall eingereicht" (Bauliste K4). Solange sie `true`
+/// sagt, gibt es genau einen Ausgang: die Unfall-Abgabe in `flight_end`.
+/// Verwerfen, Abbrechen (auch `force`), Vergessen, manuelles Beenden und
+/// Fortsetzen verweigern (Thomas E1 06.12.2026: „nie verwerfen").
+/// Ein Verdacht (`confidence=medium`) ist kein Absturz und sperrt nicht.
+fn unfall_offen(stats: &FlightStats) -> bool {
+    stats.accident_detected
+}
+
+/// Fehlertext, den jeder gesperrte Befehl bei offenem Unfall liefert.
+fn unfall_offen_fehler() -> UiError {
+    UiError::new(
+        "unfall_offen",
+        "Dieser Flug hat einen Absturz. Er kann nicht verworfen oder fortgesetzt werden — bitte den Unfall einreichen.",
+    )
+}
+
+/// Fehlertext, wenn ein Absturz noch nicht beim Server angekommen ist.
+fn unfall_nicht_gemeldet_fehler() -> UiError {
+    UiError::new(
+        "unfall_nicht_gemeldet",
+        "Der Absturz ist noch nicht beim Server angekommen. Bitte die Verbindung prüfen und es gleich noch einmal versuchen.",
+    )
+}
+
+/// Bauliste K4: verweigert den Befehl, solange der aktive Flug einen
+/// offenen Unfall hat. `erlaubt_wenn_server_weg` (nur `flight_forget`):
+/// Hat phpVMS den PIREP entfernt (Admin-Abbruch oder Ablauf
+/// `RemoveExpiredLiveFlights`), laesst sich kein Unfall mehr einreichen —
+/// dann darf der Pilot den toten Flug vergessen, aber erst, wenn der
+/// Absturz beim Recorder angekommen ist (`unfall_gemeldet`, PUBACK). Dort
+/// sieht ihn der Admin; sonst verschwaende der Absturz spurlos (Pruefer B3).
+fn unfall_sperre_pruefen(state: &AppState, erlaubt_wenn_server_weg: bool) -> Result<(), UiError> {
+    unfall_sperre(&state.active_flight, erlaubt_wenn_server_weg)
+}
+
+fn unfall_sperre(
+    aktiv: &Mutex<Option<Arc<ActiveFlight>>>,
+    erlaubt_wenn_server_weg: bool,
+) -> Result<(), UiError> {
+    let guard = aktiv.lock().expect("active_flight lock");
+    let Some(flight) = guard.as_ref() else {
+        return Ok(());
+    };
+    let stats = flight.stats.lock().expect("flight stats");
+    if !unfall_offen(&stats) {
+        return Ok(());
+    }
+    if erlaubt_wenn_server_weg && flight.cancelled_remotely.load(Ordering::SeqCst) {
+        if stats.unfall_gemeldet {
+            return Ok(());
+        }
+        tracing::warn!(pirep_id = %flight.pirep_id, "Vergessen verweigert: Absturz noch nicht gemeldet");
+        return Err(unfall_nicht_gemeldet_fehler());
+    }
+    tracing::warn!(pirep_id = %flight.pirep_id, "Befehl verweigert: offener Unfall");
+    Err(unfall_offen_fehler())
+}
+
+/// Pruefer B3: `flight_adopt` baut frische Stats und ueberschreibt die
+/// lokale Ablage. Liegt dort derselbe PIREP mit Absturz, wandert der Unfall
+/// in den uebernommenen Flug (sonst waere er nach einem Neustart weg).
+/// `Err`, wenn die Ablage einen ANDEREN Flug mit noch nicht gemeldetem
+/// Absturz haelt — ihn zu ueberschreiben, liesse den Absturz verschwinden.
+fn unfall_aus_ablage_uebernehmen(
+    stats: &mut FlightStats,
+    ablage: Option<&PersistedFlight>,
+    pirep_id: &str,
+) -> Result<bool, UiError> {
+    let Some(a) = ablage.filter(|a| a.stats.accident_detected) else {
+        return Ok(false);
+    };
+    if a.pirep_id != pirep_id {
+        if a.stats.unfall_gemeldet {
+            return Ok(false);
+        }
+        return Err(UiError::new(
+            "unfall_offen",
+            format!(
+                "Auf diesem Rechner liegt noch Flug {} mit einem Absturz. Bitte zuerst diesen Flug übernehmen und den Unfall einreichen.",
+                a.flight_number
+            ),
+        ));
+    }
+    let s = &a.stats;
+    stats.accident_detected = true;
+    stats.accident_at = s.accident_at;
+    stats.accident_kind = s.accident_kind.clone();
+    stats.accident_confidence = s.accident_confidence.clone();
+    stats.accident_reasons = s.accident_reasons.clone();
+    stats.accident_lat = s.accident_lat;
+    stats.accident_lon = s.accident_lon;
+    stats.crash_flag_frei_gesehen = s.crash_flag_frei_gesehen;
+    stats.unfall_gemeldet = s.unfall_gemeldet;
+    Ok(true)
+}
+
+/// Pruefer R1: Flugstart (Bid oder manuell) verweigert, solange die lokale
+/// Ablage einen Absturz haelt, der noch nicht beim Recorder ist. Der Weg
+/// geht ueber Fortsetzen/Uebernehmen und die Unfall-Abgabe.
+fn unfall_ablage_start_pruefen(ablage: Option<&PersistedFlight>) -> Result<(), UiError> {
+    match ablage {
+        Some(a) if a.stats.accident_detected && !a.stats.unfall_gemeldet => Err(UiError::new(
+            "unfall_offen",
+            format!(
+                "Flug {} hat einen Absturz, der noch nicht gemeldet ist. Bitte diesen Flug fortsetzen und den Unfall einreichen.",
+                a.flight_number
+            ),
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// Pruefer B3: `flight_cancel_orphan` bricht einen PIREP ab, der nicht der
+/// aktive Flug ist. Haelt die lokale Ablage genau diesen PIREP mit Absturz,
+/// wird verweigert — der Weg geht ueber Uebernehmen und Unfall einreichen.
+fn orphan_abbruch_pruefen(ablage: Option<&PersistedFlight>, pirep_id: &str) -> Result<(), UiError> {
+    if ablage.is_some_and(|a| a.pirep_id == pirep_id && a.stats.accident_detected) {
+        return Err(UiError::new(
+            "unfall_offen",
+            "Dieser Flug hat einen Absturz. Bitte den Flug übernehmen und den Unfall einreichen.",
+        ));
+    }
+    Ok(())
+}
+
+/// Ein eingereihter Unfall-PIREP (Feld „Accident" = TRUE) wird nie von
+/// Hand verworfen — der Warteschlangen-Worker reicht ihn nach (E1). Gilt
+/// fuer `flight_forget_remote` und `flight_cancel_orphan`.
+fn warteschlange_unfall_pruefen(eintraege: &[pirep_queue::QueuedPirep], pirep_id: &str) -> Result<(), UiError> {
+    let unfall = eintraege.iter().any(|q| {
+        q.pirep_id == pirep_id
+            && q.body.fields.as_ref().and_then(|f| f.get("Accident")).map(String::as_str) == Some("TRUE")
+    });
+    if unfall {
+        return Err(UiError::new(
+            "unfall_offen",
+            "In der Warteschlange liegt der Unfall-PIREP dieses Flugs. Er wird automatisch nachgereicht und kann nicht verworfen werden.",
+        ));
+    }
+    Ok(())
+}
+
 /// Die eine Stelle, an der entschieden wird, ob der Pilot gefragt werden
 /// muss. Beide Abgabewege (Auto-File im Streamer, File-First in
 /// `flight_cancel`) fragen hier — sonst wandert die Regel wieder
 /// auseinander.
 fn abgabe_sperre(stats: &FlightStats) -> Option<AbgabeSperre> {
+    // Ein Unfall geht vor jeder anderen Sperre: Er wird nie automatisch
+    // eingereicht und nie als Ankunft (Michel LOT 566, 06.12.2026).
+    if unfall_offen(stats) {
+        return Some(AbgabeSperre::Unfall);
+    }
     // Ein Simulatorwechsel NACH der gemessenen Landung sperrt nicht — der
     // Flug ist fertig, seine Werte stehen (DAL667, 07.11.2026). Jeder
     // Sprung davor sperrt weiter (MSC1588).

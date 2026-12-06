@@ -1973,6 +1973,22 @@ pub struct TouchdownAccidentOverridePayload {
     pub previous_confidence: Option<String>,
 }
 
+/// Absturz gelatcht (Bauliste K7, Thomas E2 06.12.2026): Der Recorder
+/// erfaehrt den Unfall sofort, nicht erst mit dem PIREP — der Admin sieht
+/// ihn auch dann, wenn der Pilot nie einreicht.
+#[derive(Clone, Debug, Serialize)]
+pub struct UnfallPayload {
+    pub ts: i64,
+    pub pirep_id: String,
+    pub accident_kind: Option<String>,
+    pub accident_reasons: Vec<String>,
+    /// Latch-Zeitpunkt (ms).
+    pub accident_at: Option<i64>,
+    pub lat: Option<f64>,
+    pub lon: Option<f64>,
+    pub phase: String,
+}
+
 /// v0.12.4 (Spec docs/spec/v0.12.4-score-consistency.md, LE4): nachgelagertes
 /// Finalisierungs-Event. `touchdown_complete` geht ~9 s nach dem Aufsetzen
 /// raus, `rollout_distance_m` ist dort ein Mitten-im-Ausrollen-Snapshot.
@@ -2153,6 +2169,9 @@ enum Cmd {
     /// beim Verbinden nachgeliefert bekommen.
     Chat(Box<ChatSenden>),
     TouchdownAccidentOverride(Box<TouchdownAccidentOverridePayload>),
+    /// Mit Zustellmeldung wie der Bahn-Nachtrag: `true` erst mit dem PUBACK.
+    /// Erst dann gilt der Absturz als beim Server angekommen (Pruefer N1).
+    Unfall(Box<UnfallPayload>, tokio::sync::oneshot::Sender<bool>),
     /// Mit Zustellmeldung: `true` erst, wenn die Leitung stand UND der
     /// Publish angenommen wurde. Ein Handle allein ist kein Nachweis.
     TouchdownRolloutFinalized(
@@ -2528,6 +2547,35 @@ impl NachtragSender {
     }
 }
 
+fn unfall_senden(
+    tx: mpsc::Sender<Cmd>,
+    payload: UnfallPayload,
+) -> tokio::sync::oneshot::Receiver<bool> {
+    let (ack_tx, ack_rx) = tokio::sync::oneshot::channel();
+    tokio::spawn(async move {
+        let (weiter_tx, weiter_rx) = tokio::sync::oneshot::channel();
+        match tokio::time::timeout(
+            EVENT_ENQUEUE_TIMEOUT,
+            tx.send(Cmd::Unfall(Box::new(payload), weiter_tx)),
+        )
+        .await
+        {
+            Ok(Ok(())) => {
+                let _ = ack_tx.send(weiter_rx.await.unwrap_or(false));
+            }
+            Ok(Err(e)) => {
+                warn!("unfall: Auftragskanal geschlossen: {e}");
+                let _ = ack_tx.send(false);
+            }
+            Err(_) => {
+                warn!("unfall: Auftragskanal voll — nicht eingereiht");
+                let _ = ack_tx.send(false);
+            }
+        }
+    });
+    ack_rx
+}
+
 impl Handle {
     /// Der bestaetigte Sendeweg fuer Bahn-Nachtraege — siehe `NachtragSender`.
     pub fn nachtrag_sender(&self) -> NachtragSender {
@@ -2693,6 +2741,14 @@ impl Handle {
                 warn!("dropping pirep_json publish: {e}");
             }
         });
+    }
+
+    /// Bauliste K7: Absturz sofort beim Latch melden.
+    /// Sofortmeldung eines Absturzes. Der Empfaenger meldet `true` erst mit
+    /// dem PUBACK des Brokers; alles andere (Kanal voll/zu, Leitung liegt)
+    /// ist `false`, und der Client versucht es wieder.
+    pub fn unfall(&self, payload: UnfallPayload) -> tokio::sync::oneshot::Receiver<bool> {
+        unfall_senden(self.tx.clone(), payload)
     }
 
     /// v0.7.19 GAF-707 (QS-R2 Finding 1): Korrektur-Publish nach Pilot-
@@ -3185,6 +3241,25 @@ pub fn start(cfg: MqttConfig) -> Result<Handle> {
                         true,
                     )
                     .await
+                }
+                Cmd::Unfall(p, ack) => {
+                    // Wie der Bahn-Nachtrag: bei liegender Leitung nicht
+                    // versuchen, sonst hiesse es „gesendet" ohne Zustellung.
+                    if !*link_rx.borrow() {
+                        warn!("unfall: Leitung liegt — nicht gesendet");
+                        let _ = ack.send(false);
+                    } else {
+                        publish_json_bestaetigt(
+                            &pub_client,
+                            &buch_pub,
+                            &cfg_for_pub.topic("unfall"),
+                            &p,
+                            QoS::AtLeastOnce,
+                            false,
+                            Some(ack),
+                        )
+                        .await;
+                    }
                 }
                 Cmd::TouchdownAccidentOverride(p) => {
                     publish_json(
@@ -4227,6 +4302,45 @@ mod nachtrag_sender_tests {
             !ok,
             "ein geschlossener Kanal darf nie als Zustellung gelten"
         );
+    }
+
+    /// Pruefer N1: die Unfall-Meldung gilt erst mit der Meldung des
+    /// Publishers als zugestellt — ein geschlossener Kanal nie.
+    #[tokio::test]
+    async fn unfall_meldung_wartet_auf_den_publisher() {
+        let p = || UnfallPayload {
+            ts: 1,
+            pirep_id: "p".into(),
+            accident_kind: Some("sim_crash".into()),
+            accident_reasons: vec![],
+            accident_at: Some(1),
+            lat: None,
+            lon: None,
+            phase: "climb".into(),
+        };
+        let (tx, mut rx) = mpsc::channel::<Cmd>(4);
+        let ack = unfall_senden(tx, p());
+        match rx.recv().await.expect("Auftrag") {
+            Cmd::Unfall(_, weiter) => {
+                let _ = weiter.send(true);
+            }
+            _ => panic!("falscher Auftrag"),
+        }
+        assert!(ack.await.unwrap_or(false));
+
+        let (tx, mut rx) = mpsc::channel::<Cmd>(4);
+        let ack = unfall_senden(tx, p());
+        match rx.recv().await.expect("Auftrag") {
+            Cmd::Unfall(_, weiter) => {
+                let _ = weiter.send(false);
+            }
+            _ => panic!("falscher Auftrag"),
+        }
+        assert!(!ack.await.unwrap_or(true), "Publisher sagt nein");
+
+        let (tx, rx) = mpsc::channel::<Cmd>(4);
+        drop(rx);
+        assert!(!unfall_senden(tx, p()).await.unwrap_or(true), "Kanal zu");
     }
 
     /// ⚠ Der Publisher meldet `false`, wenn er den Auftrag faellen laesst

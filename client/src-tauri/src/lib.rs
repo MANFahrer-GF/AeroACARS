@@ -1384,6 +1384,10 @@ fn beenden_protokoll_plugin<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R
 #[path = "tests_lib/takeoff_roll_demote_tests.rs"]
 mod takeoff_roll_demote_tests;
 
+#[cfg(test)]
+#[path = "tests_lib/absturz_nachstellung_tests.rs"]
+mod absturz_nachstellung_tests;
+
 /// v0.21.x — Plateau-Rückkante (Backtrack-Erkennung). Belegt an 673 Flügen:
 /// echte Startrollen ≥ 52 kt Peak, Fehl-Trips ≤ 33 kt.
 #[cfg(test)]

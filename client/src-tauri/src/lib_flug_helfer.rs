@@ -280,6 +280,13 @@ fn apply_accident_heuristic(stats: &mut FlightStats, analysis: &serde_json::Valu
                 stats.accident_confidence = Some("high".into());
                 stats.accident_at = stats.accident_at.or(stats.landing_at);
                 stats.accident_reasons.extend(reasons);
+                // Absturzstelle = Aufsetzpunkt (Pruefer N2): sonst bestimmte die
+                // Unfall-Abgabe den Platz aus der Position bei der Abgabe, nach
+                // einem Sim-Reload womoeglich anderswo.
+                if stats.accident_lat.is_none() {
+                    stats.accident_lat = stats.landing_lat;
+                    stats.accident_lon = stats.landing_lon;
+                }
                 tracing::warn!(
                     kind = kind.as_wire_str(),
                     reasons = ?stats.accident_reasons,

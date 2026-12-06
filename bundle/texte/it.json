@@ -5980,5 +5980,18 @@
       "volle_groesse": "Dimensione piena",
       "einpassen": "Adatta alla finestra"
     }
+  },
+  "unfall": {
+    "titel": "Incidente rilevato",
+    "text_sim": "Il simulatore ha segnalato un incidente. Il volo non può essere scartato né proseguito. Invialo come incidente. La VA lo esaminerà e ti contatterà in caso di domande.",
+    "text_heuristik": "All'atterraggio è stato misurato un impatto che vale come incidente. Il volo non può essere scartato. Invialo come incidente. La VA lo esaminerà. Se è stato solo un atterraggio duro, puoi contestarlo.",
+    "zeit": "Incidente alle {{zeit}}",
+    "schilderung_label": "Cosa è successo? (facoltativo, inviato alla VA)",
+    "schilderung_platzhalter": "es. perso il controllo in salita",
+    "einreichen": "Invia incidente",
+    "harte_landung": "È stato solo un atterraggio duro",
+    "laeuft": "un momento …",
+    "divert_grund": "Atterraggio duro in un altro aeroporto (rilevamento incidente contestato)",
+    "hinweis_cockpit": "Incidente — invialo dalla scheda incidente in alto."
   }
 }

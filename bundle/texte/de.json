@@ -5980,5 +5980,18 @@
       "volle_groesse": "Volle Größe",
       "einpassen": "Einpassen"
     }
+  },
+  "unfall": {
+    "titel": "Absturz erkannt",
+    "text_sim": "Der Simulator hat einen Absturz gemeldet. Der Flug kann nicht verworfen oder fortgesetzt werden. Bitte reiche ihn als Unfall ein. Die VA prüft ihn und meldet sich bei Rückfragen bei dir.",
+    "text_heuristik": "Beim Aufsetzen wurde ein Aufprall gemessen, der als Absturz gilt. Der Flug kann nicht verworfen werden. Bitte reiche ihn als Unfall ein. Die VA prüft ihn. War es nur eine harte Landung, kannst du widersprechen.",
+    "zeit": "Absturz um {{zeit}}",
+    "schilderung_label": "Was ist passiert? (freiwillig, geht an die VA)",
+    "schilderung_platzhalter": "z. B. beim Steigen die Kontrolle verloren",
+    "einreichen": "Unfall einreichen",
+    "harte_landung": "Es war nur eine harte Landung",
+    "laeuft": "einen Moment …",
+    "divert_grund": "Harte Landung auf anderem Platz (Unfall-Erkennung widersprochen)",
+    "hinweis_cockpit": "Absturz — bitte über die Unfall-Karte oben einreichen."
   }
 }

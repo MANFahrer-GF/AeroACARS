@@ -764,6 +764,8 @@ pub async fn dispatch(ctx: &RemoteContext, name: &str, body: &Value) -> Dispatch
                 accident_decision: Option<String>,
                 #[serde(default)]
                 sprung_begruendung: Option<String>,
+                #[serde(default)]
+                unfall_schilderung: Option<String>,
             }
             match parse_args::<A>(body) {
                 Ok(a) => from_uierr(
@@ -774,6 +776,7 @@ pub async fn dispatch(ctx: &RemoteContext, name: &str, body: &Value) -> Dispatch
                         a.divert_reason,
                         a.accident_decision,
                         a.sprung_begruendung,
+                        a.unfall_schilderung,
                     )
                     .await,
                 ),

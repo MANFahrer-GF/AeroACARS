@@ -203,6 +203,8 @@ export function ActiveFlightPanel({
   // frühen Rücksprung, weil Hooks immer in derselben Reihenfolge laufen.
   const planUhr = useJetztSek();
   if (!info) return null;
+  /** Bestätigter Absturz, noch nicht eingereicht (K4/K11). */
+  const unfallOffen = info.accident_detected === true;
 
   /**
    * v0.7.19 GAF-707 (QS-R1 Finding 3): wenn der aktive Flug einen
@@ -759,14 +761,22 @@ export function ActiveFlightPanel({
       )}
 
       <div className="active-flight__actions">
-        <button
-          type="button"
-          className="button button--primary"
-          onClick={handleEnd}
-          disabled={busy !== null}
-        >
-          {busy === "end" ? t("active_flight.filing") : t("active_flight.end")}
-        </button>
+        {/* Bestätigter Absturz (K11): Einreichen nur über die Unfall-Karte
+            oben, Abbrechen und Vergessen gibt es nicht (E1). */}
+        {unfallOffen ? (
+          <span className="active-flight__unfall-hinweis" role="status">
+            ⚠ {t("unfall.hinweis_cockpit")}
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={handleEnd}
+            disabled={busy !== null}
+          >
+            {busy === "end" ? t("active_flight.filing") : t("active_flight.end")}
+          </button>
+        )}
         {/* v0.16.23: Route-Sync — in JEDER Phase verfügbar (im
             Gegensatz zum OFP-Refresh unten). Aktualisiert NUR die
             Karten-Route aus dem aktuellen SimBrief-OFP, kein
@@ -839,22 +849,26 @@ export function ActiveFlightPanel({
           🌦 {t("cockpit.weather_briefing")}
         </button>
         <span className="actions__spacer" />
-        <button type="button" onClick={handleCancel} disabled={busy !== null}>
-          {busy === "cancel"
-            ? t("active_flight.cancelling")
-            : t("active_flight.cancel")}
-        </button>
-        <button
-          type="button"
-          className="active-flight__forget"
-          onClick={handleForget}
-          disabled={busy !== null}
-          title={t("active_flight.forget_hint")}
-        >
-          {busy === "forget"
-            ? t("active_flight.forgetting")
-            : t("active_flight.forget")}
-        </button>
+        {!unfallOffen && (
+          <>
+            <button type="button" onClick={handleCancel} disabled={busy !== null}>
+              {busy === "cancel"
+                ? t("active_flight.cancelling")
+                : t("active_flight.cancel")}
+            </button>
+            <button
+              type="button"
+              className="active-flight__forget"
+              onClick={handleForget}
+              disabled={busy !== null}
+              title={t("active_flight.forget_hint")}
+            >
+              {busy === "forget"
+                ? t("active_flight.forgetting")
+                : t("active_flight.forget")}
+            </button>
+          </>
+        )}
       </div>
 
       {umleitungOffen && (

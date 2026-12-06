@@ -5980,5 +5980,18 @@
       "volle_groesse": "Full size",
       "einpassen": "Fit to window"
     }
+  },
+  "unfall": {
+    "titel": "Crash detected",
+    "text_sim": "The simulator reported a crash. This flight cannot be discarded or continued. Please file it as an accident. The VA will review it and contact you if they have questions.",
+    "text_heuristik": "An impact was measured at touchdown that counts as a crash. This flight cannot be discarded. Please file it as an accident. The VA will review it. If it was only a hard landing, you can object.",
+    "zeit": "Crash at {{zeit}}",
+    "schilderung_label": "What happened? (optional, sent to the VA)",
+    "schilderung_platzhalter": "e.g. lost control in the climb",
+    "einreichen": "File accident",
+    "harte_landung": "It was only a hard landing",
+    "laeuft": "one moment …",
+    "divert_grund": "Hard landing at another airport (accident detection disputed)",
+    "hinweis_cockpit": "Crash — please file via the accident card above."
   }
 }

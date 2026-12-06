@@ -596,6 +596,25 @@ fn finalize_landing_score_if_due(
     }
 }
 
+/// Flugfenster, in dem ein Absturz als Unfall zaehlt (Bauliste K1):
+/// ab dem Abheben (Phase Takeoff, Thomas E4 06.12.2026: „vor dem Abheben
+/// kein Unfall") bis vor TaxiIn (nach gemessener Landung, DAL667). Ein
+/// Durchstart oder Touch-and-go zurueck in den Startlauf bleibt im Fenster.
+fn unfall_fenster_offen(stats: &FlightStats) -> bool {
+    match stats.phase {
+        FlightPhase::Takeoff
+        | FlightPhase::Climb
+        | FlightPhase::Cruise
+        | FlightPhase::Holding
+        | FlightPhase::Descent
+        | FlightPhase::Approach
+        | FlightPhase::Final
+        | FlightPhase::Landing => true,
+        FlightPhase::TakeoffRoll => stats.was_airborne,
+        _ => false,
+    }
+}
+
 fn step_flight_at(
     flight: &ActiveFlight,
     snap: &SimSnapshot,
@@ -625,20 +644,39 @@ fn step_flight_at(
     merke_klappen_spanne(&mut stats, snap.flaps_position);
 
     // v0.7.19 GAF-707 Sim-Event-Pfad (Spec §Klassifikator-Trigger-Punkte):
-    // wenn der Adapter `snap.crashed=true` liefert und der aktive Flug
-    // noch nicht gelatcht war, sofort Accident setzen — KEIN Warten auf
-    // Touchdown-Edge. `kind=SimCrash` ist authoritativ; spaeter
-    // greifende Heuristik mergt nur ihre Reasons rein, aendert aber
-    // nicht den kind.
+    // meldet der Adapter `snap.crashed=true`, wird der Unfall sofort
+    // gelatcht — KEIN Warten auf die Touchdown-Edge. `kind=SimCrash` ist
+    // authoritativ; spaetere Heuristik mergt nur ihre Reasons.
     //
-    // `CrashReset` aus dem Adapter laesst snap.crashed wieder auf false
-    // fallen, aber der hier gesetzte Latch persistiert bis Flight-End/
-    // Cleanup/neuem Flight-Start (Spec §Leitentscheidung 6).
-    if snap.crashed && !stats.accident_detected {
+    // Grenzen (Bauliste K1, Thomas E4 06.12.2026, Michel LOT 566):
+    // - nur im Flugfenster (`unfall_fenster_offen`): vor dem ersten Abheben
+    //   und ab TaxiIn latcht nichts;
+    // - nur als Flanke: das Flag muss im Flug einmal `false` gewesen sein.
+    //   Ein vom Vorflug stehengebliebenes Flag latcht so nicht. Der Merker
+    //   wird persistiert (K2): steht das Flag nach Pause oder Neustart noch,
+    //   latcht der erste Takt (K12).
+    //
+    // `CrashReset` laesst snap.crashed wieder fallen, der Latch bleibt bis
+    // Flight-End/Cleanup/neuem Flight-Start (Spec §Leitentscheidung 6).
+    let sim_crash_wire = accident::AccidentKind::SimCrash.as_wire_str();
+    if !snap.crashed {
+        stats.crash_flag_frei_gesehen = true;
+    } else if stats.crash_flag_frei_gesehen
+        && stats.accident_kind.as_deref() != Some(sim_crash_wire)
+        && unfall_fenster_offen(&stats)
+    {
+        // Auch nach einem Heuristik-Latch (harter Aufsetzer, Sekunden spaeter
+        // meldet der Sim den Absturz): der Sim ist authoritativ, `kind` wird
+        // `sim_crash` — sonst gaebe es den Override-Knopf und die Phasen
+        // liefen weiter (Pruefer B2). Zeit und Ort des ersten Latch bleiben.
         stats.accident_detected = true;
-        stats.accident_at = Some(now);
-        stats.accident_kind = Some(accident::AccidentKind::SimCrash.as_wire_str().to_string());
+        stats.accident_at = stats.accident_at.or(Some(now));
+        stats.accident_kind = Some(sim_crash_wire.to_string());
         stats.accident_confidence = Some("high".into());
+        if stats.accident_lat.is_none() || stats.accident_lon.is_none() {
+            stats.accident_lat = Some(snap.lat);
+            stats.accident_lon = Some(snap.lon);
+        }
         let source = snap
             .crash_source
             .clone()
@@ -650,6 +688,16 @@ fn step_flight_at(
             crash_source = %source,
             "v0.7.19: simulator crash event latched on active flight"
         );
+    }
+
+    // Nach einem Sim-Absturz faehrt der Phasen-Automat nicht weiter
+    // (Bauliste K3): kein Arrived-Fallback, kein Divert-Hinweis, keine
+    // Kabinen-Ansage zu Tueren/Aussteigen. Das Wrack bleibt in der Phase
+    // des Absturzes stehen, bis der Pilot den Unfall einreicht.
+    if stats.accident_detected
+        && stats.accident_kind.as_deref() == Some(accident::AccidentKind::SimCrash.as_wire_str())
+    {
+        return None;
     }
 
     // v0.5.40: Anti-Flicker-State + Pushback-Active-Tracking refreshen.

@@ -419,6 +419,15 @@ async fn flight_adopt(
     if let Some(b) = matching_bid {
         kabinen_eckdaten_aus_bid(&mut flight.stats.lock().expect("flight stats lock"), &b.flight);
     }
+    // Absturz aus der lokalen Ablage mitnehmen, bevor sie ueberschrieben
+    // wird (Pruefer B3).
+    if unfall_aus_ablage_uebernehmen(
+        &mut flight.stats.lock().expect("flight stats lock"),
+        read_persisted_flight(&app).as_ref(),
+        &pirep_id,
+    )? {
+        tracing::warn!(pirep_id = %pirep_id, "Adopt: Absturz aus der Ablage uebernommen");
+    }
     save_active_flight(&app, &flight);
     // v0.8.0: parallel-fetch dep/arr/alt-Navdata vom VPS. Non-blocking
     // (Background-Task), Failure → OurAirports-Fallback (transparent).
@@ -586,6 +595,15 @@ async fn flight_start_mit(
             ));
         }
     }
+    // Liegt auf der Platte ein Absturz, der noch nicht beim Server ist,
+    // startet kein neuer Flug — er wuerde die Ablage ueberschreiben (Pruefer
+    // R1). VOR jedem Server-Aufruf, damit kein PIREP angelegt wird.
+    if unfall_ablage_start_pruefen(read_persisted_flight(&app).as_ref()).is_err() {
+        // Erst melden versuchen (PIREP womoeglich laengst weg) — sonst saesse
+        // der Pilot ohne Ausweg fest. Zugestellt: der Admin hat ihn.
+        unfall_aus_ablage_melden(&app).await;
+    }
+    unfall_ablage_start_pruefen(read_persisted_flight(&app).as_ref())?;
 
     // v0.13.16: VPS-Aircraft-Aliase JETZT auffrischen — nebenläufig, damit
     // ein vom VA-Admin frisch eingetragener Alias (z.B. E55P→PHENOM 300)
@@ -1252,6 +1270,13 @@ async fn flight_start_mit(
         .map(|id| id.to_string());
     // Kabinenansagen (Beta): Flugart und Airline-Name, auch ohne OFP.
     kabinen_eckdaten_aus_bid(&mut flight.stats.lock().expect("flight stats lock"), &bid.flight);
+    // Uebernimmt der Start einen laufenden PIREP, wandert dessen Absturz aus
+    // der Ablage mit (Pruefer R1, wie `flight_adopt`).
+    unfall_aus_ablage_uebernehmen(
+        &mut flight.stats.lock().expect("flight stats lock"),
+        read_persisted_flight(&app).as_ref(),
+        &flight.pirep_id,
+    )?;
     save_active_flight(&app, &flight);
 
     // v1.7.0 Schritt 11 — Spurweite aus der Flugzeugdatei (Spec §5.3 B).
@@ -1800,6 +1825,15 @@ async fn flight_start_manual(
             ));
         }
     }
+    // Liegt auf der Platte ein Absturz, der noch nicht beim Server ist,
+    // startet kein neuer Flug — er wuerde die Ablage ueberschreiben (Pruefer
+    // R1). VOR jedem Server-Aufruf, damit kein PIREP angelegt wird.
+    if unfall_ablage_start_pruefen(read_persisted_flight(&app).as_ref()).is_err() {
+        // Erst melden versuchen (PIREP womoeglich laengst weg) — sonst saesse
+        // der Pilot ohne Ausweg fest. Zugestellt: der Admin hat ihn.
+        unfall_aus_ablage_melden(&app).await;
+    }
+    unfall_ablage_start_pruefen(read_persisted_flight(&app).as_ref())?;
 
     // v0.13.16: VPS-Aircraft-Aliase nebenläufig auffrischen (analog
     // flight_start), damit ein frisch eingetragener Alias auf DIESEN
@@ -2117,6 +2151,13 @@ async fn flight_start_manual(
         .map(|id| id.to_string());
     // Kabinenansagen (Beta): Flugart und Airline-Name, auch ohne OFP.
     kabinen_eckdaten_aus_bid(&mut flight.stats.lock().expect("flight stats lock"), &bid.flight);
+    // Uebernimmt der Start einen laufenden PIREP, wandert dessen Absturz aus
+    // der Ablage mit (Pruefer R1, wie `flight_adopt`).
+    unfall_aus_ablage_uebernehmen(
+        &mut flight.stats.lock().expect("flight stats lock"),
+        read_persisted_flight(&app).as_ref(),
+        &flight.pirep_id,
+    )?;
     save_active_flight(&app, &flight);
     // v0.8.0: parallel-fetch dep/arr/alt-Navdata vom VPS. Non-blocking
     // (Background-Task), Failure → OurAirports-Fallback (transparent).

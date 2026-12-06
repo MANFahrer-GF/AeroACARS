@@ -109,6 +109,7 @@ import { ErrorReportingFirstRunBanner } from "./components/ErrorReportingFirstRu
 import { IntegrityBanner } from "./components/IntegrityBanner";
 import { CpdlcMessageBanner } from "./components/CpdlcMessageBanner";
 import { SprungBanner } from "./components/SprungBanner";
+import { UnfallBanner } from "./components/UnfallBanner";
 import type { DatalinkMode } from "./components/CpdlcPanel";
 import { Notice, Button } from "./components/ui";
 import { useHoppieAttention } from "./hooks/useHoppieAttention";
@@ -1164,6 +1165,19 @@ function App() {
             setTab("flug");
           }}
           onDiscarded={() => setActiveFlight(null)}
+        />
+      )}
+
+      {/* Absturz ist Absturz (K11): eine Karte, ein Ausgang — oben, damit sie
+          auf jedem Reiter sichtbar ist. */}
+      {status.kind === "loggedIn" && activeFlight && (
+        <UnfallBanner
+          activeFlight={activeFlight}
+          onFiledSuccess={(outcome) => {
+            setActiveFlight(null);
+            setAbschluss(outcome);
+            setTab("flug");
+          }}
         />
       )}
 

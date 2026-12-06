@@ -406,6 +406,23 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// (`sim_endete_im_rollen_nach_landung`),
 /// `flight_end` schreibt `[SIM ENDED WHILE TAXIING]` in die Notiz. Test
 /// `sofortnote_abnehmer_tests::sim_weg_im_rollen_nach_landung_darf_automatisch_abgeben`.
+/// — plus Absturz ist Absturz 06.12.2026 (Michel LOT 566): Sim-Crash-Latch nur im Flugfenster
+/// (`unfall_fenster_offen`) und als Flanke (`crash_flag_frei_gesehen`), danach keine Phasenwechsel;
+/// Latch samt Absturzstelle persistiert; `unfall_offen`/`unfall_sperre_pruefen` sperren Abbrechen,
+/// Vergessen, manuelles Beenden und Fortsetzen; Abgabe-Sperre `unfall`; Unfall-Abgabe in `flight_end`
+/// (`unfall_abgabe_entscheiden`, `unfall_platz_bestimmen`, `unfall_flugzeit_min`, `unfall_notiz`);
+/// MQTT `unfall` beim Latch; Kabine stumm. Tests `absturz_nachstellung_tests::*`,
+/// `kabinenansagen::…::nach_absturz_schweigt_die_kabine`.
+/// — Nachbesserung nach Pruefung: Override erst nach der Abgabe (`override_anwenden`/
+/// `override_zuruecknehmen`/`override_melden`), Sim-Flag stuft Heuristik-Latch zu `sim_crash`
+/// hoch, Heuristik-Latch merkt den Aufsetzpunkt; `unfall_melden` mit PUBACK (`unfall_gemeldet`),
+/// `unfall_sperre` laesst Vergessen nach Fern-Abbruch nur gemeldet zu; `flight_adopt` uebernimmt
+/// den Unfall aus der Ablage (`unfall_aus_ablage_uebernehmen`), `orphan_abbruch_pruefen` und
+/// `warteschlange_unfall_pruefen` sperren Orphan-Abbruch und Vergessen eingereihter Unfall-PIREPs;
+/// `unfall_felder_setzen` (Landing Score), Notiz ohne Note.
+/// — Nachpruefung: `unfall_ablage_start_pruefen` und Uebernahme in `flight_start_mit`/
+/// `flight_start_manual`, `unfall_aus_ablage_melden`/`unfall_zustellen`,
+/// `entscheidung_unveraendert` nach `take()`, `UNFALL_MELDUNG_PAUSE`.
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -416,4 +433,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "0ee8032b811756dd330e43efa00b54788740e36b62961ea4f15a38a3164dece2";
+const HASH_VOR_DER_ZERLEGUNG: &str = "b6272bbaa93e0bb7a366ae0224fa41e0670c92b199773e4820afccd2e27a58fe";
