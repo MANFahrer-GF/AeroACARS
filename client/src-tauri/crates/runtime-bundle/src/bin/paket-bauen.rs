@@ -3,6 +3,11 @@
 //!   [--score-version N] [--input-schema N] [--gueltig-tage N]`
 //!
 //! Schreibt `<ziel>/manifest.json` und `<ziel>/blobs/`. Signieren macht die CI.
+//!
+//! `score_version` ist die Fassung des Bewertungsmoduls aus demselben Commit
+//! (`landing_scoring::wasm::FASSUNG`). Bis 06.12.2026 stand hier fest 27, so
+//! trug Generation 120 die Fassung 27, waehrend das Modul 28 rechnete. Ein
+//! abweichendes `--score-version` bricht den Bau ab.
 
 use std::path::PathBuf;
 
@@ -28,7 +33,7 @@ fn lauf() -> Result<(), String> {
         client_min: "3.0.0-0".into(),
         client_max: "3.99.99".into(),
         requires: Vec::new(),
-        score_version: 27,
+        score_version: landing_scoring::wasm::FASSUNG,
         input_schema: 1,
         quelle: Quelle::default(),
     };
@@ -45,7 +50,13 @@ fn lauf() -> Result<(), String> {
             "--client-min" => o.client_min = wert,
             "--client-max" => o.client_max = wert,
             "--requires" => o.requires = wert.split(',').filter(|s| !s.is_empty()).map(Into::into).collect(),
-            "--score-version" => o.score_version = wert.parse().map_err(|_| "score-version ungueltig")?,
+            "--score-version" => {
+                let v: u32 = wert.parse().map_err(|_| "score-version ungueltig")?;
+                if v != landing_scoring::wasm::FASSUNG {
+                    return Err(format!("score-version {v} weicht von der Fassung des Moduls ({}) ab", landing_scoring::wasm::FASSUNG));
+                }
+                o.score_version = v;
+            }
             "--input-schema" => o.input_schema = wert.parse().map_err(|_| "input-schema ungueltig")?,
             "--repo-commit" => o.quelle.repo_commit = Some(wert),
             "--ourairports-commit" => o.quelle.ourairports_commit = Some(wert),

@@ -15,6 +15,9 @@ sha2 = "0.10"
 semver = "1"
 # Dieselbe Pruefbibliothek, die der Tauri-Updater schon mitbringt.
 minisign-verify = "0.2"
+# Fassung der Landebewertung: das Manifest traegt die Fassung des Moduls, das
+# aus demselben Commit gebaut wird (06.12.2026, Generation 120 trug 27 statt 28).
+landing-scoring.workspace = true
 
 [dev-dependencies]
 tempfile = "3"

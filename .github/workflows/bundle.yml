@@ -90,6 +90,12 @@ jobs:
       - name: Selbsttest-Korpus über das Bewertungsmodul (P-13.02)
         working-directory: client/src-tauri
         run: cargo test -p bewertung-host --test selbsttest_korpus
+      # 06.12.2026 (Gen 120 trug Fassung 27, Modul 28): das eingecheckte
+      # bewertung.wasm rechnet wie der Code dieses Commits, Fassung inklusive.
+      # Zusammen mit runtime-bundle (Manifest = FASSUNG) gilt Manifest = Modul.
+      - name: Bewertungsmodul gleich dem Code (Fassung)
+        working-directory: client/src-tauri
+        run: cargo test -p bewertung-host --lib tests::wasm_rechnet_wie_nativ -- --exact
       # v3 (Etappe 5, P-8.20): Oberflaeche bauen und als ui/ in die Generation
       # legen — Hauptfenster, Telemetrie, LAN-Webapp und HUD laden daraus.
       - uses: actions/setup-node@v4
