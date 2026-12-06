@@ -299,7 +299,8 @@ mod tests {
             h = (h ^ b as u64).wrapping_mul(0x100000001b3);
         }
         // 04.12.2026: Zeile E175 (zweite Schreibweise zu E75L) ergänzt.
-        assert_eq!((h, text.len()), (0xf4fbf98e4832b202, 2993));
+        // 06.12.2026: Zeile 35A (zweite Schreibweise zu LJ35) ergänzt.
+        assert_eq!((h, text.len()), (14539018391353963132, 3029));
     }
 
     #[test]
@@ -352,6 +353,19 @@ mod tests {
         assert!((e175.vref_kt - 125.1).abs() < 0.1, "{}", e175.vref_kt);
         assert_eq!(e175.vref_kt, e75l.vref_kt);
         assert_eq!((e175.quelle, e175.toleranz_kt), ("faa_ungeprueft", None));
+    }
+
+    #[test]
+    fn lj35_aus_dem_simulator_rechnet_wie_lj35() {
+        // Health-Report 06.12.2026: LJ35 (MSFS) 5/5 Landungen ohne Vref-
+        // Abweichung. Das Add-on meldet als ATC-Modell nur „35A“ (Landung
+        // 05.12.2026 19:29, landing_vref_muster 35A, Quelle „unknown“,
+        // Landegewicht 5 604 kg). FAA LJ35: 128 kt bei 6 486 kg.
+        let a = vref_bestimmen(Some("35A"), Some(5_604.42), None, Some(true)).unwrap();
+        let l = vref_bestimmen(Some("LJ35"), Some(5_604.42), None, Some(true)).unwrap();
+        assert!(a.vref_kt > 100.0 && a.vref_kt < 128.0, "{}", a.vref_kt);
+        assert_eq!(a.vref_kt, l.vref_kt);
+        assert_eq!((a.quelle, a.toleranz_kt), ("faa_ungeprueft", None));
     }
 
     #[test]
