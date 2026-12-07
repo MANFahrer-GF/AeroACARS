@@ -1346,6 +1346,7 @@
             ils: None,
             glideslope_angle: 3.0,
             tch_ft: 50,
+            ils_anlagen: Vec::new(),
         };
         // Ohne Zuordnung und am geplanten Ziel: unverändert die Zielhöhe.
         assert_eq!(anflug_bezugshoehe_ft(&stats, "WSSS", None), Some(22.0));

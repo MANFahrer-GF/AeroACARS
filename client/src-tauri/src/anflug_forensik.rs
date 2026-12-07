@@ -23,8 +23,11 @@
 //! # Hoehe
 //!
 //! `msl_ft` im Anflug-Puffer ist die geometrische (wahre) Hoehe aus dem
-//! Simulator — MSFS `PLANE ALTITUDE`, X-Plane `elevation` —, nicht die
-//! barometrisch angezeigte. Ein Kaltwetter- oder QNH-Fehler im Hoehenmesser
+//! Simulator — MSFS `PLANE ALTITUDE`, X-Plane `elevation`
+//! (`SimSnapshot::hoehe_geometrisch_ft`) —, nicht die barometrisch
+//! angezeigte. Bis Client 3.2.6 trug X-Plane hier den Hoehenmesser:
+//! bei −0,5 °C lag ein sauber geflogenes ILS 0,6 Dots zu hoch (EDDF 25R,
+//! 07.12.2026). Ein Kaltwetter- oder QNH-Fehler im Hoehenmesser
 //! verschiebt diese Rechnung also nicht.
 //!
 //! Der Bezug ist trotzdem nicht blind die Schwellenhoehe der Navdaten: Der
@@ -316,6 +319,43 @@ pub(crate) fn auswerten(
     platzhoehe_ft: Option<f64>,
 ) -> AnflugForensik {
     auswerten_ab_final(buf, bahn, td, platzhoehe_ft, None)
+}
+
+/// Die ILS-Anlage, die geflogen wurde, wenn die Bahn mehrere mit
+/// verschiedenem Gleitwinkel hat (EDDF 25R: 3,0° und 3,2°). Gewaehlt wird
+/// die Anlage, deren Pfad dem geflogenen im Tor 1000–200 ft am naechsten
+/// liegt (mittlere Abweichung in Grad). Die eingestellte Frequenz taugt
+/// dafuer nicht: X-Plane liefert sie nicht, und Add-ons fuehren sie
+/// uneinheitlich. `None`: nur eine Anlage, gleiche Winkel oder keine
+/// Proben im Tor — dann bleibt die Bahn, wie der Server sie liefert.
+pub(crate) fn geflogene_ils_anlage<'a>(
+    buf: &std::collections::VecDeque<ApproachBufferSample>,
+    bahn: &Bahnbezug,
+    anlagen: &'a [aeroacars_mqtt::navdata::NavIlsAnlage],
+    td: Option<DateTime<Utc>>,
+) -> Option<&'a aeroacars_mqtt::navdata::NavIlsAnlage> {
+    let gueltig: Vec<_> = anlagen
+        .iter()
+        .filter(|a| (2.0..=7.5).contains(&a.glideslope_angle))
+        .collect();
+    let (min, max) = gueltig.iter().fold((f64::MAX, f64::MIN), |(lo, hi), a| {
+        (lo.min(a.glideslope_angle), hi.max(a.glideslope_angle))
+    });
+    if gueltig.len() < 2 || max - min < 0.05 {
+        return None;
+    }
+    let mut beste: Option<(f64, &aeroacars_mqtt::navdata::NavIlsAnlage)> = None;
+    for a in gueltig {
+        let kandidat = Bahnbezug { winkel_deg: a.glideslope_angle, ..bahn.clone() };
+        let tor = auswerten_ab_final(buf, Some(&kandidat), td, None, None)
+            .gleitpfad
+            .and_then(|g| g.gesamt)?;
+        let abw_grad = f64::from(tor.mittel_abs_dots) * grad_je_dot(a.glideslope_angle);
+        if beste.is_none_or(|(b, _)| abw_grad < b) {
+            beste = Some((abw_grad, a));
+        }
+    }
+    beste.map(|(_, a)| a)
 }
 
 /// Wie `auswerten`; mit `final_ab` (Score-Version 23, spaetes Final /

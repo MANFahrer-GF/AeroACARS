@@ -2346,6 +2346,11 @@
     /// Ein Anflug auf die EDDP 26R (Navigraph-Schwelle), 1000 → 200 ft,
     /// in den Sekunden vor `td_at()`.
     fn eddp_26r_anflug_in_den_forensik_puffer(stats: &mut FlightStats) {
+        eddp_26r_anflug_mit_winkel(stats, 3.0);
+    }
+
+    /// Wie oben, auf einem Gleitpfad mit `winkel_deg` durch die TCH 50 ft.
+    fn eddp_26r_anflug_mit_winkel(stats: &mut FlightStats, winkel_deg: f64) {
         let (tl, tn) = (EDDP_26R_THR_LAT, EDDP_26R_THR_LON);
         let nav = eddp_nav_fixture();
         let (el, en) = (nav.runways[0].far_end.lat, nav.runways[0].far_end.lon);
@@ -2356,7 +2361,7 @@
         let m_je_grad = 6_371_000.0 * std::f64::consts::PI / 180.0;
         for i in 0..=40 {
             let h = 1000.0 - 20.0 * i as f64;
-            let d_m = (h - 50.0) / 3.0_f64.to_radians().tan() / 3.280_839_895;
+            let d_m = (h - 50.0) / winkel_deg.to_radians().tan() / 3.280_839_895;
             let mut s = ApproachBufferSample {
                 at: td_at() - chrono::Duration::seconds(50 - i as i64),
                 agl_ft: h as f32,
@@ -2381,6 +2386,95 @@
             s.lon = Some(tn + dx / n * d_m / (m_je_grad * cos_lat));
             stats.anflug_forensik_puffer.push_back(s);
         }
+    }
+
+    /// EDDP 26R mit zwei ILS-Anlagen wie EDDF 25R: die gelieferte
+    /// Hauptanlage hat 3,0°, die zweite 3,2°.
+    fn eddp_mit_zwei_ils() -> aeroacars_mqtt::navdata::NavAirport {
+        use aeroacars_mqtt::navdata::{NavIls, NavIlsAnlage};
+        let mut apt = eddp_nav_fixture();
+        let rw = &mut apt.runways[0];
+        rw.ils = Some(NavIls { freq_mhz: 111.35, course: 265.7, category: 3 });
+        rw.glideslope_angle = 3.0;
+        rw.ils_anlagen = vec![
+            NavIlsAnlage { freq_mhz: 111.35, glideslope_angle: 3.0, ident: Some("IFNW".into()) },
+            NavIlsAnlage { freq_mhz: 109.75, glideslope_angle: 3.2, ident: Some("IFWR".into()) },
+        ];
+        apt
+    }
+
+    /// Landung auf der 26R nach einem Anflug mit `winkel_deg`; Navdaten
+    /// `apt` liegen beim Aufsetzen vor (normaler Weg ueber die Zuordnung).
+    fn landung_26r(apt: aeroacars_mqtt::navdata::NavAirport, winkel_deg: f64) -> FlightStats {
+        let flight = flight_fixture("EDDF");
+        flight.navdata.lock().unwrap().airports.insert("EDDP".to_string(), apt);
+        flight.navdata.lock().unwrap().cycle = Some("2604".to_string());
+        let (mut stats, snap) = divert_score_stats();
+        eddp_26r_anflug_mit_winkel(&mut stats, winkel_deg);
+        let td_buf = touchdown_buffer_sample(&stats);
+        stamp_touchdown_metadata(&mut stats, &snap, td_at(), td_buf.as_ref());
+        correlate_touchdown_runway(&mut stats, &snap, &flight, td_buf.as_ref());
+        anflug_forensik_stempeln(&mut stats, None, Some(td_at()), None);
+        stats
+    }
+
+    /// EDDF 25R, 07.12.2026 (BEL 2615): ILS Y mit 3,2° geflogen, gemessen
+    /// wurde gegen die 3,0° der anderen Anlage — 0,57 Dots „zu hoch“.
+    /// Die Bahn traegt jetzt die geflogene Anlage, an jeder Stelle.
+    #[test]
+    fn zwei_ils_anlagen_gemessen_wird_gegen_die_geflogene() {
+        let stats = landung_26r(eddp_mit_zwei_ils(), 3.2);
+        let g = stats.anflug_forensik.gleitpfad.clone().unwrap();
+        assert_eq!(g.quelle, "navigraph_ils");
+        assert_eq!(g.winkel_deg, Some(3.2));
+        let ges = g.gesamt.expect("Werte");
+        assert!(ges.mittel_abs_dots < 0.05, "{}", ges.mittel_abs_dots);
+        // Sinkgrenze, Datensatz und PIREP lesen `runway_nav_geometry`.
+        let nav = stats.runway_nav_geometry.as_ref().unwrap();
+        assert_eq!(nav.glideslope_angle, 3.2);
+        assert_eq!(nav.ils.as_ref().unwrap().freq_mhz, 109.75);
+        assert_eq!(nav.ils_anlagen.len(), 2, "die Liste bleibt");
+
+        // Gegenprobe 1: derselbe Anflug ohne die Liste (alter Server,
+        // alter Zwischenspeicher) — wie bisher gegen 3,0°.
+        let mut alt = eddp_mit_zwei_ils();
+        alt.runways[0].ils_anlagen.clear();
+        let stats = landung_26r(alt, 3.2);
+        let g = stats.anflug_forensik.gleitpfad.clone().unwrap();
+        assert_eq!(g.winkel_deg, Some(3.0));
+        let dots = g.gesamt.unwrap().mittel_abs_dots;
+        assert!((0.5..0.65).contains(&dots), "{dots}");
+
+        // Gegenprobe 2: wer die 3,0°-Anlage fliegt, bleibt bei 3,0°.
+        let stats = landung_26r(eddp_mit_zwei_ils(), 3.0);
+        let g = stats.anflug_forensik.gleitpfad.clone().unwrap();
+        assert_eq!(g.winkel_deg, Some(3.0));
+        assert!(g.gesamt.unwrap().mittel_abs_dots < 0.05);
+        assert_eq!(stats.runway_nav_geometry.unwrap().ils.unwrap().freq_mhz, 111.35);
+    }
+
+    /// Dasselbe ueber das Navdaten-Upgrade: Beim Aufsetzen fehlten die
+    /// Navdaten (OurAirports), beim Einreichen kommt die Bahn mit zwei
+    /// Anlagen — auch dann zaehlt die geflogene.
+    #[test]
+    fn zwei_ils_anlagen_auch_nach_dem_navdaten_upgrade() {
+        let flight = flight_fixture("EDDF");
+        let (mut stats, snap) = divert_score_stats();
+        eddp_26r_anflug_mit_winkel(&mut stats, 3.2);
+        let td_buf = touchdown_buffer_sample(&stats);
+        stamp_touchdown_metadata(&mut stats, &snap, td_at(), td_buf.as_ref());
+        correlate_touchdown_runway(&mut stats, &snap, &flight, td_buf.as_ref());
+        anflug_forensik_stempeln(&mut stats, None, Some(td_at()), None);
+        assert!(stats.runway_nav_geometry.is_none(), "noch ohne Navdaten");
+
+        flight.navdata.lock().unwrap().airports.insert("EDDP".to_string(), eddp_mit_zwei_ils());
+        flight.navdata.lock().unwrap().cycle = Some("2604".to_string());
+        assert!(bahn_upgrade_anwenden(&flight, &mut stats));
+
+        assert_eq!(stats.runway_nav_geometry.as_ref().unwrap().glideslope_angle, 3.2);
+        let g = stats.anflug_forensik.gleitpfad.clone().unwrap();
+        assert_eq!(g.winkel_deg, Some(3.2));
+        assert!(g.gesamt.unwrap().mittel_abs_dots < 0.05);
     }
 
     /// Befund 2: Gestempelt wurde gegen die vorlaeufige OurAirports-Bahn —
@@ -3447,6 +3541,7 @@
                     ils: None,
                     glideslope_angle: 3.0,
                     tch_ft: 50,
+                    ils_anlagen: Vec::new(),
                 },
                 NavRunway {
                     designator: "08L".to_string(),
@@ -3469,6 +3564,7 @@
                     ils: None,
                     glideslope_angle: 3.0,
                     tch_ft: 50,
+                    ils_anlagen: Vec::new(),
                 },
             ],
         }

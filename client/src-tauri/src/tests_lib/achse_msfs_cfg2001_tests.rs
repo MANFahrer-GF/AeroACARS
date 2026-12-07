@@ -69,6 +69,7 @@
                 ils: None,
                 glideslope_angle: 3.0,
                 tch_ft: 50,
+                ils_anlagen: Vec::new(),
             }
         };
         let s23 = (-15.099_166_67, 39.288_333_33, 1365);

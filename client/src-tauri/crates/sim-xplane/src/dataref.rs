@@ -112,6 +112,7 @@ pub enum FieldId {
     PitotHeat,
     QnhInHg,
     PressureAltitudeFt,
+    AltitudeTrueM,
     OatC,
     Mach,
     // v0.3.0 additions (universal X-Plane standard DataRefs):
@@ -1077,6 +1078,15 @@ pub const CATALOG: &[DatarefEntry] = &[
         name: "sim/flightmodel2/position/pressure_altitude",
         field: FieldId::PressureAltitudeFt,
     },
+    // Ans Ende (Index = Position): wahre Höhe über dem Meer in METERN.
+    // `AltitudeMslFt` oben ist der Höhenmesser des Piloten und liegt bei
+    // Kälte zu hoch (07.12.2026, EDDF 25R bei −0,5 °C: +6 %, ein sauber
+    // geflogenes ILS galt als 0,6 Dots zu hoch). Der Gleitpfad braucht die
+    // geometrische Höhe.
+    DatarefEntry {
+        name: "sim/flightmodel/position/elevation",
+        field: FieldId::AltitudeTrueM,
+    },
 ];
 
 /// v0.16.9: body-frame horizontal velocity, derived from the WORLD-frame
@@ -1243,6 +1253,9 @@ pub struct XPlaneState {
     pub qnh_inhg: f32,
     /// Druckhöhe (Standardatmosphäre) in ft; 0 = nicht geliefert.
     pub pressure_altitude_ft: f32,
+    /// Wahre Höhe über dem Meer in Metern (`position/elevation`);
+    /// `None`, solange der Simulator sie nicht gemeldet hat.
+    pub altitude_true_m: Option<f64>,
     pub oat_c: f32,
     pub mach: f32,
     // v0.3.0 additions (universal):
@@ -1771,6 +1784,10 @@ impl XPlaneState {
                 self.got_first_packet = true;
                 self.altitude_agl_m = value;
             }
+            FieldId::AltitudeTrueM => {
+                self.got_first_packet = true;
+                self.altitude_true_m = Some(value);
+            }
             _ => self.apply_field(field, value as f32),
         }
     }
@@ -1842,6 +1859,7 @@ impl XPlaneState {
             FieldId::PitotHeat => self.pitot_heat = value > 0.5,
             FieldId::QnhInHg => self.qnh_inhg = value,
             FieldId::PressureAltitudeFt => self.pressure_altitude_ft = value,
+            FieldId::AltitudeTrueM => self.altitude_true_m = Some(value as f64),
             FieldId::OatC => self.oat_c = value,
             FieldId::Mach => self.mach = value,
             // v0.3.0 — universal additions
@@ -2082,6 +2100,7 @@ impl XPlaneState {
             // (Kabinenansage „Reiseflughöhe erreicht“).
             altitude_indicated_ft: None,
             altitude_pressure_ft: (self.pressure_altitude_ft != 0.0).then_some(f64::from(self.pressure_altitude_ft)),
+            altitude_true_ft: self.altitude_true_m.map(|m| m / M_PER_FT),
             heading_deg_true: self.heading_true_deg,
             heading_deg_magnetic: self.heading_magnetic_deg,
             pitch_deg: self.pitch_deg,
@@ -3926,6 +3945,31 @@ mod xplane_luecken_tests {
             s.to_snapshot(Simulator::XPlane12).eng_n1_pct,
             Some(vec![60.0, 0.25])
         );
+    }
+}
+
+// ---- Wahre Höhe für die Geometrie (Gleitpfad) ----
+#[cfg(test)]
+mod wahre_hoehe_tests {
+    use super::*;
+
+    /// Kalter Tag: Der Höhenmesser zeigt 3.000 ft, wahr sind 2.830 ft.
+    /// `altitude_msl_ft` bleibt der Höhenmesser (Anzeige, Flugflächen),
+    /// die Geometrie bekommt die wahre Höhe.
+    #[test]
+    fn wahre_hoehe_kommt_aus_elevation_und_der_hoehenmesser_bleibt() {
+        let eintrag = CATALOG.iter().find(|e| e.field == FieldId::AltitudeTrueM).expect("im Katalog");
+        assert_eq!(eintrag.name, "sim/flightmodel/position/elevation");
+        let mut s = XPlaneState::default();
+        s.apply_field(FieldId::AltitudeMslFt, 3_000.0);
+        // Ohne Wert vom Simulator: Rückfall auf den Höhenmesser wie bisher.
+        let ohne = s.to_snapshot(Simulator::XPlane12);
+        assert_eq!(ohne.altitude_true_ft, None);
+        assert!((ohne.hoehe_geometrisch_ft() - 3_000.0).abs() < 0.01);
+        s.apply_field_f64(FieldId::AltitudeTrueM, 2_830.0 * 0.3048);
+        let mit = s.to_snapshot(Simulator::XPlane12);
+        assert!((mit.altitude_msl_ft - 3_000.0).abs() < 0.01, "Höhenmesser unverändert");
+        assert!((mit.hoehe_geometrisch_ft() - 2_830.0).abs() < 0.01);
     }
 }
 
