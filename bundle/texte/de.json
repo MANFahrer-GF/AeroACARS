@@ -1912,7 +1912,7 @@
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
     "neu_verstanden": "Verstanden",
-    "neu_text": "Die Landungsanalyse erklärt bei X-Plane-Landungen die G-Kraft nachrechenbar. X-Plane misst die Last direkt, MSFS gedämpft, und die Punkteskala ist auf MSFS geeicht: Darum wird bei X-Plane nur der Anteil über 1 G für die Punkte umgerechnet. Der Ablauf der Landung zählt die Bodenkontakte mit denselben Begriffen wie Marke und Hopser-Teilnote: Hopser ab 5 ft, leichte Hopser darunter. An der Bewertung selbst ändert sich nichts."
+    "neu_text": "Beim Öffnen der Einstellungen (Simulator) blitzt nicht mehr kurz „nicht verbunden“ oder „Aus“ auf; bis die Auswahl geladen ist, steht dort „Status wird geladen…“. Die Landungsanalyse erklärt bei X-Plane-Landungen die G-Kraft nachrechenbar. X-Plane misst die Last direkt, MSFS gedämpft, und die Punkteskala ist auf MSFS geeicht: Darum wird bei X-Plane nur der Anteil über 1 G für die Punkte umgerechnet. Der Ablauf der Landung zählt die Bodenkontakte mit denselben Begriffen wie Marke und Hopser-Teilnote: Hopser ab 5 ft, leichte Hopser darunter. An der Bewertung selbst ändert sich nichts."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",
