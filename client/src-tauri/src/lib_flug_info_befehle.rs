@@ -193,7 +193,7 @@ fn runway_glideslope_for(
                 dn == want_num
             })
         })?;
-    Some(nr.glideslope_angle).filter(|g| (2.0..=7.5).contains(g))
+    Some(nr.gleitwinkel_live()).filter(|g| (2.0..=7.5).contains(g))
 }
 
 /// v0.15.19: Live-Lookup des Approach-Gleitwinkels aus dem per-Flug-Navdata-

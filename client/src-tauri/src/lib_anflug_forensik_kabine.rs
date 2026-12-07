@@ -728,6 +728,46 @@ fn anflug_forensik_bahn(stats: &FlightStats) -> Option<anflug_forensik::Bahnbezu
     })
 }
 
+/// Hat die gelandete Bahn mehrere ILS-Anlagen mit verschiedenem Gleitwinkel,
+/// traegt sie ab hier die GEFLOGENE (`anflug_forensik::geflogene_ils_anlage`).
+/// Gesetzt wird an der Quelle — `runway_nav_geometry` und der ILS-Bezug —,
+/// damit Gleitpfad, Sinkgrenze, Datensatz und PIREP denselben Winkel sehen.
+/// Mehrfach aufrufbar: die Liste der Anlagen bleibt unveraendert.
+fn geflogene_ils_anlage_uebernehmen(stats: &mut FlightStats) {
+    let Some(bezug) = anflug_forensik_bahn(stats) else { return };
+    let anlagen = stats
+        .runway_ils_navigraph
+        .as_ref()
+        .map(|i| &i.bahn)
+        .or(stats.runway_nav_geometry.as_ref())
+        .map(|b| b.ils_anlagen.clone())
+        .unwrap_or_default();
+    let ab = stats.anflug_forensik_ab;
+    let proben: std::collections::VecDeque<ApproachBufferSample> = stats
+        .anflug_forensik_puffer
+        .iter()
+        .filter(|s| ab.is_none_or(|ab| s.at > ab))
+        .cloned()
+        .collect();
+    let Some(anlage) =
+        anflug_forensik::geflogene_ils_anlage(&proben, &bezug, &anlagen, aufsetzzeit(stats))
+    else {
+        return;
+    };
+    let setzen = |bahn: &mut aeroacars_mqtt::navdata::NavRunway| {
+        bahn.glideslope_angle = anlage.glideslope_angle;
+        if let Some(ils) = bahn.ils.as_mut() {
+            ils.freq_mhz = anlage.freq_mhz;
+        }
+    };
+    if let Some(i) = stats.runway_ils_navigraph.as_mut() {
+        setzen(&mut i.bahn);
+    }
+    if let Some(g) = stats.runway_nav_geometry.as_mut() {
+        setzen(g);
+    }
+}
+
 /// Was an der Bahn die Forensik bestimmt — zum Vergleich vor/nach einem
 /// Bahnwechsel.
 fn anflug_forensik_bahn_kennung(stats: &FlightStats) -> String {

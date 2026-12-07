@@ -106,6 +106,138 @@
         }
     }
 
+    /// X-Plane an einem kalten Tag (EDDF, 07.12.2026, −0,5 °C): Der
+    /// Hoehenmesser in `altitude_msl_ft` zeigt 6 % mehr Hoehe ueber dem
+    /// Platz als wahr. Geflogen wird exakt auf dem 3°-Pfad.
+    fn kalter_anflug(stats: &mut FlightStats, mit_wahrer_hoehe: bool) {
+        const M_JE_GRAD: f64 = 6_371_000.0 * std::f64::consts::PI / 180.0;
+        let gpi = 50.0 / 3.0_f64.to_radians().tan();
+        for i in 0..=40 {
+            let h = 1000.0 - 20.0 * i as f64;
+            let d_m = (h / 3.0_f64.to_radians().tan() - gpi) / 3.280_839_895;
+            let mut snap = SimSnapshot::default();
+            snap.lat = 50.0 - d_m / M_JE_GRAD;
+            snap.lon = 8.0;
+            snap.altitude_msl_ft = 300.0 + h * 1.06;
+            snap.altitude_true_ft = mit_wahrer_hoehe.then_some(300.0 + h);
+            snap.altitude_agl_ft = h;
+            snap.vertical_speed_fpm = -700.0;
+            push_approach_sample(stats, &snap, td() - chrono::Duration::seconds(50 - i as i64));
+        }
+    }
+
+    /// Anflug-Puffer und Aufsetz-Abtaster muessen dieselbe Hoehenart
+    /// tragen: `abfangen_messen` zieht die eine von der anderen ab.
+    #[test]
+    fn abtaster_und_anflug_puffer_tragen_beide_die_wahre_hoehe() {
+        let mut snap = SimSnapshot::default();
+        snap.lat = 50.0;
+        snap.lon = 8.0;
+        snap.altitude_msl_ft = 1_360.0; // Hoehenmesser, kalter Tag
+        snap.altitude_true_ft = Some(1_300.0);
+        snap.altitude_agl_ft = 1_000.0;
+        snap.vertical_speed_fpm = -700.0;
+        let mut stats = FlightStats::default();
+        push_approach_sample(&mut stats, &snap, td());
+        assert_eq!(stats.approach_buffer.back().unwrap().msl_ft, 1_300.0);
+        assert_eq!(abtast_probe(&snap, td()).msl_ft, 1_300.0);
+        // Ohne wahre Hoehe (MSFS, alter Plugin-Stand): beide wie bisher.
+        snap.altitude_true_ft = None;
+        push_approach_sample(&mut stats, &snap, td() + chrono::Duration::seconds(1));
+        assert_eq!(stats.approach_buffer.back().unwrap().msl_ft, 1_360.0);
+        assert_eq!(abtast_probe(&snap, td()).msl_ft, 1_360.0);
+    }
+
+    #[test]
+    fn kaltwetter_hoehenmesser_verschiebt_den_gleitpfad_nicht() {
+        let mut stats = FlightStats::default();
+        stats.runway_nav_geometry = Some(nav_36());
+        kalter_anflug(&mut stats, true);
+        anflug_forensik_stempeln(&mut stats, None, Some(td()), None);
+        let ges = gesamt(&stats);
+        assert!(ges.mittel_abs_dots < 0.03, "{}", ges.mittel_abs_dots);
+
+        // Gegenprobe: nur der Hoehenmesser (Stand bis 3.2.6) — der saubere
+        // Anflug liegt scheinbar gut einen halben Dot zu hoch.
+        let mut stats = FlightStats::default();
+        stats.runway_nav_geometry = Some(nav_36());
+        kalter_anflug(&mut stats, false);
+        anflug_forensik_stempeln(&mut stats, None, Some(td()), None);
+        let ges = gesamt(&stats);
+        assert!(ges.mittel_abs_dots > 0.4, "{}", ges.mittel_abs_dots);
+    }
+
+    /// Nachstellung der gemeldeten Landung: BEL 2615, EDDF 25R,
+    /// 07.12.2026, ILS Y (3,2°), echte Proben aus dem Flugprotokoll.
+    /// Der Client 3.2.6 speicherte Winkel 3,0° und im Mittel 1,04 Dots
+    /// (Gate „mittel“, Abzug). Mit beiden Anlagen in den Navdaten wird
+    /// gegen 3,2° gemessen. Der Rest von gut einem halben Dot ist der
+    /// Hoehenmesser dieses Protokolls (kalter Tag, es kennt die wahre
+    /// Hoehe noch nicht) — den behebt `hoehe_geometrisch_ft`, siehe
+    /// `kaltwetter_hoehenmesser_verschiebt_den_gleitpfad_nicht`.
+    #[test]
+    fn bel2615_eddf_25r_wird_gegen_das_geflogene_ils_gemessen() {
+        let daten: serde_json::Value =
+            serde_json::from_str(include_str!("../../tests/fixtures/bel2615_eddf25r_anflug.json")).unwrap();
+        let apt = |mit_liste: bool| -> aeroacars_mqtt::navdata::NavAirport {
+            let mut bahn = serde_json::json!({
+                "designator": "25R", "magnetic_course": 246.0, "true_course": 249.575,
+                "length_ft": 9186, "width_ft": 148, "surface": "CONC",
+                "threshold": {"lat": 50.045825, "lon": 8.53371667, "elev_ft": 351},
+                "end": {"lat": 50.03705556, "lon": 8.49707778, "elev_ft": null},
+                "displaced_threshold_ft": 0,
+                "ils": {"freq_mhz": 111.35, "course": 246.0, "category": 3},
+                "glideslope_angle": 3.0, "tch_ft": 51
+            });
+            if mit_liste {
+                bahn["ils_anlagen"] = serde_json::json!([
+                    {"freq_mhz": 109.75, "glideslope_angle": 3.2, "ident": "IFWR"},
+                    {"freq_mhz": 111.35, "glideslope_angle": 3.0, "ident": "IFNW"}
+                ]);
+            }
+            serde_json::from_value(serde_json::json!({
+                "cycle": "2612", "valid_to": "2026-12-24", "icao": "EDDF", "name": "Frankfurt",
+                "latitude": 50.0333, "longitude": 8.5706, "elevation_ft": 364, "runways": [bahn]
+            }))
+            .unwrap()
+        };
+        let landung = |mit_liste: bool| -> storage::AnflugGleitpfad {
+            let apt = apt(mit_liste);
+            let mut stats = FlightStats::default();
+            for p in daten["proben"].as_array().unwrap() {
+                let z = |i: usize| p[i].as_f64().unwrap();
+                let mut snap = SimSnapshot::default();
+                snap.lat = z(1);
+                snap.lon = z(2);
+                snap.altitude_msl_ft = z(3);
+                snap.altitude_agl_ft = z(4);
+                snap.heading_deg_true = z(5) as f32;
+                snap.vertical_speed_fpm = -750.0;
+                let at = td() - chrono::Duration::milliseconds((z(0) * 1000.0) as i64);
+                push_approach_sample(&mut stats, &snap, at);
+            }
+            stats.landing_at = Some(td());
+            stats.runway_nav_geometry = Some(apt.runways[0].clone());
+            stats.runway_ils_navigraph = IlsNavigraph::aus(&apt, "25R");
+            geflogene_ils_anlage_uebernehmen(&mut stats);
+            anflug_forensik_stempeln(&mut stats, None, Some(td()), None);
+            stats.anflug_forensik.gleitpfad.clone().expect("Gleitpfad")
+        };
+
+        // Stand 3.2.6 (Navdaten ohne Liste): exakt die gespeicherten Werte.
+        let alt = landung(false);
+        assert_eq!(alt.winkel_deg, Some(3.0));
+        let ges = alt.gesamt.unwrap();
+        assert!((ges.mittel_abs_dots - 1.04).abs() < 0.02, "{}", ges.mittel_abs_dots);
+        assert!((ges.max_dots - 1.29).abs() < 0.02, "{}", ges.max_dots);
+
+        // Mit beiden Anlagen: gemessen gegen das geflogene ILS Y.
+        let neu = landung(true);
+        assert_eq!(neu.winkel_deg, Some(3.2));
+        let ges = neu.gesamt.unwrap();
+        assert!((0.4..0.6).contains(&ges.mittel_abs_dots), "{}", ges.mittel_abs_dots);
+    }
+
     fn gesamt(stats: &FlightStats) -> storage::GleitpfadTor {
         let g = stats.anflug_forensik.gleitpfad.clone().expect("Gleitpfad");
         g.gesamt.expect("Werte")

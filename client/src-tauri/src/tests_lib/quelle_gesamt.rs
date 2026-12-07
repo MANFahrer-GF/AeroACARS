@@ -447,6 +447,11 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// — plus Landeepisode Pruefbefunde 06.12.: `puffer_cutoff` in `lib_aufsetz_abtaster.rs`
 /// (Aufsetzpunkt bleibt Kontakt 1), `profil_ende_ms` in `lib_landeanalyse.rs` und
 /// `lib_landungsdatensatz.rs` (Profil reicht ueber die ganze Episode, D3).
+/// — plus Gleitpfad 07.12.2026 (EDDF 25R, BEL 2615): Anflug-Puffer und Aufsetz-Abtaster
+/// nehmen `hoehe_geometrisch_ft` (X-Plane: wahre Hoehe statt Hoehenmesser);
+/// `geflogene_ils_anlage_uebernehmen` in `lib_anflug_forensik_kabine.rs`, aufgerufen aus
+/// `korreliere_bahn` und `bahn_upgrade_anwenden` (Bahn mit zwei ILS-Anlagen); `abtast_probe`
+/// in `lib_aufsetz_abtaster.rs`; Live-Gleitwinkel ueber `gleitwinkel_live`.
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -457,4 +462,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "1b137d8ebb3cb787c4393c4a2be2492e1c56ecce3b6039e1c73b8a8591119c4d";
+const HASH_VOR_DER_ZERLEGUNG: &str = "c93c58e09b82cc190e9b0495332837455fa1035b6bb28fd167890ce002fb8231";

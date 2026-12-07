@@ -51,6 +51,15 @@ pub struct SimSnapshot {
     /// transmit. `None` for sims that don't wire it.
     #[serde(default)]
     pub altitude_pressure_ft: Option<f64>,
+    /// Wahre (geometrische) Höhe über dem Meer, wenn `altitude_msl_ft` sie
+    /// NICHT trägt. X-Plane liefert in `altitude_msl_ft` den Höhenmesser des
+    /// Piloten (`altitude_ft_pilot`); bei Kälte oder Wärme weicht der um
+    /// rund 4 % je 10 °C von der wahren Höhe ab. Geometrie (Gleitpfad,
+    /// Höhe über der Schwelle) rechnet deshalb mit
+    /// [`SimSnapshot::hoehe_geometrisch_ft`]. `None` unter MSFS: dort ist
+    /// `altitude_msl_ft` schon `PLANE ALTITUDE`.
+    #[serde(default)]
+    pub altitude_true_ft: Option<f64>,
 
     // Attitude / motion
     pub heading_deg_true: f32,
@@ -753,6 +762,13 @@ pub struct CockpitRohwerte {
 }
 
 impl SimSnapshot {
+    /// Wahre (geometrische) Höhe über dem Meer für alles, was Geometrie
+    /// ist: Gleitpfad, Höhe über der Schwelle, Sim-Boden. Siehe
+    /// [`Self::altitude_true_ft`].
+    pub fn hoehe_geometrisch_ft(&self) -> f64 {
+        self.altitude_true_ft.unwrap_or(self.altitude_msl_ft)
+    }
+
     /// Vertical speed the TOUCHDOWN capture should use: the raw, lag-free signal
     /// when the adapter provides one (X-Plane `local_vy`), otherwise the display
     /// V/S (MSFS, whose `VERTICAL SPEED` SimVar is already raw + responsive).
@@ -923,6 +939,7 @@ impl Default for SimSnapshot {
             altitude_agl_ft: 0.0,
             altitude_indicated_ft: None,
             altitude_pressure_ft: None,
+            altitude_true_ft: None,
             heading_deg_true: 0.0,
             heading_deg_magnetic: 0.0,
             pitch_deg: 0.0,

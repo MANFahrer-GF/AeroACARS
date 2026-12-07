@@ -1008,6 +1008,7 @@ pub(crate) mod tests {
                 ils: None,
                 glideslope_angle: 3.0,
                 tch_ft: 50,
+                ils_anlagen: Vec::new(),
             }],
         }
     }
@@ -1446,6 +1447,7 @@ pub(crate) mod tests {
             ils: None,
             glideslope_angle: 3.0,
             tch_ft: 50,
+            ils_anlagen: Vec::new(),
         };
         let (a, b) = ((55.41694444, 37.91536111), (55.39936944, 37.936475));
         let (c, d) = ((55.42451667, 37.91176667), (55.39633611, 37.94561667));
@@ -1695,6 +1697,7 @@ pub fn test_navairport(icao: &str, zeilen: &[Vec<String>]) -> NavAirport {
                 ils: None,
                 glideslope_angle: 3.0,
                 tch_ft: 50,
+                ils_anlagen: Vec::new(),
             })
             .collect(),
     }

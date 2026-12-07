@@ -5509,6 +5509,8 @@ fn telemetry_to_snapshot_gesperrt(
         } else {
             None
         },
+        // `PLANE ALTITUDE` oben ist schon die wahre Höhe.
+        altitude_true_ft: None,
         heading_deg_true: t.heading_true_deg as f32,
         heading_deg_magnetic: t.heading_magnetic_deg as f32,
         // v0.5.24: MSFS-SimConnect convention is INVERTED — `PLANE PITCH

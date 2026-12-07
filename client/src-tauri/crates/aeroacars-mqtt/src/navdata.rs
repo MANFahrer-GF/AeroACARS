@@ -50,6 +50,17 @@ pub struct NavIls {
     pub category: i32,
 }
 
+/// Eine ILS-Anlage einer Bahn mit ihrem eigenen Gleitwinkel. Manche Bahnen
+/// haben zwei (EDDF 25R: ILS Z 111,35 mit 3,0° und ILS Y 109,75 mit 3,2°);
+/// `NavRunway::ils` und `glideslope_angle` tragen dann nur eine davon.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct NavIlsAnlage {
+    pub freq_mhz: f64,
+    pub glideslope_angle: f64,
+    #[serde(default)]
+    pub ident: Option<String>,
+}
+
 /// One runway end. We always carry the *landing-direction* end as
 /// `threshold` and the opposite end as `end` — the wire format uses
 /// the same convention. `magnetic_course` matches the painted runway
@@ -84,6 +95,25 @@ pub struct NavRunway {
     /// pilot should cross with). Typical 49–55 ft for an ILS approach.
     #[serde(default = "default_tch_ft")]
     pub tch_ft: i32,
+    /// Alle ILS-Anlagen der Bahn, wenn es mehr als eine gibt — sonst leer
+    /// (auch bei älteren Servern und Zwischenspeichern).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ils_anlagen: Vec<NavIlsAnlage>,
+}
+
+impl NavRunway {
+    /// Gleitwinkel für die LIVE-Anzeige im Anflug. Hat die Bahn mehrere
+    /// Anlagen, steht vor der Landung nicht fest, welche geflogen wird —
+    /// dann gilt der steilste Winkel, damit die Live-Sinkgrenze niemanden
+    /// warnt, der die steilere Anlage sauber fliegt. Bewertet wird nach der
+    /// Landung gegen die geflogene Anlage.
+    pub fn gleitwinkel_live(&self) -> f64 {
+        self.ils_anlagen
+            .iter()
+            .map(|a| a.glideslope_angle)
+            .filter(|g| (2.0..=7.5).contains(g))
+            .fold(self.glideslope_angle, f64::max)
+    }
 }
 
 fn default_glideslope_angle() -> f64 {

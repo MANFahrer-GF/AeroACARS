@@ -103,6 +103,40 @@ fn wieder_weggestiegen(agl_jetzt_ft: f32, am_boden: bool) -> bool {
     !am_boden && agl_jetzt_ft > crate::grenzwerte::grenzwerte().phasen_kern.touch_and_go_agl_threshold_ft.wert
 }
 
+/// Eine Probe des Aufsetz-Abtasters aus dem Schnappschuss. `msl_ft` ist die
+/// wahre Hoehe (`hoehe_geometrisch_ft`) — dieselbe Hoehenart wie im
+/// Anflug-Puffer, gegen den `abfangen_messen` sie verrechnet.
+fn abtast_probe(snap: &SimSnapshot, now: DateTime<Utc>) -> TelemetrySample {
+    TelemetrySample {
+        at: now,
+        // The snapshot_buffer is the touchdown-window source (feeds the
+        // touchdown_v2 cascade, vs_at_edge and landing_peak). It MUST use
+        // the raw, lag-free V/S (X-Plane local_vy) — using the damped
+        // display VVI here would re-introduce the v0.4.3 VSI-lag bug
+        // where a real sink averages to ~0 by the touchdown moment.
+        vs_fpm: snap.touchdown_vs_source_fpm(),
+        g_force: snap.g_force,
+        g_semibody: snap.g_semibody,
+        on_ground: snap.on_ground,
+        agl_ft: snap.altitude_agl_ft as f32,
+        msl_ft: snap.hoehe_geometrisch_ft() as f32,
+        heading_true_deg: snap.heading_deg_true,
+        groundspeed_kt: snap.groundspeed_kt,
+        true_airspeed_kt: snap.true_airspeed_kt,
+        indicated_airspeed_kt: snap.indicated_airspeed_kt,
+        lat: snap.lat,
+        lon: snap.lon,
+        pitch_deg: snap.pitch_deg,
+        bank_deg: snap.bank_deg,
+        fuel_kg: snap.fuel_total_kg,
+        // v0.7.0 — Forensik-v2 fields direkt aus dem Sim-Snapshot.
+        // gear_normal_force_n ist X-Plane-only (None bei MSFS),
+        // total_weight_kg ist bei beiden Sims meist verfuegbar.
+        gear_normal_force_n: snap.gear_normal_force_n,
+        total_weight_kg: snap.total_weight_kg,
+    }
+}
+
 fn open_touchdown_capture_window(stats: &mut FlightStats, now: DateTime<Utc>) {
     stats.landing_critical_until =
         Some(now + chrono::Duration::milliseconds(crate::grenzwerte::grenzwerte().landung.touchdown_post_window_ms.wert));
@@ -753,34 +787,7 @@ fn spawn_touchdown_sampler(app: AppHandle, flight: Arc<ActiveFlight>) {
             {
                 stats.bildrate_puffer.pop_front();
             }
-            stats.snapshot_buffer.push_back(TelemetrySample {
-                at: now,
-                // The snapshot_buffer is the touchdown-window source (feeds the
-                // touchdown_v2 cascade, vs_at_edge and landing_peak). It MUST use
-                // the raw, lag-free V/S (X-Plane local_vy) — using the damped
-                // display VVI here would re-introduce the v0.4.3 VSI-lag bug
-                // where a real sink averages to ~0 by the touchdown moment.
-                vs_fpm: snap.touchdown_vs_source_fpm(),
-                g_force: snap.g_force,
-                g_semibody: snap.g_semibody,
-                on_ground: snap.on_ground,
-                agl_ft: snap.altitude_agl_ft as f32,
-                msl_ft: snap.altitude_msl_ft as f32,
-                heading_true_deg: snap.heading_deg_true,
-                groundspeed_kt: snap.groundspeed_kt,
-                true_airspeed_kt: snap.true_airspeed_kt,
-                indicated_airspeed_kt: snap.indicated_airspeed_kt,
-                lat: snap.lat,
-                lon: snap.lon,
-                pitch_deg: snap.pitch_deg,
-                bank_deg: snap.bank_deg,
-                fuel_kg: snap.fuel_total_kg,
-                // v0.7.0 — Forensik-v2 fields direkt aus dem Sim-Snapshot.
-                // gear_normal_force_n ist X-Plane-only (None bei MSFS),
-                // total_weight_kg ist bei beiden Sims meist verfuegbar.
-                gear_normal_force_n: snap.gear_normal_force_n,
-                total_weight_kg: snap.total_weight_kg,
-            });
+            stats.snapshot_buffer.push_back(abtast_probe(&snap, now));
             if let Some(probe) = stats.snapshot_buffer.back().copied() {
                 schwellenspur_fuehren(&mut stats, probe);
             }

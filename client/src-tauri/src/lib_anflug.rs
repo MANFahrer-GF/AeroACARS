@@ -252,7 +252,8 @@ fn push_approach_sample(stats: &mut FlightStats, snap: &SimSnapshot, now: DateTi
         // fände ein leeres Fenster (QS-Runde 1, Replay-Fidelity).
         at: now,
         agl_ft: snap.altitude_agl_ft as f32,
-        msl_ft: snap.altitude_msl_ft as f32,
+        // Wahre Höhe, nicht der Höhenmesser: der Gleitpfad ist Geometrie.
+        msl_ft: snap.hoehe_geometrisch_ft() as f32,
         gs_kt: snap.groundspeed_kt,
         ias_kt: snap.indicated_airspeed_kt,
         vs_fpm: snap.vertical_speed_fpm,

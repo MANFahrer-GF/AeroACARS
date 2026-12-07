@@ -974,6 +974,7 @@ fn korreliere_bahn(
             None
         };
         stats.runway_nav_geometry = nav_geometry;
+        geflogene_ils_anlage_uebernehmen(stats);
     } else {
         // No runway within range at all — not a navdata fallback, just no
         // match (mid-ocean / off-grid). Clear the fallback flag too.
@@ -1391,6 +1392,7 @@ fn bahn_upgrade_anwenden(flight: &ActiveFlight, stats: &mut FlightStats) -> bool
     stats.runway_nav_geometry = finalized.runway_nav_geometry;
     stats.runway_ils_navigraph = finalized.runway_ils_navigraph;
     stats.runway_tch_actual_ft = finalized.runway_tch_actual_ft;
+    geflogene_ils_anlage_uebernehmen(stats);
     // Die Spur folgt der Bahn — hier genauso wie beim Nachholen.
     spur_auf_neue_achse(stats, alte_achse.as_ref());
     // Das Drittel haengt an der Bahn — hier genauso wie beim Nachholen.

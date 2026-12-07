@@ -1951,7 +1951,7 @@ pub fn predict_landing_runway(
 
         let candidate = PredictedRunway {
             designator: rw.designator.trim().to_string(),
-            glideslope_angle: Some(rw.glideslope_angle).filter(|g| (2.0..=7.5).contains(g)),
+            glideslope_angle: Some(rw.gleitwinkel_live()).filter(|g| (2.0..=7.5).contains(g)),
             distance_to_threshold_m: d_threshold,
             centerline_offset_m: xtd_m,
         };
@@ -2619,6 +2619,7 @@ mod tests {
             ils: None,
             glideslope_angle: 3.0,
             tch_ft: 50,
+            ils_anlagen: Vec::new(),
         };
         NavAirport {
             cycle: "2604".to_string(),
@@ -2699,6 +2700,7 @@ mod tests {
             ils: None,
             glideslope_angle: 3.0,
             tch_ft: 50,
+            ils_anlagen: Vec::new(),
         };
         NavAirport {
             cycle: "2607".to_string(),
@@ -2805,6 +2807,7 @@ mod tests {
             ils: None,
             glideslope_angle: 3.0,
             tch_ft: 50,
+            ils_anlagen: Vec::new(),
         };
         let runways = vec![
             rwy(
@@ -2854,6 +2857,7 @@ mod tests {
             ils: None,
             glideslope_angle: 3.0,
             tch_ft: 50,
+            ils_anlagen: Vec::new(),
         };
         let runways = vec![
             rwy("09", (0.0, 0.0), (0.0, 0.01)),
@@ -2918,6 +2922,7 @@ mod tests {
                     }),
                     glideslope_angle: 3.0,
                     tch_ft: 49,
+                    ils_anlagen: Vec::new(),
                 },
                 NavRunway {
                     designator: "35".to_string(),
@@ -2940,6 +2945,7 @@ mod tests {
                     ils: None,
                     glideslope_angle: 3.0,
                     tch_ft: 50,
+                    ils_anlagen: Vec::new(),
                 },
             ],
         }
@@ -3044,6 +3050,7 @@ mod tests {
                     ils: None,
                     glideslope_angle: 3.0,
                     tch_ft: 50,
+                    ils_anlagen: Vec::new(),
                 },
                 NavRunway {
                     designator: "14R".to_string(),
@@ -3066,6 +3073,7 @@ mod tests {
                     ils: None,
                     glideslope_angle: 3.0,
                     tch_ft: 50,
+                    ils_anlagen: Vec::new(),
                 },
             ],
         }
@@ -3168,6 +3176,7 @@ mod tests {
             ils: None,
             glideslope_angle: 3.0,
             tch_ft: 50,
+            ils_anlagen: Vec::new(),
         };
 
         NavAirport {
@@ -3289,6 +3298,7 @@ mod tests {
             ils: None,
             glideslope_angle: gs,
             tch_ft: 50,
+            ils_anlagen: Vec::new(),
         }
     }
 
@@ -3307,6 +3317,23 @@ mod tests {
             "offset {}",
             p.centerline_offset_m
         );
+    }
+
+    /// Bahn mit zwei ILS-Anlagen (EDDF 25R: 3,0° und 3,2°): Vor der Landung
+    /// steht nicht fest, welche geflogen wird — live gilt der steilste
+    /// Winkel, egal welche der Server als Hauptanlage liefert.
+    #[test]
+    fn zwei_ils_anlagen_live_gilt_der_steilste_winkel() {
+        use aeroacars_mqtt::navdata::NavIlsAnlage;
+        for haupt in [3.0, 3.2] {
+            let mut rw = nav_rw("36", 50.0, 8.0, 360.0, haupt);
+            rw.ils_anlagen = vec![
+                NavIlsAnlage { freq_mhz: 109.75, glideslope_angle: 3.2, ident: None },
+                NavIlsAnlage { freq_mhz: 111.35, glideslope_angle: 3.0, ident: None },
+            ];
+            let p = predict_landing_runway(&[rw], 50.0 - SIX_NM_DEG, 8.0, 360.0).unwrap();
+            assert_eq!(p.glideslope_angle, Some(3.2));
+        }
     }
 
     #[test]
