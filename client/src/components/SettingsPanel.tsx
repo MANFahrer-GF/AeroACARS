@@ -362,10 +362,12 @@ export function SettingsPanel({
               {t("settings.simulator_label")}
             </span>
             <select
-              value={automatisch ? "auto" : (kind ?? "off")}
+              value={kind === null ? "" : automatisch ? "auto" : kind}
               onChange={(e) => handleKindChange(e.target.value as SimKind | "auto")}
               disabled={busy || kind === null}
             >
+              {/* Bis die Auswahl geladen ist, nicht „Aus“ zeigen (07.12.2026). */}
+              {kind === null && <option value="">{t("sim.loading")}</option>}
               <option value="auto">{t("sim.kinds.auto")}</option>
               {ALL_KINDS.map((k) => (
                 <option key={k} value={k}>
@@ -376,7 +378,9 @@ export function SettingsPanel({
           </label>
           <SimVerbindungsStatus
             automatisch={automatisch}
-            kind={simStatus?.kind ?? kind}
+            // Erst nach geladener Auswahl (`kind` ist bis dahin null): sonst zeigt der Block
+            // kurz „<Sim> nicht verbunden · fest eingestellt“, obwohl „Automatisch“ gilt (07.12.2026).
+            kind={kind === null ? null : (simStatus?.kind ?? kind)}
             status={simStatus}
           />
         </div>

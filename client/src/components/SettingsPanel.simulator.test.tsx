@@ -4,7 +4,7 @@
 // Client geht — nicht nur, dass es die Option gibt.
 
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import i18next from "i18next";
 import { initReactI18next } from "react-i18next";
 import deCommon from "../../../bundle/texte/de.json";
@@ -86,6 +86,37 @@ describe("Simulator-Auswahl", () => {
     // Erst nach der asynchronen Auswahl (sim_get_auswahl) steht der endgueltige Text da;
     // unter Last las findByRole sonst den Zwischenstand (07.12.2026).
     await waitFor(() => expect(screen.getByRole("status").querySelector("strong")?.textContent).toBe("Kein Simulator gefunden"));
+  });
+
+  it("vor geladener Auswahl weder Statusblock noch „Aus“, also nie ein falscher Zustand", async () => {
+    auswahl = { automatisch: true, kind: "msfs2024" };
+    let freigeben: () => void = () => {};
+    const gate = new Promise<void>((r) => (freigeben = r));
+    const ipc = await import("../lib/ipc");
+    const standard = vi.mocked(ipc.invoke).getMockImplementation()!;
+    // Nur die Auswahl zurueckhalten, alle anderen Aufrufe wie der Standard-Mock.
+    vi.mocked(ipc.invoke).mockImplementation(async (cmd: string, args?: unknown) => {
+      if (cmd === "sim_get_auswahl") {
+        aufrufe.push({ cmd, args });
+        await gate;
+        return auswahl as never;
+      }
+      return standard(cmd, args as never);
+    });
+    try {
+      const select = bauen({ state: "disconnected", kind: "msfs2024", snapshot: null, last_error: null, available: true });
+      await act(async () => {}); // ausstehende Microtasks abarbeiten: ohne Sperre stuende der Block jetzt da
+      expect(screen.queryByRole("status")).toBeNull();
+      expect(select.value).toBe("");
+      expect(select.selectedOptions[0]?.textContent).toBe("Status wird geladen…");
+      freigeben();
+      await waitFor(() => expect(screen.getByRole("status").querySelector("strong")?.textContent).toBe("Kein Simulator gefunden"));
+      expect(screen.getByRole("status").textContent).toContain("Automatisch erkannt");
+      expect(select.value).toBe("auto");
+      expect([...select.options].some((o) => o.value === "")).toBe(false);
+    } finally {
+      vi.mocked(ipc.invoke).mockImplementation(standard);
+    }
   });
 
   it("Automatik auf dem Mac: kein „bitte X-Plane wählen“, sondern „kein Simulator“", async () => {

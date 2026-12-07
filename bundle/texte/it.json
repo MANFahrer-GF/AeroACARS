@@ -1912,7 +1912,7 @@
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
     "neu_verstanden": "Ho capito",
-    "neu_text": "L'analisi dell'atterraggio spiega in modo verificabile la forza G degli atterraggi in X-Plane. X-Plane misura il carico direttamente, MSFS lo riporta smorzato, e la scala dei punti è tarata su MSFS: per questo in X-Plane solo la parte oltre 1 G viene convertita per i punti. La sequenza dell'atterraggio conta i contatti con il suolo con gli stessi termini del contrassegno e del punteggio rimbalzi: rimbalzi da 5 ft, rimbalzi leggeri sotto. Il punteggio in sé non cambia."
+    "neu_text": "All'apertura delle impostazioni (Simulatore) non compaiono più per un attimo «non connesso» o «Off»; finché la selezione non è caricata, appare «Caricamento stato…». L'analisi dell'atterraggio spiega in modo verificabile la forza G degli atterraggi in X-Plane. X-Plane misura il carico direttamente, MSFS lo riporta smorzato, e la scala dei punti è tarata su MSFS: per questo in X-Plane solo la parte oltre 1 G viene convertita per i punti. La sequenza dell'atterraggio conta i contatti con il suolo con gli stessi termini del contrassegno e del punteggio rimbalzi: rimbalzi da 5 ft, rimbalzi leggeri sotto. Il punteggio in sé non cambia."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",

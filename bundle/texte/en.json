@@ -1912,7 +1912,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "The landing analysis explains the G-force of X-Plane landings so you can recalculate it. X-Plane measures the load directly while MSFS reports it damped, and the points scale is calibrated on MSFS: that is why, for X-Plane, only the part above 1 G is converted for the points. The landing sequence counts ground contacts with the same terms as the flag and the bounce sub-score: bounces from 5 ft, light bounces below. The scoring itself does not change."
+    "neu_text": "When you open the settings (Simulator), “not connected” or “Off” no longer flashes up briefly; until the selection has loaded, it shows “Loading status…”. The landing analysis explains the G-force of X-Plane landings so you can recalculate it. X-Plane measures the load directly while MSFS reports it damped, and the points scale is calibrated on MSFS: that is why, for X-Plane, only the part above 1 G is converted for the points. The landing sequence counts ground contacts with the same terms as the flag and the bounce sub-score: bounces from 5 ft, light bounces below. The scoring itself does not change."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",
