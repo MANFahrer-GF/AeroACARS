@@ -1745,7 +1745,7 @@
       "td": {
         "sinkrate": "Rateo di discesa al primo contatto col suolo, dalla curva di quota (se non è valutabile, il valore del simulatore). Conta per il voto (parte rateo, peso 3): 90–249 fpm 100 punti, sotto 90 fpm 85 (indizio di richiamata lunga), 250–399 fpm 80, 400–599 fpm 45, 600–999 fpm 20, da 1000 fpm 0.",
         "g": "Forza G valutata al contatto: picco leggermente smussato (come un registratore di volo), senza singoli picchi a 50 Hz. Conta per il voto (parte forza G, peso 3): sotto 1,20 G 100 punti, sotto 1,40 G 80, sotto 1,70 G 45, sotto 2,10 G 20, da 2,10 G 0. Da 1,75 G costa 25 punti del voto complessivo, da 2,6 G 50.",
-        "g_xplane": "X-Plane: i limiti valgono per il valore convertito sulla catena di misura MSFS — conta solo la parte sopra 1 G, con fattore 0,43 (1,90 G diventano 1,39 G).",
+        "g_xplane": "X-Plane: i limiti valgono per il valore convertito sulla catena di misura MSFS — conta solo la parte sopra 1 G, con fattore 0,4346 (1,90 G diventano 1,39 G).",
         "g_frame": "Forza G esattamente nel fotogramma del contatto, non smussata. Solo per contesto — si valuta la forza G sopra.",
         "pitch": "Assetto longitudinale al contatto, + = muso su. Per gli aerei di linea di solito circa +2 a +6°; molto di più aumenta il rischio di toccare con la coda. Non conta per il voto.",
         "bank": "Inclinazione laterale al contatto. Vicino a 0° è bene; più è grande, più l'ala si avvicina al suolo (vedi rischio wing strike). Non conta per il voto.",
@@ -1855,7 +1855,7 @@
     "ablauf": {
       "titel": "Sequenza dell’atterraggio",
       "kopf": "{{kontakte}}. Vengono valutati il rateo di discesa più duro ({{vs}}, contatto {{nr}}) e il G più alto ({{g}}, contatto {{nr_g}}).",
-      "g_umgerechnet": "Per i punti contano {{g}} invece dei {{g_roh}} misurati: X-Plane misura la parte oltre 1 G più del doppio rispetto a MSFS, quindi viene convertita solo quella parte: 1 G + {{ueber}} × {{faktor}} = {{g}}.",
+      "g_umgerechnet": "Per i punti contano {{g}} invece dei {{g_roh}} misurati: X-Plane misura il carico direttamente, MSFS lo riporta smorzato (oltre 1 G poco meno della metà), e la scala dei punti è tarata su MSFS. Perché entrambi siano valutati allo stesso modo, in X-Plane viene convertita solo la parte oltre 1 G: 1 G + {{ueber}} × {{faktor}} = {{g}}.",
       "nr": "Contatto",
       "zeit": "Tempo",
       "sinkrate": "Rateo di discesa",
@@ -1867,7 +1867,7 @@
       "bahn_ab_kontakt1": "{{m}} dopo il contatto 1",
       "score_basis": "contatto più duro (n. {{nr}})",
       "kurve_titel": "Primo piano del touchdown — intero episodio di atterraggio",
-      "g_gemessen": "Misurato {{g_roh}} in X-Plane. Convertito su MSFS per i punti (solo la parte oltre 1 G): 1 G + {{ueber}} × {{faktor}} = {{g}}.",
+      "g_gemessen": "Misurato {{g_roh}} in X-Plane. La scala dei punti è tarata sul valore smorzato di MSFS, quindi per i punti la parte oltre 1 G viene convertita: 1 G + {{ueber}} × {{faktor}} = {{g}}.",
       "kontakte_nur_one": "{{count}} contatto con il suolo",
       "kontakte_nur_other": "{{count}} contatti con il suolo",
       "teil_hopser_one": "{{count}} rimbalzo",
@@ -1912,7 +1912,7 @@
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
     "neu_verstanden": "Ho capito",
-    "neu_text": "Novità: l'analisi dell'atterraggio spiega la forza G in modo verificabile. Per gli atterraggi in X-Plane il punteggio parziale mostra il valore misurato e la conversione su MSFS usata per i punti (viene convertita solo la parte oltre 1 G). La sequenza dell'atterraggio conta i contatti con il suolo con gli stessi termini del contrassegno e del punteggio rimbalzi: rimbalzi da 5 ft, rimbalzi leggeri sotto."
+    "neu_text": "L'analisi dell'atterraggio spiega in modo verificabile la forza G degli atterraggi in X-Plane. X-Plane misura il carico direttamente, MSFS lo riporta smorzato, e la scala dei punti è tarata su MSFS: per questo in X-Plane solo la parte oltre 1 G viene convertita per i punti. La sequenza dell'atterraggio conta i contatti con il suolo con gli stessi termini del contrassegno e del punteggio rimbalzi: rimbalzi da 5 ft, rimbalzi leggeri sotto. Il punteggio in sé non cambia."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",

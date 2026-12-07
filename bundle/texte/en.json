@@ -1745,7 +1745,7 @@
       "td": {
         "sinkrate": "Sink rate at the moment of first ground contact, from the height curve (if it cannot be evaluated, the simulator reading). Counts towards the grade (part sink rate, weight 3): 90–249 fpm 100 points, below 90 fpm 85 (sign of a long flare), 250–399 fpm 80, 400–599 fpm 45, 600–999 fpm 20, from 1000 fpm 0.",
         "g": "Graded G-force at touchdown: lightly smoothed peak (like a flight data recorder), without single 50 Hz spikes. Counts towards the grade (part G-force, weight 3): below 1.20 G 100 points, below 1.40 G 80, below 1.70 G 45, below 2.10 G 20, from 2.10 G 0. From 1.75 G this costs 25 points of the overall score, from 2.6 G 50.",
-        "g_xplane": "X-Plane: the limits apply to the value converted to the MSFS measuring chain — only the part above 1 G counts, with factor 0.43 (1.90 G becomes 1.39 G).",
+        "g_xplane": "X-Plane: the limits apply to the value converted to the MSFS measuring chain — only the part above 1 G counts, with factor 0.4346 (1.90 G becomes 1.39 G).",
         "g_frame": "G-force exactly in the frame of ground contact, unsmoothed. For context only — the G-force above is graded.",
         "pitch": "Pitch attitude at touchdown, + = nose up. For airliners usually about +2 to +6°; much more raises the risk of a tail strike. Does not count towards the grade.",
         "bank": "Bank angle at touchdown. Close to 0° is good; the larger, the closer the wing gets to the ground (see wing strike risk). Does not count towards the grade.",
@@ -1855,7 +1855,7 @@
     "ablauf": {
       "titel": "Landing sequence",
       "kopf": "{{kontakte}}. Scored are the hardest sink rate ({{vs}}, contact {{nr}}) and the highest G ({{g}}, contact {{nr_g}}).",
-      "g_umgerechnet": "{{g}} counts for the points instead of the measured {{g_roh}}: X-Plane reads the part above 1 G a good twice as high as MSFS, so only that part is converted: 1 G + {{ueber}} × {{faktor}} = {{g}}.",
+      "g_umgerechnet": "{{g}} counts for the points instead of the measured {{g_roh}}: X-Plane measures the load directly while MSFS reports it damped (above 1 G only a little under half as strong), and the points scale is calibrated on MSFS. So that both are scored alike, only the X-Plane part above 1 G is converted: 1 G + {{ueber}} × {{faktor}} = {{g}}.",
       "nr": "Contact",
       "zeit": "Time",
       "sinkrate": "Sink rate",
@@ -1867,7 +1867,7 @@
       "bahn_ab_kontakt1": "{{m}} after contact 1",
       "score_basis": "hardest contact (no. {{nr}})",
       "kurve_titel": "Touchdown close-up — whole landing episode",
-      "g_gemessen": "Measured {{g_roh}} in X-Plane. Converted to MSFS for the points (only the part above 1 G): 1 G + {{ueber}} × {{faktor}} = {{g}}.",
+      "g_gemessen": "Measured {{g_roh}} in X-Plane. The points scale is calibrated on the damped MSFS value, so the part above 1 G is converted for the points: 1 G + {{ueber}} × {{faktor}} = {{g}}.",
       "kontakte_nur_one": "{{count}} ground contact",
       "kontakte_nur_other": "{{count}} ground contacts",
       "teil_hopser_one": "{{count}} bounce",
@@ -1912,7 +1912,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "New: the landing analysis explains the G-force so you can recalculate it. For X-Plane landings the sub-score shows the measured value and the conversion to MSFS used for the points (only the part above 1 G is converted). The landing sequence counts ground contacts with the same terms as the flag and the bounce sub-score: bounces from 5 ft, light bounces below."
+    "neu_text": "The landing analysis explains the G-force of X-Plane landings so you can recalculate it. X-Plane measures the load directly while MSFS reports it damped, and the points scale is calibrated on MSFS: that is why, for X-Plane, only the part above 1 G is converted for the points. The landing sequence counts ground contacts with the same terms as the flag and the bounce sub-score: bounces from 5 ft, light bounces below. The scoring itself does not change."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",

@@ -1745,7 +1745,7 @@
       "td": {
         "sinkrate": "Sinkrate im Moment des ersten Bodenkontakts, aus der Höhenkurve (ist sie nicht auswertbar, der Messwert des Simulators). Zählt zur Note (Teil Sinkrate, Gewicht 3): 90–249 fpm 100 Punkte, unter 90 fpm 85 (Hinweis auf langes Abfangen), 250–399 fpm 80, 400–599 fpm 45, 600–999 fpm 20, ab 1000 fpm 0.",
         "g": "Bewertete G-Kraft beim Aufsetzen: leicht geglätteter Spitzenwert (wie ein Flugdatenschreiber), ohne einzelne 50-Hz-Ausreißer. Zählt zur Note (Teil G-Kraft, Gewicht 3): unter 1,20 G 100 Punkte, unter 1,40 G 80, unter 1,70 G 45, unter 2,10 G 20, ab 2,10 G 0. Ab 1,75 G kostet das 25 Punkte der Gesamtnote, ab 2,6 G 50.",
-        "g_xplane": "X-Plane: Die Grenzen gelten für den auf die MSFS-Messkette umgerechneten Wert — nur der Anteil über 1 G zählt, mit dem Faktor 0,43 (aus 1,90 G werden 1,39 G).",
+        "g_xplane": "X-Plane: Die Grenzen gelten für den auf die MSFS-Messkette umgerechneten Wert — nur der Anteil über 1 G zählt, mit dem Faktor 0,4346 (aus 1,90 G werden 1,39 G).",
         "g_frame": "G-Kraft genau im Bild des Bodenkontakts, ungeglättet. Nur zur Einordnung — bewertet wird die G-Kraft darüber.",
         "pitch": "Nicklage beim Aufsetzen, + = Nase oben. Bei Verkehrsflugzeugen meist etwa +2 bis +6°; deutlich mehr erhöht die Gefahr, mit dem Heck aufzusetzen. Zählt nicht zur Note.",
         "bank": "Querlage beim Aufsetzen. Gut ist nahe 0°; je größer, desto näher kommt die Tragfläche dem Boden (siehe Wing-Strike-Risiko). Zählt nicht zur Note.",
@@ -1855,7 +1855,7 @@
     "ablauf": {
       "titel": "Ablauf der Landung",
       "kopf": "{{kontakte}}. Gewertet werden die härteste Sinkrate ({{vs}}, Kontakt {{nr}}) und das höchste G ({{g}}, Kontakt {{nr_g}}).",
-      "g_umgerechnet": "Für die Punkte zählen {{g}} statt der gemessenen {{g_roh}}: X-Plane misst den Anteil über 1 G gut doppelt so hoch wie MSFS, deshalb wird nur dieser Anteil umgerechnet: 1 G + {{ueber}} × {{faktor}} = {{g}}.",
+      "g_umgerechnet": "Für die Punkte zählen {{g}} statt der gemessenen {{g_roh}}: X-Plane misst die Last direkt, MSFS gedämpft (über 1 G nur knapp halb so stark), und die Punkteskala ist auf MSFS geeicht. Damit beide gleich bewertet werden, wird bei X-Plane nur der Anteil über 1 G umgerechnet: 1 G + {{ueber}} × {{faktor}} = {{g}}.",
       "nr": "Kontakt",
       "zeit": "Zeit",
       "sinkrate": "Sinkrate",
@@ -1867,7 +1867,7 @@
       "bahn_ab_kontakt1": "{{m}} nach Kontakt 1",
       "score_basis": "härtester Kontakt (Nr. {{nr}})",
       "kurve_titel": "Touchdown-Nahaufnahme — ganze Landeepisode",
-      "g_gemessen": "Gemessen {{g_roh}} in X-Plane. Für die Punkte auf MSFS umgerechnet (nur der Anteil über 1 G): 1 G + {{ueber}} × {{faktor}} = {{g}}.",
+      "g_gemessen": "Gemessen {{g_roh}} in X-Plane. Die Punkteskala ist auf den gedämpften MSFS-Wert geeicht, deshalb wird für die Punkte der Anteil über 1 G umgerechnet: 1 G + {{ueber}} × {{faktor}} = {{g}}.",
       "kontakte_nur_one": "{{count}} Bodenkontakt",
       "kontakte_nur_other": "{{count}} Bodenkontakte",
       "teil_hopser_one": "{{count}} Hopser",
@@ -1912,7 +1912,7 @@
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
     "neu_verstanden": "Verstanden",
-    "neu_text": "Neu: Die Landungsanalyse erklärt die G-Kraft nachrechenbar. Bei X-Plane-Landungen stehen an der Teilnote der gemessene Wert und die Umrechnung auf MSFS für die Punkte (nur der Anteil über 1 G wird umgerechnet). Der Ablauf der Landung zählt die Bodenkontakte mit denselben Begriffen wie Marke und Hopser-Teilnote: Hopser ab 5 ft, leichte Hopser darunter."
+    "neu_text": "Die Landungsanalyse erklärt bei X-Plane-Landungen die G-Kraft nachrechenbar. X-Plane misst die Last direkt, MSFS gedämpft, und die Punkteskala ist auf MSFS geeicht: Darum wird bei X-Plane nur der Anteil über 1 G für die Punkte umgerechnet. Der Ablauf der Landung zählt die Bodenkontakte mit denselben Begriffen wie Marke und Hopser-Teilnote: Hopser ab 5 ft, leichte Hopser darunter. An der Bewertung selbst ändert sich nichts."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",
