@@ -83,22 +83,25 @@ describe("Simulator-Auswahl", () => {
   it("Automatik ohne laufenden Simulator sagt das deutlich", async () => {
     auswahl = { automatisch: true, kind: "msfs2024" };
     bauen({ state: "disconnected", kind: "msfs2024", snapshot: null, last_error: null, available: true });
-    const block = await screen.findByRole("status");
-    expect(block.querySelector("strong")?.textContent).toBe("Kein Simulator gefunden");
+    // Erst nach der asynchronen Auswahl (sim_get_auswahl) steht der endgueltige Text da;
+    // unter Last las findByRole sonst den Zwischenstand (07.12.2026).
+    await waitFor(() => expect(screen.getByRole("status").querySelector("strong")?.textContent).toBe("Kein Simulator gefunden"));
   });
 
   it("Automatik auf dem Mac: kein „bitte X-Plane wählen“, sondern „kein Simulator“", async () => {
     auswahl = { automatisch: true, kind: "msfs2024" };
     bauen({ state: "disconnected", kind: "msfs2024", snapshot: null, last_error: null, available: false });
-    const block = await screen.findByRole("status");
-    expect(block.querySelector("strong")?.textContent).toBe("Kein Simulator gefunden");
+    // Erst nach der asynchronen Auswahl (sim_get_auswahl) steht der endgueltige Text da;
+    // unter Last las findByRole sonst den Zwischenstand (07.12.2026).
+    await waitFor(() => expect(screen.getByRole("status").querySelector("strong")?.textContent).toBe("Kein Simulator gefunden"));
   });
 
   it("Handwahl MSFS auf dem Mac: nicht verfügbar", async () => {
     auswahl = { automatisch: false, kind: "msfs2024" };
     bauen({ state: "disconnected", kind: "msfs2024", snapshot: null, last_error: null, available: false });
-    const block = await screen.findByRole("status");
-    expect(block.querySelector("strong")?.textContent).toBe("MSFS 2024 ist auf diesem Rechner nicht verfügbar");
+    // Erst nach der asynchronen Auswahl (sim_get_auswahl) steht der endgueltige Text da;
+    // unter Last las findByRole sonst den Zwischenstand (07.12.2026).
+    await waitFor(() => expect(screen.getByRole("status").querySelector("strong")?.textContent).toBe("MSFS 2024 ist auf diesem Rechner nicht verfügbar"));
   });
 
   it("Handwahl: fest eingestellt, nicht verbunden", async () => {

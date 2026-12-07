@@ -80,6 +80,9 @@ describe("Ablauf der Landung", () => {
     const xp = kopf(rec("2.65 G", "xplane"));
     expect(xp).toContain("(4.80 G, Kontakt 1)");
     expect(xp).toContain("Für die Punkte zählen 2.65 G statt der gemessenen 4.80 G");
+    // Thomas 07.12.2026: X-Plane misst richtig, MSFS gedämpft (Regression 14.08. und 07.12.) — nie „X-Plane misst zu hoch“.
+    expect(xp).toContain("X-Plane misst die Last direkt, MSFS gedämpft");
+    expect(xp).not.toMatch(/doppelt so hoch/);
     expect(xp).toContain("1 G + 3.80 G × 0.4346 = 2.65 G.");
     expect(xp).toContain("3 Bodenkontakte.");
     expect(kopf(rec("4.80 G", "xplane"))).not.toContain("ür die Punkte");
@@ -94,7 +97,7 @@ describe("Ablauf der Landung", () => {
     const r = (extra: object) =>
       ({ ...KGJV, bounce_count: 2, sub_scores: g("2.65 G"), sim_kind: "xplane", score_algorithm_version: 28, ...extra }) as never;
     expect(teilnotenZusatz("g_force", r({}), de)).toEqual([
-      "Gemessen 4.80 G in X-Plane. Für die Punkte auf MSFS umgerechnet (nur der Anteil über 1 G): 1 G + 3.80 G × 0.4346 = 2.65 G.",
+      "Gemessen 4.80 G in X-Plane. Die Punkteskala ist auf den gedämpften MSFS-Wert geeicht, deshalb wird für die Punkte der Anteil über 1 G umgerechnet: 1 G + 3.80 G × 0.4346 = 2.65 G.",
     ]);
     // Die Rechnung geht auf: 1 + 3.80 × 0.4346 = 2.6515 → 2.65.
     expect(Math.abs(1 + 3.8 * 0.4346 - 2.65)).toBeLessThan(0.005);
@@ -118,7 +121,7 @@ describe("Ablauf der Landung", () => {
     // Ein Kontakt: gemessen ist der BEWERTETE Messwert wie die G-Kachel (scoreG), nicht der rohe Spitzenwert.
     const einzeln = r({ kontakte: undefined, landing_scored_g_force: 2.1, landing_peak_g_force: 2.6, sub_scores: g("1.48 G") });
     expect(teilnotenZusatz("g_force", einzeln, de)).toEqual([
-      "Gemessen 2.10 G in X-Plane. Für die Punkte auf MSFS umgerechnet (nur der Anteil über 1 G): 1 G + 1.10 G × 0.4346 = 1.48 G.",
+      "Gemessen 2.10 G in X-Plane. Die Punkteskala ist auf den gedämpften MSFS-Wert geeicht, deshalb wird für die Punkte der Anteil über 1 G umgerechnet: 1 G + 1.10 G × 0.4346 = 1.48 G.",
     ]);
     expect(teilnotenZusatz("bounces", einzeln, de)).toEqual([]);
     // Keine Zeile: MSFS, gleiche Werte, Rechnung passt nicht (Altbestand), andere Teilnote.
@@ -226,4 +229,23 @@ describe("Landeepisode D1–D6 im Detail", () => {
     expect(kontakteAufDerBahn({ ...KGJV, td_distance_from_threshold_m: null })).toBeNull();
     expect(kontakteAufDerBahn({ kontakte: null, td_distance_from_threshold_m: 135 })).toBeNull();
   });
+});
+
+describe("G-Begründung in allen Sprachen (Thomas 07.12.2026: X-Plane misst richtig)", () => {
+  // MSFS liefert die Last gedämpft, X-Plane direkt (lib_landeanalyse.rs, Regression 14.08.
+  // und Nachmessung 07.12.). Die Erklärung darf nie sagen, X-Plane messe zu hoch.
+  const ZU_HOCH = /twice|doppelt|doppio|zu hoch|too high|troppo alt/i;
+  const GEDAEMPFT = { de: /gedämpft/, en: /damped/, it: /smorzat/ } as const;
+  for (const sprache of ["de", "en", "it"] as const) {
+    it(sprache, () => {
+      const t = JSON.parse(readFileSync(resolve(__dirname, `../../../bundle/texte/${sprache}.json`), "utf-8"));
+      for (const k of ["g_umgerechnet", "g_gemessen"]) {
+        const satz: string = t.landing.ablauf[k];
+        expect(satz).not.toMatch(ZU_HOCH);
+        expect(satz).toMatch(GEDAEMPFT[sprache]);
+      }
+      expect(t.paket.neu_text).not.toMatch(ZU_HOCH);
+      expect(t.landing.erklaer.td.g_xplane).toMatch(/0[.,]4346/);
+    });
+  }
 });
