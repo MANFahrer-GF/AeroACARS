@@ -198,6 +198,13 @@ async function karteMitKollege(routeAntwort: unknown) {
   await waitFor(() => expect(kollegenMarker()).not.toBeNull(), { timeout: 3000 });
 }
 
+// Der erste Import von LiveMapView (mit allen Kartenteilen) dauert unter Last
+// laenger als die 5 s eines Tests; er lief bisher im ersten Test mit und liess
+// ihn bei voller Suite wackeln (07.12.2026). Einmal vorab, mit eigener Frist.
+beforeAll(async () => {
+  await import("./LiveMapView");
+}, 60_000);
+
 beforeEach(() => {
   vi.stubGlobal("fetch", () => new Promise(() => {})); // Stile der Grundkarte: eigener Test
   h.marker = [];

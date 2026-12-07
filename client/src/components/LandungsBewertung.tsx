@@ -26,6 +26,7 @@ import { SpritBadge } from "./SpritSektion";
 import { InfoBadge } from "./InfoBadge";
 import { RunwayUtilizationHelpModal } from "./RunwayUtilizationHelpModal";
 import { surfaceLabelKey } from "./RunwayDiagramV2";
+import { teilnotenZusatz } from "./LandeAblauf";
 import "./landungsBewertung.css";
 
 export interface SubScore {
@@ -372,9 +373,10 @@ export function ScoreBreakdown({
         // Achse — dann der eingefrorene Wert, keine Auslastungs-Zeilen.
         const bahndisziplin = s.label_key === "landing.sub.runway_discipline";
         const isV3Rollout = s.key === "rollout" && isRolloutV3(record) && !bahndisziplin;
-        const extraLines = isV3Rollout
-          ? buildRolloutExtraLines(record, t)
-          : (s.extra ?? []);
+        const extraLines = [
+          ...(isV3Rollout ? buildRolloutExtraLines(record, t) : (s.extra ?? [])),
+          ...teilnotenZusatz(s.key, record, t),
+        ];
         const valueText = isV3Rollout
           ? (buildRolloutValueLabel(record, t) ?? s.value)
           : s.valueKey

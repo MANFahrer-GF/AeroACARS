@@ -325,8 +325,18 @@ export const LANDUNGS_FAELLE: readonly LandungsFall[] = [
  * also auch die je Seite gepflegten Teile (SinkrateForensik, Marken, Mapper).
  */
 const MEHRFACH_BASIS = LANDUNGS_FAELLE[0]!;
+/** Hopser-Teilnote wie Rust sub_bounces (1 = 70/one_bounce, 2 = 40/two_bounces). */
+const HOPSER_TEILNOTE = {
+  1: { points: 70, score: 70, band: "ok", value: "1", rationale_key: "landing.rat.one_bounce", tip_key: "landing.tip.one_bounce" },
+  2: { points: 40, score: 40, band: "bad", value: "2", rationale_key: "landing.rat.two_bounces", tip_key: "landing.tip.two_bounces" },
+} as const;
+function mehrfachSubs(g: string, hopser: 1 | 2): LandungsFall["sub_scores"] {
+  return MEHRFACH_BASIS.sub_scores.map((s) =>
+    s.key === "g_force" ? { ...s, value: g } : s.key === "bounces" ? { ...s, ...HOPSER_TEILNOTE[hopser] } : s,
+  );
+}
 /** G-Teilnote wie bei KgJV (X-Plane): 4,80 G gemessen, 2,65 G auf der MSFS-Messkette. */
-const MEHRFACH_SUBS = MEHRFACH_BASIS.sub_scores.map((s) => (s.key === "g_force" ? { ...s, value: "2.65 G" } : s));
+const MEHRFACH_SUBS = mehrfachSubs("2.65 G", 2);
 
 export interface MehrfachFall {
   name: string;
@@ -342,7 +352,7 @@ export interface MehrfachFall {
   forensic_sample_count: number;
   vs_at_edge_quelle: string;
   kontakte: Array<{ t_ms: number; strecke_m: number; vs_fpm: number; scored_g: number; hopser_danach_ft: number | null; hopser_danach_ms: number | null }>;
-  erwartet: { kopf: string; zeilen: string[]; marken: string[]; sinkrate: string; score_basis: string };
+  erwartet: { kopf: string; zeilen: string[]; marken: string[]; sinkrate: string; score_basis: string; zusatz: string[]; hopser: string };
 }
 
 export const MEHRFACH_FAELLE: readonly MehrfachFall[] = [
@@ -364,20 +374,22 @@ export const MEHRFACH_FAELLE: readonly MehrfachFall[] = [
       { t_ms: 10859, strecke_m: 670.9, vs_fpm: -473.5, scored_g: 1.95, hopser_danach_ft: null, hopser_danach_ms: null },
     ],
     erwartet: {
-      kopf: "Fest, positiv aufgesetzt · 3 Bodenkontakte. Gewertet werden die härteste Sinkrate (-1262 fpm, Kontakt 1) und das höchste G (4.80 G, Kontakt 1). Für die Punkte zählt davon 2.65 G (X-Plane-Messwert auf die MSFS-Messkette umgerechnet).",
+      kopf: "Fest, positiv aufgesetzt · 3 Bodenkontakte: Aufsetzen und 2 Hopser. Gewertet werden die härteste Sinkrate (-1262 fpm, Kontakt 1) und das höchste G (4.80 G, Kontakt 1). Für die Punkte zählen 2.65 G statt der gemessenen 4.80 G: X-Plane misst den Anteil über 1 G gut doppelt so hoch wie MSFS, deshalb wird nur dieser Anteil umgerechnet: 1 G + 3.80 G × 0.4346 = 2.65 G.",
       zeilen: ["1 · gewertet | 0.0 s | -1262 fpm | 4.80 G | 699 m | 5.7 ft für 1.9 s", "2 | 2.2 s | -348 fpm | 1.59 G | 837 m | 8.1 ft für 4.9 s", "3 | 10.9 s | -474 fpm | 1.95 G | 1370 m | —"],
       marken: ["BOUNCE × 2 (höchster 8 ft)", "ANFLUG TEILWEISE STABIL"],
       sinkrate: "-1262 fpm",
       score_basis: "Bewertete SinkrateScore-Basis-1262 fpmQuelle:vs_at_impacthärtester Kontakt (Nr. 1)Basis für den Sinkraten-Sub-Score (Engineering-Standard nach FAR 25.473).",
+      zusatz: ["Gemessen 4.80 G in X-Plane. Für die Punkte auf MSFS umgerechnet (nur der Anteil über 1 G): 1 G + 3.80 G × 0.4346 = 2.65 G.", "3 Bodenkontakte: Aufsetzen und 2 Hopser"],
+      hopser: "2 · 40 PTS",
     },
   },
   {
     // Harter Wiederkontakt nach einem Hopser (wie DAH 3181): Kontakt 2 ist der haerteste.
     name: "Kontakt 2 gewertet",
     basis: MEHRFACH_BASIS,
-    sub_scores: MEHRFACH_BASIS.sub_scores.map((s) => (s.key === "g_force" ? { ...s, value: "1.39 G" } : s)),
+    sub_scores: mehrfachSubs("1.39 G", 1),
     simulator: "xplane",
-    bounce_count: 2,
+    bounce_count: 1,
     haertester_kontakt_index: 1,
     td_distance_from_threshold_m: 420,
     vs_at_edge_fpm: -87,
@@ -389,11 +401,13 @@ export const MEHRFACH_FAELLE: readonly MehrfachFall[] = [
       { t_ms: 4500, strecke_m: 290, vs_fpm: -120, scored_g: 1.1, hopser_danach_ft: null, hopser_danach_ms: null },
     ],
     erwartet: {
-      kopf: "Fest, positiv aufgesetzt · 3 Bodenkontakte. Gewertet werden die härteste Sinkrate (-669 fpm, Kontakt 2) und das höchste G (1.90 G, Kontakt 2). Für die Punkte zählt davon 1.39 G (X-Plane-Messwert auf die MSFS-Messkette umgerechnet).",
+      kopf: "Fest, positiv aufgesetzt · 3 Bodenkontakte: Aufsetzen, 1 Hopser und 1 leichter Hopser unter 5 ft. Gewertet werden die härteste Sinkrate (-669 fpm, Kontakt 2) und das höchste G (1.90 G, Kontakt 2). Für die Punkte zählen 1.39 G statt der gemessenen 1.90 G: X-Plane misst den Anteil über 1 G gut doppelt so hoch wie MSFS, deshalb wird nur dieser Anteil umgerechnet: 1 G + 0.90 G × 0.4346 = 1.39 G.",
       zeilen: ["1 | 0.0 s | -87 fpm | 1.30 G | 420 m | 8.0 ft für 2.0 s", "2 · gewertet | 2.2 s | -669 fpm | 1.90 G | 560 m | 2.5 ft für 1.2 s", "3 | 4.5 s | -120 fpm | 1.10 G | 710 m | —"],
-      marken: ["BOUNCE × 2 (höchster 8 ft)", "Mehrfachkontakt", "ANFLUG TEILWEISE STABIL"],
+      marken: ["BOUNCE × 1 (höchster 8 ft)", "Mehrfachkontakt", "ANFLUG TEILWEISE STABIL"],
       sinkrate: "-669 fpm",
       score_basis: "Bewertete SinkrateScore-Basis-669 fpmQuelle:vs_at_impacthärtester Kontakt (Nr. 2)Basis für den Sinkraten-Sub-Score (Engineering-Standard nach FAR 25.473).",
+      zusatz: ["Gemessen 1.90 G in X-Plane. Für die Punkte auf MSFS umgerechnet (nur der Anteil über 1 G): 1 G + 0.90 G × 0.4346 = 1.39 G.", "3 Bodenkontakte: Aufsetzen, 1 Hopser und 1 leichter Hopser unter 5 ft"],
+      hopser: "1 · 70 PTS",
     },
   },
 ];
@@ -758,7 +772,7 @@ export const BERICHTIGUNGS_FALL = {
   }
 },
   erwartet: {
-    "kopf": "Schwere Landung — strukturelle Prüfung · 3 Bodenkontakte. Gewertet werden die härteste Sinkrate (-1262 fpm, Kontakt 1) und das höchste G (4.80 G, Kontakt 1). Für die Punkte zählt davon 2.65 G (X-Plane-Messwert auf die MSFS-Messkette umgerechnet).",
+    "kopf": "Schwere Landung — strukturelle Prüfung · 3 Bodenkontakte: Aufsetzen und 2 Hopser. Gewertet werden die härteste Sinkrate (-1262 fpm, Kontakt 1) und das höchste G (4.80 G, Kontakt 1). Für die Punkte zählen 2.65 G statt der gemessenen 4.80 G: X-Plane misst den Anteil über 1 G gut doppelt so hoch wie MSFS, deshalb wird nur dieser Anteil umgerechnet: 1 G + 3.80 G × 0.4346 = 2.65 G.",
     "zeilen": [
       "1 · gewertet | 0.0 s | -1262 fpm | 4.80 G | 274 m | 5.7 ft für 1.9 s",
       "2 | 2.2 s | -348 fpm | 1.59 G | 412 m | 8.1 ft für 4.9 s",
@@ -770,7 +784,9 @@ export const BERICHTIGUNGS_FALL = {
       "ANFLUG TEILWEISE STABIL"
     ],
     "sinkrate": "-1262 fpm",
-    "score_basis": "Bewertete SinkrateScore-Basis-1262 fpmQuelle:Höhenverlaufhärtester Kontakt (Nr. 1)Ausgleichsgerade über die letzte Drittelsekunde des Höhenverlaufs — Basis für den Sinkraten-Sub-Score (Engineering-Standard nach FAR 25.473)."
+    "score_basis": "Bewertete SinkrateScore-Basis-1262 fpmQuelle:Höhenverlaufhärtester Kontakt (Nr. 1)Ausgleichsgerade über die letzte Drittelsekunde des Höhenverlaufs — Basis für den Sinkraten-Sub-Score (Engineering-Standard nach FAR 25.473).",
+    "zusatz": ["Gemessen 4.80 G in X-Plane. Für die Punkte auf MSFS umgerechnet (nur der Anteil über 1 G): 1 G + 3.80 G × 0.4346 = 2.65 G.", "3 Bodenkontakte: Aufsetzen und 2 Hopser"],
+    "hopser": "2 · 40 PTS"
   },
   /** Wort und Note im Kopf (bei Fassung 27 liest die Webapp das Wort sonst aus dem Modul). */
   note: "UNGENÜGEND · 0/100",

@@ -1854,8 +1854,8 @@
     },
     "ablauf": {
       "titel": "Sequenza dell’atterraggio",
-      "kopf": "{{anzahl}} contatti con il suolo. Vengono valutati il rateo di discesa più duro ({{vs}}, contatto {{nr}}) e il G più alto ({{g}}, contatto {{nr_g}}).",
-      "g_umgerechnet": "Per i punti conta {{g}} (valore X-Plane convertito sulla catena di misura MSFS).",
+      "kopf": "{{kontakte}}. Vengono valutati il rateo di discesa più duro ({{vs}}, contatto {{nr}}) e il G più alto ({{g}}, contatto {{nr_g}}).",
+      "g_umgerechnet": "Per i punti contano {{g}} invece dei {{g_roh}} misurati: X-Plane misura la parte oltre 1 G più del doppio rispetto a MSFS, quindi viene convertita solo quella parte: 1 G + {{ueber}} × {{faktor}} = {{g}}.",
       "nr": "Contatto",
       "zeit": "Tempo",
       "sinkrate": "Rateo di discesa",
@@ -1866,7 +1866,19 @@
       "bahn": "Pista",
       "bahn_ab_kontakt1": "{{m}} dopo il contatto 1",
       "score_basis": "contatto più duro (n. {{nr}})",
-      "kurve_titel": "Primo piano del touchdown — intero episodio di atterraggio"
+      "kurve_titel": "Primo piano del touchdown — intero episodio di atterraggio",
+      "g_gemessen": "Misurato {{g_roh}} in X-Plane. Convertito su MSFS per i punti (solo la parte oltre 1 G): 1 G + {{ueber}} × {{faktor}} = {{g}}.",
+      "kontakte_nur_one": "{{count}} contatto con il suolo",
+      "kontakte_nur_other": "{{count}} contatti con il suolo",
+      "teil_hopser_one": "{{count}} rimbalzo",
+      "teil_hopser_other": "{{count}} rimbalzi",
+      "teil_aufsetzen": "atterraggio",
+      "teil_leicht_one": "{{count}} rimbalzo leggero sotto 5 ft",
+      "teil_leicht_other": "{{count}} rimbalzi leggeri sotto 5 ft",
+      "teil_weiter_one": "{{count}} ulteriore contatto senza rimbalzo",
+      "teil_weiter_other": "{{count}} ulteriori contatti senza rimbalzo",
+      "liste_und": "{{vorne}} e {{letzte}}",
+      "kontakte_aufteilung": "{{anzahl}} contatti con il suolo: {{liste}}"
     }
   },
   "about": {
@@ -1900,7 +1912,7 @@
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
     "neu_verstanden": "Ho capito",
-    "neu_text": "Novità: più contatti con il suolo durante un atterraggio ora contano come un solo atterraggio con rimbalzi; i contatti sono visibili nell'analisi dell'atterraggio. Se AeroACARS rileva un incidente, mostra una scheda incidente: dopo il tuo clic il volo viene inviato come incidente all'aeroporto più vicino e l'atterraggio riceve 0 punti. Gli atterraggi corretti riportano una nota."
+    "neu_text": "Novità: l'analisi dell'atterraggio spiega la forza G in modo verificabile. Per gli atterraggi in X-Plane il punteggio parziale mostra il valore misurato e la conversione su MSFS usata per i punti (viene convertita solo la parte oltre 1 G). La sequenza dell'atterraggio conta i contatti con il suolo con gli stessi termini del contrassegno e del punteggio rimbalzi: rimbalzi da 5 ft, rimbalzi leggeri sotto."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",

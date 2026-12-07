@@ -7,7 +7,10 @@ import type { LandingRecord } from "../lib/landungsDatensatz";
 import { MOCK_LANDING_OPTIONS } from "../dev/mockLandingRecords";
 import { bahnPositionM, haertesteSinkrate, hoechsterHopserFt, hopserSpannen, kontakteAufDerBahn, kurvenEndeMs, landeablauf } from "../lib/landeKontakte";
 import { scoreBasisVs } from "./SinkrateForensik";
-import { KontaktMarken, LandeAblaufKopf } from "./LandeAblauf";
+import { HOPSER_AB_FT, KontaktMarken, LandeAblaufKopf, teilnotenZusatz, XPLANE_G_FAKTOR } from "./LandeAblauf";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import i18n from "../i18n";
 import { landungsMarkenV19 } from "../lib/landungsUrteil";
 
 vi.mock("./InfoBadge", () => ({ InfoBadge: () => null }));
@@ -41,6 +44,15 @@ describe("Ablauf der Landung", () => {
     expect(zeilen[0]!.textContent).toContain("gewertet");
     expect(zeilen[2]!.textContent).toContain("—");
   });
+  it("leichter Hopser knapp unter 5 ft: Tabelle rundet ab, passt zu „unter 5 ft“ im Kopf", () => {
+    const k = KGJV.kontakte!.map((x, i) => (i === 1 ? { ...x, hopser_danach_ft: 4.97 } : x));
+    const { container } = render(<TouchdownAbschnitt record={{ ...basis(), ...KGJV, kontakte: k, bounce_count: 1 } as LandingRecord} />);
+    const zeilen = container.querySelectorAll(".lande-ablauf tbody tr");
+    expect(zeilen[1]!.textContent).toContain("4.9 ft");
+    expect(zeilen[1]!.textContent).not.toContain("5.0 ft");
+    expect(zeilen[0]!.textContent).toContain("5.7 ft");
+    expect(container.querySelector(".lande-ablauf__kopf")!.textContent).toContain("1 leichter Hopser unter 5 ft");
+  });
   it("normale Landung und Altbestand: kein Abschnitt", () => {
     for (const extra of [{}, { kontakte: null }, { kontakte: [KGJV.kontakte![0]!], haertester_kontakt_index: 0 }]) {
       const { container } = render(<TouchdownAbschnitt record={{ ...basis(), ...extra }} />);
@@ -67,12 +79,72 @@ describe("Ablauf der Landung", () => {
     };
     const xp = kopf(rec("2.65 G", "xplane"));
     expect(xp).toContain("(4.80 G, Kontakt 1)");
-    expect(xp).toContain("Für die Punkte zählt davon 2.65 G");
-    expect(kopf(rec("4.80 G", "xplane"))).not.toContain("Für die Punkte");
+    expect(xp).toContain("Für die Punkte zählen 2.65 G statt der gemessenen 4.80 G");
+    expect(xp).toContain("1 G + 3.80 G × 0.4346 = 2.65 G.");
+    expect(xp).toContain("3 Bodenkontakte.");
+    expect(kopf(rec("4.80 G", "xplane"))).not.toContain("ür die Punkte");
     // MSFS rechnet nicht um: eine abweichende Teilnote (Rundung, Altstand) erklärt nie „X-Plane“.
-    expect(kopf(rec("1.60 G", "msfs"))).not.toContain("Für die Punkte");
+    expect(kopf(rec("1.60 G", "msfs"))).not.toContain("ür die Punkte");
     // Vor Score-Version 19 gab es die Umrechnung nicht.
-    expect(kopf(rec("2.65 G", "xplane", 18))).not.toContain("Für die Punkte");
+    expect(kopf(rec("2.65 G", "xplane", 18))).not.toContain("ür die Punkte");
+  });
+  it("Teilnoten G und Hopser: nachrechenbar, gleiche Zählung wie BOUNCE × n, Einzahl in en/it (07.12.2026)", () => {
+    const de = i18n.getFixedT("de");
+    const g = (v: string) => [{ key: "g_force", label_key: "landing.sub.g_force", points: 0, score: 0, band: "bad", value: v, skipped: false }];
+    const r = (extra: object) =>
+      ({ ...KGJV, bounce_count: 2, sub_scores: g("2.65 G"), sim_kind: "xplane", score_algorithm_version: 28, ...extra }) as never;
+    expect(teilnotenZusatz("g_force", r({}), de)).toEqual([
+      "Gemessen 4.80 G in X-Plane. Für die Punkte auf MSFS umgerechnet (nur der Anteil über 1 G): 1 G + 3.80 G × 0.4346 = 2.65 G.",
+    ]);
+    // Die Rechnung geht auf: 1 + 3.80 × 0.4346 = 2.6515 → 2.65.
+    expect(Math.abs(1 + 3.8 * 0.4346 - 2.65)).toBeLessThan(0.005);
+    // Begriffe wie Marke und Tabelle: ab 5 ft Hopser (= bounce_count), darunter leichter Hopser, ohne Höhe weiterer Kontakt.
+    expect(teilnotenZusatz("bounces", r({}), de)).toEqual(["3 Bodenkontakte: Aufsetzen und 2 Hopser"]);
+    const k = (h: Array<number | null>) =>
+      h.map((ft, i) => ({ t_ms: i * 2000, strecke_m: i * 100, vs_fpm: -300, scored_g: 1.3, hopser_danach_ft: ft, hopser_danach_ms: ft ? 1500 : null }));
+    expect(teilnotenZusatz("bounces", r({ kontakte: k([8.0, 2.5, null]), bounce_count: 1 }), de)).toEqual([
+      "3 Bodenkontakte: Aufsetzen, 1 Hopser und 1 leichter Hopser unter 5 ft",
+    ]);
+    expect(teilnotenZusatz("bounces", r({ kontakte: k([0, null]), bounce_count: 0 }), de)).toEqual([
+      "2 Bodenkontakte: Aufsetzen und 1 weiterer Kontakt ohne Hopser",
+    ]);
+    // Zählung passt nicht zu bounce_count (oder fehlt): nur die Zahl, nie ein Widerspruch zur Marke.
+    expect(teilnotenZusatz("bounces", r({ bounce_count: 1 }), de)).toEqual(["3 Bodenkontakte"]);
+    expect(teilnotenZusatz("bounces", r({ bounce_count: null }), de)).toEqual(["3 Bodenkontakte"]);
+    // Einzahl in en/it (Prüfer: „1 bounces“, „1 rimbalzi“).
+    const zwei = { kontakte: k([6, null]), bounce_count: 1 };
+    expect(teilnotenZusatz("bounces", r(zwei), i18n.getFixedT("en"))).toEqual(["2 ground contacts: touchdown and 1 bounce"]);
+    expect(teilnotenZusatz("bounces", r(zwei), i18n.getFixedT("it"))).toEqual(["2 contatti con il suolo: atterraggio e 1 rimbalzo"]);
+    // Ein Kontakt: gemessen ist der BEWERTETE Messwert wie die G-Kachel (scoreG), nicht der rohe Spitzenwert.
+    const einzeln = r({ kontakte: undefined, landing_scored_g_force: 2.1, landing_peak_g_force: 2.6, sub_scores: g("1.48 G") });
+    expect(teilnotenZusatz("g_force", einzeln, de)).toEqual([
+      "Gemessen 2.10 G in X-Plane. Für die Punkte auf MSFS umgerechnet (nur der Anteil über 1 G): 1 G + 1.10 G × 0.4346 = 1.48 G.",
+    ]);
+    expect(teilnotenZusatz("bounces", einzeln, de)).toEqual([]);
+    // Keine Zeile: MSFS, gleiche Werte, Rechnung passt nicht (Altbestand), andere Teilnote.
+    expect(teilnotenZusatz("g_force", r({ sim_kind: "msfs" }), de)).toEqual([]);
+    expect(teilnotenZusatz("g_force", r({ sub_scores: g("4.80 G") }), de)).toEqual([]);
+    expect(teilnotenZusatz("g_force", r({ sub_scores: g("2.00 G") }), de)).toEqual([]);
+    expect(teilnotenZusatz("landing_rate", r({}), de)).toEqual([]);
+  });
+  it("Faktor und Hopser-Grenze der Anzeige sind die der Bewertung (grenzwerte/landung.json)", () => {
+    // Ändert eine Generation die Grenzwerte, muss die Anzeige mitziehen — sonst verschwindet die Erklärung still.
+    const g = JSON.parse(readFileSync(resolve(__dirname, "../../../bundle/grenzwerte/landung.json"), "utf-8"));
+    const wert = (k: string): number => {
+      const such = (o: unknown): number | undefined => {
+        if (o && typeof o === "object") {
+          for (const [kk, v] of Object.entries(o)) {
+            if (kk === k) return (v as { wert: number }).wert;
+            const t = such(v);
+            if (t !== undefined) return t;
+          }
+        }
+        return undefined;
+      };
+      return such(g)!;
+    };
+    expect(XPLANE_G_FAKTOR).toBeCloseTo(wert("g_kanal_steigung_msfs") / wert("g_kanal_steigung_xplane"), 10);
+    expect(HOPSER_AB_FT).toBe(wert("bounce_agl_threshold_ft"));
   });
   it("ungültiger Index fällt auf den ersten Kontakt zurück", () => {
     expect(landeablauf({ ...KGJV, haertester_kontakt_index: 9 })!.haertester).toBe(0);
