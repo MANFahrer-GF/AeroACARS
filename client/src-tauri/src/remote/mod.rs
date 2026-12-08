@@ -44,6 +44,7 @@ pub mod bridge;
 pub mod events;
 pub mod net;
 pub mod router;
+pub mod sim_tablet;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -581,7 +582,7 @@ pub async fn start_server(app: &AppHandle) -> Result<RemoteServerStatus, UiError
     // second and publishes it onto the broadcast bus every WS already
     // subscribes to — instead of every connection polling it itself (an
     // O(connections) amplifier). It stops when the server stops.
-    spawn_flight_status_ticker(app.clone(), state.remote_events.clone(), stop_rx);
+    spawn_flight_status_ticker(app.clone(), state.remote_events.clone(), stop_rx, None);
 
     // Resolve the SPA dir + bind the listener up front so a failure is
     // reported synchronously to the caller (not swallowed in the task).
@@ -725,6 +726,14 @@ pub async fn remote_server_set_port(
     // Round 2b already decoupled the two entirely; this closes the one
     // remaining way a pilot could still accidentally re-create the exact
     // conflict that fix was for (Thomas's request, 2026-08-08).
+    if port == sim_tablet::SIM_TABLET_PORT {
+        return Err(UiError::new(
+            "remote_port_reserved_for_panel",
+            format!(
+                "Port {port} ist für das Tablet im Simulator reserviert — bitte einen anderen Port wählen."
+            ),
+        ));
+    }
     if port == crate::panel_server::PANEL_SERVER_PORT {
         return Err(UiError::new(
             "remote_port_reserved_for_panel",
@@ -816,10 +825,16 @@ pub(crate) fn current_flight_status_value(app: &AppHandle) -> serde_json::Value 
 /// computed once/sec total — NOT once/sec per connection. Publishes only
 /// when the JSON actually changed, so an idle tablet sees a quiet stream.
 /// Exits when `stop_rx` flips to `true` (server stop / app shutdown).
+///
+/// `nur_bei_verbindung`: ist er gesetzt (Sim-Tablet), rechnet der Takt nur,
+/// solange mindestens ein WS-Steckplatz dieses Servers belegt ist. Das
+/// Sim-Tablet-Lauschen ist immer an; ohne geöffnetes Tablet soll es nichts
+/// kosten.
 fn spawn_flight_status_ticker(
     app: AppHandle,
     events: RemoteEventBus,
     mut stop_rx: tokio::sync::watch::Receiver<bool>,
+    nur_bei_verbindung: Option<Arc<Semaphore>>,
 ) {
     tauri::async_runtime::spawn(async move {
         let mut ticker = tokio::time::interval(FLIGHT_STATUS_TICK);
@@ -834,6 +849,14 @@ fn spawn_flight_status_ticker(
                     }
                 }
                 _ = ticker.tick() => {
+                    if let Some(slots) = &nur_bei_verbindung {
+                        if slots.available_permits() >= MAX_WS_CONNECTIONS {
+                            // Niemand verbunden: nächster Verbinder bekommt
+                            // den ersten Stand auf jeden Fall wieder.
+                            last = None;
+                            continue;
+                        }
+                    }
                     let value = current_flight_status_value(&app);
                     if last.as_ref() != Some(&value) {
                         last = Some(value.clone());

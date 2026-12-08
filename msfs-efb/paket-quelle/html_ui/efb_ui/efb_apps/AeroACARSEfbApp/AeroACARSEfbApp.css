@@ -1,0 +1,47 @@
+/* AeroACARS im MSFS-2024-Tablet. Alles unter .efb-view.AeroACARSEfbApp,
+   damit nichts in das EFB oder andere Apps durchsickert. Kein `gap`
+   (wirkt in diesem Renderer nicht), nur ASCII. */
+
+.efb-view.AeroACARSEfbApp {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: #0b1220;
+}
+
+.efb-view.AeroACARSEfbApp.hidden,
+.efb-view.AeroACARSEfbApp[hidden] {
+    display: none !important;
+}
+
+.efb-view.AeroACARSEfbApp .aa-efb-wurzel {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    overflow: hidden;
+    background-color: #0b1220;
+}
+
+.efb-view.AeroACARSEfbApp .aa-efb-rahmen {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background-color: #0b1220;
+}
+
+.efb-view.AeroACARSEfbApp .aa-efb-hinweis {
+    position: absolute;
+    left: 10%;
+    right: 10%;
+    top: 40%;
+    color: #e6edf7;
+    font-size: 28px;
+    line-height: 1.4;
+    text-align: center;
+}

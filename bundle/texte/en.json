@@ -2474,6 +2474,10 @@
       "revoke_confirm_title": "Disconnect all paired devices?",
       "revoke_confirm_message": "Every previously paired tablet/PC loses access immediately and must re-pair using the PIN currently shown.",
       "revoke_done": "Devices disconnected ✓"
+    },
+    "simTablet": {
+      "title": "AeroACARS on the tablet",
+      "waiting": "Waiting for AeroACARS on this PC. Is it running? Retrying automatically."
     }
   },
   "xplane_band": {

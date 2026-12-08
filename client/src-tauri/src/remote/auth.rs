@@ -91,6 +91,24 @@ impl AuthState {
         })
     }
 
+    /// Sim-Tablet ([`crate::remote::sim_tablet`]): eigene Schlüssel nur für
+    /// diesen Lauf, nie gespeichert. Der Token der LAN-Brücke verlässt so
+    /// nie den Rechner über das Sim-Tablet, und ein Neustart von AeroACARS
+    /// macht jeden alten Sim-Token wertlos.
+    pub fn fluechtig() -> std::sync::Arc<Self> {
+        std::sync::Arc::new(Self {
+            pin: Mutex::new(gen_pin()),
+            token: Mutex::new(gen_token_hex()),
+            limiter: Mutex::new(LimiterTable::default()),
+        })
+    }
+
+    /// Der Token selbst — NUR für `/api/sim-auth` des Sim-Tablets, das ihn
+    /// an die eigene, nur über die Rückschleife erreichbare Seite gibt.
+    pub(crate) fn token_fuer_sim_tablet(&self) -> String {
+        self.token.lock().expect("auth token poisoned").clone()
+    }
+
     /// Construct directly from explicit values — test helper only.
     #[cfg(test)]
     pub fn for_test(pin: &str, token: &str) -> Self {

@@ -740,6 +740,9 @@ pub(crate) fn nach_dem_stand(app: &AppHandle, daten: Option<&std::path::Path>) {
             // gated behind an opt-in setting the way remote::start_server
             // (below) is.
             panel_server::spawn(app.clone());
+            // Sim-Tablet: die komplette App im Tablet des Simulators, feste
+            // Adresse nur am eigenen Rechner (remote::sim_tablet).
+            remote::sim_tablet::spawn(app.clone());
             // ADR-0005: Takt fuer das X-Plane-HUD-Band (baut nur bei Bedarf).
             xplane_band::spawn(app.clone());
             // ACARS-Postausgang: stellt auch Reste früherer Läufe zu.
@@ -1313,6 +1316,7 @@ pub fn run() {
                 // Tauris Abbau darf den Hauptfaden halten.
                 hauptfaden_waechter::beenden_beginnt();
                 panel_server::shutdown();
+                remote::sim_tablet::shutdown();
             }
             // v0.20 (Process-Integrity): remove this run's sentinel — the
             // ONLY place this is called. A crash/kill never reaches here,

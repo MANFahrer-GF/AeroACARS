@@ -169,6 +169,38 @@ export async function consumePinFromUrl(): Promise<boolean> {
   }
 }
 
+/** Fester Port des Sim-Tablets (Rust: `remote::sim_tablet::SIM_TABLET_PORT`). */
+export const SIM_TABLET_PORT = "47848";
+
+/**
+ * Läuft diese Oberfläche im Tablet des Simulators? Das Sim-Tablet lädt die
+ * App immer von `http://127.0.0.1:47848` — nur dieser Server kennt
+ * `/api/sim-auth`.
+ */
+export function istSimTablet(): boolean {
+  if (isTauri || typeof window === "undefined") return false;
+  return window.location.hostname === "127.0.0.1" && window.location.port === SIM_TABLET_PORT;
+}
+
+/**
+ * Sim-Tablet: Token ohne PIN holen (Server prüft Rückschleife, Herkunft und
+ * Adresse). Nach einem Neustart von AeroACARS ist der alte Token ungültig —
+ * dann wird hier einfach neu geholt. True, wenn ein Token vorliegt.
+ */
+export async function simTabletAnmelden(): Promise<boolean> {
+  if (!istSimTablet()) return false;
+  try {
+    const res = await fetch("/api/sim-auth", { method: "POST" });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { token?: unknown };
+    if (typeof data.token !== "string" || data.token.length === 0) return false;
+    setRemoteToken(data.token);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // invoke()
 // ---------------------------------------------------------------------------

@@ -22,11 +22,14 @@ import {
   isTauri,
   hasRemoteToken,
   consumePinFromUrl,
+  istSimTablet,
+  simTabletAnmelden,
   onReauthNeeded,
   IST_HUELLE,
 } from "./lib/ipc";
 import { HuelleFenster } from "./components/huelle/HuelleFenster";
 import { RemotePinGate } from "./components/RemotePinGate";
+import { SimTabletWarten } from "./components/SimTabletWarten";
 import { VatsimCdmView } from "./components/VatsimCdmView";
 import { Notice } from "./components/ui";
 import { VdgsPlatte, type VdgsStand } from "./components/VdgsBand";
@@ -455,13 +458,22 @@ function Root() {
   useEffect(() => {
     if (isTauri) return;
     let cancelled = false;
-    // 401-Handler: zurueck ins Gate.
+    // 401-Handler: zurueck ins Gate. Sim-Tablet: still neu anmelden (der
+    // Token gilt nur fuer einen Lauf von AeroACARS), erst bei Fehlschlag
+    // die Warteseite.
     const off = onReauthNeeded(() => {
-      if (!cancelled) setUnlocked(false);
+      if (cancelled) return;
+      if (istSimTablet()) {
+        void simTabletAnmelden().then((ok) => {
+          if (!cancelled && !ok) setUnlocked(false);
+        });
+        return;
+      }
+      setUnlocked(false);
     });
-    // QR-Auto-Auth (no-op ohne `?pin=`).
+    // QR-Auto-Auth (no-op ohne `?pin=`); am Sim-Tablet ohne PIN.
     if (!hasRemoteToken()) {
-      void consumePinFromUrl().finally(() => {
+      void (istSimTablet() ? simTabletAnmelden() : consumePinFromUrl()).finally(() => {
         if (cancelled) return;
         if (hasRemoteToken()) setUnlocked(true);
         setBootstrapping(false);
@@ -478,6 +490,7 @@ function Root() {
   if (!isTauri && !unlocked) {
     // Waehrend des QR-Bootstraps nichts rendern (verhindert Gate-Flash).
     if (bootstrapping) return null;
+    if (istSimTablet()) return <SimTabletWarten onAuthenticated={() => setUnlocked(true)} />;
     return <RemotePinGate onAuthenticated={() => setUnlocked(true)} />;
   }
   if (!paketDa) return null;
