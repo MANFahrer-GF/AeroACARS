@@ -452,6 +452,14 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// `geflogene_ils_anlage_uebernehmen` in `lib_anflug_forensik_kabine.rs`, aufgerufen aus
 /// `korreliere_bahn` und `bahn_upgrade_anwenden` (Bahn mit zwei ILS-Anlagen); `abtast_probe`
 /// in `lib_aufsetz_abtaster.rs`; Live-Gleitwinkel ueber `gleitwinkel_live`.
+/// — plus vPilot-Bruecke 08.12.2026: `mod vatsim`, `VatsimHub` per `.manage`, `vatsim::starten`
+/// im Setup und die dreizehn Befehle `vatsim_*` im Handler (mit `vatsim_funk`); `bordbuch_tick`
+/// vermerkt VATSIM-Zeit und Rufzeichen (`vatsim_takt`); Pilot Ears: `PilotEarsHub` per `.manage`,
+/// Befehle `pilotears_status`, `pilotears_starten`, `pilotears_befehl`.
+/// — plus VATSIM-Seite 09.12.2026: Befehl `vatsim_autostart_setzen` (vPilot/Pilot Ears mit
+/// AeroACARS starten); OFP-Eckdaten `planned_ofp_dpt/arr/typ` in `lib_flugdaten_typen.rs`
+/// und `lib_persistenz_typen.rs`, gesetzt ueber `ofp_eckdaten_setzen` (`lib_simbrief_bids.rs`,
+/// `lib_flugstart.rs`) fuer den VATSIM-Planabgleich (F15).
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -462,4 +470,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "c93c58e09b82cc190e9b0495332837455fa1035b6bb28fd167890ce002fb8231";
+const HASH_VOR_DER_ZERLEGUNG: &str = "0cd1f4f7f264f9132e1808c3d9368ee329d93a18d0779008149e20f3b1497943";

@@ -1102,6 +1102,7 @@ async fn flight_refresh_simbrief(
         stats.planned_ldw_kg = Some(ofp.planned_ldw_kg).filter(|&v| v > 0.0);
         stats.planned_route = ofp.route.clone();
         stats.planned_atc_callsign = ofp_atc_callsign(&ofp.ofp_flight_number);
+        ofp_eckdaten_setzen(&mut stats, &ofp);
         // v0.15.6: Bugfix — der Refresh-Pfad hat `planned_waypoints` NIE
         // gesetzt (nur `flight_start` tat das). Folge: wer den SimBrief-Plan
         // erst nach dem Bid generierte/aktualisierte (OFP kam per Refresh,
@@ -1238,12 +1239,21 @@ pub(crate) fn flight_atc_callsign(
 /// aber der Default beim Erweitern muss "nur Route" bleiben. Score-Felder
 /// gehoeren in `flight_refresh_simbrief`, NICHT hier.
 ///
+/// Abflug, Ziel und Typ des OFP merken (VATSIM-Flugplan-Abgleich, F15).
+pub(crate) fn ofp_eckdaten_setzen(stats: &mut FlightStats, ofp: &api_client::SimBriefOfp) {
+    let feld = |s: &str| Some(s.trim().to_uppercase()).filter(|s| !s.is_empty());
+    stats.planned_ofp_dpt = feld(&ofp.ofp_origin_icao);
+    stats.planned_ofp_arr = feld(&ofp.ofp_destination_icao);
+    stats.planned_ofp_typ = ofp.aircraft_icao.as_deref().and_then(feld);
+}
+
 /// `planned_waypoints` wird nur ueberschrieben wenn der neue OFP welche
 /// hat (gleiche Vorsicht wie im Refresh-Pfad ~v0.15.6) — ein OFP ohne
 /// Navlog soll die schon vorhandenen Wegpunkte nicht loeschen.
 fn apply_route_only_to_stats(stats: &mut FlightStats, ofp: &api_client::SimBriefOfp) {
     stats.planned_route = ofp.route.clone();
     stats.planned_atc_callsign = ofp_atc_callsign(&ofp.ofp_flight_number);
+    ofp_eckdaten_setzen(stats, ofp);
     if !ofp.waypoints.is_empty() {
         stats.planned_waypoints = ofp.waypoints.clone();
         // v1.7.36: Der Anker (Plan-Reststrecke ab TOD) stammte aus den ALTEN

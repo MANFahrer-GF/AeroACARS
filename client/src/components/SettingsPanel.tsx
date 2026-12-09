@@ -16,6 +16,7 @@ import { DiscordRpcPanel } from "./DiscordRpcPanel";
 import { RemoteServerPanel } from "./RemoteServerPanel";
 import { MsfsHudPanel } from "./MsfsHudPanel";
 import { XplaneBandPanel } from "./XplaneBandPanel";
+import { VatsimEinstellungen } from "./vatsim/VatsimEinstellungen";
 import { HoppieSettingsPanel } from "./HoppieSettingsPanel";
 import { KabinenSettingsPanel } from "./KabinenSettingsPanel";
 import { BordbuchEinstellungen } from "./bordbuch/BordbuchEinstellungen";
@@ -624,6 +625,8 @@ export function SettingsPanel({
               Hoppie-ACARS-Netzwerk. Opt-In, Default = aus. */}
           <HoppieSettingsPanel />
           {isTauri && <KabinenSettingsPanel onAnChange={onKabineAnChange} />}
+          {/* vPilot-Brücke: nur mit Windows-Host und Fähigkeit `vatsim-1`. */}
+          {isTauri && <VatsimEinstellungen />}
 
           {/* v1.5.0 (#msfs-hud): Diagnose-Schalter für den lokalen
               Panel-Server des In-Sim-HUD. Default = an; wirkt beim

@@ -23,15 +23,17 @@ import { isTauri } from "../lib/ipc";
 /** Alle Hauptreiter — eine Liste, aus der auch der Typ entsteht, damit
  *  `reiterAusSeite` keinen neuen Reiter lautlos verwirft. */
 const REITER = [
-  "flug", "map", "cpdlc", "chat", "logbook", "landing", "bilder", "telemetrie",
+  "flug", "map", "cpdlc", "vatsim", "pilotears", "chat", "logbook", "landing", "bilder", "telemetrie",
   "notizblock", "kabine", "news", "log", "settings", "hilfe", "about", "devpreview",
 ] as const;
 
 export type Tab = (typeof REITER)[number];
 
 /** Reiter, der fehlt (Fähigkeit nicht gemeldet), fällt auf „Flug“ zurück statt eine leere Seite zu zeigen. */
-export function erlaubterReiter(tab: Tab, bilderAn: boolean): Tab {
-  return tab === "bilder" && !bilderAn ? "flug" : tab;
+export function erlaubterReiter(tab: Tab, bilderAn: boolean, vatsimAn = false): Tab {
+  if (tab === "bilder" && !bilderAn) return "flug";
+  if ((tab === "vatsim" || tab === "pilotears") && !vatsimAn) return "flug";
+  return tab;
 }
 
 /**
@@ -93,6 +95,16 @@ const I = {
   map: (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
       <path d="m9 4-6 3v13l6-3 6 3 6-3V4l-6 3-6-3z" /><path d="M9 4v13M15 7v13" />
+    </svg>
+  ),
+  vatsim: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 13v8" /><path d="M8.5 9.5a5 5 0 0 1 7 0" /><path d="M5.5 6.5a9 9 0 0 1 13 0" /><circle cx="12" cy="12.5" r="1.2" />
+    </svg>
+  ),
+  pilotears: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 15v-3a8 8 0 0 1 16 0v3" /><rect x="3" y="14" width="4" height="6" rx="1.5" /><rect x="17" y="14" width="4" height="6" rx="1.5" />
     </svg>
   ),
   cpdlc: (
@@ -217,6 +229,7 @@ export function Sidebar({
   onChatOpen,
   kabineAn,
   bilderAn,
+  vatsimAn,
   unreadNews,
   hasActiveFlight,
   phpvmsConnected,
@@ -240,6 +253,8 @@ export function Sidebar({
   kabineAn?: boolean;
   /** Fähigkeit `bilder-1` gemeldet (P-11.33): sonst bleibt der Reiter „Bilder“ weg. */
   bilderAn?: boolean;
+  /** Fähigkeit `vatsim-1` und Windows-Host (vPilot): sonst kein Reiter „VATSIM“. */
+  vatsimAn?: boolean;
   unreadNews: number;
   hasActiveFlight: boolean;
   phpvmsConnected: boolean;
@@ -288,6 +303,12 @@ export function Sidebar({
             badgeLabel={t("cpdlc.badge_pending", { count: cpdlcPendingCount })}
             onClick={onCpdlcOpen}
           />
+        )}
+        {vatsimAn && (
+          <Item icon={I.vatsim} label={t("tabs.vatsim")} active={tab === "vatsim"} onClick={() => setTab("vatsim")} />
+        )}
+        {vatsimAn && (
+          <Item icon={I.pilotears} label={t("tabs.pilotears")} active={tab === "pilotears"} onClick={() => setTab("pilotears")} />
         )}
         {chatAn && (
         <Item

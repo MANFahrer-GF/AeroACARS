@@ -2224,6 +2224,11 @@ impl XPlaneState {
             transponder_code: squawk_aus(self.transponder_code),
             com1_mhz: None,
             com2_mhz: None,
+            com1_standby_mhz: None,
+            com2_standby_mhz: None,
+            com_sendet: None,
+            com1_hoert: None,
+            com2_hoert: None,
             nav1_mhz: None,
             nav2_mhz: None,
             light_landing: Some(self.light_landing),
@@ -2327,6 +2332,8 @@ impl XPlaneState {
             apu_pct_rpm: None,
             battery_master: Some(self.battery_master),
             avionics_master: Some(self.avionics_master),
+            // vPilot gibt es nur für MSFS/P3D; X-Plane meldet keinen COM-Strom.
+            com_strom: None,
             pitot_heat: Some(self.pitot_heat),
             // Zibo/Laminar-737 (Doku „ANTI ICE SWITCHES“); andere Muster:
             // unbekannt.

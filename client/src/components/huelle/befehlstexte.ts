@@ -177,6 +177,11 @@ export const BEFEHLSTEXTE: Record<string, Eintrag> = {
     en: { frage: "Install the available AeroACARS update? The program restarts afterwards.", knopf: "Install" },
     it: { frage: "Installare l'aggiornamento di AeroACARS disponibile? Il programma si riavvia dopo.", knopf: "Installa" },
   },
+  vatsim_plugin_installieren: {
+    de: { frage: "Das AeroACARS-Plugin in den vPilot-Ordner kopieren?", knopf: "Einrichten" },
+    en: { frage: "Copy the AeroACARS plugin into the vPilot folder?", knopf: "Set up" },
+    it: { frage: "Copiare il plugin AeroACARS nella cartella di vPilot?", knopf: "Configura" },
+  },
   vermessung_senden: {
     de: { frage: "Die Vermessung des Flugzeugs an den GSG-Live-Server senden?", knopf: "Senden" },
     en: { frage: "Send the aircraft measurement to the GSG live server?", knopf: "Send" },

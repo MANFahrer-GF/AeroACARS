@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Prüft die reine Logik (JSON, Befehle, Ereignisse) und die Pipe-Verbindung
+       gegen eine IBroker-Attrappe. Läuft auf modernem .NET, damit die Tests
+       auch auf Mac und Linux laufen; der Plugin-Code selbst bleibt net472. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\src\MiniJson.cs" Link="src\MiniJson.cs" />
+    <Compile Include="..\src\BridgeCore.cs" Link="src\BridgeCore.cs" />
+    <Compile Include="..\src\PipeLink.cs" Link="src\PipeLink.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\stub\RossCarlson.Vatsim.Vpilot.Plugins.csproj" />
+  </ItemGroup>
+</Project>

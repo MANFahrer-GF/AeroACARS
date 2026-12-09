@@ -308,7 +308,8 @@ libc = "0.2"
 [target.'cfg(target_os = "windows")'.dependencies]
 sim-msfs.workspace = true
 # v2.0.19: Vorrang für den Aufsetz-Messfaden (src/flug_aktivitaet.rs)
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Threading"] }
+# vPilot-Brücke: Pilot Ears über HKCU\Software\PilotEars\InstallPath finden (src/vatsim/pilotears.rs)
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_System_Registry"] }
 
 # Kabinenansagen (Beta): Ausgabegeraet waehlbar (src/kabinenansagen.rs,
 # mod ausgabe). Nur Windows und macOS: unter Linux braeuchte cpal libasound,

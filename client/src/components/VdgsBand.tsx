@@ -177,7 +177,7 @@ export function ampel(stand: VdgsStand, jetzt: Date = new Date()): Ampel {
   return "warten";
 }
 
-const VDGS_URL = "https://vats.im/vdgs";
+export const VDGS_URL = "https://vats.im/vdgs";
 
 /** Öffnet vats.im/vdgs — dort wird die TOBT gesetzt. In der App im
  *  eigenen Fenster; im LAN-Browser (Tablet) lässt die Brücke den Befehl

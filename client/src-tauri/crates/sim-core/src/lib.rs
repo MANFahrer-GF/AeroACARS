@@ -10,6 +10,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+pub mod funk;
 pub mod lampen;
 pub mod msfs_paketprofil;
 pub mod pause;
@@ -229,6 +230,14 @@ pub struct SimSnapshot {
     /// Active COM1 frequency in MHz (e.g. 121.500).
     pub com1_mhz: Option<f32>,
     pub com2_mhz: Option<f32>,
+    /// Standby-Frequenzen in MHz (VATSIM-Funkfeld). Nur MSFS.
+    pub com1_standby_mhz: Option<f32>,
+    pub com2_standby_mhz: Option<f32>,
+    /// Welcher COM sendet (1 oder 2); None, wenn unbekannt oder keiner.
+    pub com_sendet: Option<u8>,
+    /// Hört COM1 / COM2 mit? Nur MSFS.
+    pub com1_hoert: Option<bool>,
+    pub com2_hoert: Option<bool>,
     pub nav1_mhz: Option<f32>,
     pub nav2_mhz: Option<f32>,
 
@@ -301,6 +310,9 @@ pub struct SimSnapshot {
     pub apu_pct_rpm: Option<f32>,
     pub battery_master: Option<bool>,
     pub avionics_master: Option<bool>,
+    /// Funkgerät COM1 hat Strom (MSFS: `CIRCUIT NAVCOM1 ON`, beim Fenix das
+    /// RMP). `None` = unbekannt; die VATSIM-Seite dunkelt dann nichts ab (F7).
+    pub com_strom: Option<bool>,
     pub pitot_heat: Option<bool>,
     /// "any engine has anti-ice on" — combined per-engine readings.
     pub engine_anti_ice: Option<bool>,
@@ -998,6 +1010,11 @@ impl Default for SimSnapshot {
             transponder_code: None,
             com1_mhz: None,
             com2_mhz: None,
+            com1_standby_mhz: None,
+            com2_standby_mhz: None,
+            com_sendet: None,
+            com1_hoert: None,
+            com2_hoert: None,
             nav1_mhz: None,
             nav2_mhz: None,
             light_landing: None,
@@ -1022,6 +1039,7 @@ impl Default for SimSnapshot {
             apu_pct_rpm: None,
             battery_master: None,
             avionics_master: None,
+            com_strom: None,
             pitot_heat: None,
             engine_anti_ice: None,
             wing_anti_ice: None,

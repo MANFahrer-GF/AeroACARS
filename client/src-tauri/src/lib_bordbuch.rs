@@ -99,6 +99,8 @@ fn bordbuch_tick(app: &AppHandle, flight: &ActiveFlight, snap: &SimSnapshot) {
         ziel: Some(flight.arr_airport.as_str()),
     };
     bordbuch::tick(&mut stats.bordbuch, snap, phase, &kontext);
+    let vatsim = app.state::<vatsim::VatsimHub>().pilot_rufzeichen();
+    stats.bordbuch.vatsim_takt(vatsim.as_deref(), snap.timestamp);
 }
 
 /// Flugende: Bordbuch einfrieren und lokal speichern — VOR dem Einreichen,

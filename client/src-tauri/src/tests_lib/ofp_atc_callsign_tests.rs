@@ -39,6 +39,28 @@
     }
 
     #[test]
+    fn ofp_eckdaten_gesetzt_und_ueber_resume_erhalten() {
+        let mut ofp = api_client::SimBriefOfp::default();
+        ofp.ofp_origin_icao = " eddm ".to_string();
+        ofp.ofp_destination_icao = "LOWW".to_string();
+        ofp.aircraft_icao = Some("a20n".to_string());
+        let mut stats = FlightStats::new();
+        ofp_eckdaten_setzen(&mut stats, &ofp);
+        let json = serde_json::to_string(&PersistedFlightStats::snapshot_from(&stats)).unwrap();
+        let restored: PersistedFlightStats = serde_json::from_str(&json).unwrap();
+        let mut back = FlightStats::new();
+        restored.apply_to(&mut back);
+        assert_eq!(
+            (back.planned_ofp_dpt.as_deref(), back.planned_ofp_arr.as_deref(), back.planned_ofp_typ.as_deref()),
+            (Some("EDDM"), Some("LOWW"), Some("A20N"))
+        );
+        // Leerer OFP-Wert: None statt leerer Text.
+        ofp.aircraft_icao = Some("  ".to_string());
+        ofp_eckdaten_setzen(&mut stats, &ofp);
+        assert_eq!(stats.planned_ofp_typ, None);
+    }
+
+    #[test]
     fn old_resume_file_without_callsign_still_loads() {
         let stats = FlightStats::new();
         let mut value = serde_json::to_value(PersistedFlightStats::snapshot_from(&stats)).unwrap();

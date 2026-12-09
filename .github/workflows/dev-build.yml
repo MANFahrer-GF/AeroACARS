@@ -190,6 +190,11 @@ jobs:
         working-directory: client
         run: npm ci
 
+      # vPilot-Bruecke: build.rs bettet die Plugin-DLL nur ein, wenn sie vor
+      # dem Client gebaut ist (sonst meldet die VATSIM-Seite "Plugin fehlt").
+      - name: vPilot-Plugin bauen (.NET 4.7.2)
+        run: dotnet build vpilot-plugin/AeroAcars.VpilotBridge.csproj -c Release
+
       # Wie release.yml: Ohne Pruefsumme installierte die App das X-Plane-
       # Plugin ungeprueft. Eine Beta geht an Piloten — hier sperren.
       - name: Require X-Plane plugin SHA-256 (beta)

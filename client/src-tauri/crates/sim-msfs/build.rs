@@ -179,6 +179,10 @@ fn generate_bindings(manifest_dir: &PathBuf, out_path: &PathBuf) {
         // (PMDG variant detection from the .air file path).
         .allowlist_function("SimConnect_RequestSystemState")
         .allowlist_function("SimConnect_SubscribeToSystemEvent")
+        // 08.12.2026 VATSIM-Funkfeld: COM-Frequenzen, Senden/Hoeren und
+        // Transponder als Client-Events setzen (sim_core::funk).
+        .allowlist_function("SimConnect_MapClientEventToSimEvent")
+        .allowlist_function("SimConnect_TransmitClientEvent")
         // --- Constants we reference ---
         .allowlist_var("SIMCONNECT_OBJECT_ID_USER")
         .allowlist_var("SIMCONNECT_DATA_REQUEST_FLAG_DEFAULT")
