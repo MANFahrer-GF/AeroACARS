@@ -7,8 +7,8 @@ import { useTranslation } from "react-i18next";
 import { openExternal } from "../../lib/ipc";
 import { spieleChatTon } from "../../lib/chatTon";
 import { loadVatSpy, type VatsimData } from "../../lib/vatsimKarte";
-import { contactMe, selcalAktiv } from "../../lib/vatsimLotsen";
-import { AUSWEICH_LEER, ausweichSchritt, eigenerPilot, flugplanBefunde, nurHoeren, sharedMit, verbindungsBeginn, type Ausweich, type FlugplanBefund } from "../../lib/vatsimNetz";
+import { contactErledigt, contactMe, selcalAktiv } from "../../lib/vatsimLotsen";
+import { AUSWEICH_LEER, ausweichSchritt, cidAbweichend, eigenerPilot, flugplanBefunde, nurHoeren, sharedMit, verbindungsBeginn, type Ausweich, type FlugplanBefund } from "../../lib/vatsimNetz";
 import type { Anzeige } from "../../lib/vatsimEinstellungen";
 import { anlassfenster, referenz, minutenBis, useVdgsStand, VDGS_URL } from "../VdgsBand";
 import type { Ausfuehren, FunkSetzen, VatsimStatus } from "../VatsimPanel";
@@ -81,7 +81,7 @@ export function VerbundenSeite({ st: stRoh, busy, ausfuehren, funk, feed, anzeig
 
   // Ton bei „ruft dich“ und SELCAL, je Ereignis einmal.
   const gemeldet = useRef<Set<string>>(new Set());
-  const contact = useMemo(() => contactMe(st.nachrichten, jetzt, [f.com1_aktiv_khz, f.com2_aktiv_khz], st.lotsen), [st.nachrichten, jetzt, f.com1_aktiv_khz, f.com2_aktiv_khz, st.lotsen]);
+  const contact = useMemo(() => contactMe(st.nachrichten, jetzt, [f.com1_aktiv_khz, f.com2_aktiv_khz], st.lotsen, contactErledigt(st.sitzung)), [st.nachrichten, jetzt, f.com1_aktiv_khz, f.com2_aktiv_khz, st.lotsen, st.sitzung]);
   const selcal = selcalAktiv(st.selcal, jetzt);
   useEffect(() => {
     const neu: string[] = [];
@@ -244,6 +244,7 @@ function Pruefzeile({ st, feed, neuLaden }: { st: VatsimStatus; feed: VatsimData
   if (!feed || !ich) punkte.push(<span key="fp" className="vt-pruefpunkt vt-dim">{t("vatsim.pruef.feed_wartet")}</span>);
   else if (befunde.length === 0) punkte.push(punkt("ok", t("vatsim.pruef.plan_ok"), "fp"));
   else befunde.forEach((b, i) => punkte.push(punkt("warn", befundText(b), `b${i}`)));
+  if (cidAbweichend(ich, netz, sharedMit(netz))) punkte.push(punkt("warn", t("vatsim.pruef.cid_anders"), "cid"));
 
   let cdmText: string | null = null;
   if (stand && ref) {

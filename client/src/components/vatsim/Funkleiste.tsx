@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Anzeige } from "../../lib/vatsimEinstellungen";
-import { frequenzAusEingabe, frequenzText, squawkAusEingabe, type FunkSetzen, type VatsimFunk } from "../VatsimPanel";
+import { frequenzAusEingabe, frequenzRoh, frequenzText, squawkAusEingabe, type FunkSetzen, type VatsimFunk } from "../VatsimPanel";
 
 export type Ziel = "COM1" | "COM2" | "XPDR";
 
@@ -22,6 +22,17 @@ export function frequenzMitRaster(ziffern: string, raster: Anzeige["raster"]): n
   const khz = frequenzAusEingabe(ziffern);
   if (khz === null || raster === "833") return khz;
   return khz % 25 === 0 ? khz : null;
+}
+
+/** Warum eine Eingabe nicht geht, wie Handoff (FrequencyTuneSheet.validationError):
+ *  außerhalb des Bands, oder kein Kanal im gewählten Raster, mit dem anderen Raster
+ *  als Vorschlag nur, wenn es die Eingabe annähme. */
+export function frequenzFehler(ziffern: string, raster: Anzeige["raster"]): "band" | "raster" | "raster_wechsel" | null {
+  if (ziffern.length < 3 || frequenzMitRaster(ziffern, raster) !== null) return null;
+  const khz = frequenzRoh(ziffern);
+  if (khz === null) return null;
+  if (khz < 118000 || khz > 136990) return "band";
+  return frequenzMitRaster(ziffern, raster === "833" ? "25" : "833") !== null ? "raster_wechsel" : "raster";
 }
 
 function Chip({ an, art, onClick, children, gesperrt }: { an: boolean; art: "tx" | "rx"; onClick: () => void; children: string; gesperrt?: boolean }) {
@@ -123,7 +134,11 @@ export function Tastenfeld({ ziel, f, raster, funk, zu }: { ziel: Ziel; f: Vatsi
   const { t, i18n } = useTranslation();
   const xpdr = ziel === "XPDR";
   const max = xpdr ? 4 : 6;
-  const [z, setZ] = useState("");
+  // Wie Handoff (FrequencyTuneSheet.prefill): mit der aktiven Frequenz vorbelegt, CLR leert.
+  const [z, setZ] = useState(() => {
+    const k = xpdr ? null : ziel === "COM2" ? f.com2_aktiv_khz : f.com1_aktiv_khz;
+    return k ? String(k) : "";
+  });
   // R9 wie Handoff (SPACING-Knopf): Raster für diese Eingabe umschalten; Vorgabe aus den Einstellungen.
   const [r, setR] = useState<Anzeige["raster"]>(raster);
   useEffect(() => {
@@ -136,6 +151,8 @@ export function Tastenfeld({ ziel, f, raster, funk, zu }: { ziel: Ziel; f: Vatsi
     return () => window.removeEventListener("keydown", k);
   }, [xpdr, max, zu]);
   const khz = xpdr ? null : frequenzMitRaster(z, r);
+  const fehler = xpdr ? null : frequenzFehler(z, r);
+  const rasterText = (x: Anzeige["raster"]) => (x === "833" ? new Intl.NumberFormat(i18n.language).format(8.33) : "25");
   const code = xpdr ? squawkAusEingabe(z) : null;
   const n = ziel === "COM2" ? 2 : 1;
   const setzen = (art: "aktiv" | "standby") => {
@@ -159,6 +176,15 @@ export function Tastenfeld({ ziel, f, raster, funk, zu }: { ziel: Ziel; f: Vatsi
         <div className={`vt-dialog__anzeige${!xpdr && z.length >= 3 && khz === null ? " vt-dialog__anzeige--falsch" : ""}`} aria-live="polite">
           {xpdr ? (z + "____").slice(0, 4) : z ? anzeigeFrequenz(z, khz) : "___.___"}
         </div>
+        {!xpdr && fehler && (
+          <div className="vt-klein vt-dialog__fehler" role="alert">
+            {fehler === "band"
+              ? t("vatsim.funk.fehler_band")
+              : t(fehler === "raster_wechsel" ? "vatsim.funk.fehler_raster_wechsel" : "vatsim.funk.fehler_raster", {
+                  raster: rasterText(r), anderes: rasterText(r === "833" ? "25" : "833"),
+                })}
+          </div>
+        )}
         <div className="vt-tasten">
           {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
             <button key={d} className="vt-taste" disabled={xpdr && d > "7"} onClick={() => tippen(d)}>{d}</button>
@@ -187,7 +213,7 @@ export function Tastenfeld({ ziel, f, raster, funk, zu }: { ziel: Ziel; f: Vatsi
               title={t("vatsim.funk.raster_umschalten")}
               onClick={() => setR(r === "833" ? "25" : "833")}
             >
-              {t("vatsim.funk.raster_wert", { wert: r === "833" ? new Intl.NumberFormat(i18n.language).format(8.33) : "25" })}
+              {t("vatsim.funk.raster_wert", { wert: rasterText(r) })}
             </button>
             <button className="button button--ghost" onClick={zu}>{t("vatsim.abbrechen")}</button>
             <button className="button button--secondary" disabled={khz === null} onClick={() => setzen("standby")}>{t("vatsim.funk.auf_standby")}</button>

@@ -506,6 +506,8 @@ struct PersistedFlightStats {
     planned_ofp_arr: Option<String>,
     #[serde(default)]
     planned_ofp_typ: Option<String>,
+    #[serde(default)]
+    planned_ofp_selcal: Option<String>,
     /// v0.15.x: Navlog-Fixes mit-persistieren, damit ein Resume die
     /// Map-Strecke (Wegpunkte) behält statt auf die Great-Circle-Linie zu fallen.
     #[serde(default)]
@@ -991,6 +993,7 @@ impl PersistedFlightStats {
             planned_ofp_dpt: stats.planned_ofp_dpt.clone(),
             planned_ofp_arr: stats.planned_ofp_arr.clone(),
             planned_ofp_typ: stats.planned_ofp_typ.clone(),
+            planned_ofp_selcal: stats.planned_ofp_selcal.clone(),
             planned_waypoints: stats.planned_waypoints.clone(),
             planned_alternate: stats.planned_alternate.clone(),
             planned_arr_ref_pos: stats.planned_arr_ref_pos,
@@ -1304,6 +1307,7 @@ impl PersistedFlightStats {
         stats.planned_ofp_dpt = self.planned_ofp_dpt;
         stats.planned_ofp_arr = self.planned_ofp_arr;
         stats.planned_ofp_typ = self.planned_ofp_typ;
+        stats.planned_ofp_selcal = self.planned_ofp_selcal;
         stats.planned_waypoints = self.planned_waypoints;
         stats.planned_alternate = self.planned_alternate;
         stats.planned_arr_ref_pos = self.planned_arr_ref_pos;

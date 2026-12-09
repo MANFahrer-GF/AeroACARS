@@ -1891,6 +1891,8 @@ struct FlightStats {
     planned_ofp_dpt: Option<String>,
     planned_ofp_arr: Option<String>,
     planned_ofp_typ: Option<String>,
+    /// SELCAL aus dem OFP (`<aircraft><selcal>`), Rueckfall fuer die VATSIM-Vorbelegung.
+    planned_ofp_selcal: Option<String>,
     /// v0.13.x (In-App-Live-Map): geplante Navlog-Fixes aus dem SimBrief-OFP
     /// (ident + lat/lon + kind, inkl. TOC/TOD falls im Navlog). Beim Flugstart
     /// gesetzt, von der Map-Ansicht via `flight_get_route_fixes` gelesen.

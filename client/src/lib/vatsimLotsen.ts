@@ -2,12 +2,13 @@
 // „contact me“. Reine Funktionen (getestet in vatsimLotsen.test.ts).
 //
 // Vorbild ist das Handoff-Plugin (sushiat/vpilot-handoff), Abgleich-Liste
-// F1–F4 in GSG/docs/vatsim-umbau-abgleichliste.md. Abweichung: Das Original
-// prüft Boden- und Center-Bereiche gegen VATGlasses-Umrisse; hier zählen
-// Entfernungen zum Sichtmittelpunkt des Lotsen, weil der Client die Umrisse
-// nicht lädt. Für Center gilt deshalb der nächstgelegene im Umkreis.
+// F1–F4 in GSG/docs/vatsim-umbau-abgleichliste.md. Center-Zuständigkeit und
+// ETA kommen wie im Original aus den VATSpy-FIR-Umrissen (vatsimFir.ts).
+// Abweichung: Boden- und Platzlotsen zählen nach Entfernung zum
+// Sichtmittelpunkt (das Original nimmt dort VATGlasses-Umrisse).
 
 import { entfernungNm } from "./vatsimNetz";
+import { centerName, type VatSpyData } from "./vatsimKarte";
 
 export interface LotseRoh {
   callsign: string;
@@ -40,7 +41,8 @@ export const MARKE_MS = 5 * 60_000;
 export const SCHWALL_MS = 15_000;
 
 /** DEL→GND→TWR→APP/DEP→CTR; ATIS und Sonstiges stehen außerhalb der Kette. */
-const STUFE: Record<string, number> = { DEL: 0, GND: 1, TWR: 2, APP: 3, DEP: 3, CTR: 4, FSS: 4 };
+// FSS wie Handoff (ControllerTier.Other) nicht in der Kette.
+const STUFE: Record<string, number> = { DEL: 0, GND: 1, TWR: 2, APP: 3, DEP: 3, CTR: 4 };
 
 /** Funkwort je Platz-Station (international üblich, wie VATSIM Radar). */
 const PLATZ_WORT: Record<string, string> = { DEL: "Delivery", GND: "Ground", TWR: "Tower", APP: "Approach", DEP: "Departure", ATIS: "ATIS", RMP: "Apron" };
@@ -76,13 +78,17 @@ export function stationAusInfo(zeilen: readonly string[] | undefined): string | 
 /** Name der Station zum Rufzeichen aus den VatSpy-Daten: Center „Langen Radar“
  *  (FIR-Name + Länderwort), Platz „Frankfurt Tower“. Unbekannt → null
  *  (vPilot liefert keinen Stationsnamen, nur Rufzeichen und Frequenz). */
-export function stationsname(callsign: string, namen: { platzNamen: Map<string, string>; firNamen: Map<string, string> } | null): string | null {
+export function stationsname(
+  callsign: string,
+  namen: { platzNamen: Map<string, string>; firNamen: Map<string, string>; firGrenzen?: VatSpyData["firGrenzen"]; ctrWort?: VatSpyData["ctrWort"] } | null,
+): string | null {
   if (!namen) return null;
   const teile = callsign.toUpperCase().split("_");
   if (teile.length < 2) return null;
   const bereich = teile[teile.length - 1];
   const praefix = teile[0];
   if (bereich === "CTR" || bereich === "FSS") {
+    if (namen.firGrenzen) return centerName(callsign, namen);
     return (teile.length > 2 ? namen.firNamen.get(`${praefix}_${teile[1]}`) : undefined) ?? namen.firNamen.get(praefix) ?? null;
   }
   const wort = PLATZ_WORT[bereich];
@@ -138,20 +144,20 @@ export function inFrage(l: LotseRoh, p: EigenePosition | null, flughaefen: reado
     case "DEP":
       return nm <= (amBoden ? 20 : 30);
     case "CTR":
-    case "FSS":
       return l.callsign === naechsterCenter;
     default:
       return false;
   }
 }
 
-/** Nächstgelegener Center im Umkreis von 300 NM (Ersatz für den Umriss). */
+/** Nächstgelegener Center im Umkreis von 300 NM: nur Rückfall, solange die
+ *  FIR-Umrisse nicht geladen sind (dann ohne ETA). */
 export function naechsterCenter(lotsen: readonly LotseRoh[], p: EigenePosition | null): string | null {
   if (!p) return null;
   let best: { cs: string; nm: number } | null = null;
   for (const l of lotsen) {
     const b = bereichVon(l.callsign);
-    if (b !== "CTR" && b !== "FSS") continue;
+    if (b !== "CTR") continue;
     const nm = abstand(p, l);
     if (nm <= 300 && (!best || nm < best.nm)) best = { cs: l.callsign, nm };
   }
@@ -172,7 +178,9 @@ export interface Naechster {
 /** Text der ETA-Marke wie Handoff: „ETA 12′“, unter einer Minute „ETA <1′“. */
 export function etaMarke(min: number | undefined): string | null {
   if (min === undefined || !Number.isFinite(min) || min < 0) return null;
-  return min < 1 ? "ETA <1\u2032" : `ETA ${Math.round(min)}\u2032`;
+  // Wie die iPad-App: erst auf ganze Minuten runden (wholeMinutes), dann 0 → „<1′“.
+  const ganz = Math.round(min);
+  return ganz < 1 ? "ETA <1\u2032" : `ETA ${ganz}\u2032`;
 }
 
 /**
@@ -187,16 +195,38 @@ export function naechsterLotse(
   com1Khz: number | null,
   abflug: string | null,
   ziel: string | null,
+  /** Center-Band und ETA aus den FIR-Umrissen (vatsimFir.ts); `null` = Umrisse fehlen. */
+  fir: { band: { nm: Record<string, number> }; eta: Record<string, number> } | null = null,
 ): Naechster {
   const leer: Naechster = { sicher: null, wahrscheinlich: [], etaMin: null };
-  const center = naechsterCenter(lotsen, p);
-  const kandidaten = lotsen.filter((l) => stufeVon(l.callsign) !== null && inFrage(l, p, flughaefen, center));
-  if (kandidaten.length === 0) return leer;
+  const inDerLuft = p !== null && !p.am_boden && p.agl_ft >= 50;
+  // ETA wie Handoff (ComputeEtaMinutesByCallsign): nur für Center im Band, die
+  // man noch nicht erreicht hat, und nur in der Luft; sonst keine.
+  const etaJe: Record<string, number> = inDerLuft && fir ? { ...fir.eta } : {};
+  // In der Luft wie Handoff: Turm/Anflug (Bucket 7) über die Kette, darunter das
+  // Center aus dem FIR-Band (Bucket 8), unabhängig von der Kettenstufe auf COM1.
+  const luftBand = inDerLuft && fir !== null;
+  const ausBand = (): Naechster => {
+    const cs = Object.keys(fir?.band.nm ?? {}).filter((c) => lotsen.some((l) => l.callsign === c));
+    if (cs.length === 0) return leer;
+    if (cs.length === 1) {
+      const roh = etaJe[cs[0]];
+      return { sicher: cs[0], wahrscheinlich: [], etaMin: roh === undefined ? null : Math.round(roh), etaJe };
+    }
+    return { sicher: null, wahrscheinlich: cs, etaMin: null, etaJe };
+  };
+  const center = fir ? null : naechsterCenter(lotsen, p);
+  const kandidaten = lotsen.filter((l) => {
+    if (stufeVon(l.callsign) === null) return false;
+    const b = bereichVon(l.callsign);
+    if (fir && b === "CTR") return !luftBand && l.callsign in fir.band.nm;
+    return inFrage(l, p, flughaefen, center);
+  });
+  if (kandidaten.length === 0) return luftBand ? ausBand() : leer;
 
   const aktuell = lotsen.find((l) => com1Khz !== null && l.frequenz_khz === com1Khz && stufeVon(l.callsign) !== null);
   const abflugPlatz = lotsen.find((l) => flughafenVon(l.callsign) === abflug);
   const zielPlatz = lotsen.find((l) => flughafenVon(l.callsign) === ziel);
-  const inDerLuft = p !== null && !p.am_boden && p.agl_ft >= 50;
   const zuZiel = p && zielPlatz ? abstand(p, zielPlatz) : Number.POSITIVE_INFINITY;
   const zuAbflug = p && abflugPlatz ? abstand(p, abflugPlatz) : Number.POSITIVE_INFINITY;
   const abwaerts = inDerLuft && (p?.vs_fpm ?? 0) < -300 && zuZiel < zuAbflug;
@@ -210,17 +240,10 @@ export function naechsterLotse(
     if (abwaerts) return s < stufe && (platz === null || platz === ziel);
     return s > stufe && (platz === null || platz !== ziel || ziel === abflug);
   });
-  if (weiter.length === 0) return leer;
+  if (weiter.length === 0) return luftBand ? ausBand() : leer;
   const ziehen = abwaerts ? Math.max(...weiter.map((l) => stufeVon(l.callsign) as number)) : Math.min(...weiter.map((l) => stufeVon(l.callsign) as number));
   const stufeGleich = weiter.filter((l) => stufeVon(l.callsign) === ziehen);
 
-  const etaJe: Record<string, number> = {};
-  if (p && inDerLuft && p.gs_kt > 50 && (Math.abs(p.vs_fpm) < 300 || p.hoehe_ft > 15_000)) {
-    for (const l of stufeGleich) {
-      const nm = abstand(p, l);
-      if (Number.isFinite(nm)) etaJe[l.callsign] = Math.max(0, (nm / p.gs_kt) * 60);
-    }
-  }
   if (stufeGleich.length === 1) {
     const roh = etaJe[stufeGleich[0].callsign];
     return { sicher: stufeGleich[0].callsign, wahrscheinlich: [], etaMin: roh === undefined ? null : Math.round(roh), etaJe };
@@ -228,36 +251,63 @@ export function naechsterLotse(
   return { sicher: null, wahrscheinlich: stufeGleich.map((l) => l.callsign), etaMin: null, etaJe };
 }
 
-const FREQUENZ_IM_TEXT = /\b1(?:[0-2]\d|3[0-6])\.\d{1,3}\b/;
+const FREQUENZ_IM_TEXT = /\b1\d\d\.\d{1,3}\b/g;
 
-/** „123.45“ → 123450 (kHz), sonst `null`. */
+/** Alle Flugfunkfrequenzen im Text (118.000–136.999 MHz) in kHz, in Reihenfolge,
+ *  wie Handoff `ParseContactMeFrequencies`. */
+export function frequenzenAusText(text: string): number[] {
+  const r: number[] = [];
+  for (const m of text.matchAll(FREQUENZ_IM_TEXT)) {
+    const mhz = Number(m[0]);
+    if (mhz < 118 || mhz >= 137) continue;
+    const [ganz, nach = ""] = m[0].split(".");
+    r.push(Number(ganz) * 1000 + Number(nach.padEnd(3, "0")));
+  }
+  return r;
+}
+
+/** Erste Flugfunkfrequenz im Text, sonst `null`. */
 export function frequenzAusText(text: string): number | null {
-  const m = FREQUENZ_IM_TEXT.exec(text);
-  if (!m) return null;
-  const [mhz, nach = ""] = m[0].split(".");
-  return Number(mhz) * 1000 + Number(nach.padEnd(3, "0"));
+  return frequenzenAusText(text)[0] ?? null;
 }
 
 export interface ContactMe {
   callsign: string;
-  /** Frequenz aus der Nachricht (falls genannt). */
+  /** Erste Frequenz aus der Nachricht (falls genannt), für die Zeile eines unbekannten Absenders. */
   khz: number | null;
   zeit_ms: number;
   /** Wortlaut des Lotsen, steht wie in Handoff direkt in der Zeile. */
   text: string;
 }
 
+/** Erledigte Anfragen je Sitzung: Absender → Zeit der beantworteten Nachricht.
+ *  Wie Handoff `ClearContactMe`: einmal gerastet bleibt erledigt, auch wenn man
+ *  wieder wegschaltet; erst eine neue Nachricht stellt die Anfrage neu. */
+const erledigtSpeicher: { sitzung: number | null; je: Map<string, number> } = { sitzung: null, je: new Map() };
+export function contactErledigt(sitzung: number): Map<string, number> {
+  if (erledigtSpeicher.sitzung !== sitzung) erledigtSpeicher.je = new Map();
+  erledigtSpeicher.sitzung = sitzung;
+  return erledigtSpeicher.je;
+}
+/** Beim Abmelden. */
+export function contactVergessen() {
+  erledigtSpeicher.sitzung = null;
+  erledigtSpeicher.je = new Map();
+}
+
 /**
  * Lotsen, die per Privatnachricht „contact me“ geschrieben haben (je Absender
- * die jüngste, höchstens 5 min alt). Erledigt, sobald die genannte Frequenz
- * auf COM1 oder COM2 aktiv ist; nennt der Text keine, zählt die bekannte
- * Frequenz des Lotsen (`lotsen`, F1).
+ * die jüngste, höchstens 5 min alt), wie Handoff (HandoffControllerStateModel,
+ * ControllerRankingModel.RecomputeLocked): erledigt, sobald die eigene Frequenz
+ * des Lotsen ODER eine im Text genannte auf COM1/COM2 aktiv ist. Mit `erledigt`
+ * bleibt das so, bis eine neuere Nachricht kommt.
  */
 export function contactMe(
   nachrichten: readonly NachrichtRoh[],
   jetzt: number,
   aktiv: readonly (number | null)[],
   lotsen: Readonly<Record<string, { frequenz_khz: number }>> = {},
+  erledigt?: Map<string, number>,
 ): ContactMe[] {
   const je = new Map<string, ContactMe>();
   for (const n of nachrichten) {
@@ -267,8 +317,11 @@ export function contactMe(
     if (!alt || alt.zeit_ms <= n.zeit_ms) je.set(n.von, { callsign: n.von, khz: frequenzAusText(n.text), zeit_ms: n.zeit_ms, text: n.text });
   }
   return [...je.values()].filter((c) => {
-    const khz = c.khz ?? lotsen[c.callsign]?.frequenz_khz ?? null;
-    return khz === null || !aktiv.includes(khz);
+    if (erledigt && (erledigt.get(c.callsign) ?? -Infinity) >= c.zeit_ms) return false;
+    const eigene = lotsen[c.callsign]?.frequenz_khz;
+    const beantwortet = [eigene, ...frequenzenAusText(c.text)].some((k) => k !== undefined && aktiv.includes(k));
+    if (beantwortet) erledigt?.set(c.callsign, c.zeit_ms);
+    return !beantwortet;
   });
 }
 
@@ -277,15 +330,31 @@ export function selcalAktiv(selcal: { von: string; zeit_ms: number } | null, jet
   return selcal && jetzt - selcal.zeit_ms <= MARKE_MS ? selcal.von : null;
 }
 
-export type Gruppe = "fest" | "hier" | "route" | "ziel";
+export type Gruppe = "aktiv" | "fest" | "hier" | "route" | "ziel";
 
-/** Gruppe einer Zeile: Abflug („hier“), Ziel, sonst unterwegs. */
-export function gruppeVon(callsign: string, abflug: string | null, ziel: string | null, angeheftet: readonly string[]): Gruppe {
+/** Gruppe einer Zeile: zuerst wie Handoff die Stufen 1–4 (abgestimmt, Standby,
+ *  „contact me“, SELCAL) als „aktiv“, dann angeheftet (Stufe 5), dann Abflug
+ *  („hier“), Ziel, sonst unterwegs. Reihenfolge der Gruppen: `gruppenFolge`. */
+export function gruppeVon(
+  callsign: string,
+  abflug: string | null,
+  ziel: string | null,
+  angeheftet: readonly string[],
+  aktiv: ReadonlySet<string> = new Set(),
+): Gruppe {
+  if (aktiv.has(callsign)) return "aktiv";
   if (angeheftet.includes(callsign)) return "fest";
   const platz = flughafenVon(callsign);
   if (platz && platz === ziel && platz !== abflug) return "ziel";
   if (platz && platz === abflug) return "hier";
   return "route";
+}
+
+/** Reihenfolge der Gruppen (Thomas 09.12.2026: Gruppen behalten, an Handoff
+ *  angleichen): vor dem Start der Abflug zuerst; nach dem Abheben rutscht er nach
+ *  unten, Ziel (Turm/Anflug vor Center wie Handoff) und Route stehen darüber. */
+export function gruppenFolge(abgehoben: boolean): Gruppe[] {
+  return abgehoben ? ["aktiv", "fest", "ziel", "route", "hier"] : ["aktiv", "fest", "hier", "route", "ziel"];
 }
 
 /**
@@ -314,4 +383,28 @@ export function sortieren<T extends LotseRoh>(lotsen: readonly T[], k: Parameter
     const sb = stufeVon(b.callsign) ?? (bereichVon(b.callsign) === "ATIS" ? 9 : 8);
     return sa !== sb ? sa - sb : a.callsign.localeCompare(b.callsign);
   });
+}
+
+/** Wie Handoff (HandoffControllerStateModel, HiddenExpiryWindow): eine Anheftung
+ *  verfällt, wenn der Lotse länger als 5 min offline ist. */
+export const ANHEFTUNG_VERFALL_MS = 5 * 60_000;
+const offlineSeit = new Map<string, number>();
+/** Neue Anheftungsliste, wenn eine verfallen ist, sonst `null`. `offline` merkt sich je
+ *  Rufzeichen, seit wann es fehlt (Modulspeicher, Tests geben eine eigene Map). */
+export function anheftungenPruefen(
+  angeheftet: readonly string[],
+  online: ReadonlySet<string>,
+  jetzt: number,
+  offline: Map<string, number> = offlineSeit,
+): string[] | null {
+  for (const cs of [...offline.keys()]) if (online.has(cs) || !angeheftet.includes(cs)) offline.delete(cs);
+  const bleibt = angeheftet.filter((cs) => {
+    if (online.has(cs)) return true;
+    const seit = offline.get(cs) ?? jetzt;
+    offline.set(cs, seit);
+    if (jetzt - seit < ANHEFTUNG_VERFALL_MS) return true;
+    offline.delete(cs);
+    return false;
+  });
+  return bleibt.length === angeheftet.length ? null : bleibt;
 }

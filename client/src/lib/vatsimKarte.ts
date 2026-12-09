@@ -439,9 +439,37 @@ export interface VatSpyData {
   prefixToBoundary: Map<string, string>;
   /** Wie `airports`, aber → Name des Platzes („Frankfurt“). */
   platzNamen: Map<string, string>;
-  /** Callsign-Präfix (bzw. FIR-ICAO) → Funkname des Centers („Langen Radar“):
-   *  FIR-Name plus Länderwort aus [Countries] („Radar“, „Control“, „Center“). */
+  /** Callsign-Präfix (bzw. FIR-ICAO) → Funkname des Centers („Langen Radar“),
+   *  gebildet wie `centerName` (Handoff VatSpyStationNaming.cs). */
   firNamen: Map<string, string>;
+  /** FIR-Grenzen wie im Handoff-Plugin (VatSpyDataModel.Combine): je Boundary-id
+   *  der Name der ersten [FIRs]-Zeile und alle Rufzeichen-Präfixe. */
+  firGrenzen?: Array<{ id: string; name: string; praefixe: string[] }>;
+  /** [Countries]: 2-Buchstaben-Präfix → Funkwort des Centers (leer = „Center“). */
+  ctrWort?: Map<string, string>;
+}
+
+/** Funkname eines Centers wie Handoff `VatSpyStationNaming.ComposeDisplayName`:
+ *  Grenze mit dem längsten passenden Präfix, Ort = Teil des Namens hinter dem
+ *  letzten „ - “, dazu das Länderwort (sonst „Center“), nicht doppelt. */
+export function centerName(
+  callsign: string,
+  d: { firGrenzen?: VatSpyData["firGrenzen"]; ctrWort?: VatSpyData["ctrWort"] },
+): string | null {
+  const cs = callsign.toUpperCase();
+  let best: { name: string; len: number } | null = null;
+  for (const g of d.firGrenzen ?? []) {
+    for (const p of g.praefixe) {
+      if (p.length > 0 && cs.startsWith(p) && (!best || p.length > best.len)) best = { name: g.name, len: p.length };
+    }
+  }
+  if (!best) return null;
+  const i = best.name.lastIndexOf(" - ");
+  const ort = i >= 0 ? best.name.slice(i + 3) : best.name;
+  if (!ort) return null;
+  const vorn = cs.split("_")[0] ?? "";
+  const wort = d.ctrWort?.get(vorn.slice(0, 2)) || "Center";
+  return ort.toLowerCase().endsWith(wort.toLowerCase()) ? ort : `${ort} ${wort}`;
 }
 
 let vatspyCache: VatSpyData | null = null;
@@ -464,7 +492,7 @@ export async function loadVatSpy(signal?: AbortSignal): Promise<VatSpyData> {
     const prefixToBoundary = new Map<string, string>();
     const platzNamen = new Map<string, string>();
     const laenderWort = new Map<string, string>();
-    const rohFirs: Array<{ icao: string; name: string; key: string }> = [];
+    const rohFirs: Array<{ icao: string; name: string; key: string; boundary: string }> = [];
     let section = "";
     for (const rawLine of text.split(/\r?\n/)) {
       const line = rawLine.trim();
@@ -473,9 +501,10 @@ export async function loadVatSpy(signal?: AbortSignal): Promise<VatSpyData> {
       const parts = line.split("|");
       if (section === "[COUNTRIES]") {
         // Name|ICAO-Kennung (1–2 Buchstaben)|Funkwort des Centers
+        // Wie Handoff: jede Zeile überschreibt, auch mit leerem Wort (= „Center“).
         const code = (parts[1] ?? "").trim().toUpperCase();
         const wort = (parts[2] ?? "").trim();
-        if (code && wort && !laenderWort.has(code)) laenderWort.set(code, wort);
+        if (code) laenderWort.set(code, wort);
       } else if (section === "[AIRPORTS]") {
         // ICAO|Name|Lat|Lon|Rufzeichen-Präfix|FIR|IsPseudo
         //
@@ -511,7 +540,7 @@ export async function loadVatSpy(signal?: AbortSignal): Promise<VatSpyData> {
         if (!boundary) continue;
         const key = prefix || icao; // Präfix leer → über ICAO matchen
         if (key && !prefixToBoundary.has(key)) prefixToBoundary.set(key, boundary);
-        rohFirs.push({ icao, name: (parts[1] ?? "").trim(), key });
+        rohFirs.push({ icao, name: (parts[1] ?? "").trim(), key, boundary });
       }
     }
     // Rangfolge der Schlüssel, wie sie VATSIM Radar auflöst
@@ -546,19 +575,23 @@ export async function loadVatSpy(signal?: AbortSignal): Promise<VatSpyData> {
     belege((p) => p.icao, () => true);
 
 
+    // Grenzen wie Handoff VatSpyDataModel.Combine: gruppiert nach Boundary-id,
+    // Name der ersten Zeile, alle Präfixe.
+    const grenzen = new Map<string, { id: string; name: string; praefixe: string[] }>();
+    for (const f of rohFirs) {
+      const g = grenzen.get(f.boundary) ?? { id: f.boundary, name: f.name, praefixe: [] };
+      if (f.key && !g.praefixe.includes(f.key)) g.praefixe.push(f.key);
+      grenzen.set(f.boundary, g);
+    }
+    const firGrenzen = [...grenzen.values()];
     const firNamen = new Map<string, string>();
     for (const f of rohFirs) {
-      if (!f.key || !f.name || firNamen.has(f.key)) continue;
-      const wort = laenderWort.get(f.icao.slice(0, 2)) ?? laenderWort.get(f.icao.slice(0, 1));
-      // Sektoren tragen das Funkwort schon im Namen („Langen Radar (North) -
-      // Langen“): dann ohne Anhang „- Langen“ und ohne zweites Wort.
-      const name = wort && f.name.toLowerCase().includes(wort.toLowerCase())
-        ? f.name.replace(/\s+-\s+[^-]+$/, "")
-        : wort ? `${f.name} ${wort}` : f.name;
-      firNamen.set(f.key, name);
+      if (!f.key || firNamen.has(f.key)) continue;
+      const name = centerName(f.key, { firGrenzen, ctrWort: laenderWort });
+      if (name) firNamen.set(f.key, name);
     }
 
-    vatspyCache = { airports, prefixToBoundary, platzNamen, firNamen };
+    vatspyCache = { airports, prefixToBoundary, platzNamen, firNamen, firGrenzen, ctrWort: laenderWort };
     return vatspyCache;
   })();
 

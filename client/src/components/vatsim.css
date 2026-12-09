@@ -42,11 +42,11 @@
 .vt-zeile--app { --f: var(--vatsim-farbe-app, #e08a2e); }
 .vt-zeile--ctr { --f: var(--vatsim-farbe-ctr, #8e6bd8); }
 .vt-zeile--atis { --f: var(--vatsim-farbe-atis, #d4b62c); }
-.vt-zeile--ruft { animation: vt-ruft 1.1s ease-in-out infinite; }
+/* Wie Handoff (ControllerRowView): beide Signale im Wechsel mit der Alarmfarbe, alle 0,5 s. */
+.vt-zeile--ruft { animation: vt-ruft 1s steps(1, end) infinite; }
 @keyframes vt-ruft { 50% { background: color-mix(in srgb, var(--vatsim-farbe-ruft, #c45ad9) 55%, var(--surface-2)); } }
-.vt-zeile--neu { animation: vt-neu 0.6s ease-in-out infinite; }
-@keyframes vt-neu { 50% { background: color-mix(in srgb, var(--accent) 40%, var(--surface-2)); } }
-@media (prefers-reduced-motion: reduce) { .vt-zeile--neu { animation: none; outline: 2px solid var(--accent); } .vt-zeile--ruft { animation: none; background: color-mix(in srgb, var(--vatsim-farbe-ruft, #c45ad9) 45%, var(--surface-2)); } }
+.vt-zeile--neu { animation: vt-ruft 1s steps(1, end) infinite; }
+@media (prefers-reduced-motion: reduce) { .vt-zeile--neu { animation: none; outline: 2px solid var(--vatsim-farbe-ruft, #c45ad9); } .vt-zeile--ruft { animation: none; background: color-mix(in srgb, var(--vatsim-farbe-ruft, #c45ad9) 45%, var(--surface-2)); } }
 .vt-zeile__ruf { font-family: var(--font-mono); font-weight: var(--fw-bold); font-size: var(--fs-400); display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
 .vt-zeile__freq { font-family: var(--font-mono); font-size: 1.45rem; font-weight: var(--fw-bold); }
 .vt-zeile__wer { display: flex; flex-direction: column; font-size: var(--fs-200); text-align: right; }
@@ -323,3 +323,5 @@
 .vt-verbstatus ul { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 2px; }
 .vt-verbstatus--ok { color: var(--sem-ok); }
 .vt-verbstatus--nein { color: var(--sem-warn); }
+
+.vt-dialog__fehler { color: var(--sem-warn); margin: 4px 0; }

@@ -3,9 +3,11 @@
 // SELCAL, NEU). Ein Klick öffnet das Abstimm-Menü (COM1/COM2/STBY).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { loadVatSpy, ratingLabel, type VatSpyData, type VatsimData } from "../../lib/vatsimKarte";
+import { loadBoundaries, loadVatSpy, ratingLabel, type VatSpyData, type VatsimData } from "../../lib/vatsimKarte";
+import { centerBand, centerEta, firUmrisse } from "../../lib/vatsimFir";
+import { eigenerPilot, sharedMit } from "../../lib/vatsimNetz";
 import {
-  bereichVon, contactMe, etaMarke, flughafenVon, gruppeVon, naechsterLotse, SCHWALL_MS, selcalAktiv, sortieren, stationAusInfo, stationsname, type Gruppe, type LotseRoh,
+  anheftungenPruefen, bereichVon, contactErledigt, contactMe, etaMarke, flughafenVon, gruppenFolge, gruppeVon, naechsterLotse, rang, SCHWALL_MS, selcalAktiv, sortieren, stationAusInfo, stationsname, type Gruppe, type LotseRoh,
 } from "../../lib/vatsimLotsen";
 import type { Anzeige } from "../../lib/vatsimEinstellungen";
 import { frequenzGueltig, frequenzText, gespeichert, speichern, type Ausfuehren, type FunkSetzen, type VatsimStatus } from "../VatsimPanel";
@@ -23,6 +25,16 @@ function farbe(callsign: string): string {
 /** Wie Handoff: neue Station blinkt etwa 5 s; zurück binnen 2 min = kein neues Öffnen. */
 const NEU_BLINK_MS = 5_000;
 const NEU_WIEDER_MS = 2 * 60_000;
+
+/** Stand der NEU-Erkennung je Verbindung, außerhalb der Komponente: die Seite wird bei
+ *  jedem Reiterwechsel neu eingehängt, sonst gälte jede Station dann als neu. */
+let neuSpeicher: { verbindung: number | null; erstGesehen: number; vorher: Set<string>; weg: Map<string, number> } | null = null;
+function neuStand(verbindung: number | null, jetzt: number) {
+  if (!neuSpeicher || neuSpeicher.verbindung !== verbindung) {
+    neuSpeicher = { verbindung, erstGesehen: jetzt, vorher: new Set(), weg: new Map() };
+  }
+  return neuSpeicher;
+}
 
 export function LotsenListe({ st, feed, funk, busy, ausfuehren, anzeige, chatMit, ungelesen, jetzt }: {
   st: VatsimStatus;
@@ -55,9 +67,16 @@ export function LotsenListe({ st, feed, funk, busy, ausfuehren, anzeige, chatMit
     speichern(ANGEHEFTET_SCHLUESSEL, fern);
   }, [fernAngeheftet]);
   const [offen, setOffen] = useState<string | null>(null);
-  const [gesehen, setGesehen] = useState<Set<string>>(new Set());
   // Stationsnamen („Langen Radar“) aus VatSpy: vPilot meldet nur Rufzeichen und Frequenz.
   const [namen, setNamen] = useState<VatSpyData | null>(null);
+  // FIR-Umrisse für die Center-Zuständigkeit und ETA wie Handoff (vatsimFir.ts).
+  const [geometrie, setGeometrie] = useState<Map<string, GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon>> | null>(null);
+  useEffect(() => {
+    let aktiv = true;
+    loadBoundaries().then((g) => { if (aktiv) setGeometrie(g); }, () => undefined);
+    return () => { aktiv = false; };
+  }, []);
+  const umrisse = useMemo(() => (namen?.firGrenzen && geometrie ? firUmrisse(namen.firGrenzen, geometrie) : null), [namen, geometrie]);
   useEffect(() => {
     // Ohne Abbruchsignal: der Abruf ist für alle gemeinsam zwischengespeichert,
     // ein Abbruch hier (StrictMode, schneller Tab-Wechsel) ließe alle Wartenden
@@ -71,34 +90,53 @@ export function LotsenListe({ st, feed, funk, busy, ausfuehren, anzeige, chatMit
   // Verbindungsschwall (15 s) am Abflughafen öffnet, solange man noch nicht
   // abgehoben hat; sie blinkt etwa 5 s oder bis man sie antippt. Wer binnen
   // 2 min zurückkommt (FSD-Aussetzer), gilt nicht als neu.
-  const vorher = useRef<Set<string>>(new Set());
-  const weg = useRef<Map<string, number>>(new Map());
-  const verbundenSeit = useRef<number>(Date.now());
+  // Abflug und Ziel wie Handoff (ControllerRankingModel: vatsimPilot.Departure ?? flightPlan.Origin)
+  // für die ganze Liste: aus dem eigenen VATSIM-Plan, sonst OFP/Buchung.
+  const eigenerPlan = feed && st.netzwerk ? eigenerPilot(feed.pilots, st.netzwerk, sharedMit(st.netzwerk))?.flight_plan : null;
+  const abflug = (eigenerPlan?.departure?.trim() || st.abflug)?.toUpperCase() ?? null;
+  const ziel = (eigenerPlan?.arrival?.trim() || st.ziel)?.toUpperCase() ?? null;
+  const flughaefen = useMemo(() => {
+    const r = [abflug, ziel].filter((x): x is string => !!x);
+    // Weitere Plätze aus dem Backend (z. B. Ausweichziel) bleiben dahinter.
+    for (const x of st.flughaefen) if (!r.includes(x)) r.push(x);
+    return r;
+  }, [abflug, ziel, st.flughaefen]);
+  const eingehaengt = useRef(false);
   const [neu, setNeu] = useState<Set<string>>(new Set());
   const zeitgeber = useRef<number[]>([]);
   useEffect(() => {
     const jetzt = Date.now();
     const da = new Set(Object.keys(st.lotsen));
-    for (const c of vorher.current) if (!da.has(c)) weg.current.set(c, jetzt);
-    const imSchwall = jetzt - verbundenSeit.current < SCHWALL_MS;
-    const dazu = [...da].filter((c) => !vorher.current.has(c)).filter((c) => {
-      const w = weg.current.get(c);
-      weg.current.delete(c);
+    // Bekannte Stationen über das Neu-Einhängen der Seite hinweg (Reiterwechsel), je Verbindung.
+    const s = neuStand(st.netzwerk?.seit_ms ?? null, jetzt);
+    // Erster Lauf nach dem Einhängen: nur Ausgangsstand. Wer öffnete, während die Seite zu
+    // war, ist nicht „neu“ (Handoff markiert nur die ersten 5 s nach dem Öffnen).
+    // Weggefallene merken (auch über die zu gewesene Seite): Rückkehr binnen 2 min ist nicht neu.
+    for (const c of s.vorher) if (!da.has(c)) s.weg.set(c, jetzt);
+    if (!eingehaengt.current) {
+      eingehaengt.current = true;
+      s.vorher = da;
+      return;
+    }
+    // Schwall wie Handoff ab Verbinden oder erstem Blick auf diese Verbindung (Modell angelegt).
+    const imSchwall = jetzt - Math.max(st.netzwerk?.seit_ms ?? 0, s.erstGesehen) < SCHWALL_MS;
+    const dazu = [...da].filter((c) => !s.vorher.has(c)).filter((c) => {
+      const w = s.weg.get(c);
+      s.weg.delete(c);
       return w === undefined || jetzt - w >= NEU_WIEDER_MS;
     });
-    vorher.current = da;
-    const abflug = st.abflug?.toUpperCase() ?? null;
+    s.vorher = da;
     const neue = imSchwall || st.abgehoben || !abflug ? [] : dazu.filter((c) => flughafenVon(c) === abflug);
     if (neue.length === 0) return;
     setNeu((alt) => new Set([...alt, ...neue]));
     // Nicht beim nächsten Lauf abbrechen (die Liste ändert sich ständig), nur beim Abbau.
     zeitgeber.current.push(window.setTimeout(() => setNeu((alt) => new Set([...alt].filter((c) => !neue.includes(c)))), NEU_BLINK_MS));
-  }, [st.lotsen, st.abflug, st.abgehoben]);
+  }, [st.lotsen, abflug, st.abgehoben, st.netzwerk?.seit_ms]);
   useEffect(() => () => zeitgeber.current.forEach((id) => window.clearTimeout(id)), []);
 
   const contact = useMemo(
-    () => contactMe(st.nachrichten, jetzt, [f.com1_aktiv_khz, f.com2_aktiv_khz], st.lotsen),
-    [st.nachrichten, jetzt, f.com1_aktiv_khz, f.com2_aktiv_khz, st.lotsen],
+    () => contactMe(st.nachrichten, jetzt, [f.com1_aktiv_khz, f.com2_aktiv_khz], st.lotsen, contactErledigt(st.sitzung)),
+    [st.nachrichten, jetzt, f.com1_aktiv_khz, f.com2_aktiv_khz, st.lotsen, st.sitzung],
   );
   // Unbekannter Absender von „contact me“: eigene Zeile mit der Frequenz aus der Nachricht.
   const lotsen: LotseRoh[] = useMemo(() => {
@@ -109,9 +147,15 @@ export function LotsenListe({ st, feed, funk, busy, ausfuehren, anzeige, chatMit
   const contactSet = useMemo(() => new Set(contact.map((c) => c.callsign)), [contact]);
   const contactText = useMemo(() => new Map(contact.map((c) => [c.callsign, c.text.trim()])), [contact]);
   const selcal = selcalAktiv(st.selcal, jetzt);
+  const fir = useMemo(() => {
+    if (!umrisse) return null;
+    const gerastetCs = new Set(lotsen.filter((l) => l.frequenz_khz === f.com1_aktiv_khz || l.frequenz_khz === f.com2_aktiv_khz).map((l) => l.callsign));
+    const band = centerBand(lotsen, f.position, umrisse, gerastetCs);
+    return { band, eta: centerEta(band, f.position) };
+  }, [umrisse, lotsen, f.position, f.com1_aktiv_khz, f.com2_aktiv_khz]);
   const naechster = useMemo(
-    () => naechsterLotse(lotsen, f.position, st.flughaefen, f.com1_aktiv_khz, st.abflug, st.ziel),
-    [lotsen, f.position, st.flughaefen, f.com1_aktiv_khz, st.abflug, st.ziel],
+    () => naechsterLotse(lotsen, f.position, flughaefen, f.com1_aktiv_khz, abflug, ziel, fir),
+    [lotsen, f.position, flughaefen, f.com1_aktiv_khz, abflug, ziel, fir],
   );
   const imFeed = useMemo(() => new Map((feed?.controllers ?? []).map((c) => [c.callsign, c])), [feed]);
   const atisFeed = useMemo(() => new Map((feed?.atis ?? []).map((a) => [a.callsign, a])), [feed]);
@@ -121,14 +165,25 @@ export function LotsenListe({ st, feed, funk, busy, ausfuehren, anzeige, chatMit
   const gerastet = (l: LotseRoh) => l.frequenz_khz === f.com1_aktiv_khz || l.frequenz_khz === f.com2_aktiv_khz;
   const sichtbar = sortiert.filter((l) => !(anzeige.gerasteteAusblenden && gerastet(l)));
 
+  // Anheftung verfällt nach 5 min offline (wie Handoff); nur verbunden, sonst ist die Liste leer.
+  const verbundenJa = !!st.netzwerk;
+  useEffect(() => {
+    if (!verbundenJa) return;
+    const n = anheftungenPruefen(angeheftet, new Set(lotsen.map((l) => l.callsign)), jetzt);
+    if (!n) return;
+    setAngeheftet(n);
+    speichern(ANGEHEFTET_SCHLUESSEL, n);
+    void geteiltSetzen("angeheftet", n);
+  }, [verbundenJa, angeheftet, lotsen, jetzt]);
   const heften = (cs: string) => {
     const n = angeheftet.includes(cs) ? angeheftet.filter((c) => c !== cs) : [...angeheftet, cs];
     setAngeheftet(n);
     speichern(ANGEHEFTET_SCHLUESSEL, n);
     void geteiltSetzen("angeheftet", n);
   };
+  // Wie Handoff: Antippen beendet nur das Blinken einer neuen Station; „contact me“
+  // bleibt, bis gerastet oder nach 5 min.
   const quittieren = (cs: string) => {
-    setGesehen((g) => new Set(g).add(cs));
     setNeu((alt) => {
       if (!alt.has(cs)) return alt;
       const n = new Set(alt);
@@ -144,7 +199,7 @@ export function LotsenListe({ st, feed, funk, busy, ausfuehren, anzeige, chatMit
 
   const marken = (l: LotseRoh): [string, string][] => {
     const m: [string, string][] = [];
-    if (contactSet.has(l.callsign) && !gesehen.has(l.callsign)) m.push(["ruft", t("vatsim.lotsen.ruft_dich")]);
+    if (contactSet.has(l.callsign)) m.push(["ruft", t("vatsim.lotsen.ruft_dich")]);
     if (l.frequenz_khz === f.com1_aktiv_khz) m.push(["com", t("vatsim.lotsen.auf_com", { com: 1 })]);
     else if (l.frequenz_khz === f.com2_aktiv_khz) m.push(["com", t("vatsim.lotsen.auf_com", { com: 2 })]);
     else if (l.frequenz_khz === f.com1_standby_khz || l.frequenz_khz === f.com2_standby_khz) m.push(["stby", "STBY"]);
@@ -153,16 +208,21 @@ export function LotsenListe({ st, feed, funk, busy, ausfuehren, anzeige, chatMit
     const eta = etaMarke(naechster.etaJe?.[l.callsign]);
     if (eta) m.push(["eta", eta]);
     if (selcal === l.callsign) m.push(["selcal", "SELCAL"]);
-    if (neu.has(l.callsign)) m.push(["neu", t("vatsim.lotsen.neu")]);
+    if (neu.has(l.callsign) && !gerastet(l)) m.push(["neu", t("vatsim.lotsen.neu")]);
     return m;
   };
 
-  const gruppen: { id: Gruppe; titel: string }[] = [
-    { id: "fest", titel: t("vatsim.lotsen.gruppe_fest") },
-    { id: "hier", titel: t("vatsim.lotsen.gruppe_hier", { icao: st.abflug ?? "" }) },
-    { id: "route", titel: t("vatsim.lotsen.gruppe_route") },
-    { id: "ziel", titel: t("vatsim.lotsen.gruppe_ziel", { icao: st.ziel ?? "" }) },
-  ];
+  const titel: Record<Gruppe, string> = {
+    aktiv: t("vatsim.lotsen.gruppe_aktiv"),
+    fest: t("vatsim.lotsen.gruppe_fest"),
+    hier: t("vatsim.lotsen.gruppe_hier", { icao: abflug ?? "" }),
+    route: t("vatsim.lotsen.gruppe_route"),
+    ziel: t("vatsim.lotsen.gruppe_ziel", { icao: ziel ?? "" }),
+  };
+  const gruppen = gruppenFolge(st.abgehoben).map((id) => ({ id, titel: titel[id] }));
+  // Stufen 1–4 wie Handoff über allen Gruppen: abgestimmt, Standby, „contact me“, SELCAL.
+  const rangK = { com1: f.com1_aktiv_khz, com2: f.com2_aktiv_khz, standby: [f.com1_standby_khz, f.com2_standby_khz], contact: contactSet, selcal, naechster };
+  const aktivSet = new Set(lotsen.filter((l) => rang(l, rangK) <= 4).map((l) => l.callsign));
   const naechsterText = naechster.sicher
     ? // Dieselbe ETA wie die Marke an der Zeile (eine Quelle, kein „in ca. 0 min“ neben „ETA <1′“).
       [t("vatsim.lotsen.naechster_ist", { cs: naechster.sicher }), etaMarke(naechster.etaJe?.[naechster.sicher])].filter(Boolean).join(" · ")
@@ -177,7 +237,7 @@ export function LotsenListe({ st, feed, funk, busy, ausfuehren, anzeige, chatMit
       </div>
       {lotsen.length === 0 && <p className="vt-dim">{t("vatsim.lotsen.keine")}</p>}
       {gruppen.map((g) => {
-        const zeilen = sichtbar.filter((l) => gruppeVon(l.callsign, st.abflug, st.ziel, angeheftet) === g.id);
+        const zeilen = sichtbar.filter((l) => gruppeVon(l.callsign, abflug, ziel, angeheftet, aktivSet) === g.id);
         if (zeilen.length === 0) return null;
         return (
           <div key={g.id}>
@@ -197,7 +257,7 @@ export function LotsenListe({ st, feed, funk, busy, ausfuehren, anzeige, chatMit
                     role="button"
                     tabIndex={0}
                     aria-expanded={offen === l.callsign}
-                    className={`vt-zeile vt-zeile--${farbe(l.callsign)}${ruft ? " vt-zeile--ruft" : ""}${neu.has(l.callsign) ? " vt-zeile--neu" : ""}`}
+                    className={`vt-zeile vt-zeile--${farbe(l.callsign)}${ruft ? " vt-zeile--ruft" : ""}${neu.has(l.callsign) && !gerastet(l) ? " vt-zeile--neu" : ""}`}
                     onClick={() => {
                       quittieren(l.callsign);
                       setOffen(offen === l.callsign ? null : l.callsign);

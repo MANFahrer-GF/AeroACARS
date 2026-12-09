@@ -105,7 +105,8 @@ export interface VatsimFunk {
   xpdr_modus: string | null;
   /** Avionik-Strom; `false` = Funkgeräte dunkel. */
   strom: boolean | null;
-  position: { lat: number; lon: number; hoehe_ft: number; agl_ft: number; gs_kt: number; vs_fpm: number; am_boden: boolean } | null;
+  /** `kurs_deg` ab Client 3.3.1 (rechtweisend), für den Sektoreintritt wie Handoff. */
+  position: { lat: number; lon: number; hoehe_ft: number; agl_ft: number; gs_kt: number; vs_fpm: number; am_boden: boolean; kurs_deg?: number } | null;
 }
 export type FunkEingriff =
   | { art: "aktiv" | "standby"; com: 1 | 2; khz: number }
@@ -132,12 +133,17 @@ export function frequenzGueltig(khz: number): boolean {
  * von 118 bis 136.
  */
 export function frequenzAusEingabe(ziffern: string): number | null {
+  const khz = frequenzRoh(ziffern);
+  return khz !== null && frequenzGueltig(khz) ? khz : null;
+}
+
+/** Die Eingabe als kHz ohne Gültigkeitsprüfung (für den Fehlertext im Tastenfeld). */
+export function frequenzRoh(ziffern: string): number | null {
   if (!/^\d{1,6}$/.test(ziffern)) return null;
   let z = /^1[0-3]/.test(ziffern) || ziffern === "1" ? ziffern : `1${ziffern}`;
   if (z.length < 3 || z.length > 6) return null;
   if (z.length === 5 && /[27]$/.test(z)) z += "5";
-  const khz = Number(z.padEnd(6, "0"));
-  return frequenzGueltig(khz) ? khz : null;
+  return Number(z.padEnd(6, "0"));
 }
 
 /** Squawk aus vier Ziffern 0–7. */

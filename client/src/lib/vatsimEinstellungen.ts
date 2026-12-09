@@ -37,7 +37,8 @@ export interface Anzeige {
   themen: Thema[];
   /** Name des gewählten gespeicherten Themas (nur bei `vorlage: "eigen"`). */
   thema: string | null;
-  /** Wie kräftig die Zeilen in der Bereichsfarbe getönt sind, in % (Handoff: Helligkeit). */
+  /** Wie kräftig alle Zeilen in der Bereichsfarbe getönt sind, in %. Eigene Einstellung
+   *  von AeroACARS: Handoff dunkelt stattdessen nicht relevante Zeilen ab. */
   zeilenton: number;
   /** Tablet: Bildschirm wach halten (Screen Wake Lock). */
   wach: boolean;
@@ -130,8 +131,17 @@ export function anzeigeSpeichern(a: Anzeige, teilen = true): void {
     /* nur Komfort */
   }
   window.dispatchEvent(new Event(EREIGNIS));
-  if (teilen) void geteiltSetzen("anzeige", farbTeil(a));
+  if (!teilen) return;
+  // Wie Handoff ThemeStore (400 ms): beim Ziehen am Farbregler nur den letzten Stand
+  // an AeroACARS geben, nicht jedes Zwischenereignis (schreibt sonst jedes Mal vatsim.json).
+  if (teilenZeitgeber !== undefined) window.clearTimeout(teilenZeitgeber);
+  teilenZeitgeber = window.setTimeout(() => {
+    teilenZeitgeber = undefined;
+    void geteiltSetzen("anzeige", farbTeil(a));
+  }, TEILEN_BUENDEL_MS);
 }
+export const TEILEN_BUENDEL_MS = 400;
+let teilenZeitgeber: number | undefined;
 
 /** Geteilt werden nur die Farben (wie Handoff Anheften und Lesestand teilt);
  * Wachhalten, Ton, Raster und Ausblenden bleiben je Gerät. */

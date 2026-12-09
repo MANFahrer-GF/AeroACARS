@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  anheftungenPruefen,
   contactMe,
   frequenzAusText,
+  frequenzenAusText,
   gruppeVon,
   inFrage,
   MARKE_MS,
@@ -44,26 +46,50 @@ describe("nächster Lotse (F2)", () => {
   it("auf dem Radar: der nächstgelegene Center", () => {
     expect(naechsterLotse(ALLE, steigend, FLUG, 120155, "EDDF", "EGLL").sicher).toBe("EDGG_KTG_CTR");
   });
-  it("im Reiseflug mit ETA, wenn der Center feststeht", () => {
-    const n = naechsterLotse(ALLE, reise, FLUG, null, "EDDF", "EGLL");
+  it("im Reiseflug: Center aus dem FIR-Band (vatsimFir) mit dessen ETA; ohne Umrisse Rückfall ohne ETA", () => {
+    const fir = { band: { nm: { EBBU_W_CTR: 80 } }, eta: { EBBU_W_CTR: (80 / 460) * 60 } };
+    const n = naechsterLotse(ALLE, reise, FLUG, null, "EDDF", "EGLL", fir);
     expect(n.sicher).toBe("EBBU_W_CTR");
-    expect(n.etaMin).not.toBeNull();
+    expect(n.etaMin).toBe(10);
+    // Im Band ist nur EBBU: der nähere Mittelpunkt (EDGG) zählt nicht.
+    expect(naechsterLotse(ALLE, reise, FLUG, null, "EDDF", "EGLL", { band: { nm: {} }, eta: {} }).sicher).toBeNull();
+    const ohne = naechsterLotse(ALLE, reise, FLUG, null, "EDDF", "EGLL");
+    expect(ohne.sicher).toBe("EBBU_W_CTR");
+    expect(ohne.etaMin).toBeNull();
   });
   it("im Sinkflug vor dem Ziel läuft die Kette abwärts: Ziel-Anflug vor Ziel-Tower", () => {
     expect(naechsterLotse(ALLE, sinkendVorLondon, FLUG, 128205, "EDDF", "EGLL").sicher).toBe("EGLL_N_APP");
     expect(naechsterLotse(ALLE, sinkendVorLondon, FLUG, 119725, "EDDF", "EGLL").sicher).toBe("EGLL_N_TWR");
   });
-  it("X2 wie Handoff: ETA je Kandidat, auch bei zwei gleichrangigen Anflügen", () => {
+  it("B1 wie Handoff (Bucket 8 unabhängig von der Kette): Center auf COM1, das nächste kommt aus dem Band mit ETA", () => {
+    const mitEgtt = [...ALLE, L("EGTT_CTR", 127830, 52.5, -1.5)];
+    // COM1 auf EBBU_W_CTR (128.205); das Band nennt EGTT (gerastetes EBBU ist dort schon raus).
+    const n = naechsterLotse(mitEgtt, reise, FLUG, 128205, "EDDF", "EGLL", { band: { nm: { EGTT_CTR: 56 } }, eta: { EGTT_CTR: 7.3 } });
+    expect(n.sicher).toBe("EGTT_CTR");
+    expect(n.etaMin).toBe(7);
+    expect(n.etaJe).toEqual({ EGTT_CTR: 7.3 });
+    // Turm/Anflug (Bucket 7) gehen in der Luft vor: im Sinkflug vor London der Anflug, nicht das Center.
+    expect(naechsterLotse(mitEgtt, sinkendVorLondon, FLUG, 128205, "EDDF", "EGLL", { band: { nm: { EGTT_CTR: 0 } }, eta: {} }).sicher).toBe("EGLL_N_APP");
+    // FSS ist wie im Original kein Center und nie „nächster“.
+    expect(naechsterLotse([L("EBBU_FSS", 131000, 50.9, 4.4)], reise, FLUG, null, "EDDF", "EGLL").sicher).toBeNull();
+  });
+  it("X2 wie Handoff: ETA nur für Center im Band (je Kandidat), nie für Anflug oder Turm", () => {
     const zweiApp = [...ALLE, L("EGLL_S_APP", 134975, 51.2, -0.2)];
     const ueberFl150 = { ...sinkendVorLondon, hoehe_ft: 20_000, agl_ft: 19_800 };
-    const n = naechsterLotse(zweiApp, ueberFl150, FLUG, 128205, "EDDF", "EGLL");
+    const n = naechsterLotse(zweiApp, ueberFl150, FLUG, 128205, "EDDF", "EGLL", { band: { nm: {} }, eta: {} });
     expect(n.sicher).toBeNull();
     expect([...n.wahrscheinlich].sort()).toEqual(["EGLL_N_APP", "EGLL_S_APP"]);
-    const e = n.etaJe ?? {};
-    expect(Object.keys(e).sort()).toEqual(["EGLL_N_APP", "EGLL_S_APP"]);
-    expect(e.EGLL_N_APP).toBeDefined();
-    expect(e.EGLL_N_APP).not.toBe(e.EGLL_S_APP);
+    expect(n.etaJe).toEqual({});
+    // Zwei Center im Band (Gleichstand ≤ 1,10): beide wahrscheinlich, je eigene ETA.
+    const zweiCtr = [...ALLE, L("EBBU_E_CTR", 131100, 50.9, 4.6)];
+    const m = naechsterLotse(zweiCtr, reise, FLUG, null, "EDDF", "EGLL", {
+      band: { nm: { EBBU_W_CTR: 40, EBBU_E_CTR: 43 } }, eta: { EBBU_W_CTR: 5.2, EBBU_E_CTR: 5.6 },
+    });
+    expect([...m.wahrscheinlich].sort()).toEqual(["EBBU_E_CTR", "EBBU_W_CTR"]);
+    expect(m.etaJe).toEqual({ EBBU_W_CTR: 5.2, EBBU_E_CTR: 5.6 });
+    // Rundung wie die iPad-App (wholeMinutes): 0,4 → „<1′“, 0,6 → „1′“.
     expect(etaMarke(0.4)).toBe("ETA <1\u2032");
+    expect(etaMarke(0.6)).toBe("ETA 1\u2032");
     expect(etaMarke(11.6)).toBe("ETA 12\u2032");
     expect(etaMarke(undefined)).toBeNull();
   });
@@ -111,6 +137,24 @@ describe("contact me (F1)", () => {
     expect(contactMe([n("EDDF_TWR", "contact me", 1000)], jetzt, [119900, null], lotsen)).toEqual([]);
     expect(contactMe([n("EDDF_TWR", "contact me", 1000)], jetzt, [121800, null], lotsen)).toHaveLength(1);
   });
+  it("wie Handoff: eigene ODER jede genannte Frequenz erledigt; bleibt erledigt bis zur nächsten Nachricht", () => {
+    const lotsen = { EDGG_CTR: { frequenz_khz: 124725 } };
+    const msg = n("EDGG_CTR", "contact me on 128.950 or 132.600", 1000);
+    // Zweite genannte Frequenz reicht (RecomputeLocked: ParseContactMeFrequencies.Any).
+    expect(contactMe([msg], jetzt, [132600, null], lotsen)).toEqual([]);
+    // Eigene Frequenz des Lotsen reicht auch, obwohl der Text andere nennt.
+    expect(contactMe([msg], jetzt, [124725, null], lotsen)).toEqual([]);
+    // Mit Speicher: einmal gerastet, wieder weggeschaltet → bleibt erledigt.
+    const erledigt = new Map<string, number>();
+    expect(contactMe([msg], jetzt, [124725, null], lotsen, erledigt)).toEqual([]);
+    expect(contactMe([msg], jetzt, [121800, null], lotsen, erledigt)).toEqual([]);
+    // Neue Anfrage desselben Lotsen: steht wieder da.
+    const neu = n("EDGG_CTR", "contact me", 500);
+    expect(contactMe([msg, neu], jetzt, [121800, null], lotsen, erledigt).map((c) => c.zeit_ms)).toEqual([jetzt - 500]);
+  });
+  it("Frequenzen im Text: alle, in Reihenfolge, nur 118.000–136.999", () => {
+    expect(frequenzenAusText("contact me 128.95, backup 132.6, not 117.95 or 137.0")).toEqual([128950, 132600]);
+  });
   it("eigene, Funk- und andere Nachrichten zählen nicht", () => {
     expect(contactMe([n("EDDF_TWR", "contact me", 10, true), { ...n("X", "contact me", 10), art: "funk" }, n("Y", "hello", 10)], jetzt, [])).toEqual([]);
   });
@@ -138,5 +182,20 @@ describe("SELCAL je Lotse (F3) und Gruppen", () => {
     expect(sortieren(ALLE, k).map((l) => l.callsign)).toEqual([
       "EDDF_TWR", "EDDF_N_GND", "EGLL_N_TWR", "EGLL_N_APP", "EBBU_W_CTR", "EDGG_KTG_CTR", "EDDF_DEL", "EDDF_N_DEP",
     ]);
+  });
+});
+
+describe("Anheftung verfällt nach 5 min offline (Handoff HiddenExpiryWindow)", () => {
+  it("bleibt bis 5 min, dann weg; kurz offline und zurück zählt neu", () => {
+    const m = new Map<string, number>();
+    const fest = ["EDDF_TWR", "EDGG_KTG_CTR"];
+    const on = new Set(["EDGG_KTG_CTR"]);
+    expect(anheftungenPruefen(fest, on, 0, m)).toBeNull();
+    expect(anheftungenPruefen(fest, on, 4 * 60_000, m)).toBeNull();
+    // Kommt kurz zurück: Uhr beginnt neu.
+    expect(anheftungenPruefen(fest, new Set(["EDDF_TWR", "EDGG_KTG_CTR"]), 4.5 * 60_000, m)).toBeNull();
+    expect(anheftungenPruefen(fest, on, 5 * 60_000, m)).toBeNull();
+    expect(anheftungenPruefen(fest, on, 9.9 * 60_000, m)).toBeNull();
+    expect(anheftungenPruefen(fest, on, 10 * 60_000, m)).toEqual(["EDGG_KTG_CTR"]);
   });
 });

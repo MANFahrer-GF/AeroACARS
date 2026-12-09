@@ -470,7 +470,10 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// merkt nach erfolgreichem Abruf die naechste Buchung (`vatsim::buchung_merken`);
 /// `phpvms_logout` leert Buchung und OFP-Vorschau (`hoppie::vorschau_verwerfen`).
 /// — plus Client 3.3.1 (09.12.2026): Befehl `vatsim_geteilt_setzen` (PC und Tablet teilen
-/// angeheftete Lotsen, Anzeige und Lesestand).
+/// angeheftete Lotsen, Anzeige und Lesestand); dazu `planned_ofp_selcal` (OFP `<aircraft><selcal>`)
+/// in `lib_flugdaten_typen.rs`/`lib_persistenz_typen.rs`, gesetzt in `ofp_eckdaten_setzen`, und der
+/// SELCAL als fuenftes Argument von `hoppie::vorschau_merken` (`lib_simbrief_bids.rs`), beides fuer
+/// die SELCAL-Vorbelegung wie im Handoff-Plugin.
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -481,4 +484,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "198d477404b607ba139e026106ddc509ab87060aef5697525e1120db9f9950ca";
+const HASH_VOR_DER_ZERLEGUNG: &str = "21324cb446146d85629fb1263c50295a2ca5b546638df3cbde85043b7afa3be0";

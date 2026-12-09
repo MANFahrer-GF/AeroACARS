@@ -770,6 +770,7 @@ function App() {
     void import("./components/vatsim/VerbindenMaske").then((m) => m.entwurfVergessen(), () => undefined);
     void import("./components/vatsim/Nachrichten").then((m) => m.reiterZuruecksetzen(), () => undefined);
     void import("./components/vatsim/VerbundenSeite").then((m) => m.ausweichVergessen(), () => undefined);
+    void import("./lib/vatsimLotsen").then((m) => m.contactVergessen(), () => undefined);
     // Codex-Folgefund (Runde 9, Befund 6): eine vorher gezeigte Sperr-
     // Meldung ("Abmelden nicht möglich") darf einen SPÄTER erfolgreichen
     // Logout nicht überleben — sonst haengt die Warnung auf der Login-Seite

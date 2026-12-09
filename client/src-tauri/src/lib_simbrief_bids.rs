@@ -762,7 +762,7 @@ async fn bid_simbrief_preview(
         })
     };
 
-    if state.active_flight.lock().expect("active flight mutex").is_none() && (callsign_ok || ofp_atc_callsign(&ofp.ofp_flight_number).is_some()) { hoppie::vorschau_merken(flight_atc_callsign(ofp_atc_callsign(&ofp.ofp_flight_number).as_deref(), &active_airline_icao, &active_flight_number), &active_dpt, &active_arr, ofp.aircraft_icao.as_deref().unwrap_or_default()); }
+    if state.active_flight.lock().expect("active flight mutex").is_none() && (callsign_ok || ofp_atc_callsign(&ofp.ofp_flight_number).is_some()) { hoppie::vorschau_merken(flight_atc_callsign(ofp_atc_callsign(&ofp.ofp_flight_number).as_deref(), &active_airline_icao, &active_flight_number), &active_dpt, &active_arr, ofp.aircraft_icao.as_deref().unwrap_or_default(), ofp.aircraft_selcal.clone()); }
     Ok(BidSimBriefPreview {
         request_id: ofp.request_id.clone(),
         planned_block_fuel_kg: ofp.planned_block_fuel_kg,
@@ -1247,6 +1247,7 @@ pub(crate) fn ofp_eckdaten_setzen(stats: &mut FlightStats, ofp: &api_client::Sim
     stats.planned_ofp_dpt = feld(&ofp.ofp_origin_icao);
     stats.planned_ofp_arr = feld(&ofp.ofp_destination_icao);
     stats.planned_ofp_typ = ofp.aircraft_icao.as_deref().and_then(feld);
+    stats.planned_ofp_selcal = ofp.aircraft_selcal.as_deref().and_then(feld);
 }
 
 /// `planned_waypoints` wird nur ueberschrieben wenn der neue OFP welche

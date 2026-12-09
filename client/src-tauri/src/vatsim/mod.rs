@@ -524,6 +524,9 @@ pub struct Position {
     pub gs_kt: f32,
     pub vs_fpm: f32,
     pub am_boden: bool,
+    /// Rechtweisender Kurs (Grad), fuer den Sektoreintritt entlang des Kurses
+    /// wie im Handoff-Plugin (VatSpyBoundaryLookup.DistanceToPolygonAlongHeadingNm).
+    pub kurs_deg: f32,
 }
 
 /// MHz aus dem Simulator auf den naechsten 5-kHz-Kanal (8,33-kHz-Funkgeraete
@@ -555,6 +558,7 @@ fn funk_aus(snap: Option<&sim_core::SimSnapshot>) -> Funk {
             gs_kt: s.groundspeed_kt,
             vs_fpm: s.vertical_speed_fpm,
             am_boden: s.on_ground,
+            kurs_deg: s.heading_deg_true,
         }),
     }
 }
@@ -581,11 +585,11 @@ fn vorschlag(app: &AppHandle, e: &Einstellungen) -> Vorschlag {
             let flugzeug = Some(f.planned_registration.trim().to_uppercase())
                 .filter(|r| !r.is_empty())
                 .or_else(|| Some(f.aircraft_icao.trim().to_uppercase()).filter(|t| !t.is_empty()));
-            let (atc, ofp_typ, ofp_dpt) = f
+            let (atc, ofp_typ, ofp_dpt, ofp_selcal) = f
                 .stats
                 .lock()
                 .ok()
-                .map(|s| (s.planned_atc_callsign.clone(), s.planned_ofp_typ.clone(), s.planned_ofp_dpt.clone()))
+                .map(|s| (s.planned_atc_callsign.clone(), s.planned_ofp_typ.clone(), s.planned_ofp_dpt.clone(), s.planned_ofp_selcal.clone()))
                 .unwrap_or_default();
             // F15: Typ aus dem OFP, sonst aus der Buchung.
             let typ = ofp_typ.as_deref().and_then(|t| protokoll::flugzeugtyp(t).ok()).or_else(|| protokoll::flugzeugtyp(&f.aircraft_icao).ok());
@@ -594,14 +598,18 @@ fn vorschlag(app: &AppHandle, e: &Einstellungen) -> Vorschlag {
                 ofp: ofp_dpt.is_some() || ofp_typ.is_some() || atc.is_some(),
                 geplant_typ: typ.clone(),
                 typ,
-                selcal: flugzeug.as_ref().and_then(|k| e.selcal_je_flugzeug.get(k).cloned()),
+                // Gespeichert je Flugzeug, sonst wie Handoff aus dem OFP (aircraft.selcal).
+                selcal: flugzeug
+                    .as_ref()
+                    .and_then(|k| e.selcal_je_flugzeug.get(k).cloned())
+                    .or_else(|| ofp_selcal.as_deref().and_then(|s| protokoll::selcal(s).ok().flatten())),
                 flugzeug,
                 simbrief_rufzeichen: atc.as_deref().and_then(|c| protokoll::rufzeichen(c).ok()),
                 flugnummer: protokoll::rufzeichen_vorschlag(None, None, &f.airline_icao, &f.flight_number),
                 zuletzt: e.zuletzt_rufzeichen.clone(),
             }
         }
-        None => vorschlag_ohne_flug(e, &crate::hoppie::vorschau_jetzt(), &buchung_jetzt()),
+        None => vorschlag_ohne_flug(e, &crate::hoppie::vorschau_jetzt(), &buchung_jetzt(), crate::hoppie::vorschau_selcal()),
     }
 }
 
@@ -670,7 +678,12 @@ fn buchung_jetzt() -> crate::hoppie::FlightContext {
 /// zuletzt benutzten Werte. `simbrief_rufzeichen` nur mit OFP (die Seite
 /// zeigt „SimBrief: …“ nur dann). Ohne Registrierung bleibt der SELCAL leer
 /// (er ist je Registrierung gespeichert).
-fn vorschlag_ohne_flug(e: &Einstellungen, vorschau: &crate::hoppie::FlightContext, buchung: &crate::hoppie::FlightContext) -> Vorschlag {
+fn vorschlag_ohne_flug(
+    e: &Einstellungen,
+    vorschau: &crate::hoppie::FlightContext,
+    buchung: &crate::hoppie::FlightContext,
+    ofp_selcal: Option<String>,
+) -> Vorschlag {
     let ofp_ruf = vorschau.callsign.as_deref().and_then(|c| protokoll::rufzeichen(c).ok());
     let ruf = ofp_ruf.clone().or_else(|| buchung.callsign.as_deref().and_then(|c| protokoll::rufzeichen(c).ok()));
     let typ = vorschau.aircraft_type.as_deref().and_then(|t| protokoll::flugzeugtyp(t).ok());
@@ -679,7 +692,9 @@ fn vorschlag_ohne_flug(e: &Einstellungen, vorschau: &crate::hoppie::FlightContex
         // Nur der OFP-Typ ist „geplant“, der zuletzt benutzte nicht.
         geplant_typ: typ.clone(),
         typ: typ.or_else(|| e.zuletzt_typ.clone()),
-        selcal: None,
+        // Wie Handoff aus dem OFP (aircraft.selcal); je Flugzeug gespeichert gibt es
+        // hier noch nicht, weil vor dem Start die Registrierung fehlt.
+        selcal: ofp_selcal.as_deref().and_then(|s| protokoll::selcal(s).ok().flatten()),
         flugzeug: None,
         // Die Vorschau kennt nur das Rufzeichen; es steht auch fuer den Flug
         // (Kopfzeile und SimBrief-Zeile zeigten sonst „Flug —“).
@@ -938,18 +953,21 @@ mod tests {
             dest_icao: Some("EPWA".into()),
         };
         let keine = crate::hoppie::FlightContext::default();
-        let x = vorschlag_ohne_flug(&e, &v, &keine);
+        let x = vorschlag_ohne_flug(&e, &v, &keine, None);
         assert_eq!(x.rufzeichen.as_deref(), Some("BTX566"));
         assert_eq!(x.simbrief_rufzeichen.as_deref(), Some("BTX566"));
         assert_eq!(x.typ.as_deref(), Some("A319"));
         assert_eq!(x.flugnummer.as_deref(), Some("BTX566"));
         assert_eq!(x.zuletzt.as_deref(), Some("DLH4TK"));
         assert_eq!(x.selcal, None);
+        // SELCAL aus dem OFP, normalisiert wie die Eingabe; ungueltig → keiner.
+        assert_eq!(vorschlag_ohne_flug(&e, &v, &keine, Some("abcd".into())).selcal.as_deref(), Some("AB-CD"));
+        assert_eq!(vorschlag_ohne_flug(&e, &v, &keine, Some("ZZZZ".into())).selcal, None);
         // Abflug/Ziel aus der Vorschau, ohne Buchungs-Rueckfall.
         let s = |x: &str| Some(x.to_string());
         assert_eq!(flughaefen_aus((v.dep_icao.clone(), v.dest_icao.clone()), ("", "")), (s("LHBP"), s("EPWA")));
         // Ohne Vorschau: wie bisher die zuletzt benutzten Werte, keine Flughaefen.
-        let leer = vorschlag_ohne_flug(&e, &keine, &keine);
+        let leer = vorschlag_ohne_flug(&e, &keine, &keine, None);
         assert_eq!(leer.rufzeichen.as_deref(), Some("DLH4TK"));
         assert_eq!(leer.typ.as_deref(), Some("B738"));
         assert_eq!(leer.simbrief_rufzeichen, None);
@@ -958,13 +976,13 @@ mod tests {
         // Nur Buchung ohne OFP: Rufzeichen aus der Buchung, Typ zuletzt, KEIN
         // SimBrief-Rufzeichen (die Seite zeigt dann „kein OFP“); der OFP geht vor.
         let b = crate::hoppie::FlightContext { callsign: Some("BTX566".into()), aircraft_type: None, dep_icao: Some("LHBP".into()), dest_icao: Some("EPWA".into()) };
-        let nur = vorschlag_ohne_flug(&e, &keine, &b);
+        let nur = vorschlag_ohne_flug(&e, &keine, &b, None);
         assert_eq!(nur.rufzeichen.as_deref(), Some("BTX566"));
         assert_eq!(nur.flugnummer.as_deref(), Some("BTX566"));
         assert_eq!(nur.simbrief_rufzeichen, None);
         assert_eq!(nur.typ.as_deref(), Some("B738"));
         let ofp = crate::hoppie::FlightContext { callsign: Some("BTX9KC".into()), ..v.clone() };
-        assert_eq!(vorschlag_ohne_flug(&e, &ofp, &b).rufzeichen.as_deref(), Some("BTX9KC"));
+        assert_eq!(vorschlag_ohne_flug(&e, &ofp, &b, None).rufzeichen.as_deref(), Some("BTX9KC"));
         assert_eq!(flughaefen_aus((None, None), ("LHBP", "EPWA")), (s("LHBP"), s("EPWA")));
     }
 
@@ -1001,10 +1019,10 @@ mod tests {
         // Stornierte Buchung / leere Liste verwirft die gemerkte Vorschau.
         // (Nur der Verwerf-Weg: andere Tests duerfen die globale Vorschau
         // parallel leeren, ein „bleibt stehen“ waere unzuverlaessig.)
-        crate::hoppie::vorschau_merken("BTX566".into(), "LHBP", "EDDF", "A319");
+        crate::hoppie::vorschau_merken("BTX566".into(), "LHBP", "EDDF", "A319", None);
         buchung_merken(std::slice::from_ref(&bid));
         assert_eq!(crate::hoppie::vorschau_jetzt().callsign, None, "fremde Strecke muss verworfen werden");
-        crate::hoppie::vorschau_merken("BTX566".into(), "LHBP", "EPWA", "A319");
+        crate::hoppie::vorschau_merken("BTX566".into(), "LHBP", "EPWA", "A319", None);
         buchung_merken(&[]);
         assert_eq!(crate::hoppie::vorschau_jetzt().callsign, None, "leere Liste muss die Vorschau verwerfen");
     }
@@ -1015,15 +1033,15 @@ mod tests {
         let keine = crate::hoppie::FlightContext::default();
         let ofp = crate::hoppie::FlightContext { callsign: Some("BTX566".into()), aircraft_type: Some("A319".into()), dep_icao: Some("LHBP".into()), dest_icao: Some("EPWA".into()) };
         let buchung = crate::hoppie::FlightContext { callsign: Some("BTX566".into()), aircraft_type: None, dep_icao: Some("LHBP".into()), dest_icao: Some("EPWA".into()) };
-        let mit = vorschlag_ohne_flug(&e, &ofp, &buchung);
+        let mit = vorschlag_ohne_flug(&e, &ofp, &buchung, None);
         assert!(mit.ofp);
         assert_eq!(mit.geplant_typ.as_deref(), Some("A319"));
         // Nur Buchung: der zuletzt benutzte Typ steht im Feld, ist aber nicht „geplant“.
-        let nur = vorschlag_ohne_flug(&e, &keine, &buchung);
+        let nur = vorschlag_ohne_flug(&e, &keine, &buchung, None);
         assert!(!nur.ofp);
         assert_eq!(nur.typ.as_deref(), Some("B738"));
         assert_eq!(nur.geplant_typ, None);
-        let leer = vorschlag_ohne_flug(&e, &keine, &keine);
+        let leer = vorschlag_ohne_flug(&e, &keine, &keine, None);
         assert!(!leer.ofp);
         assert_eq!(leer.geplant_typ, None);
     }
@@ -1060,6 +1078,8 @@ mod tests {
             altitude_agl_ft: 4640.0,
             groundspeed_kt: 250.0,
             on_ground: false,
+            heading_deg_true: 274.5,
+            heading_deg_magnetic: 271.0,
             xpdr_mode_label: Some("ALT".into()),
             avionics_master: Some(true),
             com_strom: Some(false),
@@ -1070,6 +1090,8 @@ mod tests {
         assert_eq!(f.strom, Some(false));
         let p = f.position.unwrap();
         assert_eq!((p.lat, p.agl_ft, p.gs_kt, p.am_boden), (50.03, 4640.0, 250.0, false));
+        // Rechtweisend, nicht magnetisch (Strahl gegen Umrisse in Grad-Koordinaten).
+        assert_eq!(p.kurs_deg, 274.5);
         let leer = sim_core::SimSnapshot { xpdr_mode_label: Some("  ".into()), ..Default::default() };
         assert_eq!(funk_aus(Some(&leer)).xpdr_modus, None);
     }

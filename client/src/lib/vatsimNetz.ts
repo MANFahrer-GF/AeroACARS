@@ -52,6 +52,14 @@ export function eigenerPilot(
   return pilots.find((p) => p.callsign === ruf);
 }
 
+/** Wie Handoff `vatsimCidMismatch`: der gefundene Feed-Eintrag hat eine andere CID als
+ *  die eigene Verbindung (nur über das Rufzeichen gefunden). Nur zur Warnung, der Plan
+ *  wird weiter verwendet. Beim Shared Cockpit gehört der Eintrag dem Kapitän: keine Warnung. */
+export function cidAbweichend(ich: VatsimPilot | undefined, netz: { cid: string }, captain: string | null = null): boolean {
+  const cid = Number(netz.cid);
+  return !!ich && !captain && Number.isFinite(cid) && cid > 0 && typeof ich.cid === "number" && ich.cid !== cid;
+}
+
 /** Beginn der eigenen Verbindung. Ist der Backend-Wert nur geschätzt (erste
  * Sichtung nach einem Neustart von AeroACARS mitten im Flug), zählt die frühere
  * Anmeldezeit im Feed; nach einem echten Verbinden nie (der Feed führt den alten
