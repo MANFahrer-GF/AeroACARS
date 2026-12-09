@@ -265,6 +265,16 @@ export function simTabletPopupsErsetzen(): () => void {
     el.removeAttribute("title");
     if (text && !el.hasAttribute("aria-label")) el.setAttribute("aria-label", text);
   };
+  // Den Farbwähler öffnet Chromium bei der Aktivierung (click), nicht schon
+  // bei mousedown: click (auch aus Leertaste/Enter) also ebenfalls verhindern.
+  const klick = (e: MouseEvent) => {
+    if (e.target instanceof HTMLInputElement && e.target.type === "color") e.preventDefault();
+  };
+  // Fokus über Label oder Tab: das list-Attribut sofort umlagern, sonst blendet
+  // Chromium beim Tippen seine eigene Vorschlagsliste (ein Fenster) ein.
+  const fokus = (e: FocusEvent) => {
+    if (e.target instanceof HTMLInputElement) datalistVon(e.target);
+  };
   const altAlert = window.alert;
   const altPrint = window.print;
   window.alert = hinweisZeigen;
@@ -276,7 +286,11 @@ export function simTabletPopupsErsetzen(): () => void {
   document.addEventListener("mousedown", runter, true);
   document.addEventListener("keydown", taste, true);
   document.addEventListener("mouseover", ueber, true);
+  document.addEventListener("click", klick, true);
+  document.addEventListener("focusin", fokus, true);
   return () => {
+    document.removeEventListener("click", klick, true);
+    document.removeEventListener("focusin", fokus, true);
     document.removeEventListener("mousedown", runter, true);
     document.removeEventListener("keydown", taste, true);
     document.removeEventListener("mouseover", ueber, true);

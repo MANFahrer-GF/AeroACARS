@@ -126,6 +126,25 @@ describe("Sim-Tablet: Popups als Teil der Seite", () => {
     expect(gemeldet).toBe("#2f9e44");
   });
 
+  it("Farbwähler: auch click (Aktivierung) wird verhindert, sonst öffnet Chromium sein Fenster", () => {
+    ab = simTabletPopupsErsetzen();
+    document.body.innerHTML = '<input id="f" type="color" value="#123456">';
+    const klick = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+    document.getElementById("f")!.dispatchEvent(klick);
+    expect(klick.defaultPrevented).toBe(true);
+  });
+
+  it("Datalist: Fokus über das Label nimmt Chromium die Liste schon vor dem Tippen", () => {
+    ab = simTabletPopupsErsetzen();
+    document.body.innerHTML =
+      '<label><span id="t">Rufzeichen</span><input id="r" list="v"></label><datalist id="v"><option value="DLH4AB"></option></datalist>';
+    const el = document.getElementById("r") as HTMLInputElement;
+    el.focus();
+    expect(el.hasAttribute("list")).toBe(false);
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+    expect(document.querySelectorAll('[role="option"]')).toHaveLength(1);
+  });
+
   it("ohne Aufruf (Hauptfenster, LAN) bleibt alles beim Alten", () => {
     const sel = auswahl();
     const ev = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 });
