@@ -42,6 +42,57 @@ export const SCHWALL_MS = 15_000;
 /** DEL→GND→TWR→APP/DEP→CTR; ATIS und Sonstiges stehen außerhalb der Kette. */
 const STUFE: Record<string, number> = { DEL: 0, GND: 1, TWR: 2, APP: 3, DEP: 3, CTR: 4, FSS: 4 };
 
+/** Funkwort je Platz-Station (international üblich, wie VATSIM Radar). */
+const PLATZ_WORT: Record<string, string> = { DEL: "Delivery", GND: "Ground", TWR: "Tower", APP: "Approach", DEP: "Departure", ATIS: "ATIS", RMP: "Apron" };
+
+/** Stationsname aus der ersten Info-Zeile des Lotsen (Feed `text_atis`), wie das
+ *  Handoff-Plugin (VatAtisStationNameExtractor.cs, MIT): Trenner " - ", " | ",
+ *  " / ", "."; Logon-Wörter CPDLC/DCL/PDC abschneiden; höchstens drei Wörter
+ *  und ein Funkwort am Wortende, sonst null (Plauder-/Witztext). */
+const ROLLEN = ["Tower", "Ground", "Delivery", "Approach", "Departure", "Control", "Centre", "Center", "Radar", "Radio", "Apron", "Clearance"];
+export function stationAusInfo(zeilen: readonly string[] | undefined): string | null {
+  const zeile = zeilen?.[0]?.trim();
+  if (!zeile) return null;
+  const zitat = /^(["'“])/.exec(zeile);
+  let k: string;
+  if (zitat) {
+    const zu = zitat[1] === "“" ? "”" : zitat[1];
+    const ende = zeile.indexOf(zu, 1);
+    k = ende > 1 ? zeile.slice(1, ende) : "";
+  } else {
+    k = zeile.toLowerCase().startsWith("callsign ") ? zeile.slice(9) : zeile;
+    const schnitte = [" - ", " | ", " / ", "."].map((s) => k.indexOf(s)).filter((i) => i >= 0);
+    if (schnitte.length) k = k.slice(0, Math.min(...schnitte));
+  }
+  const woerter = k.split(/\s+/).filter(Boolean);
+  const logon = woerter.findIndex((w) => w.split("/").some((teil) => ["CPDLC", "DCL", "PDC"].includes(teil.toUpperCase())));
+  const name = (logon >= 0 ? woerter.slice(0, logon) : woerter).join(" ").replace(/[.\s]+$/, "");
+  const w = name.split(/\s+/).filter(Boolean);
+  if (w.length === 0 || w.length > 3) return null;
+  if (!w.some((x) => ROLLEN.some((r) => x.toLowerCase().endsWith(r.toLowerCase())))) return null;
+  return /[a-z]/.test(name) ? name : name.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_m, a: string, b: string) => a + b.toUpperCase());
+}
+
+/** Name der Station zum Rufzeichen aus den VatSpy-Daten: Center „Langen Radar“
+ *  (FIR-Name + Länderwort), Platz „Frankfurt Tower“. Unbekannt → null
+ *  (vPilot liefert keinen Stationsnamen, nur Rufzeichen und Frequenz). */
+export function stationsname(callsign: string, namen: { platzNamen: Map<string, string>; firNamen: Map<string, string> } | null): string | null {
+  if (!namen) return null;
+  const teile = callsign.toUpperCase().split("_");
+  if (teile.length < 2) return null;
+  const bereich = teile[teile.length - 1];
+  const praefix = teile[0];
+  if (bereich === "CTR" || bereich === "FSS") {
+    return (teile.length > 2 ? namen.firNamen.get(`${praefix}_${teile[1]}`) : undefined) ?? namen.firNamen.get(praefix) ?? null;
+  }
+  const wort = PLATZ_WORT[bereich];
+  if (!wort) return null;
+  const platz = namen.platzNamen.get(praefix);
+  if (platz) return `${platz} ${wort}`;
+  // Sammel-Anflug ohne eigenen Platz (z. B. EDGG_APP): Name des Centers.
+  return bereich === "APP" || bereich === "DEP" ? namen.firNamen.get(praefix) ?? null : null;
+}
+
 export function bereichVon(callsign: string): string {
   const teile = callsign.toUpperCase().split("_");
   const letzter = teile[teile.length - 1] ?? "";
@@ -114,6 +165,14 @@ export interface Naechster {
   wahrscheinlich: string[];
   /** Minuten bis zum Wechsel, nur im Horizontalflug oder über FL150. */
   etaMin: number | null;
+  /** X2 wie Handoff (`etaMinutes` je Lotse): Minuten je Kandidat, auch bei mehreren „wahrscheinlich“. */
+  etaJe?: Record<string, number>;
+}
+
+/** Text der ETA-Marke wie Handoff: „ETA 12′“, unter einer Minute „ETA <1′“. */
+export function etaMarke(min: number | undefined): string | null {
+  if (min === undefined || !Number.isFinite(min) || min < 0) return null;
+  return min < 1 ? "ETA <1\u2032" : `ETA ${Math.round(min)}\u2032`;
 }
 
 /**
@@ -155,14 +214,18 @@ export function naechsterLotse(
   const ziehen = abwaerts ? Math.max(...weiter.map((l) => stufeVon(l.callsign) as number)) : Math.min(...weiter.map((l) => stufeVon(l.callsign) as number));
   const stufeGleich = weiter.filter((l) => stufeVon(l.callsign) === ziehen);
 
-  let etaMin: number | null = null;
-  if (p && inDerLuft && p.gs_kt > 50 && (Math.abs(p.vs_fpm) < 300 || p.hoehe_ft > 15_000) && stufeGleich.length === 1) {
-    const nm = abstand(p, stufeGleich[0]);
-    if (Number.isFinite(nm)) etaMin = Math.max(0, Math.round((nm / p.gs_kt) * 60));
+  const etaJe: Record<string, number> = {};
+  if (p && inDerLuft && p.gs_kt > 50 && (Math.abs(p.vs_fpm) < 300 || p.hoehe_ft > 15_000)) {
+    for (const l of stufeGleich) {
+      const nm = abstand(p, l);
+      if (Number.isFinite(nm)) etaJe[l.callsign] = Math.max(0, (nm / p.gs_kt) * 60);
+    }
   }
-  return stufeGleich.length === 1
-    ? { sicher: stufeGleich[0].callsign, wahrscheinlich: [], etaMin }
-    : { sicher: null, wahrscheinlich: stufeGleich.map((l) => l.callsign), etaMin: null };
+  if (stufeGleich.length === 1) {
+    const roh = etaJe[stufeGleich[0].callsign];
+    return { sicher: stufeGleich[0].callsign, wahrscheinlich: [], etaMin: roh === undefined ? null : Math.round(roh), etaJe };
+  }
+  return { sicher: null, wahrscheinlich: stufeGleich.map((l) => l.callsign), etaMin: null, etaJe };
 }
 
 const FREQUENZ_IM_TEXT = /\b1(?:[0-2]\d|3[0-6])\.\d{1,3}\b/;
@@ -180,6 +243,8 @@ export interface ContactMe {
   /** Frequenz aus der Nachricht (falls genannt). */
   khz: number | null;
   zeit_ms: number;
+  /** Wortlaut des Lotsen, steht wie in Handoff direkt in der Zeile. */
+  text: string;
 }
 
 /**
@@ -199,7 +264,7 @@ export function contactMe(
     if (n.art !== "privat" || n.ausgehend || !/contact me/i.test(n.text)) continue;
     if (jetzt - n.zeit_ms > MARKE_MS) continue;
     const alt = je.get(n.von);
-    if (!alt || alt.zeit_ms <= n.zeit_ms) je.set(n.von, { callsign: n.von, khz: frequenzAusText(n.text), zeit_ms: n.zeit_ms });
+    if (!alt || alt.zeit_ms <= n.zeit_ms) je.set(n.von, { callsign: n.von, khz: frequenzAusText(n.text), zeit_ms: n.zeit_ms, text: n.text });
   }
   return [...je.values()].filter((c) => {
     const khz = c.khz ?? lotsen[c.callsign]?.frequenz_khz ?? null;

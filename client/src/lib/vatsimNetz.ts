@@ -140,3 +140,31 @@ export function flugplanBefunde(
   }
   return befunde;
 }
+
+/**
+ * Ausweichziel (R15, wie das Handoff-Plugin `diversionPending`): Ändert sich
+ * das Ziel im eigenen VATSIM-Flugplan, nachdem man abgehoben hat, wird nachgefragt,
+ * bevor es gilt. Am Boden vor dem Start ist eine Zieländerung ein neuer bzw.
+ * geänderter Plan, kein Ausweichen. Ein Feed-Schluckauf oder Tippfehler des
+ * Lotsen setzt so nicht still das Ziel um.
+ */
+export interface Ausweich {
+  /** Zuletzt im Feed gesehenes Ziel. */
+  letztes: string | null;
+  /** Neues Ziel, das auf Bestätigung wartet. */
+  offen: string | null;
+  /** Bestätigtes Ausweichziel; gilt statt des geplanten Ziels. */
+  bestaetigt: string | null;
+}
+export const AUSWEICH_LEER: Ausweich = { letztes: null, offen: null, bestaetigt: null };
+
+export function ausweichSchritt(a: Ausweich, feedZiel: string | null | undefined, abgehoben: boolean, geplant: string | null): Ausweich {
+  const ziel = gross(feedZiel);
+  if (!ziel) return a;
+  // Wieder das geplante Ziel: kein Ausweichen (mehr).
+  if (ziel === gross(geplant)) return { letztes: ziel, offen: null, bestaetigt: null };
+  let offen = a.offen;
+  if (a.letztes && ziel !== a.letztes && ziel !== a.bestaetigt && abgehoben) offen = ziel;
+  if (offen && ziel !== offen) offen = null;
+  return { letztes: ziel, offen, bestaetigt: a.bestaetigt };
+}

@@ -8,7 +8,7 @@ import { openExternal } from "../../lib/ipc";
 import { spieleChatTon } from "../../lib/chatTon";
 import { loadVatSpy, type VatsimData } from "../../lib/vatsimKarte";
 import { contactMe, selcalAktiv } from "../../lib/vatsimLotsen";
-import { eigenerPilot, flugplanBefunde, nurHoeren, sharedMit, verbindungsBeginn, type FlugplanBefund } from "../../lib/vatsimNetz";
+import { AUSWEICH_LEER, ausweichSchritt, eigenerPilot, flugplanBefunde, nurHoeren, sharedMit, verbindungsBeginn, type Ausweich, type FlugplanBefund } from "../../lib/vatsimNetz";
 import type { Anzeige } from "../../lib/vatsimEinstellungen";
 import { anlassfenster, referenz, minutenBis, useVdgsStand, VDGS_URL } from "../VdgsBand";
 import type { Ausfuehren, FunkSetzen, VatsimStatus } from "../VatsimPanel";
@@ -30,17 +30,48 @@ function useJetzt(takt = 15000): number {
   return jetzt;
 }
 
-export function VerbundenSeite({ st, busy, ausfuehren, funk, feed, anzeige }: {
+/** Ausweichziel je Verbindung (Sitzung und Rufzeichen), übersteht den Tab-Wechsel der App. */
+let ausweichSpeicher: { ruf: string; sitzung: number; a: Ausweich } | null = null;
+/** Beim Abmelden: kein Ausweichziel an den nächsten Piloten geben. */
+export function ausweichVergessen() {
+  ausweichSpeicher = null;
+}
+
+export function VerbundenSeite({ st: stRoh, busy, ausfuehren, funk, feed, anzeige, feedNeuLaden }: {
   st: VatsimStatus;
   busy: boolean;
   ausfuehren: Ausfuehren;
   funk: FunkSetzen;
   feed: VatsimData | null;
   anzeige: Anzeige;
+  feedNeuLaden?: () => void;
 }) {
   const { t } = useTranslation();
-  const netz = st.netzwerk!;
+  const netz = stRoh.netzwerk!;
+  // Trennen mit Rückfrage (wie Handoff): ein versehentlicher Tipp kostet sonst die Verbindung.
+  const [trennenFragen, setTrennenFragen] = useState(false);
   const jetzt = useJetzt();
+  // R15 Ausweichziel (wie Handoff `diversionPending`): Zieländerung im eigenen
+  // VATSIM-Plan nach dem Abheben erst nach Bestätigung übernehmen.
+  const [ausweich, setAusweich] = useState<Ausweich>(() => (ausweichSpeicher?.ruf === netz.callsign && ausweichSpeicher.sitzung === stRoh.sitzung ? ausweichSpeicher.a : AUSWEICH_LEER));
+  const feedZiel = feed ? eigenerPilot(feed.pilots, netz, sharedMit(netz))?.flight_plan?.arrival ?? null : null;
+  useEffect(() => {
+    setAusweich((a) => ausweichSchritt(a, feedZiel, stRoh.abgehoben, stRoh.ziel));
+  }, [feedZiel, stRoh.abgehoben, stRoh.ziel]);
+  useEffect(() => {
+    ausweichSpeicher = { ruf: netz.callsign, sitzung: stRoh.sitzung, a: ausweich };
+  }, [ausweich, netz.callsign, stRoh.sitzung]);
+  const st = useMemo(() => {
+    const neu = ausweich.bestaetigt;
+    if (!neu || neu === stRoh.ziel) return stRoh;
+    const flughaefen = stRoh.flughaefen.filter((x) => x !== stRoh.ziel && x !== neu);
+    return { ...stRoh, ziel: neu, flughaefen: [...flughaefen, neu] };
+  }, [stRoh, ausweich.bestaetigt]);
+  const ausweichen = (an: boolean) => {
+    const ziel = ausweich.offen;
+    setAusweich((a) => ({ ...a, offen: null, bestaetigt: an ? a.offen : a.bestaetigt }));
+    if (an && ziel) void ausfuehren("vatsim_metar_anfordern", { station: ziel });
+  };
   const [tastenfeld, setTastenfeld] = useState<Ziel | null>(null);
   const [chatZiel, setChatZiel] = useState<{ an: string; n: number } | null>(null);
   const lese = useLesestand(st);
@@ -78,10 +109,31 @@ export function VerbundenSeite({ st, busy, ausfuehren, funk, feed, anzeige }: {
         {st.abflug && <span className="vt-dim">{t("vatsim.kopf.flug", { flug: st.vorschlag.flugnummer ?? "—", abflug: st.abflug, ziel: st.ziel ?? "—" })}</span>}
         <span className="vt-kopf__rechts">
           <span className="vt-dim">{t("vatsim.kopf.online", { dauer: dauer(jetzt - verbindungsBeginn(netz, feed ? eigenerPilot(feed.pilots, netz, captain) : undefined)) })}</span>
-          <button className="button button--secondary" disabled={busy} onClick={() => void ausfuehren("vatsim_trennen")}>{t("vatsim.trennen")}</button>
+          {trennenFragen ? (
+            <span className="vt-trennen-frage" role="alertdialog" aria-label={t("vatsim.trennen_frage")}>
+              <span>{t("vatsim.trennen_frage")}</span>
+              <button className="button button--primary" disabled={busy} onClick={() => { setTrennenFragen(false); void ausfuehren("vatsim_trennen"); }}>{t("vatsim.trennen")}</button>
+              <button className="button button--ghost" onClick={() => setTrennenFragen(false)}>{t("vatsim.abbrechen")}</button>
+            </span>
+          ) : (
+            <button className="button button--secondary" disabled={busy} onClick={() => setTrennenFragen(true)}>{t("vatsim.trennen")}</button>
+          )}
         </span>
       </div>
-      {hoeren ? <div className="vt-observer" role="status">{t("vatsim.observer_hinweis")}</div> : <Pruefzeile st={st} feed={feed} />}
+      {ausweich.offen && (
+        <div className="vt-ausweich" role="alert">
+          <span>{t("vatsim.ausweich.frage", { ziel: ausweich.offen, geplant: stRoh.ziel ?? "—" })}</span>
+          <button className="button button--primary" onClick={() => ausweichen(true)}>{t("vatsim.ausweich.bestaetigen")}</button>
+          <button className="button button--ghost" onClick={() => ausweichen(false)}>{t("vatsim.ausweich.verwerfen")}</button>
+        </div>
+      )}
+      {ausweich.bestaetigt && ausweich.bestaetigt !== stRoh.ziel && (
+        <div className="vt-ausweich vt-ausweich--aktiv" role="status">
+          {t("vatsim.ausweich.aktiv", { ziel: ausweich.bestaetigt, geplant: stRoh.ziel ?? "—" })}
+        </div>
+      )}
+      {hoeren ? <div className="vt-observer" role="status">{t("vatsim.observer_hinweis")}</div> : <Pruefzeile st={st} feed={feed} neuLaden={feedNeuLaden} />}
+      <Statuszeile st={st} feed={feed} />
       <Funkleiste
         f={f}
         funk={funk}
@@ -111,16 +163,49 @@ export function VerbundenSeite({ st, busy, ausfuehren, funk, feed, anzeige }: {
 }
 
 /** Prüfzeile (T4, F15): Rufzeichen, SimBrief, VATSIM-Flugplan, Standort, CDM-Startfenster. */
-function Pruefzeile({ st, feed }: { st: VatsimStatus; feed: VatsimData | null }) {
+/** X7 wie Handoff (Statuszeile): Verbindungen auf einen Blick, Einzelheiten aufklappbar. */
+function Statuszeile({ st, feed }: { st: VatsimStatus; feed: VatsimData | null }) {
+  const { t } = useTranslation();
+  // SimBrief steht dabei, zählt aber nicht zur Ampel: ohne OFP (VFR, Observer,
+  // Shared Cockpit) ist nichts kaputt.
+  const teile: [string, boolean, boolean][] = [
+    [t("vatsim.status.plugin"), st.plugin_verbunden, true],
+    [t("vatsim.status.sim"), st.funk.verfuegbar, true],
+    [t("vatsim.status.feed"), feed !== null, true],
+    [st.vorschlag.ofp ? t("vatsim.status.simbrief") : t("vatsim.status.simbrief_keiner"), st.vorschlag.ofp, false],
+  ];
+  const fehlen = teile.filter(([, ok, zaehlt]) => zaehlt && !ok).length;
+  const alleOk = fehlen === 0;
+  return (
+    <details className="vt-verbstatus">
+      <summary>
+        <span className={`vt-verbstatus__punkt${alleOk ? " vt-verbstatus__punkt--ok" : ""}`} aria-hidden />
+        {alleOk ? t("vatsim.status.alles_ok") : t("vatsim.status.fehlen", { count: fehlen })}
+      </summary>
+      <ul>
+        {teile.map(([text, ok, zaehlt]) => (
+          // Was nicht zur Ampel zählt (SimBrief), fehlt neutral statt als Warnung.
+          <li key={text} className={ok ? "vt-verbstatus--ok" : zaehlt ? "vt-verbstatus--nein" : "vt-dim"}>{ok ? "✓" : zaehlt ? "✕" : "–"} {text}</li>
+        ))}
+      </ul>
+      <div className="vt-dim vt-klein0">
+        {t("vatsim.status.versionen", { vpilot: st.vpilot_version ?? "—", plugin: st.plugin_version ?? "—" })}
+      </div>
+    </details>
+  );
+}
+
+function Pruefzeile({ st, feed, neuLaden }: { st: VatsimStatus; feed: VatsimData | null; neuLaden?: () => void }) {
   const { t } = useTranslation();
   const netz = st.netzwerk!;
   const v = st.vorschlag;
   const [cdmOffen, setCdmOffen] = useState(false);
   const [plaetze, setPlaetze] = useState<Map<string, [number, number]> | undefined>(undefined);
   useEffect(() => {
-    const ab = new AbortController();
-    loadVatSpy(ab.signal).then((d) => setPlaetze(d.airports), () => undefined);
-    return () => ab.abort();
+    // Ohne Abbruchsignal (gemeinsamer Zwischenspeicher, siehe LotsenListe).
+    let aktiv = true;
+    loadVatSpy().then((d) => { if (aktiv) setPlaetze(d.airports); }, () => undefined);
+    return () => { aktiv = false; };
   }, []);
   // F13: abgehoben laut Backend (AeroACARS-Flug oder in dieser VATSIM-Verbindung
   // schon in der Luft), übersteht Reiterwechsel; nach der Landung steht man am Ziel.
@@ -128,7 +213,7 @@ function Pruefzeile({ st, feed }: { st: VatsimStatus; feed: VatsimData | null })
   const ich = feed ? eigenerPilot(feed.pilots, netz, sharedMit(netz)) : undefined;
   const befunde = flugplanBefunde(
     ich,
-    { abflug: st.abflug, ziel: st.ziel, typ: v.typ },
+    { abflug: st.abflug, ziel: st.ziel, typ: v.geplant_typ },
     plaetze,
     pos ? { lat: pos.lat, lon: pos.lon, gs_kt: pos.gs_kt, abgehoben: st.abgehoben } : null,
   );
@@ -155,7 +240,7 @@ function Pruefzeile({ st, feed }: { st: VatsimStatus; feed: VatsimData | null })
       ? punkt("ok", t("vatsim.pruef.ruf_ok", { ruf: netz.callsign, flug: v.flugnummer ?? v.simbrief_rufzeichen }), "ruf")
       : punkt("warn", t("vatsim.pruef.ruf_anders", { ruf: netz.callsign, simbrief: v.simbrief_rufzeichen }), "ruf"));
   }
-  if (st.abflug) punkte.push(punkt("ok", t("vatsim.pruef.simbrief", { abflug: st.abflug, ziel: st.ziel ?? "—" }), "sb"));
+  if (st.abflug && v.ofp) punkte.push(punkt("ok", t("vatsim.pruef.simbrief", { abflug: st.abflug, ziel: st.ziel ?? "—" }), "sb"));
   if (!feed || !ich) punkte.push(<span key="fp" className="vt-pruefpunkt vt-dim">{t("vatsim.pruef.feed_wartet")}</span>);
   else if (befunde.length === 0) punkte.push(punkt("ok", t("vatsim.pruef.plan_ok"), "fp"));
   else befunde.forEach((b, i) => punkte.push(punkt("warn", befundText(b), `b${i}`)));
@@ -174,6 +259,11 @@ function Pruefzeile({ st, feed }: { st: VatsimStatus; feed: VatsimData | null })
     <div className="vt-pruef">
       <div className="vt-pruef__zeile">
         {punkte}
+        {neuLaden && (
+          <button className="button button--ghost vt-klein-knopf" onClick={neuLaden} title={t("vatsim.pruef.neu_laden_titel")}>
+            {t("vatsim.pruef.neu_laden")}
+          </button>
+        )}
         {cdmText && (
           <button className={`vt-stup${bis !== null && bis <= 0 && bis >= -5 ? " vt-stup--jetzt" : " vt-stup--vor"}${cdmOffen ? " vt-stup--offen" : ""}`} aria-expanded={cdmOffen} onClick={() => setCdmOffen(!cdmOffen)}>
             {cdmText}

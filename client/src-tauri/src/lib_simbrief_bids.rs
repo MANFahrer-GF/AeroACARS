@@ -517,6 +517,8 @@ async fn phpvms_get_bids(state: tauri::State<'_, AppState>) -> Result<Vec<Bid>, 
             Ok(bids) => {
                 if aktuelle_epoche(&state) == epoche_bei_start {
                     resolve_bids_activity_error(&state);
+                    // VATSIM-Seite vor dem Flugstart: Rufzeichen aus der Buchung.
+                    crate::vatsim::buchung_merken(&bids);
                 }
                 return Ok(bids);
             }

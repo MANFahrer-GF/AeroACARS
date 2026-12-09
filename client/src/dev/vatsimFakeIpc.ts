@@ -76,7 +76,7 @@ const vatsim = {
     },
   },
   selcal: null,
-  vorschlag: { rufzeichen: "DLH4AB", typ: "A20N", selcal: "AB-CD", flugzeug: "Fenix A320neo", simbrief_rufzeichen: "DLH4AB", flugnummer: "DLH5364", zuletzt: "DLH4AB" },
+  vorschlag: { rufzeichen: "DLH4AB", typ: "A20N", selcal: "AB-CD", flugzeug: "Fenix A320neo", simbrief_rufzeichen: "DLH4AB", flugnummer: "DLH5364", zuletzt: "DLH4AB", ofp: true, geplant_typ: "A20N" },
   sitzung: jetzt - 60 * min,
   vpilot_autostart: false,
   pilotears_autostart: true,
@@ -123,6 +123,8 @@ const peConfig: Record<string, unknown> = {
   autoEngageOnVPilot: true, startWithWindows: false, customPresets: [{ name: "Mein Headset", targetDb: -16, ceilingDb: -2, releaseMs: 60, lookaheadMs: 5, pan: 0 }],
 };
 
+const peVerlauf = { punkte: [] as [number, number, number][], nr: 0, zuletzt: 0 };
+
 // Funk „spricht“ in Wellen; während gesprochen wird, duckt Discord.
 function pegelJetzt() {
   if (!pe.status.running) return { inPeak: -120, inEnv: -120, agcGainDb: 0, limiterReductionDb: 0, outPeak: -120, discordLevel: 1 };
@@ -151,9 +153,22 @@ export async function invoke<T>(cmd: string, args?: Record<string, unknown>): Pr
       return { faehigkeiten: ["vatsim-1"] } as T;
     case "vatsim_status":
       return structuredClone(vatsim) as T;
-    case "pilotears_status":
-      pe.pegel = pegelJetzt();
-      return structuredClone(pe) as T;
+    case "pilotears_status": {
+      // Wie das Backend: 30 Pegel je Sekunde, geglättet (schnell hoch, sanft runter).
+      const jetzt = Date.now();
+      const n = Math.min(150, Math.round(((jetzt - (peVerlauf.zuletzt || jetzt - 250)) * 30) / 1000));
+      peVerlauf.zuletzt = jetzt;
+      for (let i = 0; i < n; i++) {
+        const m = pegelJetzt();
+        const alt = peVerlauf.punkte[peVerlauf.punkte.length - 1] ?? [-60, -60, 0];
+        const g = (a: number, b: number) => { const v = Math.max(-60, Math.min(0, b)); return a + (v - a) * (v > a ? 0.55 : 0.12); };
+        peVerlauf.punkte.push([g(alt[0], m.inPeak), g(alt[1], m.outPeak), 1 - m.discordLevel]);
+        pe.pegel = m;
+      }
+      peVerlauf.punkte.splice(0, Math.max(0, peVerlauf.punkte.length - 150));
+      peVerlauf.nr += n;
+      return { ...structuredClone(pe), verlauf: peVerlauf.punkte.map((p) => [...p]), verlauf_nr: peVerlauf.nr } as T;
+    }
     case "pilotears_starten":
       pe.verbunden = true;
       return null as T;

@@ -315,6 +315,11 @@
       "seit": "3.3.0",
       "ohne": "faehigkeit:vatsim-1",
       "ort": "src/lib/vatsimVerfuegbar.ts"
+    },
+    "vatsim_geteilt_setzen": {
+      "seit": "3.3.1",
+      "ohne": "abfangen",
+      "ort": "src/lib/vatsimGeteilt.ts"
     }
   }
 }

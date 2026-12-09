@@ -34,7 +34,7 @@
 .vt-gruppe { font-size: var(--fs-100); color: var(--text-muted); letter-spacing: var(--ls-caps); text-transform: uppercase; margin: var(--sp-3) 0 6px; }
 .vt-zeile-huelle { position: relative; margin-bottom: 6px; }
 
-.vt-zeile { --f: #888; width: 100%; display: grid; grid-template-columns: 1.3fr 0.9fr 1.4fr auto auto auto; align-items: center; gap: var(--sp-3); padding: 10px var(--sp-4); border: 0; border-left: 5px solid var(--f); border-radius: var(--r-md); background: color-mix(in srgb, var(--f) 20%, var(--surface-2)); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: filter var(--dur-fast); }
+.vt-zeile { --f: #888; width: 100%; display: grid; grid-template-columns: 1.3fr 0.9fr 1.4fr auto auto auto; align-items: center; gap: var(--sp-3); padding: 10px var(--sp-4); border: 0; border-left: 5px solid var(--f); border-radius: var(--r-md); background: color-mix(in srgb, var(--f) var(--vatsim-zeilenton, 20%), var(--surface-2)); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: filter var(--dur-fast); }
 .vt-zeile:hover { filter: brightness(1.15); }
 .vt-zeile--del { --f: var(--vatsim-farbe-del, #5b8def); }
 .vt-zeile--gnd { --f: var(--vatsim-farbe-gnd, #4caf50); }
@@ -44,11 +44,15 @@
 .vt-zeile--atis { --f: var(--vatsim-farbe-atis, #d4b62c); }
 .vt-zeile--ruft { animation: vt-ruft 1.1s ease-in-out infinite; }
 @keyframes vt-ruft { 50% { background: color-mix(in srgb, var(--vatsim-farbe-ruft, #c45ad9) 55%, var(--surface-2)); } }
-.vt-zeile--neu { outline: 1px dashed var(--accent); }
-@media (prefers-reduced-motion: reduce) { .vt-zeile--ruft { animation: none; background: color-mix(in srgb, var(--vatsim-farbe-ruft, #c45ad9) 45%, var(--surface-2)); } }
+.vt-zeile--neu { animation: vt-neu 0.6s ease-in-out infinite; }
+@keyframes vt-neu { 50% { background: color-mix(in srgb, var(--accent) 40%, var(--surface-2)); } }
+@media (prefers-reduced-motion: reduce) { .vt-zeile--neu { animation: none; outline: 2px solid var(--accent); } .vt-zeile--ruft { animation: none; background: color-mix(in srgb, var(--vatsim-farbe-ruft, #c45ad9) 45%, var(--surface-2)); } }
 .vt-zeile__ruf { font-family: var(--font-mono); font-weight: var(--fw-bold); font-size: var(--fs-400); display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
 .vt-zeile__freq { font-family: var(--font-mono); font-size: 1.45rem; font-weight: var(--fw-bold); }
 .vt-zeile__wer { display: flex; flex-direction: column; font-size: var(--fs-200); text-align: right; }
+/* X1 wie Handoff: Wortlaut des „contact me“ in voller Breite unter der Zeile (order: hinter alle Spalten). */
+.vt-zeile__ruftext { grid-column: 1 / -1; order: 10; font-weight: var(--fw-medium, 500); font-size: var(--fs-300); white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.vt-zeile__lotse { color: var(--text-dim); }
 .vt-rating { font-family: var(--font-mono); font-size: var(--fs-100); padding: 2px 6px; border-radius: 4px; background: color-mix(in srgb, var(--f) 40%, transparent); }
 .vt-icon { position: relative; color: var(--text-dim); display: inline-flex; }
 .vt-icon--an { color: var(--text); }
@@ -57,6 +61,7 @@
 .vt-marke { font-family: var(--font-sans); font-size: 10px; font-weight: var(--fw-bold); letter-spacing: 0.06em; padding: 1px 6px; border-radius: 4px; background: rgba(0, 0, 0, 0.35); color: #fff; }
 .vt-marke--ruft { background: var(--vatsim-farbe-ruft, #c45ad9); }
 .vt-marke--naechster { background: var(--accent); color: var(--on-acc); }
+.vt-marke--eta { background: color-mix(in srgb, var(--accent) 25%, var(--surface-2)); color: var(--text); }
 .vt-marke--gerastet { background: var(--sem-ok); color: #0b1a0f; }
 .vt-marke--neu { background: var(--sem-info); color: #fff; }
 .vt-marke--andich { background: var(--sem-warn); color: #1d1300; }
@@ -72,6 +77,9 @@
 .vt-reiter { display: flex; gap: 4px; padding: var(--sp-2); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .vt-reiter__knopf { background: none; border: 0; color: var(--text-dim); font: inherit; font-size: var(--fs-300); padding: 6px 12px; border-radius: var(--r-md); cursor: pointer; display: inline-flex; align-items: center; }
 .vt-reiter__knopf--an { background: var(--surface-3); color: var(--text); }
+.vt-reiter__gruppe { display: inline-flex; align-items: center; }
+.vt-reiter__zu { background: none; border: 0; color: var(--text-dim); font: inherit; font-size: var(--fs-300); line-height: 1; padding: 6px 8px 6px 2px; margin-left: -6px; border-radius: var(--r-md); cursor: pointer; }
+.vt-reiter__zu:hover, .vt-reiter__zu:focus-visible { color: var(--text); }
 .vt-chat__liste { flex: 1; overflow: auto; padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); }
 .vt-msg { background: var(--surface-2); border-radius: var(--r-md); padding: 8px 12px; font-size: var(--fs-400); display: flex; flex-direction: column; gap: 2px; max-width: 92%; }
 .vt-msg__kopf { font-family: var(--font-mono); font-size: var(--fs-100); color: var(--text-dim); display: flex; gap: 6px; align-items: center; }
@@ -125,6 +133,8 @@
 .vt-einst__zeile { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); gap: var(--sp-4); }
 .vt-einst__zeile:last-child { border-bottom: 0; }
 .vt-farben { display: flex; gap: var(--sp-3); flex-wrap: wrap; font-size: var(--fs-200); }
+.vt-themen { display: flex; gap: var(--sp-2); flex-wrap: wrap; align-items: center; margin: 0 0 var(--sp-3); }
+.vt-themen input { flex: 0 1 18em; min-width: 0; }
 .vt-farbe { display: inline-flex; gap: 6px; align-items: center; }
 .vt-farbe > span { width: 16px; height: 16px; border-radius: 4px; }
 
@@ -144,7 +154,7 @@
 .vt-kachel__gross:hover .vt-stift { color: var(--accent); }
 .vt-kachel .vt-mini--an { background: var(--sem-warn-bg); color: var(--sem-warn); border-color: transparent; }
 .vt-dialog__anzeige--falsch { color: var(--sem-danger); }
-.vt-dialog__fuss--drei { grid-template-columns: auto 1fr 1fr; }
+.vt-dialog__fuss--drei { grid-template-columns: auto auto 1fr 1fr; }
 .vt-marken { display: flex; gap: 4px; flex-wrap: wrap; }
 .vt-marke--com { background: var(--sem-ok); color: #0b1a0f; }
 .vt-marke--stby { background: rgba(255, 255, 255, 0.18); }
@@ -173,7 +183,10 @@
 
 .vt-verbinden { display: grid; grid-template-columns: 1.1fr 1fr; gap: var(--sp-4); align-items: start; }
 .vt-form { display: grid; gap: var(--sp-3); margin: var(--sp-4) 0; }
-.vt-form label { display: grid; grid-template-columns: 11em 1fr auto; gap: var(--sp-3); align-items: center; font-size: var(--fs-300); }
+/* Feste Feldspalte für alle Zeilen: mit `1fr auto` war jedes Feld so breit wie
+   der Hinweis daneben Platz ließ (SELCAL mit kurzem „freiwillig“ lang, Feldbefund
+   09.12.2026). Rufzeichen 12, Typ 4, SELCAL 5 Zeichen. */
+.vt-form label { display: grid; grid-template-columns: 11em minmax(8em, 14em) 1fr; gap: var(--sp-3); align-items: center; font-size: var(--fs-300); }
 .vt-form input:not([type]) , .vt-form input[type="text"] { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-md); color: var(--text); padding: 8px 12px; font: inherit; font-family: var(--font-mono); font-size: var(--fs-400); }
 .vt-form input:disabled { opacity: 0.4; }
 .vt-form__schalter { grid-template-columns: auto 1fr !important; }
@@ -211,17 +224,28 @@
 .vt-power__knopf--an { border-color: var(--sem-ok); color: var(--sem-ok); box-shadow: 0 0 0 8px var(--sem-ok-bg), 0 0 40px color-mix(in srgb, var(--sem-ok) 35%, transparent); }
 .vt-power__info { display: grid; gap: 2px; font-size: var(--fs-300); text-align: left; align-self: stretch; padding: 0 var(--sp-3); }
 .vt-neu-api { font-size: 10px; color: var(--sem-warn); border: 1px dashed var(--sem-warn); border-radius: 4px; padding: 1px 6px; }
-.vt-verlauf__bild { width: 100%; height: 170px; background: var(--surface-2); border-radius: var(--r-md); }
-.vt-verlauf__ein { fill: none; stroke: var(--text-muted); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.vt-verlauf__aus { fill: none; stroke: var(--sem-ok); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
-.vt-verlauf__ziel { stroke: var(--accent); stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; opacity: 0.6; }
+/* Wie ScopeView im Programm Pilot Ears; flacher als vorher (170 px → 120 px, Feldbefund 09.12.2026). */
+.vt-verlauf__bild { width: 100%; height: 120px; background: rgba(5, 8, 18, 0.22); border-radius: var(--r-md); display: block; }
+.vt-verlauf__gitter { stroke: rgba(255, 255, 255, 0.08); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.vt-verlauf__ein { fill: rgba(124, 134, 166, 0.25); stroke: rgba(124, 134, 166, 0.7); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.vt-verlauf__glanz { fill: none; stroke: rgba(129, 140, 248, 0.19); stroke-width: 7; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.vt-verlauf__aus { fill: none; stroke-width: 2.2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.vt-verlauf__duck { fill: rgba(251, 191, 36, 0.8); }
+.vt-verlauf__ziel { stroke: rgba(52, 211, 153, 0.56); stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+:root[data-theme="light"] .vt-verlauf__bild { background: var(--surface-2); }
+:root[data-theme="light"] .vt-verlauf__gitter { stroke: rgba(0, 0, 0, 0.08); }
+:root[data-theme="light"] .vt-verlauf__ziel { stroke: rgba(5, 150, 105, 0.7); }
 .vt-leg { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin: 0 4px 0 8px; }
-.vt-leg--ein { background: var(--text-muted); }
-.vt-leg--aus { background: var(--sem-ok); }
+.vt-leg--ein { background: rgba(124, 134, 166, 0.7); }
+.vt-leg--aus { background: linear-gradient(90deg, #22d3ee, #818cf8, #c084fc); }
 .vt-werte { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--sp-3); margin-top: var(--sp-3); }
 .vt-werte > div { display: flex; flex-direction: column; font-size: var(--fs-200); }
 .vt-werte b { font-family: var(--font-mono); font-size: var(--fs-500); }
-.vt-profile--reihe { grid-template-columns: repeat(6, 1fr); }
+/* Klangprofil kompakt (Feldbefund 09.12.2026): Beschreibung höchstens zwei Zeilen. */
+.vt-profile--reihe { grid-template-columns: repeat(auto-fit, minmax(9.5em, 1fr)); gap: 6px; }
+.vt-profile--reihe .vt-profil { padding: 6px 10px; gap: 0; min-width: 0; }
+/* Zwei Zeilen statt Tooltip: am Tablet (LAN-Brücke) gibt es kein Hover. */
+.vt-profile--reihe .vt-profil > span { font-size: 0.8em; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .vt-profil--neu { border-style: dashed; }
 .vt-regler { display: grid; gap: 2px; margin-bottom: var(--sp-3); }
 .vt-regler__kopf { display: flex; justify-content: space-between; font-size: var(--fs-300); }
@@ -236,7 +260,6 @@
 .vt-quelle__balken > div { background: var(--sem-ok); }
 @media (max-width: 1100px) {
   .vt-pe__oben, .vt-pe__unten { grid-template-columns: 1fr; }
-  .vt-profile--reihe { grid-template-columns: repeat(2, 1fr); }
 }
 
 /* Leerer Zustand: Programm fehlt oder läuft nicht */
@@ -271,3 +294,32 @@
 .vt-reiter__neu { margin-left: auto; width: 110px; font: inherit; font-size: var(--fs-200); padding: 2px 8px; border-radius: var(--r-sm, 6px); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); }
 .vt-wetter__kopf { display: flex; gap: var(--sp-3); align-items: center; }
 .vt-klein-knopf { margin-left: auto; padding: 2px 8px; font-size: var(--fs-200); }
+
+/* R15 Ausweichziel: Rückfrage und aktiver Hinweis. */
+.vt-ausweich { display: flex; gap: var(--sp-3); align-items: center; flex-wrap: wrap; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--sem-warn); border-radius: var(--r-md); font-size: var(--fs-300); }
+.vt-ausweich--aktiv { border-color: var(--line); color: var(--text-dim); }
+.vt-trennen-frage { display: inline-flex; gap: var(--sp-2); align-items: center; font-size: var(--fs-300); }
+/* Breiter nur, wenn zwei Spalten Platz haben (sonst Überbreite auf schmaler Seite). */
+@container (min-width: 26em) { .vt-profile--reihe div.vt-profil--neu { grid-column: span 2; } }
+
+/* R20 wie Handoff (compactMaxWidth 460 pt): schmale Ansicht. COM1/COM2 nebeneinander,
+   Transponder darunter; in der Lotsenzeile rutscht der Stationsname in eine eigene Zeile.
+   Nach der Breite der Seite, nicht des Fensters (Tablet und App haben eine Seitenleiste). */
+.vt-seite { container-type: inline-size; }
+@container (max-width: 560px) {
+  .vt-funk { grid-template-columns: repeat(2, 1fr); }
+  .vt-funk > .vt-kachel:nth-child(3) { grid-column: 1 / -1; }
+  .vt-zeile { grid-template-columns: 1fr auto auto auto auto; gap: var(--sp-2); padding: 8px var(--sp-3); }
+  .vt-zeile__wer { grid-column: 1 / -1; order: 5; text-align: left; }
+  .vt-dialog__fuss--drei { grid-template-columns: 1fr 1fr; }
+}
+
+/* X7 Statuszeile */
+.vt-verbstatus { font-size: var(--fs-200); color: var(--text-dim); }
+.vt-verbstatus > summary { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; list-style: none; }
+.vt-verbstatus > summary::-webkit-details-marker { display: none; }
+.vt-verbstatus__punkt { width: 8px; height: 8px; border-radius: 50%; background: var(--sem-warn); }
+.vt-verbstatus__punkt--ok { background: var(--sem-ok); }
+.vt-verbstatus ul { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 2px; }
+.vt-verbstatus--ok { color: var(--sem-ok); }
+.vt-verbstatus--nein { color: var(--sem-warn); }

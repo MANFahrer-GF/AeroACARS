@@ -765,6 +765,11 @@ function App() {
     // Leerfunktion existierte und war getestet, wurde aber nirgends
     // aufgerufen.
     clearIpcCache();
+    // VATSIM-Maske: Eingaben des abgemeldeten Piloten nicht an den nächsten
+    // geben — auch wenn nach dem Leeren der Sitzung ein Aufräumschritt scheiterte.
+    void import("./components/vatsim/VerbindenMaske").then((m) => m.entwurfVergessen(), () => undefined);
+    void import("./components/vatsim/Nachrichten").then((m) => m.reiterZuruecksetzen(), () => undefined);
+    void import("./components/vatsim/VerbundenSeite").then((m) => m.ausweichVergessen(), () => undefined);
     // Codex-Folgefund (Runde 9, Befund 6): eine vorher gezeigte Sperr-
     // Meldung ("Abmelden nicht möglich") darf einen SPÄTER erfolgreichen
     // Logout nicht überleben — sonst haengt die Warnung auf der Login-Seite

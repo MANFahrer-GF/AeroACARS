@@ -6,7 +6,7 @@ import {
   inFrage,
   MARKE_MS,
   naechsterCenter,
-  naechsterLotse,
+  etaMarke, naechsterLotse,
   selcalAktiv,
   sortieren,
   type EigenePosition,
@@ -53,6 +53,20 @@ describe("nächster Lotse (F2)", () => {
     expect(naechsterLotse(ALLE, sinkendVorLondon, FLUG, 128205, "EDDF", "EGLL").sicher).toBe("EGLL_N_APP");
     expect(naechsterLotse(ALLE, sinkendVorLondon, FLUG, 119725, "EDDF", "EGLL").sicher).toBe("EGLL_N_TWR");
   });
+  it("X2 wie Handoff: ETA je Kandidat, auch bei zwei gleichrangigen Anflügen", () => {
+    const zweiApp = [...ALLE, L("EGLL_S_APP", 134975, 51.2, -0.2)];
+    const ueberFl150 = { ...sinkendVorLondon, hoehe_ft: 20_000, agl_ft: 19_800 };
+    const n = naechsterLotse(zweiApp, ueberFl150, FLUG, 128205, "EDDF", "EGLL");
+    expect(n.sicher).toBeNull();
+    expect([...n.wahrscheinlich].sort()).toEqual(["EGLL_N_APP", "EGLL_S_APP"]);
+    const e = n.etaJe ?? {};
+    expect(Object.keys(e).sort()).toEqual(["EGLL_N_APP", "EGLL_S_APP"]);
+    expect(e.EGLL_N_APP).toBeDefined();
+    expect(e.EGLL_N_APP).not.toBe(e.EGLL_S_APP);
+    expect(etaMarke(0.4)).toBe("ETA <1\u2032");
+    expect(etaMarke(11.6)).toBe("ETA 12\u2032");
+    expect(etaMarke(undefined)).toBeNull();
+  });
   it("keine ETA im Steig- oder Sinkflug unter FL150", () => {
     expect(naechsterLotse(ALLE, sinkendVorLondon, FLUG, 128205, "EDDF", "EGLL").etaMin).toBeNull();
   });
@@ -86,7 +100,7 @@ describe("contact me (F1)", () => {
   const n = (von: string, text: string, alter: number, ausgehend = false) => ({ art: "privat" as const, von, text, ausgehend, zeit_ms: jetzt - alter });
   it("markiert den Absender mit der genannten Frequenz", () => {
     expect(contactMe([n("EDDF_TWR", "Please Contact me on 119.900", 1000)], jetzt, [121800, null])).toEqual([
-      { callsign: "EDDF_TWR", khz: 119900, zeit_ms: jetzt - 1000 },
+      { callsign: "EDDF_TWR", khz: 119900, zeit_ms: jetzt - 1000, text: "Please Contact me on 119.900" },
     ]);
   });
   it("erledigt, sobald die Frequenz aktiv ist, oder nach 5 Minuten", () => {

@@ -1039,6 +1039,12 @@ pub(crate) fn vorschau_verwerfen() {
     *VORSCHAU.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
+/// Die gueltige Vorschau jetzt (leer wenn keine oder zu alt). Die VATSIM-Seite
+/// fuellt damit vor dem Flugstart Rufzeichen, Typ, Abflug und Ziel.
+pub(crate) fn vorschau_jetzt() -> FlightContext {
+    vorschau_kontext(VORSCHAU.lock().unwrap_or_else(|e| e.into_inner()).as_ref(), chrono::Utc::now())
+}
+
 /// Rein (testbar): Kontext aus der Vorschau, leer wenn keine oder zu alt.
 pub(crate) fn vorschau_kontext(
     vorschau: Option<&VorschauFlug>,

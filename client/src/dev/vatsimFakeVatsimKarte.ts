@@ -27,5 +27,7 @@ export async function loadVatSpy(): Promise<VatSpyData> {
   return {
     airports: new Map([["EDDF", [8.5706, 50.0333]], ["EGLL", [-0.4614, 51.4775]]]),
     prefixToBoundary: new Map(),
+    platzNamen: new Map([["EDDF", "Frankfurt"], ["EGLL", "London Heathrow"]]),
+    firNamen: new Map([["EDGG", "Langen Radar"], ["EGTT", "London Control"]]),
   };
 }

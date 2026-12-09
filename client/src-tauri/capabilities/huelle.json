@@ -211,6 +211,7 @@
     "allow-vatsim-auto-wetter-setzen",
     "allow-vatsim-autostart-setzen",
     "allow-vatsim-funk",
+    "allow-vatsim-geteilt-setzen",
     "allow-vatsim-ident",
     "allow-vatsim-metar-anfordern",
     "allow-vatsim-mode-c",

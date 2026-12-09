@@ -11,17 +11,40 @@ import {
   anMichGerichtet, frequenzGueltig, frequenzText, gespeichert, speichern, uhrzeit,
   type Ausfuehren, type FunkSetzen, type VatsimNachricht, type VatsimStatus,
 } from "../VatsimPanel";
+import { geteiltSetzen } from "../../lib/vatsimGeteilt";
 
 const GELESEN_SCHLUESSEL = "aeroacars.vatsim.gelesen.v2";
 /** Verkehr in der Nähe wie das Handoff-Plugin: bis 20 NM. */
 export const VERKEHR_NM = 20;
 
-type Gelesen = { sitzung: number; je: Record<string, number> };
+export type Gelesen = { sitzung: number; je: Record<string, number> };
+
+/** Geschlossene Privat-Reiter: Partner → letzte Nachrichtennummer beim Schließen. */
+const geschlossen: Record<string, number> = {};
+/** Sitzung, zu der die Merker gehören: Nachrichtennummern beginnen je Sitzung neu. */
+let geschlossenSitzung: number | null = null;
+/** Für Tests und Abmelden: alle Reiter wieder zeigen. */
+export function reiterZuruecksetzen() {
+  for (const k of Object.keys(geschlossen)) delete geschlossen[k];
+  geschlossenSitzung = null;
+}
+
+/** Lesestand dieses Geräts und der geteilte (anderes Gerät) für die laufende Sitzung vereint. */
+export function lesestandVereint(lokal: Gelesen, fern: unknown, sitzung: number): Record<string, number> {
+  const je: Record<string, number> = lokal.sitzung === sitzung ? { ...lokal.je } : {};
+  const f = fern as Partial<Gelesen> | null | undefined;
+  if (f && f.sitzung === sitzung && f.je && typeof f.je === "object") {
+    for (const [r, nr] of Object.entries(f.je)) if (typeof nr === "number" && nr > (je[r] ?? 0)) je[r] = nr;
+  }
+  return je;
+}
 
 export function useLesestand(st: VatsimStatus) {
   const [gelesen, setGelesen] = useState<Gelesen>(() => gespeichert(GELESEN_SCHLUESSEL, { sitzung: 0, je: {} }));
   // Neue Plugin-Sitzung: alter Lesestand passt nicht mehr zu den neuen Nummern.
-  const je = gelesen.sitzung === st.sitzung ? gelesen.je : {};
+  // R11 wie Handoff: ab 3.3.1 zählt auch, was auf dem anderen Gerät gelesen wurde
+  // (je Reiter die höhere Nummer).
+  const je = lesestandVereint(gelesen, st.geteilt?.gelesen, st.sitzung);
   const imReiter = (n: VatsimNachricht, r: string) => (r === "funk" ? n.art !== "privat" : n.art === "privat" && n.partner === r);
   const ungelesen = (r: string) => st.nachrichten.filter((n) => imReiter(n, r) && !n.ausgehend && n.nr > (je[r] ?? 0)).length;
   const lesen = (r: string) => {
@@ -31,6 +54,7 @@ export function useLesestand(st: VatsimStatus) {
       const neu = { sitzung: st.sitzung, je: { ...je, [r]: hoechste } };
       setGelesen(neu);
       speichern(GELESEN_SCHLUESSEL, neu);
+      void geteiltSetzen("gelesen", neu);
     }
   };
   return { ungelesen, lesen, imReiter };
@@ -48,7 +72,30 @@ export function Nachrichten({ st, feed, busy, ausfuehren, funk, ziel, nurHoeren,
   jetzt: number;
 }) {
   const { t } = useTranslation();
-  const [reiter, setReiter] = useState<string>("funk");
+  const [reiter, setReiterRoh] = useState<string>("funk");
+  // Geschlossene Privat-Reiter (Feldbefund 09.12.2026: sonst unübersichtlich).
+  // Merkt die letzte Nachrichtennummer beim Schließen; eine neuere Nachricht
+  // des Partners oder ein gezieltes Öffnen holt den Reiter zurück. Modulweit,
+  // damit es den Tab-Wechsel der App übersteht.
+  if (geschlossenSitzung !== st.sitzung) {
+    reiterZuruecksetzen();
+    geschlossenSitzung = st.sitzung;
+  }
+  const [zu, setZu] = useState<Record<string, number>>(() => ({ ...geschlossen }));
+  // Neue Sitzung, während die Seite offen bleibt (AeroACARS neu gestartet): Merker verwerfen.
+  useEffect(() => setZu({ ...geschlossen }), [st.sitzung]);
+  const setReiter = (r: string) => {
+    if (r in geschlossen) {
+      delete geschlossen[r];
+      setZu({ ...geschlossen });
+    }
+    setReiterRoh(r);
+  };
+  const schliessen = (p: string) => {
+    geschlossen[p] = Math.max(0, ...st.nachrichten.filter((n) => n.art === "privat" && n.partner === p).map((n) => n.nr));
+    setZu({ ...geschlossen });
+    if (reiter === p) setReiterRoh("funk");
+  };
   const [text, setText] = useState("");
   const [neuerPartner, setNeuerPartner] = useState("");
   const eigenes = st.netzwerk?.callsign ?? null;
@@ -60,10 +107,10 @@ export function Nachrichten({ st, feed, busy, ausfuehren, funk, ziel, nurHoeren,
 
   const partner = useMemo(() => {
     const p = new Set<string>();
-    for (const n of st.nachrichten) if (n.art === "privat" && n.partner) p.add(n.partner);
+    for (const n of st.nachrichten) if (n.art === "privat" && n.partner && n.nr > (zu[n.partner] ?? -1)) p.add(n.partner);
     if (!["funk", "wetter", "verkehr"].includes(reiter)) p.add(reiter);
     return [...p].sort();
-  }, [st.nachrichten, reiter]);
+  }, [st.nachrichten, reiter, zu]);
 
   const istChat = reiter !== "wetter" && reiter !== "verkehr";
   const sichtbar = istChat ? st.nachrichten.filter((n) => lese.imReiter(n, reiter)) : [];
@@ -98,10 +145,21 @@ export function Nachrichten({ st, feed, busy, ausfuehren, funk, ziel, nurHoeren,
         {reiterListe.map((r) => {
           const n = r.id === "wetter" || r.id === "verkehr" ? 0 : lese.ungelesen(r.id);
           return (
-            <button key={r.id} role="tab" aria-selected={reiter === r.id} className={`vt-reiter__knopf${reiter === r.id ? " vt-reiter__knopf--an" : ""}`} onClick={() => setReiter(r.id)}>
-              {r.name}
-              {n > 0 && reiter !== r.id && <span className="vt-zahl">{n}</span>}
-            </button>
+            <span key={r.id} className="vt-reiter__gruppe">
+              <button role="tab" aria-selected={reiter === r.id} className={`vt-reiter__knopf${reiter === r.id ? " vt-reiter__knopf--an" : ""}`} onClick={() => setReiter(r.id)}>
+                {r.name}
+                {n > 0 && reiter !== r.id && <span className="vt-zahl">{n}</span>}
+              </button>
+              {partner.includes(r.id) && (
+                <button
+                  type="button"
+                  className="vt-reiter__zu"
+                  aria-label={t("vatsim.nachrichten.reiter_schliessen", { an: r.id })}
+                  title={t("vatsim.nachrichten.reiter_schliessen", { an: r.id })}
+                  onClick={() => schliessen(r.id)}
+                >×</button>
+              )}
+            </span>
           );
         })}
         <input

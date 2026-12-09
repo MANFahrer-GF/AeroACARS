@@ -6168,9 +6168,16 @@
       "ruft_dich": "TI CHIAMA",
       "wahrscheinlich": "PROBABILE PROSSIMO"
     },
+    "ausweich": {
+      "frage": "Il piano di volo VATSIM indica una nuova destinazione: {{ziel}} (prevista {{geplant}}). Accettare come dirottamento?",
+      "bestaetigen": "Accetta",
+      "verwerfen": "Ignora",
+      "aktiv": "Dirottamento su {{ziel}} (prevista {{geplant}}): meteo e controllori si riferiscono a {{ziel}}."
+    },
     "nachrichten": {
       "funk": "Radio",
       "neu_an": "Nuovo a …",
+      "reiter_schliessen": "Chiudi conversazione con {{an}}",
       "leer": "Ancora nessun messaggio.",
       "funk_platzhalter": "Testo su {{freq}} (COM{{com}}) …",
       "privat_platzhalter": "Messaggio a {{an}}",
@@ -6195,6 +6202,8 @@
       "com_einstellen": "Sintonizza COM{{com}}",
       "eintippen": "Clicca per digitare",
       "hilfe_frequenz": "Digita le cifre, l'1 iniziale può mancare (21800 = 121.800). Esc chiude.",
+      "raster_umschalten": "Cambia la spaziatura per questo inserimento (25 / 8,33 kHz)",
+      "raster_wert": "Spaziatura {{wert}} kHz",
       "hilfe_xpdr": "Quattro cifre 0–7. Esc chiude.",
       "hoeren": "RX",
       "senden": "TX",
@@ -6303,6 +6312,7 @@
       "vergleich_aktiv": "Confronto: originale",
       "verlauf": "Andamento del livello",
       "verlauf_zeit": "ultimi 10 s",
+      "verlauf_zeit_5": "ultimi 5 s",
       "vom_lotsen": "dal controllore",
       "vorgriff": "Lookahead",
       "vorgriff_hilfe": "Intercetta i picchi prima che si sentano",
@@ -6323,6 +6333,18 @@
     },
     "abbrechen": "Annulla",
     "trennen": "Disconnetti",
+    "trennen_frage": "Disconnettersi davvero da VATSIM?",
+    "status": {
+      "plugin": "Collegato al plugin di vPilot",
+      "sim": "Collegato al simulatore (radio)",
+      "feed": "Feed dati VATSIM caricato",
+      "simbrief": "Piano di volo SimBrief scaricato",
+      "simbrief_keiner": "Nessun piano di volo SimBrief (VFR, osservatore)",
+      "alles_ok": "Tutte le connessioni attive",
+      "fehlen_one": "Manca {{count}} connessione",
+      "fehlen_other": "Mancano {{count}} connessioni",
+      "versionen": "vPilot {{vpilot}} · plugin {{plugin}}"
+    },
     "observer_hinweis": "Observer: ascolti e leggi. Trasmissione, messaggi e transponder sono bloccati (Codice di condotta VATSIM C3).",
     "cdm": {
       "bahn": "Pista / SID",
@@ -6346,6 +6368,12 @@
       "vorlage_farbenblind": "Daltonismo (Okabe-Ito)",
       "vorlage_gedeckt": "Tenue",
       "vorlage_eigen": "Colori personalizzati",
+      "vorlage_gruen": "Deuteranopia (debolezza del verde)",
+      "vorlage_rot": "Protanopia (debolezza del rosso)",
+      "thema_name": "Nome del tema",
+      "thema_speichern": "Salva come tema",
+      "thema_loeschen": "Elimina tema",
+      "zeilenton": "Tinta delle righe",
       "gruppe_del": "Delivery",
       "gruppe_gnd": "Ground",
       "gruppe_twr": "Torre",
@@ -6385,6 +6413,8 @@
       "shared": "{{ruf}} · cockpit condiviso con {{captain}}"
     },
     "pruef": {
+      "neu_laden": "↻ Ricarica",
+      "neu_laden_titel": "Ricarica ora il feed dati VATSIM (altrimenti ogni 15 s)",
       "feed_wartet": "Piano di volo VATSIM: in attesa del feed …",
       "kein_flugplan": "Nessun piano di volo VATSIM presentato",
       "plan_ok": "Il piano di volo VATSIM corrisponde alla prenotazione",
@@ -6415,8 +6445,9 @@
     "vorher": {
       "titel": "Prima di connetterti",
       "feed_laedt": "Caricamento dati VATSIM …",
-      "kein_flug": "Nessun volo prenotato: nessun confronto con SimBrief.",
+      "kein_flug": "Nessun volo con OFP SimBrief caricato (scheda {{tab}}): nessun confronto.",
       "kein_plan": "Non c'è ancora un piano di volo VATSIM per {{ruf}}.",
+      "ruf_fehlt": "Inserisci un nominativo per controllare il piano di volo VATSIM.",
       "niemand_online": "Al momento nessun controllore è online a {{abflug}}.",
       "online": "Online: {{liste}}",
       "plan_abflug": "Piano VATSIM da {{abflug}}, pianificato da {{gebucht}}",

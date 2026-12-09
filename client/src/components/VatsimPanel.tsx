@@ -10,7 +10,8 @@ import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke, listen } from "../lib/ipc";
 import { fetchVatsimData, type VatsimData } from "../lib/vatsimKarte";
-import { farbVariablen, useAnzeige } from "../lib/vatsimEinstellungen";
+import { farbVariablen, useAnzeige, useGeteilteAnzeige } from "../lib/vatsimEinstellungen";
+import type { Geteilt } from "../lib/vatsimGeteilt";
 import { StartHinweis } from "./vatsim/StartHinweis";
 import { VerbindenMaske } from "./vatsim/VerbindenMaske";
 import { VerbundenSeite } from "./vatsim/VerbundenSeite";
@@ -69,6 +70,10 @@ export interface VatsimStatus {
     simbrief_rufzeichen: string | null;
     flugnummer: string | null;
     zuletzt: string | null;
+    /** Ein SimBrief-OFP steht dahinter; nur dann „SimBrief: …“. */
+    ofp: boolean;
+    /** Geplanter Typ (OFP oder Buchung des laufenden Flugs), nie der zuletzt benutzte. */
+    geplant_typ: string | null;
   };
   /** Laufkennung dieses AeroACARS-Starts (ms); Nachrichten und `nr` überstehen
    * einen vPilot-Neustart, der Lesestand hängt daran (F12). */
@@ -82,6 +87,8 @@ export interface VatsimStatus {
   funk: VatsimFunk;
   vpilot_autostart: boolean;
   pilotears_autostart: boolean;
+  /** Ab Client 3.3.1: was PC und Tablet teilen (fehlt bei älteren). */
+  geteilt?: Geteilt;
 }
 /** Funk/Transponder des Simulators (nur MSFS, vPilot kennt kein X-Plane). */
 export interface VatsimFunk {
@@ -225,8 +232,11 @@ function useWachHalten(an: boolean): void {
 }
 
 /** Datenfeed alle 15 s, solange `aktiv` (geteilter Abruf mit der Karte; so oft erneuert VATSIM ihn). */
-function useVatsimFeed(aktiv: boolean): VatsimData | null {
+function useVatsimFeed(aktiv: boolean): [VatsimData | null, () => void] {
   const [daten, setDaten] = useState<VatsimData | null>(null);
+  const neuLaden = () => {
+    fetchVatsimData(undefined, true).then(setDaten, () => undefined);
+  };
   useEffect(() => {
     if (!aktiv) {
       setDaten(null);
@@ -243,7 +253,7 @@ function useVatsimFeed(aktiv: boolean): VatsimData | null {
       ab.abort();
     };
   }, [aktiv]);
-  return daten;
+  return [daten, neuLaden];
 }
 
 export type Ausfuehren = (befehl: string, args?: Record<string, unknown>) => Promise<boolean>;
@@ -256,9 +266,10 @@ export function VatsimPanel() {
   const [hinweis, setHinweis] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [anzeige] = useAnzeige();
+  useGeteilteAnzeige(st?.geteilt);
   useWachHalten(anzeige.wach);
   // Feed schon vor dem Verbinden: die Maske prüft Flugplan und freies Rufzeichen.
-  const feed = useVatsimFeed(st?.plugin_verbunden === true);
+  const [feed, feedNeuLaden] = useVatsimFeed(st?.plugin_verbunden === true);
 
   const laden = useCallback(() => {
     invoke<VatsimStatus>("vatsim_status")
@@ -360,7 +371,7 @@ export function VatsimPanel() {
   } else if (!st.netzwerk) {
     inhalt = <VerbindenMaske st={st} busy={busy} ausfuehren={ausfuehren} feed={feed} />;
   } else {
-    inhalt = <VerbundenSeite st={st} busy={busy} ausfuehren={ausfuehren} funk={funk} feed={feed} anzeige={anzeige} />;
+    inhalt = <VerbundenSeite st={st} busy={busy} ausfuehren={ausfuehren} funk={funk} feed={feed} anzeige={anzeige} feedNeuLaden={feedNeuLaden} />;
   }
 
   return (

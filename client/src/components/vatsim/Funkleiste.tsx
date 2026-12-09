@@ -120,10 +120,12 @@ function anzeigeFrequenz(ziffern: string, khz: number | null): string {
 }
 
 export function Tastenfeld({ ziel, f, raster, funk, zu }: { ziel: Ziel; f: VatsimFunk; raster: Anzeige["raster"]; funk: FunkSetzen; zu: () => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const xpdr = ziel === "XPDR";
   const max = xpdr ? 4 : 6;
   const [z, setZ] = useState("");
+  // R9 wie Handoff (SPACING-Knopf): Raster für diese Eingabe umschalten; Vorgabe aus den Einstellungen.
+  const [r, setR] = useState<Anzeige["raster"]>(raster);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.key === "Escape") zu();
@@ -133,7 +135,7 @@ export function Tastenfeld({ ziel, f, raster, funk, zu }: { ziel: Ziel; f: Vatsi
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [xpdr, max, zu]);
-  const khz = xpdr ? null : frequenzMitRaster(z, raster);
+  const khz = xpdr ? null : frequenzMitRaster(z, r);
   const code = xpdr ? squawkAusEingabe(z) : null;
   const n = ziel === "COM2" ? 2 : 1;
   const setzen = (art: "aktiv" | "standby") => {
@@ -179,6 +181,14 @@ export function Tastenfeld({ ziel, f, raster, funk, zu }: { ziel: Ziel; f: Vatsi
           </>
         ) : (
           <div className="vt-dialog__fuss vt-dialog__fuss--drei">
+            <button
+              className="button button--ghost vt-raster"
+              aria-label={t("vatsim.funk.raster_umschalten")}
+              title={t("vatsim.funk.raster_umschalten")}
+              onClick={() => setR(r === "833" ? "25" : "833")}
+            >
+              {t("vatsim.funk.raster_wert", { wert: r === "833" ? new Intl.NumberFormat(i18n.language).format(8.33) : "25" })}
+            </button>
             <button className="button button--ghost" onClick={zu}>{t("vatsim.abbrechen")}</button>
             <button className="button button--secondary" disabled={khz === null} onClick={() => setzen("standby")}>{t("vatsim.funk.auf_standby")}</button>
             <button className="button button--primary" disabled={khz === null} onClick={() => setzen("aktiv")}>{t("vatsim.funk.aktiv_setzen")}</button>

@@ -6168,9 +6168,16 @@
       "ruft_dich": "CALLING YOU",
       "wahrscheinlich": "LIKELY NEXT"
     },
+    "ausweich": {
+      "frage": "VATSIM flight plan shows a new destination: {{ziel}} (planned {{geplant}}). Accept as diversion?",
+      "bestaetigen": "Accept",
+      "verwerfen": "Dismiss",
+      "aktiv": "Diverting to {{ziel}} (planned {{geplant}}): weather and controllers now refer to {{ziel}}."
+    },
     "nachrichten": {
       "funk": "Radio",
       "neu_an": "New to …",
+      "reiter_schliessen": "Close conversation with {{an}}",
       "leer": "No messages yet.",
       "funk_platzhalter": "Text on {{freq}} (COM{{com}}) …",
       "privat_platzhalter": "Message to {{an}}",
@@ -6195,6 +6202,8 @@
       "com_einstellen": "Tune COM{{com}}",
       "eintippen": "Click to type",
       "hilfe_frequenz": "Type digits; the leading 1 may be omitted (21800 = 121.800). Esc closes.",
+      "raster_umschalten": "Switch channel spacing for this entry (25 / 8.33 kHz)",
+      "raster_wert": "Spacing {{wert}} kHz",
       "hilfe_xpdr": "Four digits 0–7. Esc closes.",
       "hoeren": "RX",
       "senden": "TX",
@@ -6303,6 +6312,7 @@
       "vergleich_aktiv": "Comparison: original",
       "verlauf": "Level history",
       "verlauf_zeit": "last 10 s",
+      "verlauf_zeit_5": "last 5 s",
       "vom_lotsen": "from the controller",
       "vorgriff": "Lookahead",
       "vorgriff_hilfe": "Catches peaks before they can be heard",
@@ -6323,6 +6333,18 @@
     },
     "abbrechen": "Cancel",
     "trennen": "Disconnect",
+    "trennen_frage": "Really disconnect from VATSIM?",
+    "status": {
+      "plugin": "Connected to the vPilot plugin",
+      "sim": "Connected to the simulator (radio)",
+      "feed": "VATSIM data feed loaded",
+      "simbrief": "SimBrief flight plan fetched",
+      "simbrief_keiner": "No SimBrief flight plan (VFR, observer)",
+      "alles_ok": "All connections up",
+      "fehlen_one": "{{count}} connection missing",
+      "fehlen_other": "{{count}} connections missing",
+      "versionen": "vPilot {{vpilot}} · plugin {{plugin}}"
+    },
     "observer_hinweis": "Observer: you listen and read along. Transmitting, messaging and the transponder are locked (VATSIM Code of Conduct C3).",
     "cdm": {
       "bahn": "Runway / SID",
@@ -6346,6 +6368,12 @@
       "vorlage_farbenblind": "Colour-blind (Okabe-Ito)",
       "vorlage_gedeckt": "Muted",
       "vorlage_eigen": "Custom colours",
+      "vorlage_gruen": "Green-weak (deuteranopia)",
+      "vorlage_rot": "Red-weak (protanopia)",
+      "thema_name": "Name for your theme",
+      "thema_speichern": "Save as theme",
+      "thema_loeschen": "Delete theme",
+      "zeilenton": "Row tint",
       "gruppe_del": "Delivery",
       "gruppe_gnd": "Ground",
       "gruppe_twr": "Tower",
@@ -6385,6 +6413,8 @@
       "shared": "{{ruf}} · shared cockpit with {{captain}}"
     },
     "pruef": {
+      "neu_laden": "↻ Reload",
+      "neu_laden_titel": "Fetch the VATSIM data feed now (otherwise every 15 s)",
       "feed_wartet": "VATSIM flight plan: waiting for the data feed …",
       "kein_flugplan": "No VATSIM flight plan filed",
       "plan_ok": "VATSIM flight plan matches the booking",
@@ -6415,8 +6445,9 @@
     "vorher": {
       "titel": "Before connecting",
       "feed_laedt": "Loading VATSIM data …",
-      "kein_flug": "No booked flight: no SimBrief comparison.",
+      "kein_flug": "No flight with a SimBrief OFP loaded ({{tab}} tab): no comparison.",
       "kein_plan": "There is no VATSIM flight plan for {{ruf}} yet.",
+      "ruf_fehlt": "Enter a callsign to check the VATSIM flight plan.",
       "niemand_online": "No controller is online at {{abflug}} right now.",
       "online": "Online: {{liste}}",
       "plan_abflug": "VATSIM flight plan from {{abflug}}, planned from {{gebucht}}",
