@@ -1914,7 +1914,7 @@
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
     "neu_verstanden": "Verstanden",
-    "neu_text": "Beim Öffnen der Einstellungen (Simulator) blitzt nicht mehr kurz „nicht verbunden“ oder „Aus“ auf; bis die Auswahl geladen ist, steht dort „Status wird geladen…“. Die Landungsanalyse erklärt bei X-Plane-Landungen die G-Kraft nachrechenbar. X-Plane misst die Last direkt, MSFS gedämpft, und die Punkteskala ist auf MSFS geeicht: Darum wird bei X-Plane nur der Anteil über 1 G für die Punkte umgerechnet. Der Ablauf der Landung zählt die Bodenkontakte mit denselben Begriffen wie Marke und Hopser-Teilnote: Hopser ab 5 ft, leichte Hopser darunter. An der Bewertung selbst ändert sich nichts."
+    "neu_text": "Neu unter Windows: der Reiter „VATSIM“. Mit vPilot verbindest du dich als Pilot, im Shared Cockpit oder als Observer, siehst die Lotsen in deiner Nähe, stellst Frequenzen per Klick und bedienst Squawk, Mode C und IDENT. Nachrichten, METAR/ATIS und Verkehr stehen auf einer Seite, die Prüfzeile vergleicht deinen VATSIM-Flugplan mit dem OFP. Pilot Ears (ab 2.0) hat einen eigenen Reiter und startet mit AeroACARS. AeroACARS läuft jetzt auch im Tablet von MSFS 2024; das Tablet-Paket gibt es beim Release 3.3.0 zum Download."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",
@@ -2459,6 +2459,7 @@
       "port_label": "Port",
       "port_hint": "TCP-Port des lokalen Servers (Standard 8765). Ändern nur falls der Port belegt ist. Erlaubt: {{min}}–{{max}}.",
       "port_invalid": "Ungültiger Port. Erlaubt: {{min}}–{{max}}.",
+      "port_reserved": "Port {{port}} ist in AeroACARS reserviert (Anzeige im Simulator) — bitte einen anderen Port wählen.",
       "pin_label": "Pairing-PIN",
       "qr_label": "QR-Code scannen",
       "qr_hint": "Mit der Tablet-Kamera scannen — die PIN wird automatisch übernommen.",
@@ -2476,6 +2477,10 @@
       "revoke_confirm_title": "Alle gekoppelten Geräte trennen?",
       "revoke_confirm_message": "Jedes bisher gekoppelte Tablet/PC verliert sofort den Zugriff und muss sich mit der aktuell angezeigten PIN neu koppeln.",
       "revoke_done": "Geräte getrennt ✓"
+    },
+    "simTablet": {
+      "title": "AeroACARS im Tablet",
+      "waiting": "AeroACARS meldet das Tablet an … Es wird automatisch neu versucht."
     }
   },
   "xplane_band": {
@@ -2487,10 +2492,12 @@
   },
   "msfs_hud": {
     "section_title": "MSFS-In-Sim-HUD",
-    "intro": "Der HUD-Streifen im Simulator (Flow-Pro-Widget) holt seine Daten von einem lokalen Server auf diesem PC (Port 47847, nur von diesem PC aus erreichbar).",
+    "intro": "Der HUD-Streifen im Simulator (Flow-Pro-Widget, Port 47847) und die App im MSFS-2024-Tablet (Port 47848) holen ihre Daten von lokalen Servern auf diesem PC, nur von diesem PC aus erreichbar.",
     "toggle_label": "Panel-Server aktivieren",
-    "toggle_hint": "Standard: an. Zum Eingrenzen von Problemen abschaltbar — ohne Server zeigt das HUD im Sim dauerhaft „Keine Verbindung“, alles andere in AeroACARS läuft normal weiter.",
-    "restart_hint": "Wirkt nach dem nächsten Start von AeroACARS."
+    "toggle_hint": "Standard: an. Zum Eingrenzen von Problemen abschaltbar — ohne Server zeigen HUD und Tablet-App im Sim „Keine Verbindung“ bzw. „nicht erreichbar“, alles andere in AeroACARS läuft normal weiter.",
+    "restart_hint": "Wirkt nach dem nächsten Start von AeroACARS.",
+    "tablet_hint": "AeroACARS im MSFS-2024-Tablet: Die Datei „AeroACARS-MSFS-Tablet-….zip“ aus dem aktuellen Release laden, den Ordner „aeroacars-efb“ in den Community-Ordner kopieren und MSFS starten. Die App erscheint dann im Tablet.",
+    "tablet_link": "Tablet-App herunterladen"
   },
   "logbook_view": {
     "section_title": "Logbuch",

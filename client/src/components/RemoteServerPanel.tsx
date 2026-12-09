@@ -127,6 +127,13 @@ export function RemoteServerPanel() {
       setPortInput(String(status?.port ?? DEFAULT_PORT));
       return;
     }
+    // Feste Ports von HUD-Panel (47847) und Sim-Tablet (47848): vorher
+    // abfangen, damit der Hinweis in der eingestellten Sprache erscheint.
+    if (RESERVIERTE_PORTS.includes(parsed)) {
+      setError(t("remote.server.port_reserved", { port: parsed }));
+      setPortInput(String(status?.port ?? DEFAULT_PORT));
+      return;
+    }
     if (parsed === status?.port) return; // no change
     if (busy) return;
     setBusy(true);
@@ -350,6 +357,9 @@ export function RemoteServerPanel() {
     </div>
   );
 }
+
+/** Feste Ports anderer Lauschen in AeroACARS (panel_server, sim_tablet). */
+export const RESERVIERTE_PORTS = [47847, 47848];
 
 /** Extract a human string from a thrown UiError ({code,message}) or any other
  *  error shape. */

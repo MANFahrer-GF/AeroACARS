@@ -575,6 +575,37 @@ jobs:
             "AeroACARS-MSFS-Panel-${{ github.ref_name }}.zip" \
             --clobber
 
+      # App fuer das MSFS-2024-Tablet (EFB, 09.12.2026). Ohne SDK baubar:
+      # paket-bauen.mjs kopiert die Quelle, schreibt layout.json und bricht
+      # ab, wenn Port, ASCII oder JS-Syntax nicht stimmen (sonst bliebe die
+      # App im Sim still leer). Danach hart pruefen, dass ZIP und Pflicht-
+      # dateien da sind -- kein Release ohne Tablet-Paket.
+      - name: Build MSFS tablet (EFB) package
+        run: node msfs-efb/paket-bauen.mjs
+
+      - name: Zip MSFS tablet (EFB) package
+        run: |
+          set -euo pipefail
+          P=msfs-efb/paket/aeroacars-efb
+          test -f "$P/manifest.json"
+          test -f "$P/layout.json"
+          test -f "$P/html_ui/efb_ui/efb_apps/AeroACARSEfbApp/AeroACARSEfbApp.js"
+          cp msfs-efb/INSTALLATION.txt msfs-efb/paket/INSTALLATION.txt
+          cd msfs-efb/paket
+          zip -r ../../AeroACARS-MSFS-Tablet-${{ github.ref_name }}.zip \
+            aeroacars-efb INSTALLATION.txt
+          cd ../..
+          test -s "AeroACARS-MSFS-Tablet-${{ github.ref_name }}.zip"
+          unzip -l "AeroACARS-MSFS-Tablet-${{ github.ref_name }}.zip" | grep -q "aeroacars-efb/layout.json"
+
+      - name: Upload MSFS tablet (EFB) package to release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.ref_name }}" \
+            "AeroACARS-MSFS-Tablet-${{ github.ref_name }}.zip" \
+            --clobber
+
   # ---- Finalise the release (manual gate ab v0.9.0) ----
   #
   # **QS-Hotfix F1 (v0.9.0):** vorher hat dieser Job den Draft sofort nach

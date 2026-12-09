@@ -460,6 +460,12 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// AeroACARS starten); OFP-Eckdaten `planned_ofp_dpt/arr/typ` in `lib_flugdaten_typen.rs`
 /// und `lib_persistenz_typen.rs`, gesetzt ueber `ofp_eckdaten_setzen` (`lib_simbrief_bids.rs`,
 /// `lib_flugstart.rs`) fuer den VATSIM-Planabgleich (F15).
+/// — plus Sim-Tablet 09.12.2026: `remote::sim_tablet::spawn` neben
+/// `panel_server::spawn`, `remote::sim_tablet::shutdown` neben
+/// `panel_server::shutdown` (die App im Tablet des Simulators); dazu im
+/// Fenster-Ereignis `Destroyed` von `main` `remote::sim_bild::hauptfenster_zu`.
+/// Dazu `phpvms_load_session_fern` + `bestehende_sitzung_nutzen` vor
+/// `phpvms_load_session` (Fern-Oberflächen übernehmen eine laufende Sitzung).
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -470,4 +476,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "0cd1f4f7f264f9132e1808c3d9368ee329d93a18d0779008149e20f3b1497943";
+const HASH_VOR_DER_ZERLEGUNG: &str = "b4359e84aac96f2453ca21225105934ae59eecb9a97cb3dfa295990dfe3a3f1b";

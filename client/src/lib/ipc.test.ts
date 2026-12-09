@@ -288,3 +288,22 @@ describe("token helpers + QR ?pin= flow", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("Sim-Tablet nur an seiner Adresse (08.12.2026)", () => {
+  it("ist an jeder anderen Adresse aus und holt keinen Token", async () => {
+    const { istSimTablet, simTabletAnmelden } = await import("./ipc");
+    expect(window.location.port).not.toBe("47848");
+    expect(istSimTablet()).toBe(false);
+    const f = vi.spyOn(globalThis, "fetch");
+    expect(await simTabletAnmelden()).toBe(false);
+    expect(f).not.toHaveBeenCalled();
+    f.mockRestore();
+  });
+});
+
+describe("gespeicherterTokenGilt (LAN-Tablet)", () => {
+  it("nutzt am LAN-Tablet den gespeicherten Token weiter", () => {
+    ipc.setRemoteToken("tok-lan");
+    expect(ipc.gespeicherterTokenGilt()).toBe(true);
+  });
+});

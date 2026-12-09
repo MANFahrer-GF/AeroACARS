@@ -20,13 +20,14 @@ import { initSentry, setSentryVersion, consentIsUnset, setConsent, Sentry } from
 import {
   invoke,
   isTauri,
-  hasRemoteToken,
-  consumePinFromUrl,
-  onReauthNeeded,
+  istSimTablet,
   IST_HUELLE,
 } from "./lib/ipc";
+import { useFernFreischaltung } from "./lib/fernFreischaltung";
+import { simTabletPopupsErsetzen } from "./lib/simTabletPopups";
 import { HuelleFenster } from "./components/huelle/HuelleFenster";
 import { RemotePinGate } from "./components/RemotePinGate";
+import { SimTabletWarten } from "./components/SimTabletWarten";
 import { VatsimCdmView } from "./components/VatsimCdmView";
 import { Notice } from "./components/ui";
 import { VdgsPlatte, type VdgsStand } from "./components/VdgsBand";
@@ -93,6 +94,14 @@ if (isTauri) {
 } else {
   // iPad über die LAN-Brücke: Tastatur darf das Dokument nicht verschieben.
   sichtbereichHalten();
+}
+
+// Sim-Tablet: Auswahllisten und alert() als Teil der Seite statt als eigene
+// Chromium-Fenster (die fehlten im Tablet-Bild und lagen auf dem Desktop).
+if (istSimTablet()) {
+  simTabletPopupsErsetzen();
+  // Eigene Gestaltung für das Sim-Tablet (z. B. telemetrie.css).
+  document.documentElement.classList.add("sim-tablet");
 }
 
 /**
@@ -432,13 +441,7 @@ function Root() {
     if (was) return <Vorschau was={was} />;
   }
 
-  // Tauri: nie gesperrt. Browser: gesperrt bis ein Token da ist.
-  const [unlocked, setUnlocked] = useState(() => isTauri || hasRemoteToken());
-  // Wir warten im Browser einen Tick auf den QR-`?pin=`-Flow, damit das
-  // Gate nicht kurz aufblitzt, bevor der Deep-Link eingeloest ist.
-  const [bootstrapping, setBootstrapping] = useState(
-    () => !isTauri && !hasRemoteToken(),
-  );
+  const { unlocked, bootstrapping, setUnlocked } = useFernFreischaltung();
   // LAN-Oberflaeche: Paketstand erst nach der Freischaltung abrufbar (Token).
   const [paketDa, setPaketDa] = useState(isTauri);
   useEffect(() => {
@@ -452,32 +455,10 @@ function Root() {
     };
   }, [unlocked]);
 
-  useEffect(() => {
-    if (isTauri) return;
-    let cancelled = false;
-    // 401-Handler: zurueck ins Gate.
-    const off = onReauthNeeded(() => {
-      if (!cancelled) setUnlocked(false);
-    });
-    // QR-Auto-Auth (no-op ohne `?pin=`).
-    if (!hasRemoteToken()) {
-      void consumePinFromUrl().finally(() => {
-        if (cancelled) return;
-        if (hasRemoteToken()) setUnlocked(true);
-        setBootstrapping(false);
-      });
-    } else {
-      setBootstrapping(false);
-    }
-    return () => {
-      cancelled = true;
-      off();
-    };
-  }, []);
-
   if (!isTauri && !unlocked) {
     // Waehrend des QR-Bootstraps nichts rendern (verhindert Gate-Flash).
     if (bootstrapping) return null;
+    if (istSimTablet()) return <SimTabletWarten onAuthenticated={() => setUnlocked(true)} />;
     return <RemotePinGate onAuthenticated={() => setUnlocked(true)} />;
   }
   if (!paketDa) return null;

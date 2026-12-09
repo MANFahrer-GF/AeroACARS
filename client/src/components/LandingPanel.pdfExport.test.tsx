@@ -24,7 +24,8 @@ import type { LandingRecord } from "./LandingPanel";
 import { LandingDetail } from "./LandingPanel";
 import { invoke } from "../lib/ipc";
 
-vi.mock("../lib/ipc", () => ({ invoke: vi.fn() }));
+let imSimTablet = false;
+vi.mock("../lib/ipc", () => ({ invoke: vi.fn(), istSimTablet: () => imSimTablet }));
 vi.mock("../lib/sentry", () => ({
   Sentry: { captureException: vi.fn() },
 }));
@@ -192,6 +193,19 @@ describe("LandingDetail — PDF-Export darf nie dauerhaft haengen bleiben", () =
     });
     expect(printSpy).toHaveBeenCalledTimes(1);
   });
+  it("Sim-Tablet: kein PDF-Knopf (die Druckvorschau wäre ein eigenes Fenster)", () => {
+    imSimTablet = true;
+    try {
+      render(<LandingDetail record={record()} allRecords={[]} onBack={() => {}} isPreview={false} />);
+      expect(screen.queryByRole("button", { name: /PDF exportieren/i })).toBeNull();
+    } finally {
+      imSimTablet = false;
+    }
+    cleanup();
+    render(<LandingDetail record={record()} allRecords={[]} onBack={() => {}} isPreview={false} />);
+    expect(screen.getByRole("button", { name: /PDF exportieren/i })).toBeTruthy();
+  });
+
   it("druckt auch, wenn das Bordbuch nie antwortet (höchstens 3 s warten)", async () => {
     vi.useFakeTimers({
       toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"],

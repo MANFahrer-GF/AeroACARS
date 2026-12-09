@@ -1361,6 +1361,34 @@ async fn phpvms_logout(app: AppHandle, state: tauri::State<'_, AppState>) -> Res
     Ok(())
 }
 
+/// Fern-Oberfläche (LAN-Tablet, Sim-Tablet): Hat der Client schon eine
+/// Sitzung, wird sie nur bestätigt (`get_profile`) und zurückgegeben —
+/// ohne neu zu installieren. `phpvms_load_session` hebt die Epoche an und
+/// startet den MQTT-Publisher neu; das Sim-Tablet baut sein Fenster bei
+/// jedem Wiederöffnen der EFB-App neu (Leerlauf-Abbau), mitten im Flug
+/// gäbe das jedes Mal eine Lücke im Live-Tracking (Prüfer-Befund
+/// 09.12.2026). Ohne Sitzung, bei gesperrtem Piloten, Fehler oder einem
+/// Sitzungswechsel während der Abfrage: der volle Weg wie bisher.
+async fn phpvms_load_session_fern(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+) -> Result<Option<LoginResult>, UiError> {
+    if let Some((client, _pilot, epoche)) = aktuelle_session_atomar(&state) {
+        if let Ok(profile) = client.get_profile().await {
+            if bestehende_sitzung_nutzen(pilot_state_block_reason(&profile).is_some(), epoche, aktuelle_epoche(&state)) {
+                let base_url = client.connection().base_url().to_string();
+                return Ok(Some(LoginResult { profile, base_url }));
+            }
+        }
+    }
+    phpvms_load_session(app, state).await
+}
+
+/// Darf die Fern-Oberfläche die laufende Sitzung einfach übernehmen?
+fn bestehende_sitzung_nutzen(gesperrt: bool, epoche_vorher: u64, epoche_jetzt: u64) -> bool {
+    !gesperrt && epoche_vorher == epoche_jetzt
+}
+
 /// On app launch: try to restore the previous session from disk + keyring.
 /// Returns `None` if no session is stored or stored key is now invalid.
 #[tauri::command]

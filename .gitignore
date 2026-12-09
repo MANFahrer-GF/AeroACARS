@@ -172,3 +172,6 @@ __pycache__/
 
 # v3 (Etappe 5): Oberflaeche wird nur im Paket-Workflow nach bundle/ui kopiert
 /bundle/ui/
+
+# Tablet-Paket wird von msfs-efb/paket-bauen.mjs erzeugt
+msfs-efb/paket/
