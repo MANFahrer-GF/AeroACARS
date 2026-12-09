@@ -84,7 +84,10 @@ const PRUEFSCHLUESSEL: &[&str] = match option_env!("AEROACARS_OHNE_PAKETE") {
 /// `sc-landung-1` (Shared Cockpit B4): Befehl `sc_landung_gastgeber` holt
 /// beim Partner die Landung des Gastgebers von live. Nicht in `requires`:
 /// Ohne die Faehigkeit fragt die Oberflaeche nicht und zeigt alles wie bisher.
-const FAEHIGKEITEN: &[&str] = &["ourairports-1", "grenzwerte-2", "xplane-profile-1", "cpdlc-1", "flotte-1", "texte-1", "spurweiten-1", "vref-1", "hoehengruppen-1", "klappen-1", "kabine-1", "endpunkte-1", "msfs-profile-1", "bewertung-1", "kabine-modul-1", "ui-befehle-3", "ui-befehle-4", "hilfe-formular-1", "kabine-lage-1", "zusatz-1", "bilder-1", "abgabe-ankunft-1", "modul-api-1", "sc-landung-1"];
+/// `vatsim-1` (vPilot-Bruecke): Befehle `vatsim_*` fuer die VATSIM-Seite. Nicht in
+/// `requires`: Die Oberflaeche zeigt die Seite nur mit der Faehigkeit UND wenn
+/// `vatsim_status.unterstuetzt` (Windows-Host) meldet.
+const FAEHIGKEITEN: &[&str] = &["ourairports-1", "grenzwerte-2", "xplane-profile-1", "cpdlc-1", "flotte-1", "texte-1", "spurweiten-1", "vref-1", "hoehengruppen-1", "klappen-1", "kabine-1", "endpunkte-1", "msfs-profile-1", "bewertung-1", "kabine-modul-1", "ui-befehle-3", "ui-befehle-4", "hilfe-formular-1", "kabine-lage-1", "zusatz-1", "bilder-1", "abgabe-ankunft-1", "modul-api-1", "sc-landung-1", "vatsim-1"];
 
 const RUNWAYS: &str = "ourairports/runways.csv";
 const AIRPORTS: &str = "ourairports/airports.csv";

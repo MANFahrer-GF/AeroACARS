@@ -143,3 +143,22 @@ describe("RemoteServerPanel — revoke pairing", () => {
     expect(invokeMock.mock.calls.some((c) => c[0] === "remote_server_revoke_pairing")).toBe(false);
   });
 });
+
+// Sim-Tablet 09.12.2026: 47847 (HUD-Panel) und 47848 (Sim-Tablet) sind fest
+// vergeben. Das Panel lehnt sie mit übersetztem Text ab, ohne den Port zu
+// setzen, und stellt den alten Wert wieder her.
+describe("RemoteServerPanel — reservierte Ports", () => {
+  it.each([47847, 47848])("lehnt %i ab, ohne remote_server_set_port aufzurufen", async (port) => {
+    invokeMock.mockResolvedValue(status({ port: 8765 }));
+    render(<RemoteServerPanel />);
+    await flushMountEffect();
+    const feld = screen.getByDisplayValue("8765") as HTMLInputElement;
+    await act(async () => {
+      fireEvent.change(feld, { target: { value: String(port) } });
+      fireEvent.blur(feld);
+    });
+    expect(screen.getByText(new RegExp(`Port ${port} ist in AeroACARS reserviert`))).toBeInTheDocument();
+    expect(invokeMock.mock.calls.some((c) => c[0] === "remote_server_set_port")).toBe(false);
+    expect(feld.value).toBe("8765");
+  });
+});

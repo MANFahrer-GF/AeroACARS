@@ -15,6 +15,10 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke, isTauri, formatIpcError } from "../lib/ipc";
+import { extern } from "./HilfeSeite";
+
+/** Neuestes Release: dort hängt „AeroACARS-MSFS-Tablet-<version>.zip“. */
+export const TABLET_DOWNLOAD = "https://github.com/MANFahrer-GF/AeroACARS/releases/latest";
 
 export function MsfsHudPanel() {
   const { t } = useTranslation();
@@ -74,6 +78,15 @@ export function MsfsHudPanel() {
         </p>
       )}
       {error && <p className="settings__row-hint">{error}</p>}
+
+      {/* Tablet-App (Sim-Tablet 09.12.2026): woher die Datei kommt und wie sie
+          in den Community-Ordner gehört. */}
+      <p className="settings__row-hint">{t("msfs_hud.tablet_hint")}</p>
+      <p>
+        <button type="button" className="button" onClick={() => void extern(TABLET_DOWNLOAD)}>
+          {t("msfs_hud.tablet_link")}
+        </button>
+      </p>
     </div>
   );
 }

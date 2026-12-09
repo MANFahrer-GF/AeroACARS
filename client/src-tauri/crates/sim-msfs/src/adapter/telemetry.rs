@@ -1063,6 +1063,16 @@ pub const TELEMETRY_FIELDS: &[TelemetryField] = &[
     F::f64("L:A22X R Landing Lights", "Bool"),
     F::f64("L:A22X Nose Landing Lights", "Bool"),
     F::f64("L:A22X Transponder Mode", "Enum"),
+    // 09.12.2026 Fenix-RMP (F6): Der Fenix haelt COM ACTIVE/STANDBY nicht
+    // mit dem RMP gleich. Frequenz in kHz, -1 ohne Strom; RMP1 = COM1,
+    // RMP2 = COM2 (vpilot-handoff RadioSimConnectClient.cs, mrlm-net/simconnect
+    // docs/systems.md). Fremde Muster lesen 0. Steht als letzte LVar VOR den
+    // riskanten Standard-SimVars (s4_070): eine abgelehnte SimVar schneidet
+    // den Block ab, LVars werden nie abgelehnt.
+    F::f64("L:N_PED_RMP1_ACTIVE", "Number"),
+    F::f64("L:N_PED_RMP1_STDBY", "Number"),
+    F::f64("L:N_PED_RMP2_ACTIVE", "Number"),
+    F::f64("L:N_PED_RMP2_STDBY", "Number"),
     // Lernpaket vmsACARS (29.09.2026), AP1a: zweiter G-Kanal. vmsACARS 3
     // benotet die Landung unter MSFS aus `SEMIBODY LOADFACTOR Y` statt aus
     // `G FORCE`; unser `G FORCE` laeuft rund 614 ms hinter der Sinkrate
@@ -1093,6 +1103,14 @@ pub const TELEMETRY_FIELDS: &[TelemetryField] = &[
     // Ueberziehgeschwindigkeit in Landekonfiguration aus dem Flugmodell —
     // nur mitgeschrieben, siehe `SimSnapshot::design_vs0_kt`.
     F::f64("DESIGN SPEED VS0", "knots"),
+    // 08.12.2026 VATSIM-Funkfeld (vPilot-Bruecke): Standby, Senden, Hoeren.
+    // Ans Ende gehaengt wie oben; fehlen sie im Block, bleiben sie None.
+    F::f64("COM STANDBY FREQUENCY:1", "MHz"),
+    F::f64("COM STANDBY FREQUENCY:2", "MHz"),
+    F::f64("COM TRANSMIT:1", "Bool"),
+    F::f64("COM TRANSMIT:2", "Bool"),
+    F::f64("COM RECEIVE:1", "Bool"),
+    F::f64("COM RECEIVE:2", "Bool"),
     // 16.10.2026: TRANSPONDER STATE:1 (erst spaet im SDK, MSFS 2020 kann es
     // ablehnen) steht in `OPTIONALE_FELDER` — eine Ablehnung trifft dort
     // nur diesen Wert.
@@ -1111,11 +1129,16 @@ pub const TELEMETRY_FIELDS: &[TelemetryField] = &[
 pub const OPTIONALE_FELDER: &[TelemetryField] = &[
     F::f64("FUEL TOTAL QUANTITY WEIGHT EX1", "pounds"),
     F::f64("TRANSPONDER STATE:1", "Number"),
+    // F7 (VATSIM): Strom am Funkgerät statt Avionik-Hauptschalter, den viele
+    // Airliner nicht nutzen. Optional, weil nicht jedes Flugzeug den Kreis führt.
+    F::f64("CIRCUIT NAVCOM1 ON", "Bool"),
 ];
 /// Index von `FUEL TOTAL QUANTITY WEIGHT EX1` in `OPTIONALE_FELDER`.
 pub const OPT_FUEL_EX1: usize = 0;
 /// Index von `TRANSPONDER STATE:1` in `OPTIONALE_FELDER`.
 pub const OPT_TRANSPONDER_STATE: usize = 1;
+/// Index von `CIRCUIT NAVCOM1 ON` in `OPTIONALE_FELDER`.
+pub const OPT_NAVCOM1_STROM: usize = 2;
 
 /// Werte der optionalen Definitionen, je Feld `None`, solange (oder weil)
 /// der Simulator nichts liefert.
@@ -1883,12 +1906,27 @@ pub struct Telemetry {
     /// `TRANSPONDER STATE:1` (0=Off 1=Standby 2=Test 3=On 4=Alt 5=Ground),
     /// `None` wie oben.
     pub std_transponder_state: Option<f64>,
+    /// `CIRCUIT NAVCOM1 ON` aus `OPTIONALE_FELDER` (None = nicht geliefert).
+    pub std_navcom1_strom: Option<f64>,
     /// Runde 3: `LIGHT LANDING ON:1` / `:2` (Bool). `None`, wenn der Block
     /// vor dem Feld endet — dann zaehlt nur `LIGHT LANDING`.
     pub std_light_landing_on_1: Option<f64>,
     pub std_light_landing_on_2: Option<f64>,
     /// `DESIGN SPEED VS0`; `None` wie oben.
     pub design_vs0: Option<f64>,
+    /// VATSIM-Funkfeld: Standby-Frequenzen (MHz), Senden/Hoeren (Bool).
+    /// `None`, wenn der Block vor dem Feld endet.
+    pub com1_standby_mhz: Option<f64>,
+    pub com2_standby_mhz: Option<f64>,
+    pub com1_transmit: Option<f64>,
+    pub com2_transmit: Option<f64>,
+    pub com1_receive: Option<f64>,
+    pub com2_receive: Option<f64>,
+    /// Fenix-RMP-Frequenzen in kHz (siehe Feldliste); `None` wie oben.
+    pub fenix_rmp1_aktiv_khz: Option<f64>,
+    pub fenix_rmp1_standby_khz: Option<f64>,
+    pub fenix_rmp2_aktiv_khz: Option<f64>,
+    pub fenix_rmp2_standby_khz: Option<f64>,
     /// MSFS-2024-Input-Events (B:-Variablen, 26.09.2026) — Name ohne
     /// `B:`-Praefix → Wert. Kommen NICHT aus dem Datenblock, sondern aus
     /// den Abos des Adapters (`crate::eingabe_events`); leer bei MSFS 2020
@@ -2708,6 +2746,10 @@ impl Telemetry {
         pull_f64!(t.syn_landing_r_lights);
         pull_f64!(t.syn_landing_nose_lights);
         pull_f64!(t.syn_transponder_mode);
+        pull_opt_f64!(t.fenix_rmp1_aktiv_khz);
+        pull_opt_f64!(t.fenix_rmp1_standby_khz);
+        pull_opt_f64!(t.fenix_rmp2_aktiv_khz);
+        pull_opt_f64!(t.fenix_rmp2_standby_khz);
         // Option: ein abgeschnittener Block bleibt None, nie 0 g.
         pull_opt_f64!(t.semibody_loadfactor_y);
         pull_f64!(t.roh_std_autobrake_switch_cb);
@@ -2716,6 +2758,12 @@ impl Telemetry {
         pull_opt_f64!(t.std_light_landing_on_1);
         pull_opt_f64!(t.std_light_landing_on_2);
         pull_opt_f64!(t.design_vs0);
+        pull_opt_f64!(t.com1_standby_mhz);
+        pull_opt_f64!(t.com2_standby_mhz);
+        pull_opt_f64!(t.com1_transmit);
+        pull_opt_f64!(t.com2_transmit);
+        pull_opt_f64!(t.com1_receive);
+        pull_opt_f64!(t.com2_receive);
 
         // Silence the unused-assignment warning the last `pull_*!`
         // emits (the macro always advances `off`/`feld`, but the very
@@ -2810,6 +2858,7 @@ pub fn parse_mit_eingaben(
     // Fehlt EX1 (MSFS 2020), bleibt 0 → Kraftstoff aus der Legacy-SimVar.
     t.fuel_total_lb_ex1 = optionale.0[OPT_FUEL_EX1].unwrap_or(0.0);
     t.std_transponder_state = optionale.0[OPT_TRANSPONDER_STATE];
+    t.std_navcom1_strom = optionale.0[OPT_NAVCOM1_STROM];
     telemetry_to_snapshot_gesperrt(t, simulator, cfg_pfad, anschnall_sperre)
 }
 
@@ -3312,6 +3361,33 @@ fn synaptic_a220_fma_vertical(
         Some("FPA".to_string())
     } else {
         None
+    }
+}
+
+/// F7: Strom am COM1. Fenix: das RMP zeigt ohne Strom 0 oder -1, mit Strom
+/// eine Frequenz. Sonst `CIRCUIT NAVCOM1 ON`; fehlt es, unbekannt.
+fn com_strom(is_fenix: bool, rmp1_khz: Option<f64>, navcom1: Option<f64>) -> Option<bool> {
+    if is_fenix {
+        if let Some(khz) = rmp1_khz {
+            return Some(khz > 0.0);
+        }
+    }
+    navcom1.map(|v| v >= 0.5)
+}
+
+/// Fenix-RMP-Wert (kHz) als MHz; nur beim Fenix, nur im Flugfunkband.
+fn fenix_rmp(is_fenix: bool, khz: Option<f64>) -> Option<f32> {
+    let mhz = khz.filter(|_| is_fenix)? / 1000.0;
+    (118.0..137.0).contains(&mhz).then_some(mhz as f32)
+}
+
+/// Welcher COM sendet: genau einer mit `COM TRANSMIT` an. Beide oder keiner
+/// (oder unbekannt) ergibt `None`, damit das Funkfeld nichts behauptet.
+fn com_sendet(com1: Option<f64>, com2: Option<f64>) -> Option<u8> {
+    match (com1.map(|v| v > 0.5), com2.map(|v| v > 0.5)) {
+        (Some(true), Some(false)) | (Some(true), None) => Some(1),
+        (Some(false), Some(true)) | (None, Some(true)) => Some(2),
+        _ => None,
     }
 }
 
@@ -5640,8 +5716,16 @@ fn telemetry_to_snapshot_gesperrt(
         // aircraft that genuinely doesn't wire these just leaves them
         // at their default (0 → no log entries) without spamming.
         transponder_code,
-        com1_mhz: positive_or_none(t.com1_mhz as f32),
-        com2_mhz: positive_or_none(t.com2_mhz as f32),
+        // F6: beim Fenix zaehlt das RMP; ohne Strom/Wert gilt die SimVar.
+        com1_mhz: fenix_rmp(is_fenix, t.fenix_rmp1_aktiv_khz).or_else(|| positive_or_none(t.com1_mhz as f32)),
+        com2_mhz: fenix_rmp(is_fenix, t.fenix_rmp2_aktiv_khz).or_else(|| positive_or_none(t.com2_mhz as f32)),
+        com1_standby_mhz: fenix_rmp(is_fenix, t.fenix_rmp1_standby_khz)
+            .or_else(|| t.com1_standby_mhz.and_then(|v| positive_or_none(v as f32))),
+        com2_standby_mhz: fenix_rmp(is_fenix, t.fenix_rmp2_standby_khz)
+            .or_else(|| t.com2_standby_mhz.and_then(|v| positive_or_none(v as f32))),
+        com_sendet: com_sendet(t.com1_transmit, t.com2_transmit),
+        com1_hoert: t.com1_receive.map(|v| v > 0.5),
+        com2_hoert: t.com2_receive.map(|v| v > 0.5),
         nav1_mhz: positive_or_none(t.nav1_mhz as f32),
         nav2_mhz: positive_or_none(t.nav2_mhz as f32),
         // v0.7.16: Fenix beta overrides landing/taxi via verified
@@ -5687,6 +5771,7 @@ fn telemetry_to_snapshot_gesperrt(
         },
         battery_master: Some(battery_master),
         avionics_master: Some(t.avionics_master),
+        com_strom: com_strom(is_fenix, t.fenix_rmp1_aktiv_khz, t.std_navcom1_strom),
         pitot_heat: Some(pitot_heat),
         engine_anti_ice: Some(engine_anti_ice),
         wing_anti_ice: Some(wing_anti_ice),
@@ -6426,7 +6511,9 @@ mod tests {
         // Definitionen, `OPTIONALE_FELDER`). FSS-FGP-Lampen (19.10.2026):
         // +40 (AP, HDG, NAV, ALT, APP). BlueBird 757 (26.10.2026): +184
         // (23 LVars). Synaptic-A220-Gegenprobe (27.10.2026): +72 (9 LVars).
-        assert_eq!(buf.len(), 3968, "total block size");
+        // VATSIM-Funkfeld (08.12.2026): +48 (COM STANDBY/TRANSMIT/RECEIVE je
+        // :1/:2). Fenix-RMP (09.12.2026): +32 (vier N_PED_RMP-LVars).
+        assert_eq!(buf.len(), 4048, "total block size");
         let t = Telemetry::from_block(&buf);
 
         // Identity / head sentinels.
@@ -6783,14 +6870,25 @@ mod tests {
         assert_eq!(t.syn_landing_r_lights, 1413.0); // idx 413
         assert_eq!(t.syn_landing_nose_lights, 1414.0); // idx 414
         assert_eq!(t.syn_transponder_mode, 1415.0); // idx 415
-        assert_eq!(t.semibody_loadfactor_y, Some(1416.0)); // idx 416, Lernpaket
-        assert_eq!(t.roh_std_autobrake_switch_cb, 1417.0); // idx 417
-        assert_eq!(t.std_cabin_seatbelts_alert, Some(1418.0)); // idx 418
-        assert_eq!(t.std_light_landing_on_1, Some(1419.0)); // idx 419
-        assert_eq!(t.std_light_landing_on_2, Some(1420.0)); // idx 420
-        assert_eq!(t.design_vs0, Some(1421.0)); // idx 421, zuletzt
+        // Fenix-RMP (09.12.2026): letzte LVars vor den riskanten SimVars.
+        assert_eq!(t.fenix_rmp1_aktiv_khz, Some(1416.0)); // idx 416
+        assert_eq!(t.fenix_rmp1_standby_khz, Some(1417.0)); // idx 417
+        assert_eq!(t.fenix_rmp2_aktiv_khz, Some(1418.0)); // idx 418
+        assert_eq!(t.fenix_rmp2_standby_khz, Some(1419.0)); // idx 419
+        assert_eq!(t.semibody_loadfactor_y, Some(1420.0)); // idx 420, Lernpaket
+        assert_eq!(t.roh_std_autobrake_switch_cb, 1421.0); // idx 421
+        assert_eq!(t.std_cabin_seatbelts_alert, Some(1422.0)); // idx 422
+        assert_eq!(t.std_light_landing_on_1, Some(1423.0)); // idx 423
+        assert_eq!(t.std_light_landing_on_2, Some(1424.0)); // idx 424
+        assert_eq!(t.design_vs0, Some(1425.0)); // idx 425
+        assert_eq!(t.com1_standby_mhz, Some(1426.0)); // idx 426
+        assert_eq!(t.com2_standby_mhz, Some(1427.0)); // idx 427
+        assert_eq!(t.com1_transmit, Some(1428.0)); // idx 428
+        assert_eq!(t.com2_transmit, Some(1429.0)); // idx 429
+        assert_eq!(t.com1_receive, Some(1430.0)); // idx 430
+        assert_eq!(t.com2_receive, Some(1431.0)); // idx 431, zuletzt
         assert_eq!(t.std_transponder_state, None); // → OPTIONALE_FELDER
-        assert_eq!(TELEMETRY_FIELDS.len(), 422, "letzter Index 421");
+        assert_eq!(TELEMETRY_FIELDS.len(), 432, "letzter Index 431");
     }
 
     #[test]
@@ -6866,7 +6964,8 @@ mod tests {
         // FSS-FGP-Lampen (19.10.2026): fuenf LVars dazu → 70 * 8 = 560.
         // BlueBird 757 (26.10.2026): 23 LVars dazu → 93 * 8 = 744.
         // Synaptic-A220-Gegenprobe (27.10.2026): 9 LVars dazu → 102 * 8 = 816.
-        buf.truncate(buf.len() - 816);
+        // VATSIM-Funkfeld (08.12.2026) 6 + Fenix-RMP (09.12.2026) 4 → 112 * 8 = 896.
+        buf.truncate(buf.len() - 896);
         let t = Telemetry::from_block(&buf);
         assert!(t.eng4_combustion_state, "ENG COMBUSTION intakt");
         assert_eq!(
@@ -10974,8 +11073,8 @@ mod tests {
     fn runde2_abgeschnittener_block_erfindet_kein_off() {
         let mut buf = runde2_puffer(ASOBO.0, ASOBO.1, &[]);
         // Schwanz: CABIN SEATBELTS, LIGHT LANDING ON:1/:2, DESIGN SPEED VS0,
-        // TRANSPONDER STATE.
-        buf.truncate(buf.len() - 40);
+        // TRANSPONDER STATE, dahinter 6 VATSIM-Funkfelder (+48).
+        buf.truncate(buf.len() - 88);
         let snap = parse(&buf, Simulator::Msfs2024, None);
         assert_eq!(snap.aircraft_profile, AircraftProfile::Default);
         assert_eq!(snap.seatbelts_sign, None);
@@ -11088,17 +11187,18 @@ mod tests {
     #[test]
     fn runde3_landelichter_ohne_index_im_block_erfinden_nichts() {
         // Block endet vor den indizierten Werten (abgelehnt; dahinter nur
-        // noch DESIGN SPEED VS0 und TRANSPONDER STATE): nur `LIGHT LANDING`
+        // noch DESIGN SPEED VS0, TRANSPONDER STATE und die 6 Funkfelder,
+        // zusammen +48): nur `LIGHT LANDING`
         // zaehlt, keine Rohwerte dafuer.
         let mut buf = runde2_puffer(BARON.0, BARON.1, &[("LIGHT LANDING", 1.0)]);
-        buf.truncate(buf.len() - 32);
+        buf.truncate(buf.len() - 80);
         let snap = parse(&buf, Simulator::Msfs2024, None);
         assert_eq!(snap.light_landing, Some(true));
         assert!(!runde2_schluessel(&snap)
             .iter()
             .any(|k| k.starts_with("LIGHT LANDING")));
         let mut buf = runde2_puffer(BARON.0, BARON.1, &[]);
-        buf.truncate(buf.len() - 32);
+        buf.truncate(buf.len() - 80);
         let snap = parse(&buf, Simulator::Msfs2024, None);
         assert_eq!(snap.light_landing, Some(false));
     }
@@ -14331,6 +14431,55 @@ mod tests {
             let snap = s(FENIX, &[("AIRSPEED INDICATED", 140.0), ("AIRSPEED TRUE", 150.0)]);
             assert_eq!(snap.indicated_airspeed_kt, 140.0);
             assert_eq!(snap.true_airspeed_kt, 150.0);
+        }
+
+        #[test]
+        fn vatsim_funkfeld_standby_senden_hoeren() {
+            let snap = s(ASOBO, &[
+                ("COM STANDBY FREQUENCY:1", 124.725), ("COM STANDBY FREQUENCY:2", 0.0),
+                ("COM TRANSMIT:1", 0.0), ("COM TRANSMIT:2", 1.0),
+                ("COM RECEIVE:1", 1.0), ("COM RECEIVE:2", 0.0),
+            ]);
+            assert!((snap.com1_standby_mhz.unwrap() - 124.725).abs() < 1e-4);
+            assert_eq!(snap.com2_standby_mhz, None);
+            assert_eq!(snap.com_sendet, Some(2));
+            assert_eq!(snap.com1_hoert, Some(true));
+            assert_eq!(snap.com2_hoert, Some(false));
+            // Gegenprobe: beide senden ist kein eindeutiger Zustand
+            assert_eq!(s(ASOBO, &[("COM TRANSMIT:1", 1.0), ("COM TRANSMIT:2", 1.0)]).com_sendet, None);
+            assert_eq!(com_sendet(None, None), None);
+            assert_eq!(com_sendet(Some(1.0), None), Some(1));
+        }
+
+        #[test]
+        fn f6_fenix_rmp_vor_der_simvar() {
+            let snap = s(FENIX, &[
+                ("COM ACTIVE FREQUENCY:1", 122.8), ("COM STANDBY FREQUENCY:1", 121.5),
+                ("L:N_PED_RMP1_ACTIVE", 124725.0), ("L:N_PED_RMP1_STDBY", 118100.0),
+                ("L:N_PED_RMP2_ACTIVE", 121500.0), ("L:N_PED_RMP2_STDBY", -1.0),
+            ]);
+            assert!((snap.com1_mhz.unwrap() - 124.725).abs() < 1e-3);
+            assert!((snap.com1_standby_mhz.unwrap() - 118.1).abs() < 1e-3);
+            assert!((snap.com2_mhz.unwrap() - 121.5).abs() < 1e-3);
+            // RMP ohne Strom (-1): keine erfundene Frequenz, Rueckfall auf die SimVar (hier leer).
+            assert_eq!(snap.com2_standby_mhz, None);
+            // Gegenprobe: fremdes Muster ignoriert die L-Variable.
+            let fremd = s(ASOBO, &[("COM ACTIVE FREQUENCY:1", 122.8), ("L:N_PED_RMP1_ACTIVE", 124725.0)]);
+            assert!((fremd.com1_mhz.unwrap() - 122.8).abs() < 1e-4);
+        }
+
+        #[test]
+        fn f7_com_strom_aus_navcom_kreis_oder_fenix_rmp() {
+            // Avionik-Hauptschalter aus, Funkkreis an (Airliner ohne den Schalter): Strom da.
+            let a = s(ASOBO, &[("AVIONICS MASTER SWITCH", 0.0), ("CIRCUIT NAVCOM1 ON", 1.0)]);
+            assert_eq!(a.com_strom, Some(true));
+            assert_eq!(s(ASOBO, &[("AVIONICS MASTER SWITCH", 1.0), ("CIRCUIT NAVCOM1 ON", 0.0)]).com_strom, Some(false));
+            // Kreis nicht geliefert (optionale Definition abgelehnt): unbekannt, nicht „aus“.
+            assert_eq!(com_strom(false, None, None), None);
+            // Fenix: RMP zeigt ohne Strom -1, mit Strom eine Frequenz; geht vor dem Kreis.
+            assert_eq!(s(FENIX, &[("L:N_PED_RMP1_ACTIVE", 122800.0), ("CIRCUIT NAVCOM1 ON", 0.0)]).com_strom, Some(true));
+            assert_eq!(s(FENIX, &[("L:N_PED_RMP1_ACTIVE", -1.0), ("CIRCUIT NAVCOM1 ON", 1.0)]).com_strom, Some(false));
+            assert_eq!(com_strom(true, None, Some(1.0)), Some(true));
         }
 
         #[test]

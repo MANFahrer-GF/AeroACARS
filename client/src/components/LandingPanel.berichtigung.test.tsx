@@ -11,6 +11,7 @@ import type { LandingRecord } from "./LandingPanel";
 const invokeMock = vi.fn();
 vi.mock("../lib/ipc", () => ({
   invoke: (...args: unknown[]) => invokeMock(...args),
+  istSimTablet: () => false,
 }));
 
 import { BERICHTIGUNGEN_SPEICHER, berichtigungenSpeicher, LandingPanel } from "./LandingPanel";

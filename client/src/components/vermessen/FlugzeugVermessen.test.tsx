@@ -607,8 +607,9 @@ describe("Flugzeug vermessen", () => {
     h.ruheSpaet = true;
     await klick(/Ruhemessung starten/);
     // Ruhemessung läuft noch — abbrechen, dann kommt ihre Antwort.
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     await klick("Messung abbrechen");
+    // Bestätigung im In-App-Dialog (kein window.confirm mehr).
+    await klick("Bestätigen");
     expect(await screen.findByRole("button", { name: "Messung starten" })).toBeTruthy();
     h.ruheLoesen!();
     await new Promise((r) => setTimeout(r, 20));

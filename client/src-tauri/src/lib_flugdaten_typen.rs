@@ -1886,6 +1886,11 @@ struct FlightStats {
     /// damit an — in PaxStudio/SimBrief kann ein anderes Rufzeichen als Airline +
     /// Flugnummer geplant sein (z.B. DLH4TK, EWG9KC). None = kein OFP oder ungueltig.
     planned_atc_callsign: Option<String>,
+    /// Abflug, Ziel und ICAO-Typ aus dem geladenen OFP (VATSIM-Seite gleicht
+    /// den VATSIM-Flugplan damit ab, F15). None = kein OFP oder leer.
+    planned_ofp_dpt: Option<String>,
+    planned_ofp_arr: Option<String>,
+    planned_ofp_typ: Option<String>,
     /// v0.13.x (In-App-Live-Map): geplante Navlog-Fixes aus dem SimBrief-OFP
     /// (ident + lat/lon + kind, inkl. TOC/TOD falls im Navlog). Beim Flugstart
     /// gesetzt, von der Map-Ansicht via `flight_get_route_fixes` gelesen.

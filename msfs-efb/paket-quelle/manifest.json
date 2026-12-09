@@ -1,0 +1,17 @@
+{
+  "dependencies": [],
+  "content_type": "MISC",
+  "title": "AeroACARS EFB",
+  "manufacturer": "German Sky Group",
+  "creator": "AeroACARS",
+  "package_version": "1.0.0",
+  "minimum_game_version": "1.0.0",
+  "package_order_hint": "CUSTOM_INSTRUMENT",
+  "release_notes": {
+    "neutral": {
+      "LastUpdate": "AeroACARS im MSFS-2024-Tablet: die komplette App, verbunden mit AeroACARS auf demselben PC.",
+      "OlderHistory": ""
+    }
+  },
+  "total_package_size": "00000000000000000000"
+}

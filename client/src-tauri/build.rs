@@ -10,6 +10,7 @@ fn main() {
     produktion_zusammensetzen();
     eingebautes_paket_auflisten();
     kennung_festlegen();
+    vpilot_plugin_einbetten();
     // v3 (Etappe 5, P-8.02/P-8.10): Mit App-Manifest prueft Tauri JEDEN
     // App-Befehl gegen die Capability des Fensters (ohne Manifest gar keinen,
     // tauri-2.11.0 webview/mod.rs:1817). Die Liste kommt aus befehle.json —
@@ -135,4 +136,21 @@ fn produktion_zusammensetzen() {
     }
     let ziel = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("produktion.txt");
     std::fs::write(ziel, aus).expect("produktion.txt");
+}
+
+/// vPilot-Brücke (src/vatsim): Die Plugin-DLL (`vpilot-plugin/`, .NET 4.7.2)
+/// wird nur eingebettet, wenn sie gebaut vorliegt; der Release-Lauf baut sie
+/// vor dem Client (`dotnet build vpilot-plugin -c Release`). Ohne DLL meldet
+/// `vatsim_plugin_installieren` „nicht enthalten“, alles andere geht trotzdem.
+/// Nur fuer Windows-Ziele: Auf dem Mac gibt es kein vPilot.
+fn vpilot_plugin_einbetten() {
+    println!("cargo::rustc-check-cfg=cfg(vpilot_plugin_eingebettet)");
+    let manifest = std::path::PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
+    let dll = manifest.join("../../vpilot-plugin/bin/Release/net472/AeroAcars.VpilotBridge.dll");
+    println!("cargo:rerun-if-changed={}", dll.display());
+    let windows = std::env::var("CARGO_CFG_TARGET_OS").map(|o| o == "windows").unwrap_or(false);
+    if windows && dll.is_file() {
+        println!("cargo:rustc-cfg=vpilot_plugin_eingebettet");
+        println!("cargo:rustc-env=AEROACARS_VPILOT_PLUGIN_DLL={}", dll.canonicalize().unwrap().display());
+    }
 }

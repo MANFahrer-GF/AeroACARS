@@ -15,6 +15,7 @@ import { MOCK_LANDING_OPTIONS } from "../dev/mockLandingRecords";
 const invokeMock = vi.fn();
 vi.mock("../lib/ipc", () => ({
   invoke: (...args: unknown[]) => invokeMock(...args),
+  istSimTablet: () => false,
 }));
 
 import { LandingPanel, LandingDetail } from "./LandingPanel";

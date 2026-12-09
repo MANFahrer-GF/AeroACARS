@@ -10646,3 +10646,10 @@ input.datalink-block__input {
     display: none;
   }
 }
+
+/* Sim-Tablet (Klasse aus main.tsx): Chromium zeigt den Kalender als
+   eigenes Fenster neben dem Tablet-Bild. Knopf weg, das Feld bleibt per
+   Tastatur bedienbar (simTabletPopups.ts). */
+.sim-tablet input::-webkit-calendar-picker-indicator {
+  display: none;
+}

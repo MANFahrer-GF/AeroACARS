@@ -8,7 +8,7 @@ import { AltbestandKontext } from "./InfoBadge";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import i18n from "../i18n";
-import { invoke } from "../lib/ipc";
+import { invoke, istSimTablet } from "../lib/ipc";
 import {
   ladeNamenGedeckelt,
   leeresGedaechtnis,
@@ -982,8 +982,10 @@ export function LandingDetail({
         </button>
         {/* PDF und Flugkarte als eine Gruppe: die Kopfzeile verteilt ihre Teile auf die Breite */}
         <span className="landing-detail__aktionen">
-          {/* Der Bericht druckt die eigene Messung: beim Partner nicht. */}
-          {!istPartner(sc) && (
+          {/* Der Bericht druckt die eigene Messung: beim Partner nicht.
+              Im Sim-Tablet nicht: die Druckvorschau wäre ein eigenes Fenster
+              neben dem Tablet-Bild. */}
+          {!istPartner(sc) && !istSimTablet() && (
             <button
               type="button"
               className="landing-export"

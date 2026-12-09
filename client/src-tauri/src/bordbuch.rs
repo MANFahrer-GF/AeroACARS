@@ -612,6 +612,57 @@ pub struct Zustand {
     /// VFR-Flug (Flugstart ohne SimBrief). Einmal festgehalten, weil die
     /// Flugplanquelle einen App-Neustart nicht überlebt.
     pub vfr: Option<bool>,
+    /// VATSIM-Online-Zeit und Rufzeichen (vPilot-Brücke). `None`, solange
+    /// der Pilot in diesem Flug nie mit VATSIM verbunden war.
+    pub vatsim: Option<VatsimVermerk>,
+}
+
+/// VATSIM in diesem Flug: zuletzt benutztes Rufzeichen und verbundene Zeit.
+/// Reiner Vermerk — zählt nicht für Punkte, Bewertung oder PIREP.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct VatsimVermerk {
+    pub rufzeichen: String,
+    pub online_s: u32,
+    pub erstmals: DateTime<Utc>,
+    /// Letzter Takt, in dem der Pilot verbunden war.
+    pub zuletzt: DateTime<Utc>,
+    /// Im letzten Takt verbunden? Nur dann zählt die Zeit bis zum nächsten.
+    #[serde(default)]
+    pub verbunden: bool,
+}
+
+impl Zustand {
+    /// Ein Takt mit dem aktuellen VATSIM-Rufzeichen (`None` = nicht
+    /// verbunden). Gezählt wird die Zeit zwischen zwei verbundenen Takten,
+    /// höchstens `PAUSE_AB_S` je Lücke — eine Pause oder ein Neustart der
+    /// App zählt nicht als online.
+    pub fn vatsim_takt(&mut self, rufzeichen: Option<&str>, jetzt: DateTime<Utc>) {
+        let ruf = rufzeichen.map(str::trim).filter(|r| !r.is_empty());
+        match (ruf, self.vatsim.as_mut()) {
+            (None, Some(v)) => v.verbunden = false,
+            (None, None) => {}
+            (Some(r), None) => {
+                self.vatsim = Some(VatsimVermerk {
+                    rufzeichen: r.to_string(),
+                    online_s: 0,
+                    erstmals: jetzt,
+                    zuletzt: jetzt,
+                    verbunden: true,
+                });
+            }
+            (Some(r), Some(v)) => {
+                let dt = (jetzt - v.zuletzt).num_seconds();
+                if v.verbunden && (1..=PAUSE_AB_S).contains(&dt) {
+                    v.online_s = v.online_s.saturating_add(dt as u32);
+                }
+                if dt >= 0 {
+                    v.zuletzt = jetzt;
+                }
+                v.verbunden = true;
+                v.rufzeichen = r.to_string();
+            }
+        }
+    }
 }
 
 /// Abgeschlossenes Bordbuch eines Flugs — lokal gespeichert, zum Server
@@ -643,6 +694,9 @@ pub struct Eintrag {
     /// Nur lokal: vom Server bestätigt.
     #[serde(default)]
     pub synced: bool,
+    /// VATSIM-Online-Zeit und Rufzeichen; fehlt in älteren Einträgen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vatsim: Option<VatsimVermerk>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -1614,6 +1668,7 @@ pub fn abschliessen(
         rolltempo_grenze_kt: einst.rolltempo_fuer(klasse),
         profil: z.profil.clone(),
         synced: false,
+        vatsim: z.vatsim.clone(),
     }
 }
 
@@ -1839,6 +1894,40 @@ impl Speicher {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn vatsim_zeit_zaehlt_nur_verbundene_takte() {
+        let t0 = DateTime::parse_from_rfc3339("2026-12-08T10:00:00Z").unwrap().with_timezone(&Utc);
+        let s = |n: i64| t0 + chrono::Duration::seconds(n);
+        let mut z = Zustand::default();
+        z.vatsim_takt(None, s(0));
+        assert_eq!(z.vatsim, None, "nie verbunden: kein Vermerk");
+        z.vatsim_takt(Some("DLH4AB"), s(10));
+        z.vatsim_takt(Some("DLH4AB"), s(15));
+        z.vatsim_takt(Some("DLH4AB"), s(25));
+        assert_eq!(z.vatsim.as_ref().unwrap().online_s, 15);
+        // getrennt, 60 s später wieder da: die Lücke zählt nicht
+        z.vatsim_takt(None, s(30));
+        z.vatsim_takt(Some("DLH4AC"), s(90));
+        z.vatsim_takt(Some("DLH4AC"), s(95));
+        let v = z.vatsim.as_ref().unwrap();
+        assert_eq!((v.online_s, v.rufzeichen.as_str(), v.erstmals, v.zuletzt), (20, "DLH4AC", s(10), s(95)));
+        // Pause über 15 s ohne Trennung zählt ebenfalls nicht
+        z.vatsim_takt(Some("DLH4AC"), s(200));
+        assert_eq!(z.vatsim.as_ref().unwrap().online_s, 20);
+        // Zeit läuft rückwärts (Sim-Uhr): nichts zählen, nichts zurücksetzen
+        z.vatsim_takt(Some("DLH4AC"), s(100));
+        assert_eq!(z.vatsim.as_ref().unwrap().zuletzt, s(200));
+    }
+
+    #[test]
+    fn eintrag_ohne_vatsim_bleibt_lesbar_und_unveraendert() {
+        let z = Zustand::default();
+        let json = serde_json::to_value(z.clone()).unwrap();
+        assert!(json.get("vatsim").is_some_and(|v| v.is_null()));
+        let alt: Zustand = serde_json::from_str("{}").unwrap();
+        assert_eq!(alt.vatsim, None);
+    }
     use chrono::TimeZone;
 
     fn t0() -> DateTime<Utc> {

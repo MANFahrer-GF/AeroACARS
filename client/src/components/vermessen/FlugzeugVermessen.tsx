@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "../../lib/ipc";
+import { useConfirm } from "../ConfirmDialog";
 import type { SimSnapshot, SimStatus } from "../../types";
 import { SCHRITTE, schritteFuer, type Schalter, type SchrittDef, type Teil } from "./schritte";
 import "./vermessen.css";
@@ -310,6 +311,7 @@ function fehlerText(e: unknown): string {
 
 export function FlugzeugVermessen() {
   const { t } = useTranslation();
+  const { confirm, dialog: bestaetigung } = useConfirm();
   const [phase, setPhase] = useState<Phase>({ art: "start" });
   const [start, setStart] = useState<StartAntwort | null>(null);
   const [ergebnisse, setErgebnisse] = useState<Record<string, Ergebnis>>({});
@@ -414,7 +416,9 @@ export function FlugzeugVermessen() {
   };
 
   const abbrechen = async () => {
-    if (!window.confirm(t("vermessen.abbrechen_frage"))) return;
+    // In-App-Dialog statt window.confirm: der wäre im Sim-Tablet ein eigenes
+    // Chromium-Fenster auf dem Desktop (und auf macOS wird er verschluckt).
+    if (!(await confirm({ message: t("vermessen.abbrechen_frage"), destructive: true }))) return;
     await beenden();
     setErgebnisse({});
     setFehler(null);
@@ -576,6 +580,7 @@ export function FlugzeugVermessen() {
 
   return (
     <div className="vm">
+      {bestaetigung}
       {fehler && (
         <div className="vm-fehler" role="alert">
           {t("vermessen.fehler", { fehler })}

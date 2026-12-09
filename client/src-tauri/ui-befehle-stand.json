@@ -230,6 +230,91 @@
       "seit": "3.2.6",
       "ohne": "abfangen",
       "ort": "src/components/UnfallWarteschlangeBanner.tsx"
+    },
+    "vatsim_status": {
+      "seit": "3.3.0",
+      "ohne": "faehigkeit:vatsim-1",
+      "ort": "src/lib/vatsimVerfuegbar.ts"
+    },
+    "vatsim_vpilot_starten": {
+      "seit": "3.3.0",
+      "ohne": "faehigkeit:vatsim-1",
+      "ort": "src/lib/vatsimVerfuegbar.ts"
+    },
+    "vatsim_plugin_installieren": {
+      "seit": "3.3.0",
+      "ohne": "faehigkeit:vatsim-1",
+      "ort": "src/lib/vatsimVerfuegbar.ts"
+    },
+    "vatsim_verbinden": {
+      "seit": "3.3.0",
+      "ohne": "faehigkeit:vatsim-1",
+      "ort": "src/lib/vatsimVerfuegbar.ts"
+    },
+    "vatsim_trennen": {
+      "seit": "3.3.0",
+      "ohne": "faehigkeit:vatsim-1",
+      "ort": "src/lib/vatsimVerfuegbar.ts"
+    },
+    "vatsim_metar_anfordern": {
+      "seit": "3.3.0",
+      "ohne": "faehigkeit:vatsim-1",
+      "ort": "src/lib/vatsimVerfuegbar.ts"
+    },
+    "vatsim_atis_anfordern": {
+      "seit": "3.3.0",
+      "ohne": "faehigkeit:vatsim-1",
+      "ort": "src/lib/vatsimVerfuegbar.ts"
+    },
+    "vatsim_nachricht_senden": {
+      "seit": "3.3.0",
+      "ohne": "faehigkeit:vatsim-1",
+      "ort": "src/lib/vatsimVerfuegbar.ts"
+    },
+    "vatsim_mode_c": {
+      "seit": "3.3.0",
+      "ohne": "faehigkeit:vatsim-1",
+      "ort": "src/lib/vatsimVerfuegbar.ts"
+    },
+    "vatsim_ident": {
+      "seit": "3.3.0",
+      "ohne": "faehigkeit:vatsim-1",
+      "ort": "src/lib/vatsimVerfuegbar.ts"
+    },
+    "vatsim_funk": {
+      "seit": "3.3.0",
+      "ohne": "faehigkeit:vatsim-1",
+      "ort": "src/lib/vatsimVerfuegbar.ts"
+    },
+    "pilotears_status": {
+      "seit": "3.3.0",
+      "ohne": "faehigkeit:vatsim-1",
+      "ort": "src/lib/vatsimVerfuegbar.ts"
+    },
+    "pilotears_starten": {
+      "seit": "3.3.0",
+      "ohne": "faehigkeit:vatsim-1",
+      "ort": "src/lib/vatsimVerfuegbar.ts"
+    },
+    "pilotears_befehl": {
+      "seit": "3.3.0",
+      "ohne": "faehigkeit:vatsim-1",
+      "ort": "src/lib/vatsimVerfuegbar.ts"
+    },
+    "vatsim_selcal_quittieren": {
+      "seit": "3.3.0",
+      "ohne": "faehigkeit:vatsim-1",
+      "ort": "src/lib/vatsimVerfuegbar.ts"
+    },
+    "vatsim_auto_wetter_setzen": {
+      "seit": "3.3.0",
+      "ohne": "faehigkeit:vatsim-1",
+      "ort": "src/lib/vatsimVerfuegbar.ts"
+    },
+    "vatsim_autostart_setzen": {
+      "seit": "3.3.0",
+      "ohne": "faehigkeit:vatsim-1",
+      "ort": "src/lib/vatsimVerfuegbar.ts"
     }
   }
 }

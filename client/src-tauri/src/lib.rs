@@ -129,6 +129,8 @@ mod telemetrie;
 mod vdgs;
 /// „Flugzeug vermessen": geführte Schaltermessung (28.09.2026).
 mod vermessung;
+// vPilot-Bruecke: VATSIM-Seite ueber eigenes vPilot-Plugin (nur Windows wirksam).
+mod vatsim;
 
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
@@ -740,6 +742,9 @@ pub(crate) fn nach_dem_stand(app: &AppHandle, daten: Option<&std::path::Path>) {
             // gated behind an opt-in setting the way remote::start_server
             // (below) is.
             panel_server::spawn(app.clone());
+            // Sim-Tablet: die komplette App im Tablet des Simulators, feste
+            // Adresse nur am eigenen Rechner (remote::sim_tablet).
+            remote::sim_tablet::spawn(app.clone());
             // ADR-0005: Takt fuer das X-Plane-HUD-Band (baut nur bei Bedarf).
             xplane_band::spawn(app.clone());
             // ACARS-Postausgang: stellt auch Reste früherer Läufe zu.
@@ -996,6 +1001,8 @@ pub fn run() {
         // gelesene Nachrichten, Squawk-Notiz) — damit App und Tablet
         // dieselbe Wahrheit sehen statt je eigenem localStorage.
         .manage(ui_state::UiStateStore::default())
+        .manage(vatsim::VatsimHub::default())
+        .manage(vatsim::pilotears::PilotEarsHub::default())
         .on_window_event(|window, event| {
             fenster::nach_aenderung_sichern(window, event);
             // 1b (Rundumschlag 22.10.2026): Vorder-/Hintergrund ins
@@ -1015,6 +1022,13 @@ pub fn run() {
             // Critically: we ONLY override the main "AeroACARS"
             // window, not any future child windows. Child windows
             // close as expected.
+            // Sim-Tablet 09.12.2026: Ist das Hauptfenster weg, darf das
+            // unsichtbare Tablet-Fenster die App nicht am Leben halten.
+            if let tauri::WindowEvent::Destroyed = event {
+                if window.label() == "main" {
+                    remote::sim_bild::hauptfenster_zu(window.app_handle());
+                }
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() != "main" {
                     return;
@@ -1045,9 +1059,27 @@ pub fn run() {
             // Ereignisschleife frei; das Hauptfenster (create: false) und der
             // Rest (`nach_dem_stand`) folgen, sobald der Stand feststeht.
             startfenster::beginnen(app.handle(), app.path().app_data_dir().ok());
+            vatsim::starten(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            vatsim::vatsim_status,
+            vatsim::vatsim_vpilot_starten,
+            vatsim::vatsim_plugin_installieren,
+            vatsim::vatsim_verbinden,
+            vatsim::vatsim_trennen,
+            vatsim::vatsim_metar_anfordern,
+            vatsim::vatsim_atis_anfordern,
+            vatsim::vatsim_nachricht_senden,
+            vatsim::vatsim_mode_c,
+            vatsim::vatsim_ident,
+            vatsim::vatsim_funk,
+            vatsim::pilotears::pilotears_status,
+            vatsim::pilotears::pilotears_starten,
+            vatsim::pilotears::pilotears_befehl,
+            vatsim::vatsim_selcal_quittieren,
+            vatsim::vatsim_auto_wetter_setzen,
+            vatsim::vatsim_autostart_setzen,
             laufzeit_paket::paket_datei,
             laufzeit_paket::paket_info,
             laufzeit_paket::paket_jetzt_pruefen,
@@ -1313,6 +1345,7 @@ pub fn run() {
                 // Tauris Abbau darf den Hauptfaden halten.
                 hauptfaden_waechter::beenden_beginnt();
                 panel_server::shutdown();
+                remote::sim_tablet::shutdown();
             }
             // v0.20 (Process-Integrity): remove this run's sentinel — the
             // ONLY place this is called. A crash/kill never reaches here,

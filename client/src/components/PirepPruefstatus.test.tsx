@@ -13,6 +13,7 @@ vi.mock("../lib/ipc", () => ({
   invoke: (...a: unknown[]) => tauriInvoke(...a),
   listen: () => Promise.resolve(() => {}),
   isTauri: true,
+  istSimTablet: () => false,
 }));
 vi.mock("maplibre-gl", () => ({
   default: { Map: class {}, Marker: class {}, LngLatBounds: class {}, NavigationControl: class {} },

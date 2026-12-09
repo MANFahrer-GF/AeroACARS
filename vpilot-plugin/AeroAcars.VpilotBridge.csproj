@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- vPilot-Plugin "AeroACARS-Brücke". vPilot läuft auf .NET Framework
+       (Konfiguration verlangt 4.7.2), daher net472. Ohne Fremdpakete:
+       das Plugin lebt im vPilot-Prozess neben anderen Plugins. -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>AeroAcars.VpilotBridge</AssemblyName>
+    <RootNamespace>AeroAcars.VpilotBridge</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Version>1.0.0</Version>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="src\**\*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- Attrappe nur zum Kompilieren; zur Laufzeit gilt vPilots eigene DLL.
+       Gegenprobe gegen die echte DLL: dotnet build -p:VpilotDir=<vPilot-Ordner> -->
+  <ItemGroup Condition="'$(VpilotDir)' == ''">
+    <ProjectReference Include="stub\RossCarlson.Vatsim.Vpilot.Plugins.csproj" Private="false" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(VpilotDir)' != ''">
+    <Reference Include="RossCarlson.Vatsim.Vpilot.Plugins">
+      <HintPath>$(VpilotDir)\RossCarlson.Vatsim.Vpilot.Plugins.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

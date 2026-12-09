@@ -1435,6 +1435,7 @@ async fn flight_start_mit(
         if stats.planned_cruise_alt_ft.is_none() {
             stats.planned_cruise_alt_ft = ofp.planned_cruise_alt_ft;
         }
+        ofp_eckdaten_setzen(&mut stats, &ofp);
         stats.planned_route = ofp.route;
         stats.planned_atc_callsign = ofp_atc_callsign(&ofp.ofp_flight_number);
         // v0.8.0: OFP-Alternate kann sich vom Bid-Alternate

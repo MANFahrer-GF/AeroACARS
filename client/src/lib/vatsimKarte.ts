@@ -19,6 +19,10 @@ export interface VatsimFlightPlan {
 
 export interface VatsimPilot {
   callsign: string;
+  /** VATSIM-CID; nur die VATSIM-Seite nutzt ihn (eigenen Eintrag finden). */
+  cid?: number;
+  /** Anmeldezeit im Netz (ms); nur die VATSIM-Seite nutzt sie (Online-Zeit). */
+  logon_ms?: number;
   latitude: number;
   longitude: number;
   altitude: number;
@@ -36,6 +40,8 @@ export interface VatsimController {
   // Controller haben in der VATSIM-Datafeed KEINE Koordinaten.
   latitude: number | null;
   longitude: number | null;
+  /** Name des Lotsen; nur der Client liest ihn (VATSIM-Seite, Lotsenliste). */
+  name?: string;
 }
 
 export interface VatsimData {
@@ -44,6 +50,8 @@ export interface VatsimData {
   /** ATIS-Stationen — eigener Zweig im Feed, NICHT in controllers.
    *  `code` ist der Informations-Buchstabe (Information K → "K"). */
   atis: Array<{ callsign: string; frequency: string; code: string }>;
+  /** Aufgegebene Flugpläne noch nicht verbundener Piloten (für die Prüfung vor dem Verbinden). */
+  prefiles?: Array<{ callsign: string; flight_plan: VatsimFlightPlan | null }>;
 }
 
 import { mitZeitgrenze } from "./abbruch";
@@ -153,6 +161,7 @@ async function vatsimDatenHolen(signal?: AbortSignal): Promise<VatsimData> {
     pilots?: unknown[];
     controllers?: unknown[];
     atis?: unknown[];
+    prefiles?: unknown[];
   };
 
   const pilots: VatsimPilot[] = [];
@@ -165,6 +174,8 @@ async function vatsimDatenHolen(signal?: AbortSignal): Promise<VatsimData> {
     const fp = p.flight_plan as Record<string, unknown> | null | undefined;
     pilots.push({
       callsign: String(p.callsign ?? ""),
+      cid: typeof p.cid === "number" ? p.cid : undefined,
+      logon_ms: typeof p.logon_time === "string" && Number.isFinite(Date.parse(p.logon_time)) ? Date.parse(p.logon_time) : undefined,
       latitude: lat,
       longitude: lon,
       altitude: typeof p.altitude === "number" ? p.altitude : 0,
@@ -191,6 +202,7 @@ async function vatsimDatenHolen(signal?: AbortSignal): Promise<VatsimData> {
       rating: typeof c.rating === "number" ? c.rating : 0,
       latitude: typeof c.latitude === "number" ? c.latitude : null,
       longitude: typeof c.longitude === "number" ? c.longitude : null,
+      name: typeof c.name === "string" ? c.name : undefined,
     });
   }
 
@@ -206,7 +218,20 @@ async function vatsimDatenHolen(signal?: AbortSignal): Promise<VatsimData> {
     }
   }
 
-  return { pilots, controllers, atis };
+  const prefiles: Array<{ callsign: string; flight_plan: VatsimFlightPlan | null }> = [];
+  for (const raw of Array.isArray(json.prefiles) ? json.prefiles : []) {
+    const p = raw as Record<string, unknown>;
+    const fp = p.flight_plan as Record<string, unknown> | null | undefined;
+    if (typeof p.callsign !== "string") continue;
+    prefiles.push({
+      callsign: p.callsign,
+      flight_plan: fp
+        ? { departure: (fp.departure as string | null) ?? null, arrival: (fp.arrival as string | null) ?? null, aircraft_short: (fp.aircraft_short as string | null) ?? null }
+        : null,
+    });
+  }
+
+  return { pilots, controllers, atis, prefiles };
 }
 
 // ---------------------------------------------------------------------------

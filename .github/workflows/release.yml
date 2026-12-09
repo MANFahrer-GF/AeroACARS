@@ -203,6 +203,17 @@ jobs:
         working-directory: client
         run: npm ci
 
+      # vPilot-Bruecke: build.rs bettet die Plugin-DLL nur ein, wenn sie vor
+      # dem Client gebaut ist (sonst meldet die VATSIM-Seite "Plugin fehlt").
+      - name: vPilot-Plugin bauen (.NET 4.7.2)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet build vpilot-plugin/AeroAcars.VpilotBridge.csproj -c Release
+          # build.rs bettet still nichts ein, wenn die DLL nicht hier liegt.
+          test -s vpilot-plugin/bin/Release/net472/AeroAcars.VpilotBridge.dll
+
       - name: Load bilingual release notes
         id: relnotes
         shell: bash
@@ -562,6 +573,37 @@ jobs:
         run: |
           gh release upload "${{ github.ref_name }}" \
             "AeroACARS-MSFS-Panel-${{ github.ref_name }}.zip" \
+            --clobber
+
+      # App fuer das MSFS-2024-Tablet (EFB, 09.12.2026). Ohne SDK baubar:
+      # paket-bauen.mjs kopiert die Quelle, schreibt layout.json und bricht
+      # ab, wenn Port, ASCII oder JS-Syntax nicht stimmen (sonst bliebe die
+      # App im Sim still leer). Danach hart pruefen, dass ZIP und Pflicht-
+      # dateien da sind -- kein Release ohne Tablet-Paket.
+      - name: Build MSFS tablet (EFB) package
+        run: node msfs-efb/paket-bauen.mjs
+
+      - name: Zip MSFS tablet (EFB) package
+        run: |
+          set -euo pipefail
+          P=msfs-efb/paket/aeroacars-efb
+          test -f "$P/manifest.json"
+          test -f "$P/layout.json"
+          test -f "$P/html_ui/efb_ui/efb_apps/AeroACARSEfbApp/AeroACARSEfbApp.js"
+          cp msfs-efb/INSTALLATION.txt msfs-efb/paket/INSTALLATION.txt
+          cd msfs-efb/paket
+          zip -r ../../AeroACARS-MSFS-Tablet-${{ github.ref_name }}.zip \
+            aeroacars-efb INSTALLATION.txt
+          cd ../..
+          test -s "AeroACARS-MSFS-Tablet-${{ github.ref_name }}.zip"
+          unzip -l "AeroACARS-MSFS-Tablet-${{ github.ref_name }}.zip" | grep -q "aeroacars-efb/layout.json"
+
+      - name: Upload MSFS tablet (EFB) package to release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.ref_name }}" \
+            "AeroACARS-MSFS-Tablet-${{ github.ref_name }}.zip" \
             --clobber
 
   # ---- Finalise the release (manual gate ab v0.9.0) ----

@@ -1,0 +1,37 @@
+AeroACARS - App fuer das MSFS-2024-Tablet (Version siehe aeroacars-efb/manifest.json)
+==================================================================================
+
+DEUTSCH
+1. MSFS 2024 beenden.
+2. Den Ordner "aeroacars-efb" aus dieser ZIP in euren Community-Ordner kopieren
+   (Einstellungen > Allgemein > Datenverwaltung > Pakete > Community-Ordner oeffnen).
+   Eine aeltere Fassung "aeroacars-efb" vorher loeschen.
+3. MSFS starten. Im Tablet (EFB) erscheint die App "AeroACARS".
+4. AeroACARS muss auf demselben Rechner laufen und angemeldet sein. Die App
+   zeigt AeroACARS im Tablet an und spricht nur mit eurem eigenen Rechner
+   (127.0.0.1:47848). Die Version der App gehoert zur AeroACARS-Version
+   (siehe aeroacars-efb/manifest.json); nach einem AeroACARS-Update die App
+   aus demselben Release neu kopieren.
+
+ENGLISH
+1. Close MSFS 2024.
+2. Copy the folder "aeroacars-efb" from this ZIP into your Community folder
+   (Settings > General > Data Management > Packages > Open Community Folder).
+   Delete an older "aeroacars-efb" folder first.
+3. Start MSFS. The app "AeroACARS" appears in the tablet (EFB).
+4. AeroACARS must be running and signed in on the same PC. The app shows
+   AeroACARS inside the tablet and only talks to your own PC (127.0.0.1:47848).
+   The app version matches the AeroACARS version (see
+   aeroacars-efb/manifest.json); after an AeroACARS update copy the app from
+   the same release again.
+
+ITALIANO
+1. Chiudi MSFS 2024.
+2. Copia la cartella "aeroacars-efb" di questo ZIP nella cartella Community
+   (Impostazioni > Generale > Gestione dati > Pacchetti > Apri cartella Community).
+   Elimina prima una vecchia cartella "aeroacars-efb".
+3. Avvia MSFS. Nel tablet (EFB) compare l'app "AeroACARS".
+4. AeroACARS deve essere avviato e connesso sullo stesso PC. L'app mostra
+   AeroACARS nel tablet e comunica solo con il tuo PC (127.0.0.1:47848).
+   Usa la versione dell'app adatta alla tua versione di AeroACARS
+   (vedi aeroacars-efb/manifest.json).

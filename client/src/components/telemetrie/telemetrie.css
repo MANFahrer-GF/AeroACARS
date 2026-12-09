@@ -120,8 +120,21 @@
   align-items: start;
 }
 @media (max-width: 1000px) {
-  .tele-koerper {
+  html:not(.sim-tablet) .tele-koerper {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Sim-Tablet (rund 930 px breit, Klasse aus main.tsx): Werteliste und Kurven
+   nebeneinander, solange es irgend geht. Erst sehr schmal untereinander,
+   dann ohne Kleben und mit flacher Liste, damit die Kurven sichtbar bleiben.
+   Hauptfenster und LAN-Tablets behalten die Grenze von 1000 px. */
+@media (max-width: 760px) {
+  .sim-tablet .tele-koerper {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sim-tablet .tele-liste {
+    position: static;
+    max-height: 40vh;
   }
 }
 

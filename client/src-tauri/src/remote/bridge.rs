@@ -274,6 +274,110 @@ pub async fn dispatch(ctx: &RemoteContext, name: &str, body: &Value) -> Dispatch
         "landing_get_current" => ok_json(crate::landing_get_current(app.clone(), st!())),
         "landing_list" => ok_json(crate::landing_list(app.clone())),
         "landing_list_stand" => ok_json(crate::landing_list_stand(app.clone())),
+        // vPilot-Bruecke (src/vatsim): VATSIM-Seite auch auf dem Tablet.
+        "vatsim_status" => ok_json(crate::vatsim::vatsim_status(app.clone(), app.state::<crate::vatsim::VatsimHub>())),
+        "vatsim_vpilot_starten" => from_uierr(crate::vatsim::vatsim_vpilot_starten(app.clone(), app.state::<crate::vatsim::VatsimHub>())),
+        "vatsim_plugin_installieren" => from_uierr(crate::vatsim::vatsim_plugin_installieren(app.clone(), app.state::<crate::vatsim::VatsimHub>())),
+        "vatsim_verbinden" => {
+            #[derive(Deserialize)]
+            struct A {
+                args: crate::vatsim::VerbindenArgs,
+            }
+            match parse_args::<A>(body) {
+                Ok(a) => from_uierr(crate::vatsim::vatsim_verbinden(app.clone(), a.args).await),
+                Err(e) => Err(e),
+            }
+        }
+        "vatsim_trennen" => from_uierr(crate::vatsim::vatsim_trennen(app.clone()).await),
+        "vatsim_metar_anfordern" => {
+            #[derive(Deserialize)]
+            struct A {
+                station: String,
+            }
+            match parse_args::<A>(body) {
+                Ok(a) => from_uierr(crate::vatsim::vatsim_metar_anfordern(app.clone(), a.station).await),
+                Err(e) => Err(e),
+            }
+        }
+        "vatsim_atis_anfordern" => {
+            #[derive(Deserialize)]
+            struct A {
+                rufzeichen: String,
+            }
+            match parse_args::<A>(body) {
+                Ok(a) => from_uierr(crate::vatsim::vatsim_atis_anfordern(app.clone(), a.rufzeichen).await),
+                Err(e) => Err(e),
+            }
+        }
+        "vatsim_nachricht_senden" => {
+            #[derive(Deserialize)]
+            struct A {
+                #[serde(default)]
+                an: Option<String>,
+                text: String,
+            }
+            match parse_args::<A>(body) {
+                Ok(a) => from_uierr(crate::vatsim::vatsim_nachricht_senden(app.clone(), a.an, a.text).await),
+                Err(e) => Err(e),
+            }
+        }
+        "vatsim_mode_c" => {
+            #[derive(Deserialize)]
+            struct A {
+                an: bool,
+            }
+            match parse_args::<A>(body) {
+                Ok(a) => from_uierr(crate::vatsim::vatsim_mode_c(app.clone(), a.an).await),
+                Err(e) => Err(e),
+            }
+        }
+        "vatsim_ident" => from_uierr(crate::vatsim::vatsim_ident(app.clone()).await),
+        "pilotears_status" => ok_json(crate::vatsim::pilotears::pilotears_status(app.state::<crate::vatsim::pilotears::PilotEarsHub>())),
+        "pilotears_starten" => from_uierr(crate::vatsim::pilotears::pilotears_starten(app.state::<crate::vatsim::pilotears::PilotEarsHub>())),
+        "pilotears_befehl" => {
+            #[derive(Deserialize)]
+            struct A {
+                cmd: String,
+                #[serde(default)]
+                args: Option<serde_json::Value>,
+            }
+            match parse_args::<A>(body) {
+                Ok(a) => from_uierr(crate::vatsim::pilotears::pilotears_befehl(app.clone(), a.cmd, a.args).await),
+                Err(e) => Err(e),
+            }
+        }
+        "vatsim_funk" => {
+            #[derive(Deserialize)]
+            struct A {
+                eingriff: sim_core::funk::FunkEingriff,
+            }
+            match parse_args::<A>(body) {
+                Ok(a) => from_uierr(crate::vatsim::vatsim_funk(app.clone(), a.eingriff)),
+                Err(e) => Err(e),
+            }
+        }
+        "vatsim_selcal_quittieren" => ok_json(crate::vatsim::vatsim_selcal_quittieren(app.clone(), app.state::<crate::vatsim::VatsimHub>())),
+        "vatsim_auto_wetter_setzen" => {
+            #[derive(Deserialize)]
+            struct A {
+                an: bool,
+            }
+            match parse_args::<A>(body) {
+                Ok(a) => from_uierr(crate::vatsim::vatsim_auto_wetter_setzen(app.clone(), app.state::<crate::vatsim::VatsimHub>(), a.an)),
+                Err(e) => Err(e),
+            }
+        }
+        "vatsim_autostart_setzen" => {
+            #[derive(Deserialize)]
+            struct A {
+                programm: String,
+                an: bool,
+            }
+            match parse_args::<A>(body) {
+                Ok(a) => from_uierr(crate::vatsim::vatsim_autostart_setzen(app.clone(), app.state::<crate::vatsim::VatsimHub>(), a.programm, a.an)),
+                Err(e) => Err(e),
+            }
+        }
         "landing_get" => {
             #[derive(Deserialize)]
             #[serde(rename_all = "camelCase")]
@@ -955,7 +1059,7 @@ pub async fn dispatch(ctx: &RemoteContext, name: &str, body: &Value) -> Dispatch
         // The frontend's startup login-check (App.tsx) calls this; bridging it
         // means the tablet skips the API-key login page (the backend already
         // holds the session). Returns Option<LoginResult> (profile, NOT the key).
-        "phpvms_load_session" => from_uierr(crate::phpvms_load_session(app.clone(), st!()).await),
+        "phpvms_load_session" => from_uierr(crate::phpvms_load_session_fern(app.clone(), st!()).await),
 
         // ========================== SETTINGS =============================
         // v1.5.6 (#lan-bruecke-1zu1): gespiegelter UI-Zustand — ohne die

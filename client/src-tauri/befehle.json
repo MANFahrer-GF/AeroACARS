@@ -221,6 +221,23 @@
     "xplane_detect_install_path": "lesen",
     "xplane_inspector_list": "lesen",
     "xplane_install_plugin": "system",
-    "xplane_premium_status": "lesen"
+    "xplane_premium_status": "lesen",
+    "vatsim_status": "lesen",
+    "vatsim_vpilot_starten": "fachlich",
+    "vatsim_plugin_installieren": "system",
+    "vatsim_verbinden": "fachlich",
+    "vatsim_trennen": "fachlich",
+    "vatsim_metar_anfordern": "fachlich",
+    "vatsim_atis_anfordern": "fachlich",
+    "vatsim_nachricht_senden": "fachlich",
+    "vatsim_mode_c": "fachlich",
+    "vatsim_ident": "fachlich",
+    "vatsim_funk": "fachlich",
+    "pilotears_status": "lesen",
+    "pilotears_starten": "fachlich",
+    "pilotears_befehl": "fachlich",
+    "vatsim_selcal_quittieren": "fachlich",
+    "vatsim_auto_wetter_setzen": "fachlich",
+    "vatsim_autostart_setzen": "fachlich"
   }
 }
