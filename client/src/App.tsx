@@ -8,6 +8,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke, clearIpcCache, isTauri } from "./lib/ipc";
+import { sitzungLaden } from "./lib/sitzungLaden";
 import { applyTheme, getInitialTheme, type Theme } from "./theme";
 import { hydrateSyncedStorage } from "./lib/syncedStorage";
 import {
@@ -581,7 +582,7 @@ function App() {
     let cancelled = false;
     void (async () => {
       try {
-        const result = await invoke<LoginResult | null>("phpvms_load_session");
+        const result = await sitzungLaden(() => invoke<LoginResult | null>("phpvms_load_session"));
         if (cancelled) return;
         setStatus(
           result ? { kind: "loggedIn", session: result } : { kind: "loggedOut" },

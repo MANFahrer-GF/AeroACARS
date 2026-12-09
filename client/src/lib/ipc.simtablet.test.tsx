@@ -62,3 +62,64 @@ describe("Sim-Tablet-Anmeldung", () => {
     expect(fertig).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Fenster der Bildübertragung", () => {
+  it("bleibt im Browser-Modus, auch mit eingespritzten Tauri-Internas", async () => {
+    (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
+    vi.resetModules();
+    const frisch = await import("./ipc");
+    expect(frisch.isTauri).toBe(false);
+    expect(frisch.istSimTablet()).toBe(true);
+    delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
+  });
+});
+
+describe("Seitenleiste im Sim-Tablet", () => {
+  it("startet eingeklappt, auch wenn ausgeklappt gespeichert ist", async () => {
+    localStorage.setItem("aeroacars.nav.collapsed", "0");
+    const { getInitialCollapsed } = await import("../components/Sidebar");
+    expect(getInitialCollapsed()).toBe(true);
+  });
+});
+
+describe("Start nach einem Neustart von AeroACARS", () => {
+  it("vertraut am Sim-Tablet keinem gespeicherten Token", () => {
+    ipc.setRemoteToken("alter-token-vom-letzten-lauf");
+    expect(ipc.hasRemoteToken()).toBe(true);
+    expect(ipc.gespeicherterTokenGilt()).toBe(false);
+  });
+});
+
+describe("Live-Socket nach stiller Neuanmeldung (401)", () => {
+  it("öffnet den Socket mit dem neuen Token wieder", async () => {
+    const urls: string[] = [];
+    class WS {
+      static OPEN = 1;
+      static CONNECTING = 0;
+      readyState = 0;
+      onopen = null;
+      onmessage = null;
+      onclose = null;
+      onerror = null;
+      constructor(u: string) {
+        urls.push(u);
+      }
+      close() {
+        this.readyState = 3;
+      }
+      send() {}
+    }
+    vi.stubGlobal("WebSocket", WS);
+    ipc.setRemoteToken("t-alt");
+    const aus = await ipc.listen("flight_status", () => {});
+    expect(urls).toHaveLength(1);
+    ipc.clearRemoteToken(); // so reagiert invoke() auf ein 401
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(antwort(200, { token: "t-neu" }));
+    expect(await ipc.simTabletAnmelden()).toBe(true);
+    expect(urls).toHaveLength(2);
+    expect(urls[1]).toContain("t-neu");
+    aus();
+    ipc.__resetIpcForTests();
+    vi.unstubAllGlobals();
+  });
+});

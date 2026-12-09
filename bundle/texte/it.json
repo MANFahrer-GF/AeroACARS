@@ -2457,6 +2457,7 @@
       "port_label": "Porta",
       "port_hint": "Porta TCP del server locale (predefinita 8765). Modificala solo se la porta è occupata. Consentito: {{min}}–{{max}}.",
       "port_invalid": "Porta non valida. Consentito: {{min}}–{{max}}.",
+      "port_reserved": "La porta {{port}} è riservata in AeroACARS (visualizzazione nel simulatore): scegli un'altra porta.",
       "pin_label": "PIN di abbinamento",
       "qr_label": "Scansiona il codice QR",
       "qr_hint": "Scansiona con la fotocamera del tablet — il PIN viene applicato automaticamente.",
@@ -2477,7 +2478,7 @@
     },
     "simTablet": {
       "title": "AeroACARS sul tablet",
-      "waiting": "In attesa di AeroACARS su questo PC. Il programma è avviato? Nuovo tentativo automatico."
+      "waiting": "AeroACARS sta collegando il tablet … Nuovo tentativo automatico."
     }
   },
   "logbook_view": {
@@ -3958,10 +3959,12 @@
   },
   "msfs_hud": {
     "section_title": "HUD in-sim per MSFS",
-    "intro": "La striscia HUD dentro il simulatore (widget Flow Pro) riceve i dati da un server locale su questo PC (porta 47847, raggiungibile solo da questo PC).",
+    "intro": "La striscia HUD nel simulatore (widget Flow Pro, porta 47847) e l'app nel tablet di MSFS 2024 (porta 47848) ricevono i dati da server locali su questo PC, raggiungibili solo da questo PC.",
     "toggle_label": "Attiva il server del pannello",
-    "toggle_hint": "Predefinito: attivo. Puoi disattivarlo per isolare eventuali problemi — senza il server l'HUD nel simulatore mostra sempre «nessuna connessione», tutto il resto di AeroACARS continua a funzionare.",
-    "restart_hint": "Ha effetto al prossimo avvio di AeroACARS."
+    "toggle_hint": "Predefinito: attivo. Puoi disattivarlo per isolare eventuali problemi — senza i server l'HUD e l'app del tablet nel simulatore mostrano «nessuna connessione» / «non raggiungibile», tutto il resto di AeroACARS continua a funzionare.",
+    "restart_hint": "Ha effetto al prossimo avvio di AeroACARS.",
+    "tablet_hint": "AeroACARS nel tablet di MSFS 2024: scarica «AeroACARS-MSFS-Tablet-….zip» dalla release attuale, copia la cartella «aeroacars-efb» nella cartella Community e avvia MSFS. L'app compare poi nel tablet.",
+    "tablet_link": "Scarica l'app per il tablet"
   },
   "sprung": {
     "title": "Il volo non è proseguito così",

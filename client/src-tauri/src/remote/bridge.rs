@@ -955,7 +955,7 @@ pub async fn dispatch(ctx: &RemoteContext, name: &str, body: &Value) -> Dispatch
         // The frontend's startup login-check (App.tsx) calls this; bridging it
         // means the tablet skips the API-key login page (the backend already
         // holds the session). Returns Option<LoginResult> (profile, NOT the key).
-        "phpvms_load_session" => from_uierr(crate::phpvms_load_session(app.clone(), st!()).await),
+        "phpvms_load_session" => from_uierr(crate::phpvms_load_session_fern(app.clone(), st!()).await),
 
         // ========================== SETTINGS =============================
         // v1.5.6 (#lan-bruecke-1zu1): gespiegelter UI-Zustand — ohne die

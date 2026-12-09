@@ -20,13 +20,11 @@ import { initSentry, setSentryVersion, consentIsUnset, setConsent, Sentry } from
 import {
   invoke,
   isTauri,
-  hasRemoteToken,
-  consumePinFromUrl,
   istSimTablet,
-  simTabletAnmelden,
-  onReauthNeeded,
   IST_HUELLE,
 } from "./lib/ipc";
+import { useFernFreischaltung } from "./lib/fernFreischaltung";
+import { simTabletPopupsErsetzen } from "./lib/simTabletPopups";
 import { HuelleFenster } from "./components/huelle/HuelleFenster";
 import { RemotePinGate } from "./components/RemotePinGate";
 import { SimTabletWarten } from "./components/SimTabletWarten";
@@ -96,6 +94,14 @@ if (isTauri) {
 } else {
   // iPad über die LAN-Brücke: Tastatur darf das Dokument nicht verschieben.
   sichtbereichHalten();
+}
+
+// Sim-Tablet: Auswahllisten und alert() als Teil der Seite statt als eigene
+// Chromium-Fenster (die fehlten im Tablet-Bild und lagen auf dem Desktop).
+if (istSimTablet()) {
+  simTabletPopupsErsetzen();
+  // Eigene Gestaltung für das Sim-Tablet (z. B. telemetrie.css).
+  document.documentElement.classList.add("sim-tablet");
 }
 
 /**
@@ -435,13 +441,7 @@ function Root() {
     if (was) return <Vorschau was={was} />;
   }
 
-  // Tauri: nie gesperrt. Browser: gesperrt bis ein Token da ist.
-  const [unlocked, setUnlocked] = useState(() => isTauri || hasRemoteToken());
-  // Wir warten im Browser einen Tick auf den QR-`?pin=`-Flow, damit das
-  // Gate nicht kurz aufblitzt, bevor der Deep-Link eingeloest ist.
-  const [bootstrapping, setBootstrapping] = useState(
-    () => !isTauri && !hasRemoteToken(),
-  );
+  const { unlocked, bootstrapping, setUnlocked } = useFernFreischaltung();
   // LAN-Oberflaeche: Paketstand erst nach der Freischaltung abrufbar (Token).
   const [paketDa, setPaketDa] = useState(isTauri);
   useEffect(() => {
@@ -454,38 +454,6 @@ function Root() {
       cancelled = true;
     };
   }, [unlocked]);
-
-  useEffect(() => {
-    if (isTauri) return;
-    let cancelled = false;
-    // 401-Handler: zurueck ins Gate. Sim-Tablet: still neu anmelden (der
-    // Token gilt nur fuer einen Lauf von AeroACARS), erst bei Fehlschlag
-    // die Warteseite.
-    const off = onReauthNeeded(() => {
-      if (cancelled) return;
-      if (istSimTablet()) {
-        void simTabletAnmelden().then((ok) => {
-          if (!cancelled && !ok) setUnlocked(false);
-        });
-        return;
-      }
-      setUnlocked(false);
-    });
-    // QR-Auto-Auth (no-op ohne `?pin=`); am Sim-Tablet ohne PIN.
-    if (!hasRemoteToken()) {
-      void (istSimTablet() ? simTabletAnmelden() : consumePinFromUrl()).finally(() => {
-        if (cancelled) return;
-        if (hasRemoteToken()) setUnlocked(true);
-        setBootstrapping(false);
-      });
-    } else {
-      setBootstrapping(false);
-    }
-    return () => {
-      cancelled = true;
-      off();
-    };
-  }, []);
 
   if (!isTauri && !unlocked) {
     // Waehrend des QR-Bootstraps nichts rendern (verhindert Gate-Flash).

@@ -2457,6 +2457,7 @@
       "port_label": "Port",
       "port_hint": "TCP-Port des lokalen Servers (Standard 8765). Ändern nur falls der Port belegt ist. Erlaubt: {{min}}–{{max}}.",
       "port_invalid": "Ungültiger Port. Erlaubt: {{min}}–{{max}}.",
+      "port_reserved": "Port {{port}} ist in AeroACARS reserviert (Anzeige im Simulator) — bitte einen anderen Port wählen.",
       "pin_label": "Pairing-PIN",
       "qr_label": "QR-Code scannen",
       "qr_hint": "Mit der Tablet-Kamera scannen — die PIN wird automatisch übernommen.",
@@ -2477,7 +2478,7 @@
     },
     "simTablet": {
       "title": "AeroACARS im Tablet",
-      "waiting": "Warte auf AeroACARS auf diesem PC. Läuft das Programm? Es wird automatisch neu versucht."
+      "waiting": "AeroACARS meldet das Tablet an … Es wird automatisch neu versucht."
     }
   },
   "xplane_band": {
@@ -2489,10 +2490,12 @@
   },
   "msfs_hud": {
     "section_title": "MSFS-In-Sim-HUD",
-    "intro": "Der HUD-Streifen im Simulator (Flow-Pro-Widget) holt seine Daten von einem lokalen Server auf diesem PC (Port 47847, nur von diesem PC aus erreichbar).",
+    "intro": "Der HUD-Streifen im Simulator (Flow-Pro-Widget, Port 47847) und die App im MSFS-2024-Tablet (Port 47848) holen ihre Daten von lokalen Servern auf diesem PC, nur von diesem PC aus erreichbar.",
     "toggle_label": "Panel-Server aktivieren",
-    "toggle_hint": "Standard: an. Zum Eingrenzen von Problemen abschaltbar — ohne Server zeigt das HUD im Sim dauerhaft „Keine Verbindung“, alles andere in AeroACARS läuft normal weiter.",
-    "restart_hint": "Wirkt nach dem nächsten Start von AeroACARS."
+    "toggle_hint": "Standard: an. Zum Eingrenzen von Problemen abschaltbar — ohne Server zeigen HUD und Tablet-App im Sim „Keine Verbindung“ bzw. „nicht erreichbar“, alles andere in AeroACARS läuft normal weiter.",
+    "restart_hint": "Wirkt nach dem nächsten Start von AeroACARS.",
+    "tablet_hint": "AeroACARS im MSFS-2024-Tablet: Die Datei „AeroACARS-MSFS-Tablet-….zip“ aus dem aktuellen Release laden, den Ordner „aeroacars-efb“ in den Community-Ordner kopieren und MSFS starten. Die App erscheint dann im Tablet.",
+    "tablet_link": "Tablet-App herunterladen"
   },
   "logbook_view": {
     "section_title": "Logbuch",

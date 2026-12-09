@@ -364,7 +364,7 @@ fn ct_eq(a: &[u8], b: &[u8]) -> bool {
 }
 
 /// 32 bytes of OS entropy → a 64-char lowercase hex bearer token.
-fn gen_token_hex() -> String {
+pub(crate) fn gen_token_hex() -> String {
     let mut buf = [0u8; 32];
     fill_random(&mut buf);
     let mut s = String::with_capacity(64);

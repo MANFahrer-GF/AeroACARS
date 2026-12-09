@@ -112,6 +112,10 @@ pub async fn handle_socket(
                         // else would notice the token changed. Best-effort
                         // notify the client (ignore send failure) then
                         // close unconditionally.
+                        // Sim-Tablet: „Geräte trennen" gilt nur der LAN-Brücke.
+                        if ereignis_auslassen(ctx.sim_tablet, &event) {
+                            continue;
+                        }
                         let is_revoked = should_close_on_broadcast_event(&event);
                         let body = payload.to_string();
                         let sent = send_event(&mut socket, &event, &body).await;
@@ -152,6 +156,13 @@ fn telemetrie_abo_aus(text: &str) -> Option<bool> {
 /// `WebSocket` (which needs a real HTTP upgrade to construct).
 fn should_close_on_broadcast_event(event: &str) -> bool {
     event == crate::remote::PAIRING_REVOKED_EVENT
+}
+
+/// Ereignisse, die ein Socket des Sim-Tablets gar nicht bekommt: das
+/// Trennen der LAN-Brücke (rotiert nur deren Token, nicht den flüchtigen
+/// des Sim-Tablets).
+fn ereignis_auslassen(sim_tablet: bool, event: &str) -> bool {
+    sim_tablet && event == crate::remote::PAIRING_REVOKED_EVENT
 }
 
 /// Send one `{"event":name,"payload":<raw json>}` frame. `payload_json`
@@ -218,6 +229,13 @@ mod tests {
         assert_eq!(escape_json_string("a\"b"), "a\\\"b");
         assert_eq!(escape_json_string("a\\b"), "a\\\\b");
         assert_eq!(escape_json_string("a\nb"), "a\\nb");
+    }
+
+    #[test]
+    fn sim_tablet_bleibt_beim_lan_trennen_verbunden() {
+        assert!(ereignis_auslassen(true, crate::remote::PAIRING_REVOKED_EVENT));
+        assert!(!ereignis_auslassen(false, crate::remote::PAIRING_REVOKED_EVENT));
+        assert!(!ereignis_auslassen(true, "flight_status"));
     }
 
     #[test]

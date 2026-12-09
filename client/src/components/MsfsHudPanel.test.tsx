@@ -23,7 +23,7 @@ vi.mock("../lib/ipc", () => ({
       : String(e),
 }));
 
-import { MsfsHudPanel } from "./MsfsHudPanel";
+import { MsfsHudPanel, TABLET_DOWNLOAD } from "./MsfsHudPanel";
 
 beforeAll(async () => {
   if (!i18next.isInitialized) {
@@ -49,6 +49,21 @@ async function flush() {
 }
 
 describe("MsfsHudPanel — Panel-Server-Schalter", () => {
+  it("Tablet-App: Anleitung und Download-Knopf öffnen das aktuelle Release", async () => {
+    invokeMock.mockImplementation(async (cmd: unknown) => {
+      if (cmd === "panel_server_get_enabled") return true;
+      if (cmd === "plugin:opener|open_url") return undefined;
+      throw new Error(`unerwarteter Befehl: ${String(cmd)}`);
+    });
+    render(<MsfsHudPanel />);
+    await flush();
+    expect(screen.getByText(/Community-Ordner/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Tablet-App herunterladen" }));
+    await flush();
+    expect(invokeMock).toHaveBeenCalledWith("plugin:opener|open_url", { url: TABLET_DOWNLOAD });
+    expect(TABLET_DOWNLOAD).toMatch(/^https:\/\/github\.com\/.+\/releases\/latest$/);
+  });
+
   it("lädt den gespeicherten Zustand und zeigt den Neustart-Hinweis erst nach einer Änderung", async () => {
     invokeMock.mockImplementation(async (cmd: unknown, args?: unknown) => {
       if (cmd === "panel_server_get_enabled") return false;

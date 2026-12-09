@@ -1018,6 +1018,13 @@ pub fn run() {
             // Critically: we ONLY override the main "AeroACARS"
             // window, not any future child windows. Child windows
             // close as expected.
+            // Sim-Tablet 09.12.2026: Ist das Hauptfenster weg, darf das
+            // unsichtbare Tablet-Fenster die App nicht am Leben halten.
+            if let tauri::WindowEvent::Destroyed = event {
+                if window.label() == "main" {
+                    remote::sim_bild::hauptfenster_zu(window.app_handle());
+                }
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() != "main" {
                     return;

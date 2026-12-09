@@ -17,7 +17,7 @@ const fehler = [];
 const rust = readFileSync(join(hier, "../client/src-tauri/src/remote/sim_tablet.rs"), "utf8");
 const rustPort = rust.match(/pub const SIM_TABLET_PORT: u16 = (\d+);/)?.[1];
 const js = readFileSync(appJs, "utf8");
-const jsPort = js.match(/var APP_URL = "http:\/\/127\.0\.0\.1:(\d+)\/";/)?.[1];
+const jsPort = js.match(/var BASIS = "http:\/\/127\.0\.0\.1:(\d+)";/)?.[1];
 if (!rustPort || rustPort !== jsPort) fehler.push(`Port: Client ${rustPort}, Tablet-App ${jsPort}`);
 
 // 2) Nur ASCII in JS/CSS (fehlende Zeichen erscheinen im Sim als Kaestchen)
@@ -46,6 +46,23 @@ if (fehler.length) {
 rmSync(ziel, { recursive: true, force: true });
 mkdirSync(ziel, { recursive: true });
 cpSync(quelle, ziel, { recursive: true });
+
+// 4a) Version des Clients übernehmen: Das Paket entsteht mit jedem Release
+// neu und gehört zu genau dieser Client-Schnittstelle (/sim/*). So zeigt der
+// Content Manager, zu welchem AeroACARS es passt.
+const version = JSON.parse(readFileSync(join(hier, "../client/src-tauri/tauri.conf.json"), "utf8")).version;
+if (!/^\d+\.\d+\.\d+$/.test(version || "")) {
+  console.error(`Paket NICHT gebaut: Client-Version unlesbar (${version})`);
+  process.exit(1);
+}
+const zielJs = join(ziel, relative(quelle, appJs));
+const altJs = readFileSync(zielJs, "utf8");
+const neuJs = altJs.replace(/var VERSION = "[^"]*";/, `var VERSION = "${version}";`);
+if (neuJs === altJs && !altJs.includes(`var VERSION = "${version}";`)) {
+  console.error("Paket NICHT gebaut: VERSION in der Tablet-App nicht gefunden");
+  process.exit(1);
+}
+writeFileSync(zielJs, neuJs);
 const FILETIME_1970 = 116444736000000000n;
 const inhalt = dateien(ziel)
   .map((f) => relative(ziel, f).split(sep).join("/"))
@@ -59,5 +76,6 @@ writeFileSync(join(ziel, "layout.json"), JSON.stringify({ content: inhalt }, nul
 const gesamt = inhalt.reduce((s, e) => s + e.size, 0);
 const man = JSON.parse(readFileSync(join(ziel, "manifest.json"), "utf8"));
 man.total_package_size = String(gesamt).padStart(20, "0");
+man.package_version = version;
 writeFileSync(join(ziel, "manifest.json"), JSON.stringify(man, null, 2));
-console.log(`Gebaut: ${ziel} (${inhalt.length} Dateien, ${gesamt} Bytes)`);
+console.log(`Gebaut: ${ziel} (${inhalt.length} Dateien, ${gesamt} Bytes, Version ${version})`);

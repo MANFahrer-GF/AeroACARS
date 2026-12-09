@@ -18,7 +18,7 @@
 
 import { type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { isTauri } from "../lib/ipc";
+import { isTauri, istSimTablet } from "../lib/ipc";
 
 /** Alle Hauptreiter — eine Liste, aus der auch der Typ entsteht, damit
  *  `reiterAusSeite` keinen neuen Reiter lautlos verwirft. */
@@ -51,6 +51,9 @@ export function reiterAusSeite(seite: unknown): Tab | null {
 const STORAGE_KEY = "aeroacars.nav.collapsed";
 
 export function getInitialCollapsed(): boolean {
+  // Im Sim-Tablet ist der Platz knapp: dort startet die Leiste immer
+  // eingeklappt (Thomas, Test 09.12.2026); aufklappen geht weiterhin.
+  if (istSimTablet()) return true;
   try {
     return localStorage.getItem(STORAGE_KEY) === "1";
   } catch {

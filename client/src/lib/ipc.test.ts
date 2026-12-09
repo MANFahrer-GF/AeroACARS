@@ -300,3 +300,10 @@ describe("Sim-Tablet nur an seiner Adresse (08.12.2026)", () => {
     f.mockRestore();
   });
 });
+
+describe("gespeicherterTokenGilt (LAN-Tablet)", () => {
+  it("nutzt am LAN-Tablet den gespeicherten Token weiter", () => {
+    ipc.setRemoteToken("tok-lan");
+    expect(ipc.gespeicherterTokenGilt()).toBe(true);
+  });
+});

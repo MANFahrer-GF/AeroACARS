@@ -44,6 +44,7 @@ pub mod bridge;
 pub mod events;
 pub mod net;
 pub mod router;
+pub mod sim_bild;
 pub mod sim_tablet;
 
 use std::path::PathBuf;
@@ -362,6 +363,9 @@ pub struct RemoteContext {
     /// handler holds an `OwnedSemaphorePermit` for the life of the socket;
     /// when the cap is reached the upgrade is refused.
     pub ws_slots: Arc<Semaphore>,
+    /// Lauschen des Sim-Tablets (127.0.0.1:47848) statt der LAN-Brücke.
+    /// „Geräte trennen" der LAN-Brücke betrifft diese Sockets nicht.
+    pub sim_tablet: bool,
 }
 
 // ----------------------------------------------------------------------
@@ -567,6 +571,7 @@ pub async fn start_server(app: &AppHandle) -> Result<RemoteServerStatus, UiError
         auth: Arc::clone(&auth_state),
         events: state.remote_events.clone(),
         ws_slots: Arc::new(Semaphore::new(MAX_WS_CONNECTIONS)),
+        sim_tablet: false,
     };
 
     let (shutdown_tx, shutdown_rx) = oneshot::channel::<()>();
@@ -728,7 +733,7 @@ pub async fn remote_server_set_port(
     // conflict that fix was for (Thomas's request, 2026-08-08).
     if port == sim_tablet::SIM_TABLET_PORT {
         return Err(UiError::new(
-            "remote_port_reserved_for_panel",
+            "remote_port_reserved_for_sim_tablet",
             format!(
                 "Port {port} ist für das Tablet im Simulator reserviert — bitte einen anderen Port wählen."
             ),
@@ -830,12 +835,28 @@ pub(crate) fn current_flight_status_value(app: &AppHandle) -> serde_json::Value 
 /// solange mindestens ein WS-Steckplatz dieses Servers belegt ist. Das
 /// Sim-Tablet-Lauschen ist immer an; ohne geöffnetes Tablet soll es nichts
 /// kosten.
+/// Wie viele Takte ohne Verbindungsbedingung (LAN-Brücke) gerade laufen.
+/// Beide Lauschen teilen sich EINEN Ereignis-Bus; läuft der Takt der
+/// LAN-Brücke, versorgt er auch das Sim-Tablet, und dessen eigener Takt
+/// schweigt (sonst ginge jeder Stand doppelt an alle Sockets).
+static FREIE_TAKTE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Soll ein Takt, der nur bei Verbindung sendet, diesmal schweigen?
+fn takt_schweigt(nur_bei_verbindung: bool, freie_takte: usize, frei: usize) -> bool {
+    nur_bei_verbindung && (freie_takte > 0 || frei >= MAX_WS_CONNECTIONS)
+}
+
 fn spawn_flight_status_ticker(
     app: AppHandle,
     events: RemoteEventBus,
     mut stop_rx: tokio::sync::watch::Receiver<bool>,
     nur_bei_verbindung: Option<Arc<Semaphore>>,
 ) {
+    use std::sync::atomic::Ordering;
+    let frei_laufend = nur_bei_verbindung.is_none();
+    if frei_laufend {
+        FREIE_TAKTE.fetch_add(1, Ordering::SeqCst);
+    }
     tauri::async_runtime::spawn(async move {
         let mut ticker = tokio::time::interval(FLIGHT_STATUS_TICK);
         ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -850,9 +871,9 @@ fn spawn_flight_status_ticker(
                 }
                 _ = ticker.tick() => {
                     if let Some(slots) = &nur_bei_verbindung {
-                        if slots.available_permits() >= MAX_WS_CONNECTIONS {
-                            // Niemand verbunden: nächster Verbinder bekommt
-                            // den ersten Stand auf jeden Fall wieder.
+                        // Niemand verbunden oder der LAN-Takt sendet schon:
+                        // schweigen; danach kommt der erste Stand sofort.
+                        if takt_schweigt(true, FREIE_TAKTE.load(Ordering::SeqCst), slots.available_permits()) {
                             last = None;
                             continue;
                         }
@@ -865,6 +886,9 @@ fn spawn_flight_status_ticker(
                 }
             }
         }
+        if frei_laufend {
+            FREIE_TAKTE.fetch_sub(1, Ordering::SeqCst);
+        }
         tracing::debug!("LAN remote: flight_status ticker stopped");
     });
 }
@@ -872,6 +896,18 @@ fn spawn_flight_status_ticker(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sim_takt_schweigt_solange_der_lan_takt_laeuft() {
+        // Sim-Tablet verbunden (ein Platz belegt), LAN-Takt läuft → schweigen.
+        assert!(takt_schweigt(true, 1, MAX_WS_CONNECTIONS - 1));
+        // LAN aus, Sim verbunden → senden.
+        assert!(!takt_schweigt(true, 0, MAX_WS_CONNECTIONS - 1));
+        // Niemand verbunden → schweigen.
+        assert!(takt_schweigt(true, 0, MAX_WS_CONNECTIONS));
+        // Der LAN-Takt selbst schweigt nie.
+        assert!(!takt_schweigt(false, 1, MAX_WS_CONNECTIONS));
+    }
 
     #[test]
     fn settings_persistence_round_trips() {

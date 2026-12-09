@@ -24,9 +24,21 @@
 import i18next from "i18next";
 import befehlsliste from "../../src-tauri/befehle.json";
 
-/** True when running inside the Tauri webview (native IPC available). */
+/**
+ * True when running inside the Tauri webview (native IPC available).
+ *
+ * Ausnahme Sim-Tablet: Das unsichtbare Fenster der Bildübertragung
+ * (`remote/sim_bild.rs`) ist zwar ein Tauri-Fenster und bekommt die
+ * Tauri-Internas eingespritzt, laedt die App aber von der Sim-Adresse und
+ * hat keine IPC-Rechte. Dort laeuft die App wie ein LAN-Tablet.
+ */
+/** Fester Port des Sim-Tablets (Rust: `remote::sim_tablet::SIM_TABLET_PORT`). */
+export const SIM_TABLET_PORT = "47848";
+
 export const isTauri =
-  typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+  typeof window !== "undefined" &&
+  "__TAURI_INTERNALS__" in window &&
+  !(window.location.hostname === "127.0.0.1" && window.location.port === SIM_TABLET_PORT);
 
 // ---------------------------------------------------------------------------
 // Token storage + re-auth signalling (browser only).
@@ -169,8 +181,16 @@ export async function consumePinFromUrl(): Promise<boolean> {
   }
 }
 
-/** Fester Port des Sim-Tablets (Rust: `remote::sim_tablet::SIM_TABLET_PORT`). */
-export const SIM_TABLET_PORT = "47848";
+/**
+ * Darf die Fernoberflaeche mit dem gespeicherten Token gleich loslegen?
+ * Am Sim-Tablet nie: AeroACARS vergibt den Token dort je Programmlauf neu.
+ * Ein alter Token aus dem letzten Lauf liess die erste Abfrage mit 401
+ * scheitern, und die App zeigte die Anmeldeseite, obwohl der Client
+ * angemeldet war (Test 09.12.2026). Dort also immer zuerst frisch holen.
+ */
+export function gespeicherterTokenGilt(): boolean {
+  return !istSimTablet() && hasRemoteToken();
+}
 
 /**
  * Läuft diese Oberfläche im Tablet des Simulators? Das Sim-Tablet lädt die
@@ -195,6 +215,10 @@ export async function simTabletAnmelden(): Promise<boolean> {
     const data = (await res.json()) as { token?: unknown };
     if (typeof data.token !== "string" || data.token.length === 0) return false;
     setRemoteToken(data.token);
+    // Nach einem 401 hat clearRemoteToken den Live-Socket geschlossen; die
+    // App bleibt eingehängt und ruft listen() nicht erneut. Also hier wieder
+    // öffnen, sonst kämen Flugstatus, Chat und Ereignisse nicht mehr an.
+    if (browserRegistry.size > 0) openSocket();
     return true;
   } catch {
     return false;

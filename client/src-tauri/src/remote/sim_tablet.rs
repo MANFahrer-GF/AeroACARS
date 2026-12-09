@@ -1,5 +1,7 @@
 //! Sim-Tablet: die komplette AeroACARS-App im Tablet des Simulators
-//! (MSFS-2024-EFB, später Fenix).
+//! (MSFS-2024-EFB, später Fenix). Das Tablet zeigt die App als Bild, gerendert
+//! in AeroACARS (siehe [`super::sim_bild`]); dieses Lauschen liefert Bild,
+//! Eingaben und die App für das unsichtbare Fenster.
 //!
 //! Das Tablet im Sim lädt dieselbe Oberfläche wie ein LAN-Tablet, nur von
 //! einer **festen Adresse, die ausschließlich der eigene Rechner erreicht**:
@@ -29,6 +31,18 @@
 //! * **Flüchtiger Token:** [`super::auth::AuthState::fluechtig`] — nicht der
 //!   Token der LAN-Brücke, nie gespeichert, mit jedem Start neu.
 //!
+//! * **Kein Rahmen:** Jede Antwort verbietet das Einbetten
+//!   (`X-Frame-Options: DENY`, `frame-ancestors 'none'`). Eine Navigation
+//!   in einem `<iframe>` schickt kein `Origin`; ohne dieses Verbot könnte
+//!   eine fremde Seite die App einbetten, die sich dann mit eigener Herkunft
+//!   den Token holt (Clickjacking). Das Tablet bettet nicht ein, es lädt Bilder.
+//! * **Bildschlüssel:** `/sim/bild` liefert nur mit dem Schlüssel aus
+//!   `/sim/schluessel` (je Programmlauf neu). Den kann nur lesen, wer die
+//!   Herkunftsprüfung besteht — eine fremde Seite kann das unsichtbare
+//!   Fenster also nicht per `<img>` am Leben halten.
+//! * **Nur Windows:** Gezeichnet wird mit WebView2; auf anderen Systemen
+//!   startet das Lauschen gar nicht (MSFS läuft nur unter Windows).
+//!
 //! Ein Programm auf demselben Rechner kommt hier hinein; es könnte aber
 //! ohnehin die gespeicherten Zugangsdaten von AeroACARS lesen. Gegen diesen
 //! Angreifer hätte auch eine PIN nichts geändert.
@@ -42,11 +56,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use axum::{
-    extract::{ConnectInfo, Request, State},
+    body::Bytes,
+    extract::{ConnectInfo, Query, Request, State},
     http::{header, StatusCode},
     middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::post,
+    routing::{get, post},
     Json, Router,
 };
 use serde_json::json;
@@ -115,14 +130,58 @@ async fn sim_auth(State(ctx): State<RemoteContext>) -> Response {
         .into_response()
 }
 
-/// Der vollständige Router: Token-Route plus der Router der LAN-Brücke,
-/// alles hinter [`sim_tor`].
+/// Verbietet das Einbetten jeder Antwort (siehe Modul-Doku „Kein Rahmen").
+async fn kein_rahmen(req: Request, next: Next) -> Response {
+    let mut antwort = next.run(req).await;
+    let k = antwort.headers_mut();
+    k.insert(header::X_FRAME_OPTIONS, header::HeaderValue::from_static("DENY"));
+    k.append(
+        header::CONTENT_SECURITY_POLICY,
+        header::HeaderValue::from_static("frame-ancestors 'none'"),
+    );
+    antwort
+}
+
+/// Beide Schutzschichten um einen Router: außen das Rahmenverbot (gilt
+/// damit auch für Antworten, die das Tor abweist), innen das Tor.
+fn geschuetzt(r: Router) -> Router {
+    r.layer(middleware::from_fn(sim_tor)).layer(middleware::from_fn(kein_rahmen))
+}
+
+#[derive(serde::Deserialize)]
+struct BildQuery {
+    s: Option<String>,
+    k: Option<String>,
+}
+
+/// `GET /sim/bild` — siehe [`super::sim_bild`].
+async fn sim_bild_route(State(ctx): State<RemoteContext>, Query(q): Query<BildQuery>) -> Response {
+    super::sim_bild::bild_handler(ctx.app.clone(), q.s, q.k).await
+}
+
+/// `POST /sim/eingabe` — siehe [`super::sim_bild`].
+async fn sim_eingabe_route(State(ctx): State<RemoteContext>, rumpf: Bytes) -> Response {
+    super::sim_bild::eingabe_handler(ctx.app.clone(), rumpf).await
+}
+
+/// Der vollständige Router: Token-Route, Bildübertragung und der Router der
+/// LAN-Brücke, alles hinter [`sim_tor`].
 fn sim_router(ctx: RemoteContext, spa_dir: PathBuf) -> Router {
-    Router::new()
+    let r = Router::new()
         .route("/api/sim-auth", post(sim_auth))
+        .route("/sim/bild", get(sim_bild_route))
+        .route("/sim/eingabe", post(sim_eingabe_route))
+        .route("/sim/zustand", get(|| async { super::sim_bild::zustand_antwort() }))
+        .route("/sim/schluessel", get(|| async { super::sim_bild::schluessel_antwort() }))
         .with_state(ctx.clone())
-        .merge(router::build_router(ctx, spa_dir))
-        .layer(middleware::from_fn(sim_tor))
+        .merge(router::build_router(ctx, spa_dir));
+    geschuetzt(r)
+}
+
+/// Startet das Lauschen überhaupt? Nur mit eingeschaltetem Panel-Server
+/// und nur unter Windows (siehe Modul-Doku).
+fn soll_starten(panel_an: bool) -> bool {
+    panel_an && cfg!(windows)
 }
 
 /// Stopp-Signal, gesetzt von [`spawn`]; zugleich Doppelstart-Sperre.
@@ -140,8 +199,8 @@ pub fn shutdown() {
 /// Ein belegter Port wird protokolliert und geschluckt — das Tablet im Sim
 /// verbindet dann nicht, die App läuft weiter.
 pub fn spawn(app: AppHandle) {
-    if !crate::panel_server::is_enabled(&app) {
-        tracing::warn!("sim_tablet: mit dem Panel-Server abgeschaltet — startet nicht");
+    if !soll_starten(crate::panel_server::is_enabled(&app)) {
+        tracing::info!("sim_tablet: aus (Panel-Server abgeschaltet oder kein Windows)");
         return;
     }
     let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);
@@ -156,6 +215,7 @@ pub fn spawn(app: AppHandle) {
         auth: AuthState::fluechtig(),
         events: state.remote_events.clone(),
         ws_slots: Arc::clone(&ws_slots),
+        sim_tablet: true,
     };
     spawn_flight_status_ticker(
         app.clone(),
@@ -163,6 +223,7 @@ pub fn spawn(app: AppHandle) {
         stop_rx.clone(),
         Some(ws_slots),
     );
+    super::sim_bild::spawn_aufraeumer(app.clone(), stop_rx.clone());
     let spa_dir = router::resolve_spa_dir(&app);
     tauri::async_runtime::spawn(async move {
         let addr = SocketAddr::from(([127, 0, 0, 1], SIM_TABLET_PORT));
@@ -249,13 +310,11 @@ mod tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let limited = LimitedListener { inner: listener, slots: Arc::new(Semaphore::new(4)) };
-        let app = Router::new()
-            .route("/api/sim-auth", post(|| async { "ok" }))
-            .layer(middleware::from_fn(sim_tor));
+        let app = geschuetzt(Router::new().route("/api/sim-auth", post(|| async { "ok" })));
         tokio::spawn(async move {
             axum::serve(limited, app.into_make_service_with_connect_info::<PeerAddr>()).await.unwrap();
         });
-        async fn status(port: u16, kopfzeilen: &str) -> String {
+        async fn antwort(port: u16, kopfzeilen: &str) -> String {
             let mut s = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
             let req = format!(
                 "POST /api/sim-auth HTTP/1.1\r\n{kopfzeilen}Content-Length: 0\r\nConnection: close\r\n\r\n"
@@ -263,7 +322,10 @@ mod tests {
             s.write_all(req.as_bytes()).await.unwrap();
             let mut out = String::new();
             s.read_to_string(&mut out).await.unwrap();
-            out.lines().next().unwrap_or_default().to_string()
+            out
+        }
+        async fn status(port: u16, kopfzeilen: &str) -> String {
+            antwort(port, kopfzeilen).await.lines().next().unwrap_or_default().to_string()
         }
         let ok = "Host: 127.0.0.1:47848\r\n";
         assert!(status(port, ok).await.contains("200"));
@@ -271,5 +333,17 @@ mod tests {
         assert!(status(port, &format!("{ok}Origin: coui://html_ui\r\n")).await.contains("200"));
         assert!(status(port, &format!("{ok}Origin: https://evil.example\r\n")).await.contains("403"));
         assert!(status(port, "Host: evil.example:47848\r\n").await.contains("403"));
+        // Rahmenverbot auf erlaubten wie abgewiesenen Antworten.
+        for k in [ok.to_string(), format!("{ok}Origin: https://evil.example\r\n")] {
+            let a = antwort(port, &k).await.to_ascii_lowercase();
+            assert!(a.contains("x-frame-options: deny"), "{a}");
+            assert!(a.contains("content-security-policy: frame-ancestors 'none'"), "{a}");
+        }
+    }
+
+    #[test]
+    fn startet_nur_unter_windows_und_mit_schalter() {
+        assert!(!soll_starten(false));
+        assert_eq!(soll_starten(true), cfg!(windows));
     }
 }

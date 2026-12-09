@@ -452,6 +452,12 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// `geflogene_ils_anlage_uebernehmen` in `lib_anflug_forensik_kabine.rs`, aufgerufen aus
 /// `korreliere_bahn` und `bahn_upgrade_anwenden` (Bahn mit zwei ILS-Anlagen); `abtast_probe`
 /// in `lib_aufsetz_abtaster.rs`; Live-Gleitwinkel ueber `gleitwinkel_live`.
+/// — plus Sim-Tablet 09.12.2026: `remote::sim_tablet::spawn` neben
+/// `panel_server::spawn`, `remote::sim_tablet::shutdown` neben
+/// `panel_server::shutdown` (die App im Tablet des Simulators); dazu im
+/// Fenster-Ereignis `Destroyed` von `main` `remote::sim_bild::hauptfenster_zu`.
+/// Dazu `phpvms_load_session_fern` + `bestehende_sitzung_nutzen` vor
+/// `phpvms_load_session` (Fern-Oberflächen übernehmen eine laufende Sitzung).
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -462,4 +468,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "c93c58e09b82cc190e9b0495332837455fa1035b6bb28fd167890ce002fb8231";
+const HASH_VOR_DER_ZERLEGUNG: &str = "7034ca17dca9b5d7d76410869a5c0a378d84c48e046835fb28271fdf90e56387";

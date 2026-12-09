@@ -2372,6 +2372,16 @@
         }
     }
 
+    /// Sim-Tablet 09.12.2026: Fern-Oberflächen übernehmen eine laufende
+    /// Sitzung nur, wenn der Pilot aktiv ist und sie sich während der
+    /// Abfrage nicht geändert hat; sonst der volle Wiederherstellungsweg.
+    #[test]
+    fn fern_oberflaeche_uebernimmt_nur_unveraenderte_aktive_sitzung() {
+        assert!(bestehende_sitzung_nutzen(false, 7, 7));
+        assert!(!bestehende_sitzung_nutzen(true, 7, 7), "gesperrt → voller Weg (meldet ab)");
+        assert!(!bestehende_sitzung_nutzen(false, 7, 8), "Sitzungswechsel → voller Weg");
+    }
+
     #[test]
     fn pilot_state_active_is_allowed() {
         assert_eq!(pilot_state_block_reason(&profile_with_state(Some(1))), None);

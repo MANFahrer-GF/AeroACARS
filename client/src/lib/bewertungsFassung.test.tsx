@@ -12,7 +12,7 @@ import type { LandingRecord } from "./landungsDatensatz";
 import { bewertetMit2x, istDreiNull, mitNachbewertung, nachbewertungNoetig } from "./bewertungsFassung";
 
 const invokeMock = vi.fn();
-vi.mock("./ipc", () => ({ invoke: (...a: unknown[]) => invokeMock(...a) }));
+vi.mock("./ipc", () => ({ invoke: (...a: unknown[]) => invokeMock(...a), istSimTablet: () => false }));
 
 import { LandungsKopf } from "../components/LandungsBewertung";
 import { LandingPanel } from "../components/LandingPanel";

@@ -82,6 +82,8 @@ dependencies = [
  "trash",
  "uuid 1.23.1",
  "wat",
+ "webview2-com",
+ "windows 0.61.3",
  "windows-sys 0.59.0",
  "zip 2.4.2",
 ]
