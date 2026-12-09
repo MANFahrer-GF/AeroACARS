@@ -1914,7 +1914,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "New with AeroACARS 3.3.0 on Windows: the \"VATSIM\" tab. With vPilot you connect as pilot, in shared cockpit or as observer, see the controllers near you, tune frequencies with one click and operate squawk, Mode C and IDENT. Messages, METAR/ATIS and traffic are on one page, and the check line compares your VATSIM flight plan with the OFP. Pilot Ears (2.0 or newer) has its own tab and starts with AeroACARS. AeroACARS now also runs in the MSFS 2024 tablet; the tablet package is available for download with release 3.3.0."
+    "neu_text": "With AeroACARS 3.3.1 the \"VATSIM\" tab works like the Handoff plugin: the responsible center comes from the FIR boundaries and shows when you will enter. Your frequencies and requests (contact me, SELCAL) are at the top, new stations flash. PC and tablet share pins, read state and colours, and there are colour themes for green or red colour blindness. The Pilot Ears level meter runs more smoothly."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",
@@ -6288,7 +6288,7 @@
       "im_kopfhoerer": "in your headset",
       "klick_aus": "Click to switch off",
       "klick_ein": "Click to switch on",
-      "latenz_hilfe": "Smaller = more direct, larger = more stable. Applies the next time it is switched on.",
+      "latenz_hilfe": "Smaller = more direct, larger = more stable. Applies at the next pause in radio traffic (Pilot Ears 2.0.2 or newer).",
       "latenz_regler": "Latency",
       "nicht_installiert_titel": "Pilot Ears is not installed",
       "nicht_installiert_fuss": "Windows only. After installing, AeroACARS detects it by itself.",

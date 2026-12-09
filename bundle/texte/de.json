@@ -1914,7 +1914,7 @@
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
     "neu_verstanden": "Verstanden",
-    "neu_text": "Mit AeroACARS 3.3.0 neu unter Windows: der Reiter „VATSIM“. Mit vPilot verbindest du dich als Pilot, im Shared Cockpit oder als Observer, siehst die Lotsen in deiner Nähe, stellst Frequenzen per Klick und bedienst Squawk, Mode C und IDENT. Nachrichten, METAR/ATIS und Verkehr stehen auf einer Seite, die Prüfzeile vergleicht deinen VATSIM-Flugplan mit dem OFP. Pilot Ears (ab 2.0) hat einen eigenen Reiter und startet mit AeroACARS. AeroACARS läuft jetzt auch im Tablet von MSFS 2024; das Tablet-Paket gibt es beim Release 3.3.0 zum Download."
+    "neu_text": "Mit AeroACARS 3.3.1 arbeitet der Reiter „VATSIM“ wie das Handoff-Plugin: Das zuständige Center kommt aus den FIR-Grenzen und zeigt, wann du einfliegst. Oben stehen deine Frequenzen und Anfragen (contact me, SELCAL), neue Stationen blinken. Anheftungen, Lesestand und Farben teilen PC und Tablet, dazu gibt es Farbthemen bei Grün- oder Rotschwäche. Der Pegel von Pilot Ears läuft flüssiger."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",
@@ -6288,7 +6288,7 @@
       "im_kopfhoerer": "in deinem Kopfhörer",
       "klick_aus": "Klicken zum Ausschalten",
       "klick_ein": "Klicken zum Einschalten",
-      "latenz_hilfe": "Kleiner = direkter, größer = stabiler. Wirkt beim nächsten Einschalten.",
+      "latenz_hilfe": "Kleiner = direkter, größer = stabiler. Greift in der nächsten Funkpause (ab Pilot Ears 2.0.2).",
       "latenz_regler": "Latenz",
       "nicht_installiert_titel": "Pilot Ears ist nicht installiert",
       "nicht_installiert_fuss": "Nur Windows. Nach der Installation erkennt AeroACARS es von selbst.",
