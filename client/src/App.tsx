@@ -54,6 +54,8 @@ const loadLandingPanel = () =>
   import("./components/LandingPanel").then((m) => ({ default: m.LandingPanel }));
 const loadReleaseNotesModal = () =>
   import("./components/ReleaseNotesModal").then((m) => ({ default: m.ReleaseNotesModal }));
+const loadVatsimPanel = () => import("./components/VatsimPanel");
+const loadPilotEarsSeite = () => import("./components/PilotEarsSeite");
 const loadCpdlcPanel = () =>
   import("./components/CpdlcPanel").then((m) => ({ default: m.CpdlcPanel }));
 
@@ -99,6 +101,8 @@ const LogbookView = lazy(loadLogbookView);
 const LandingPanel = lazy(loadLandingPanel);
 const ReleaseNotesModal = lazy(loadReleaseNotesModal);
 const CpdlcPanel = lazy(loadCpdlcPanel);
+const VatsimPanel = lazy(loadVatsimPanel);
+const PilotEarsSeite = lazy(loadPilotEarsSeite);
 import { UpdateButton } from "./components/UpdateButton";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { WartungsBand } from "./components/WartungsBand";
@@ -117,6 +121,7 @@ import { useHoppieAttention } from "./hooks/useHoppieAttention";
 import { useDiscordRpcPush } from "./hooks/useDiscordRpcPush";
 import { LiveRecordingIndicator } from "./components/LiveRecordingIndicator";
 import { Sidebar, erlaubterReiter, getInitialCollapsed, reiterAusSeite, type Tab } from "./components/Sidebar";
+import { vatsimVerfuegbar } from "./lib/vatsimVerfuegbar";
 import { displayCallsign } from "./lib/callsign";
 import { useSimSession } from "./hooks/useSimSession";
 import { simKindLabel } from "./lib/simKind";
@@ -347,6 +352,9 @@ function App() {
   const [bilderAn, setBilderAn] = useState(false);
   // `abgabe-ankunft-1` (DAL667): erst dann gibt `flight_end` mit den Werten der Ankunft ab.
   const [abgabeAn, setAbgabeAn] = useState(false);
+  // `vatsim-1` (vPilot-Brücke): Reiter nur, wenn das Programm die Befehle kennt UND
+  // der Host vPilot kann (Windows). Über die LAN-Brücke zählt der Host, nicht das Tablet.
+  const [vatsimAn, setVatsimAn] = useState(false);
   const [bildFokus, setBildFokus] = useState<BildFokus | null>(null);
   useEffect(() => {
     if (status.kind !== "loggedIn") return;
@@ -357,11 +365,13 @@ function App() {
         const f = Array.isArray(i?.faehigkeiten) ? i.faehigkeiten : [];
         setBilderAn(f.includes("bilder-1"));
         setAbgabeAn(f.includes("abgabe-ankunft-1"));
+        void vatsimVerfuegbar(f, () => invoke<{ unterstuetzt?: boolean }>("vatsim_status"))
+          .then((an) => { if (!weg) setVatsimAn(an); });
       })
-      .catch(() => { if (!weg) { setBilderAn(false); setAbgabeAn(false); } });
+      .catch(() => { if (!weg) { setBilderAn(false); setAbgabeAn(false); setVatsimAn(false); } });
     return () => { weg = true; };
   }, [status.kind]);
-  useEffect(() => { setTab((a) => erlaubterReiter(a, bilderAn)); }, [bilderAn, tab]);
+  useEffect(() => { setTab((a) => erlaubterReiter(a, bilderAn, vatsimAn)); }, [bilderAn, vatsimAn, tab]);
   useEffect(() => {
     if (tab === "hilfe") setHilfeBesucht(true);
   }, [tab]);
@@ -979,6 +989,7 @@ function App() {
           chatAn={chatAn}
           kabineAn={kabineAn}
           bilderAn={bilderAn}
+          vatsimAn={vatsimAn}
           chatUngelesen={chatUngelesen}
           onChatOpen={() => {
             setChatUngelesen(0);
@@ -1300,6 +1311,18 @@ function App() {
             />
           </Suspense>
         </div>
+      )}
+
+      {status.kind === "loggedIn" && vatsimAn && tab === "vatsim" && (
+        <Suspense fallback={<div className="lazy-fallback">…</div>}>
+          <VatsimPanel />
+        </Suspense>
+      )}
+
+      {status.kind === "loggedIn" && vatsimAn && tab === "pilotears" && (
+        <Suspense fallback={<div className="lazy-fallback">…</div>}>
+          <PilotEarsSeite />
+        </Suspense>
       )}
 
       {status.kind === "loggedIn" && tab === "cpdlc" && (

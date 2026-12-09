@@ -203,6 +203,17 @@ jobs:
         working-directory: client
         run: npm ci
 
+      # vPilot-Bruecke: build.rs bettet die Plugin-DLL nur ein, wenn sie vor
+      # dem Client gebaut ist (sonst meldet die VATSIM-Seite "Plugin fehlt").
+      - name: vPilot-Plugin bauen (.NET 4.7.2)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet build vpilot-plugin/AeroAcars.VpilotBridge.csproj -c Release
+          # build.rs bettet still nichts ein, wenn die DLL nicht hier liegt.
+          test -s vpilot-plugin/bin/Release/net472/AeroAcars.VpilotBridge.dll
+
       - name: Load bilingual release notes
         id: relnotes
         shell: bash

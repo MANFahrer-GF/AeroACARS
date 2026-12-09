@@ -4,7 +4,7 @@
 
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { bilanz, erledigt, sichtbar, type Eintrag, type LiveAnsicht, type Regel } from "../../lib/bordbuch";
+import { bilanz, dauerText, erledigt, sichtbar, type Eintrag, type LiveAnsicht, type Regel } from "../../lib/bordbuch";
 import { BordbuchCheckliste } from "./BordbuchCheckliste";
 import { BordbuchProfil } from "./BordbuchProfil";
 import "./bordbuch.css";
@@ -38,7 +38,10 @@ interface Props {
 export function BordbuchFlug({ eintrag, onMarkieren, onAufKarte }: Props) {
   const { t, i18n } = useTranslation();
   if (!eintrag) return <div className="bb-leer">{t("bordbuch.kein_eintrag")}</div>;
-  if (eintrag.aus_grund) return <AusHinweis grund={eintrag.aus_grund} />;
+  const vatsim = eintrag.vatsim ? (
+    <div className="bb-unter">{t("bordbuch.vatsim", { rufzeichen: eintrag.vatsim.rufzeichen, dauer: dauerText(eintrag.vatsim.online_s) })}</div>
+  ) : null;
+  if (eintrag.aus_grund) return <><AusHinweis grund={eintrag.aus_grund} />{vatsim}</>;
   const b = bilanz(eintrag.punkte, eintrag.eingeschaltet);
   const alles = b.von > 0 && b.ok === b.von;
   const datum = new Intl.DateTimeFormat(i18n.language, { day: "2-digit", month: "2-digit", year: "2-digit" }).format(new Date(eintrag.erstellt_at));
@@ -49,6 +52,7 @@ export function BordbuchFlug({ eintrag, onMarkieren, onAufKarte }: Props) {
         <div className="bb-unter">
           {datum}{` · ${t(`bordbuch.klasse.${eintrag.klasse}`)} · ${eintrag.regelwerk.toUpperCase()}`}{eintrag.nacht_start ? ` · ${t("bordbuch.nachts")}` : ""}
         </div>
+        {vatsim}
         {b.von > 0 && <div className="bb-unter">{t("bordbuch.bilanz", { ok: b.ok, von: b.von })}. {alles ? t("bordbuch.satz_alles") : t("bordbuch.satz_teil")}</div>}
         <BordbuchCheckliste
           punkte={eintrag.punkte}

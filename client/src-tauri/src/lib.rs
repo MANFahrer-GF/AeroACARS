@@ -129,6 +129,8 @@ mod telemetrie;
 mod vdgs;
 /// „Flugzeug vermessen": geführte Schaltermessung (28.09.2026).
 mod vermessung;
+// vPilot-Bruecke: VATSIM-Seite ueber eigenes vPilot-Plugin (nur Windows wirksam).
+mod vatsim;
 
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
@@ -996,6 +998,8 @@ pub fn run() {
         // gelesene Nachrichten, Squawk-Notiz) — damit App und Tablet
         // dieselbe Wahrheit sehen statt je eigenem localStorage.
         .manage(ui_state::UiStateStore::default())
+        .manage(vatsim::VatsimHub::default())
+        .manage(vatsim::pilotears::PilotEarsHub::default())
         .on_window_event(|window, event| {
             fenster::nach_aenderung_sichern(window, event);
             // 1b (Rundumschlag 22.10.2026): Vorder-/Hintergrund ins
@@ -1045,9 +1049,27 @@ pub fn run() {
             // Ereignisschleife frei; das Hauptfenster (create: false) und der
             // Rest (`nach_dem_stand`) folgen, sobald der Stand feststeht.
             startfenster::beginnen(app.handle(), app.path().app_data_dir().ok());
+            vatsim::starten(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            vatsim::vatsim_status,
+            vatsim::vatsim_vpilot_starten,
+            vatsim::vatsim_plugin_installieren,
+            vatsim::vatsim_verbinden,
+            vatsim::vatsim_trennen,
+            vatsim::vatsim_metar_anfordern,
+            vatsim::vatsim_atis_anfordern,
+            vatsim::vatsim_nachricht_senden,
+            vatsim::vatsim_mode_c,
+            vatsim::vatsim_ident,
+            vatsim::vatsim_funk,
+            vatsim::pilotears::pilotears_status,
+            vatsim::pilotears::pilotears_starten,
+            vatsim::pilotears::pilotears_befehl,
+            vatsim::vatsim_selcal_quittieren,
+            vatsim::vatsim_auto_wetter_setzen,
+            vatsim::vatsim_autostart_setzen,
             laufzeit_paket::paket_datei,
             laufzeit_paket::paket_info,
             laufzeit_paket::paket_jetzt_pruefen,

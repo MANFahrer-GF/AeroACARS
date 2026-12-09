@@ -140,6 +140,14 @@ export interface Eintrag {
   rolltempo_grenze_kt: number;
   profil: Array<[number, number]>;
   synced?: boolean;
+  /** VATSIM-Online-Zeit und Rufzeichen (vPilot-Brücke); fehlt ohne VATSIM. */
+  vatsim?: { rufzeichen: string; online_s: number; erstmals: string; zuletzt: string } | null;
+}
+
+/** „1 h 05 min“ oder „12 min“ (unter einer Minute: „0 min“). */
+export function dauerText(sekunden: number): string {
+  const min = Math.floor(Math.max(0, sekunden) / 60);
+  return min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min` : `${min} min`;
 }
 
 export interface Hinweis {

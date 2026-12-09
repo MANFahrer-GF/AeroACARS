@@ -500,6 +500,12 @@ struct PersistedFlightStats {
     planned_route: Option<String>,
     #[serde(default)]
     planned_atc_callsign: Option<String>,
+    #[serde(default)]
+    planned_ofp_dpt: Option<String>,
+    #[serde(default)]
+    planned_ofp_arr: Option<String>,
+    #[serde(default)]
+    planned_ofp_typ: Option<String>,
     /// v0.15.x: Navlog-Fixes mit-persistieren, damit ein Resume die
     /// Map-Strecke (Wegpunkte) behält statt auf die Great-Circle-Linie zu fallen.
     #[serde(default)]
@@ -982,6 +988,9 @@ impl PersistedFlightStats {
             planned_ldw_kg: stats.planned_ldw_kg,
             planned_route: stats.planned_route.clone(),
             planned_atc_callsign: stats.planned_atc_callsign.clone(),
+            planned_ofp_dpt: stats.planned_ofp_dpt.clone(),
+            planned_ofp_arr: stats.planned_ofp_arr.clone(),
+            planned_ofp_typ: stats.planned_ofp_typ.clone(),
             planned_waypoints: stats.planned_waypoints.clone(),
             planned_alternate: stats.planned_alternate.clone(),
             planned_arr_ref_pos: stats.planned_arr_ref_pos,
@@ -1292,6 +1301,9 @@ impl PersistedFlightStats {
         stats.planned_ldw_kg = self.planned_ldw_kg;
         stats.planned_route = self.planned_route;
         stats.planned_atc_callsign = self.planned_atc_callsign;
+        stats.planned_ofp_dpt = self.planned_ofp_dpt;
+        stats.planned_ofp_arr = self.planned_ofp_arr;
+        stats.planned_ofp_typ = self.planned_ofp_typ;
         stats.planned_waypoints = self.planned_waypoints;
         stats.planned_alternate = self.planned_alternate;
         stats.planned_arr_ref_pos = self.planned_arr_ref_pos;

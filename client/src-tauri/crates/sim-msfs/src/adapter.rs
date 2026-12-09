@@ -230,6 +230,9 @@ struct Shared {
     zusatz: Mutex<crate::zusatz::ZusatzState>,
     /// v3 Etappe 2: LVars und Laufzustand des aktiven Paketprofils.
     paket_zusatz: Mutex<crate::zusatz::ZusatzState>,
+    /// VATSIM-Funkfeld: Eingriffe in Funk/Transponder, die der
+    /// Verbindungsfaden im naechsten Takt als Client-Events sendet.
+    funk: Mutex<std::collections::VecDeque<sim_core::funk::FunkEingriff>>,
     paket_anbindung: Mutex<crate::paketprofil::PaketAnbindung>,
     /// PMDG SDK live data, available only when a PMDG aircraft is
     /// loaded AND the user has set `EnableDataBroadcast=1` in the
@@ -267,6 +270,7 @@ impl Shared {
             inspector: Mutex::new(InspectorState::default()),
             zusatz: Mutex::new(crate::zusatz::ZusatzState::default()),
             paket_zusatz: Mutex::new(crate::zusatz::ZusatzState::default()),
+            funk: Mutex::new(std::collections::VecDeque::new()),
             paket_anbindung: Mutex::new(crate::paketprofil::PaketAnbindung::default()),
             pmdg: Mutex::new(PmdgSharedState::default()),
             eingaben: Mutex::new(crate::eingabe_events::EingabeState::default()),
@@ -1218,7 +1222,35 @@ impl MsfsAdapter {
     pub fn vermessung_anzahl(&self) -> usize {
         self.shared.messung.lock().anzahl() + self.shared.eingaben.lock().anzahl_abonniert()
     }
+
+    /// VATSIM-Funkfeld: einen Eingriff pruefen und fuer den Verbindungsfaden
+    /// vormerken. Ob das Flugzeug ihn uebernimmt, zeigt erst der naechste
+    /// Schnappschuss (manche Add-ons ignorieren die Standard-Events).
+    pub fn funk_eingreifen(
+        &self,
+        eingriff: sim_core::funk::FunkEingriff,
+    ) -> Result<(), sim_core::funk::FunkFehler> {
+        eingriff.msfs()?;
+        let mut q = self.shared.funk.lock();
+        if q.len() >= FUNK_WARTESCHLANGE {
+            q.pop_front();
+        }
+        q.push_back(eingriff);
+        Ok(())
+    }
 }
+
+/// Mehr Eingriffe als das wartet nicht; der aelteste faellt weg.
+const FUNK_WARTESCHLANGE: usize = 16;
+/// Event-IDs der Funk-Client-Events: Basis + Index in
+/// `sim_core::funk::MSFS_EREIGNISSE` (300–304 sind System-Events).
+const FUNK_EVENT_BASIS: u32 = 400;
+/// `SIMCONNECT_GROUP_PRIORITY_HIGHEST` (SimConnect.h Z. 36) und
+/// `SIMCONNECT_EVENT_FLAG_GROUPID_IS_PRIORITY` (Z. 399); als Zahl, weil die
+/// Flag-Konstante im Header in einem Block steht, den bindgen nicht
+/// verlaesslich als Konstante ausgibt.
+const GRUPPE_HOECHSTE: u32 = 1;
+const FLAG_GRUPPE_IST_PRIORITAET: u32 = 0x10;
 
 impl Drop for MsfsAdapter {
     fn drop(&mut self) {
@@ -1484,6 +1516,8 @@ fn run_dispatch(
     let mut zusatz_fehler_gemeldet = false;
     let mut paket_naechster_versuch = Instant::now();
     let mut paket_fehler_gemeldet = false;
+    // Funk-Client-Events sind je SimConnect-Handle anzumelden.
+    let mut funk_angemeldet = false;
     // Dieselbe Bremse fuer Inspector, Messung und PMDG: Die Schleife laeuft
     // seit dem ereignisgesteuerten Warten im Frametakt, ein dauerhaft
     // scheiternder Versuch kaeme sonst bei jedem Frame (Codex-Abnahme
@@ -1595,6 +1629,23 @@ fn run_dispatch(
                     if !paket_fehler_gemeldet {
                         paket_fehler_gemeldet = true;
                         tracing::warn!(error = %e, "LVars des Paketprofils nicht angelegt");
+                    }
+                }
+            }
+        }
+
+        // VATSIM-Funkfeld: vorgemerkte Eingriffe senden. Die Client-Events
+        // werden je Verbindung einmal angemeldet, erst wenn sie gebraucht
+        // werden.
+        let funk: Vec<_> = shared.funk.lock().drain(..).collect();
+        if !funk.is_empty() {
+            if !funk_angemeldet {
+                funk_angemeldet = conn.funk_anmelden();
+            }
+            if funk_angemeldet {
+                for e in funk {
+                    if let Ok((i, wert)) = e.msfs() {
+                        conn.funk_senden(FUNK_EVENT_BASIS + i as u32, wert);
                     }
                 }
             }
@@ -3707,6 +3758,44 @@ impl Connection {
         let mut id: sys::DWORD = 0;
         let hr = unsafe { sys::SimConnect_GetLastSentPacketID(self.handle, &mut id) };
         Ok((hr == 0).then_some(id))
+    }
+
+    /// VATSIM-Funkfeld: die Client-Events aus `MSFS_EREIGNISSE` anmelden.
+    /// Gelingt einer nicht, bleibt es fuer diese Verbindung beim Versuch
+    /// beim naechsten Eingriff (Rueckgabe false).
+    fn funk_anmelden(&mut self) -> bool {
+        for (i, name) in sim_core::funk::MSFS_EREIGNISSE.iter().enumerate() {
+            let cname = std::ffi::CString::new(*name).expect("Event-Name ist ASCII");
+            let hr = unsafe {
+                sys::SimConnect_MapClientEventToSimEvent(
+                    self.handle,
+                    FUNK_EVENT_BASIS + i as u32,
+                    cname.as_ptr(),
+                )
+            };
+            if hr != 0 {
+                tracing::warn!(event = name, "MapClientEventToSimEvent returned 0x{hr:08X}");
+                return false;
+            }
+        }
+        true
+    }
+
+    /// Ein angemeldetes Funk-Event an das eigene Flugzeug senden.
+    fn funk_senden(&mut self, event_id: u32, wert: u32) {
+        let hr = unsafe {
+            sys::SimConnect_TransmitClientEvent(
+                self.handle,
+                sys::SIMCONNECT_OBJECT_ID_USER,
+                event_id,
+                wert,
+                GRUPPE_HOECHSTE,
+                FLAG_GRUPPE_IST_PRIORITAET,
+            )
+        };
+        if hr != 0 {
+            tracing::warn!(event_id, "TransmitClientEvent returned 0x{hr:08X}");
+        }
     }
 
     /// Ein Input-Event auf Aenderungen abonnieren und den Startwert einmal
