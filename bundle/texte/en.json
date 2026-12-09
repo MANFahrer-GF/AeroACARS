@@ -1914,7 +1914,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "New on Windows: the \"VATSIM\" tab. With vPilot you connect as pilot, in shared cockpit or as observer, see the controllers near you, tune frequencies with one click and operate squawk, Mode C and IDENT. Messages, METAR/ATIS and traffic are on one page, and the check line compares your VATSIM flight plan with the OFP. Pilot Ears (2.0 or newer) has its own tab and starts with AeroACARS. AeroACARS now also runs in the MSFS 2024 tablet; the tablet package is available for download with release 3.3.0."
+    "neu_text": "New with AeroACARS 3.3.0 on Windows: the \"VATSIM\" tab. With vPilot you connect as pilot, in shared cockpit or as observer, see the controllers near you, tune frequencies with one click and operate squawk, Mode C and IDENT. Messages, METAR/ATIS and traffic are on one page, and the check line compares your VATSIM flight plan with the OFP. Pilot Ears (2.0 or newer) has its own tab and starts with AeroACARS. AeroACARS now also runs in the MSFS 2024 tablet; the tablet package is available for download with release 3.3.0."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",

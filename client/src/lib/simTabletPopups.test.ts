@@ -92,6 +92,40 @@ describe("Sim-Tablet: Popups als Teil der Seite", () => {
     expect(ziffer.defaultPrevented).toBe(false);
   });
 
+  it("Vorschlagsliste (<datalist>): eigene Liste statt Chromium-Fenster, Wahl setzt den Wert", () => {
+    ab = simTabletPopupsErsetzen();
+    document.body.innerHTML =
+      '<input id="r" list="v"><datalist id="v"><option value="DLH4AB" label="SimBrief"></option><option value="DLH5364"></option></datalist>';
+    const el = document.getElementById("r") as HTMLInputElement;
+    let gemeldet = "";
+    el.addEventListener("input", () => (gemeldet = el.value));
+    el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+    expect(el.hasAttribute("list"), "Chromium bekommt keine Liste mehr").toBe(false);
+    const optionen = document.querySelectorAll('[role="option"]');
+    expect(Array.from(optionen).map((o) => o.textContent)).toEqual(["DLH4AB · SimBrief", "DLH5364"]);
+    (optionen[1] as HTMLButtonElement).click();
+    expect(el.value).toBe("DLH5364");
+    expect(gemeldet).toBe("DLH5364");
+    // Pfeil runter öffnet sie erneut (Attribut ist weg, Liste bleibt bekannt).
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+    expect(document.querySelectorAll('[role="option"]')).toHaveLength(2);
+  });
+
+  it("Farbwähler: Farbfelder in der Seite statt Chromium-Fenster", () => {
+    ab = simTabletPopupsErsetzen();
+    document.body.innerHTML = '<input id="f" type="color" value="#123456">';
+    const el = document.getElementById("f") as HTMLInputElement;
+    let gemeldet = "";
+    el.addEventListener("change", () => (gemeldet = el.value));
+    const ev = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 });
+    el.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+    const optionen = document.querySelectorAll('[role="option"]');
+    expect(optionen[0].textContent, "aktuelle Farbe zuerst").toBe("#123456");
+    (optionen[1] as HTMLButtonElement).click();
+    expect(gemeldet).toBe("#2f9e44");
+  });
+
   it("ohne Aufruf (Hauptfenster, LAN) bleibt alles beim Alten", () => {
     const sel = auswahl();
     const ev = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 });
