@@ -660,6 +660,10 @@ pub struct SimBriefOfp {
     /// Preview" war falsch, siehe BidsList.tsx-Historie).
     #[serde(default)]
     pub max_passengers: Option<i32>,
+    /// SELCAL aus `<aircraft><selcal>` (z. B. "AB-CD"); wie im Handoff-Plugin
+    /// Vorbelegung fuer das VATSIM-Verbinden, wenn keiner gespeichert ist.
+    #[serde(default)]
+    pub aircraft_selcal: Option<String>,
     /// Geplante Blockzeit ab (Unix-Epoch-Sekunden, UTC) aus `<times><sched_out>`.
     /// Fallback-Quelle fuer STD, wenn phpVMS' `flight.dpt_time` fehlt.
     #[serde(default)]
@@ -3119,6 +3123,10 @@ fn parse_simbrief_ofp(xml: &str) -> Option<SimBriefOfp> {
         .and_then(|inner| extract_tag(inner, "max_passengers"))
         .and_then(|s| s.trim().parse::<i32>().ok())
         .filter(|&n| n > 0);
+    let aircraft_selcal = extract_tag(xml, "aircraft")
+        .and_then(|inner| extract_tag(inner, "selcal"))
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
     let sched_out_epoch = extract_tag(xml, "times")
         .and_then(|inner| extract_tag(inner, "sched_out"))
         .and_then(|s| s.trim().parse::<i64>().ok());
@@ -3170,6 +3178,7 @@ fn parse_simbrief_ofp(xml: &str) -> Option<SimBriefOfp> {
         freight_kg,
         aircraft_icao,
         max_passengers,
+        aircraft_selcal,
         sched_out_epoch,
         sched_in_epoch,
         sched_off_epoch,
@@ -3748,6 +3757,17 @@ mod tests {
     /// Ausweichziel lieferte der Rueckfall damit den ABFLUGHAFEN. Das lief
     /// ins Briefing, in die Live-Karte und ins PIREP-Feld "Plan Alternate"
     /// — ein EDDL->EDDM-Flug briefte "Alternate: EDDL".
+    #[test]
+    fn simbrief_selcal_aus_dem_aircraft_block() {
+        // Wie Handoff (NetworkConnectSheet: aircraft.selcal) als Vorbelegung.
+        let mit = r#"<ofp><aircraft><icaocode>A320</icaocode><selcal>FS-AK</selcal></aircraft><weights><est_zfw>60000</est_zfw></weights></ofp>"#;
+        assert_eq!(parse_simbrief_ofp(mit).expect("parses").aircraft_selcal.as_deref(), Some("FS-AK"));
+        let leer = r#"<ofp><aircraft><icaocode>A320</icaocode><selcal> </selcal></aircraft><weights><est_zfw>60000</est_zfw></weights></ofp>"#;
+        assert_eq!(parse_simbrief_ofp(leer).expect("parses").aircraft_selcal, None);
+        let ohne = r#"<ofp><aircraft><icaocode>A320</icaocode></aircraft><weights><est_zfw>60000</est_zfw></weights></ofp>"#;
+        assert_eq!(parse_simbrief_ofp(ohne).expect("parses").aircraft_selcal, None);
+    }
+
     #[test]
     fn simbrief_alternate_is_none_when_ofp_plans_no_alternate() {
         // Realistische Element-Reihenfolge: origin vor destination vor

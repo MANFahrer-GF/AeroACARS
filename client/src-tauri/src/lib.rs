@@ -1080,6 +1080,7 @@ pub fn run() {
             vatsim::vatsim_selcal_quittieren,
             vatsim::vatsim_auto_wetter_setzen,
             vatsim::vatsim_autostart_setzen,
+            vatsim::vatsim_geteilt_setzen,
             laufzeit_paket::paket_datei,
             laufzeit_paket::paket_info,
             laufzeit_paket::paket_jetzt_pruefen,

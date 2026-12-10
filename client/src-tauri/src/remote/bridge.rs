@@ -378,6 +378,17 @@ pub async fn dispatch(ctx: &RemoteContext, name: &str, body: &Value) -> Dispatch
                 Err(e) => Err(e),
             }
         }
+        "vatsim_geteilt_setzen" => {
+            #[derive(Deserialize)]
+            struct A {
+                feld: String,
+                wert: serde_json::Value,
+            }
+            match parse_args::<A>(body) {
+                Ok(a) => from_uierr(crate::vatsim::vatsim_geteilt_setzen(app.clone(), app.state::<crate::vatsim::VatsimHub>(), a.feld, a.wert)),
+                Err(e) => Err(e),
+            }
+        }
         "landing_get" => {
             #[derive(Deserialize)]
             #[serde(rename_all = "camelCase")]

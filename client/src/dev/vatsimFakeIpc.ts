@@ -29,7 +29,10 @@ const funk = {
   squawk: 1000,
   xpdr_modus: "ALT" as string | null,
   strom: true,
-  position: { lat: 50.0333, lon: 8.5706, hoehe_ft: 364, agl_ft: 0, gs_kt: 0, vs_fpm: 0, am_boden: true },
+  // ?phase=reise: über Belgien nach Westen auf FL360, vor der EGTT-Grenze (Center-ETA wie Handoff).
+  position: q.get("phase") === "reise"
+    ? { lat: 51.0, lon: 3.5, hoehe_ft: 36000, agl_ft: 35900, gs_kt: 460, vs_fpm: 0, am_boden: false, kurs_deg: 270 }
+    : { lat: 50.0333, lon: 8.5706, hoehe_ft: 364, agl_ft: 0, gs_kt: 0, vs_fpm: 0, am_boden: true },
 };
 
 const vatsim = {
@@ -52,6 +55,7 @@ const vatsim = {
     EDDF_N_GND: { callsign: "EDDF_N_GND", frequenz_khz: 121800, lat: 50.03, lon: 8.57 },
     EDDF_N_APP: { callsign: "EDDF_N_APP", frequenz_khz: 120805, lat: 50.03, lon: 8.57 },
     EDGG_KTG_CTR: { callsign: "EDGG_KTG_CTR", frequenz_khz: 124725, lat: 50.3, lon: 8.9 },
+    EGTT_CTR: { callsign: "EGTT_CTR", frequenz_khz: 127830, lat: 52.5, lon: -1.5 },
     EGLL_N_TWR: { callsign: "EGLL_N_TWR", frequenz_khz: 118505, lat: 51.47, lon: -0.46 },
   },
   nachrichten: [
@@ -76,14 +80,14 @@ const vatsim = {
     },
   },
   selcal: null,
-  vorschlag: { rufzeichen: "DLH4AB", typ: "A20N", selcal: "AB-CD", flugzeug: "Fenix A320neo", simbrief_rufzeichen: "DLH4AB", flugnummer: "DLH5364", zuletzt: "DLH4AB" },
+  vorschlag: { rufzeichen: "DLH4AB", typ: "A20N", selcal: "AB-CD", flugzeug: "Fenix A320neo", simbrief_rufzeichen: "DLH4AB", flugnummer: "DLH5364", zuletzt: "DLH4AB", ofp: true, geplant_typ: "A20N" },
   sitzung: jetzt - 60 * min,
   vpilot_autostart: false,
   pilotears_autostart: true,
   auto_wetter: true,
   flughaefen: ["EDDF", "EGLL"],
   abflug: "EDDF",
-  abgehoben: false,
+  abgehoben: q.get("phase") === "reise",
   ziel: "EGLL",
   funk,
 };
@@ -123,6 +127,8 @@ const peConfig: Record<string, unknown> = {
   autoEngageOnVPilot: true, startWithWindows: false, customPresets: [{ name: "Mein Headset", targetDb: -16, ceilingDb: -2, releaseMs: 60, lookaheadMs: 5, pan: 0 }],
 };
 
+const peVerlauf = { punkte: [] as [number, number, number][], nr: 0, zuletzt: 0 };
+
 // Funk „spricht“ in Wellen; während gesprochen wird, duckt Discord.
 function pegelJetzt() {
   if (!pe.status.running) return { inPeak: -120, inEnv: -120, agcGainDb: 0, limiterReductionDb: 0, outPeak: -120, discordLevel: 1 };
@@ -151,9 +157,22 @@ export async function invoke<T>(cmd: string, args?: Record<string, unknown>): Pr
       return { faehigkeiten: ["vatsim-1"] } as T;
     case "vatsim_status":
       return structuredClone(vatsim) as T;
-    case "pilotears_status":
-      pe.pegel = pegelJetzt();
-      return structuredClone(pe) as T;
+    case "pilotears_status": {
+      // Wie das Backend: 30 Pegel je Sekunde, geglättet (schnell hoch, sanft runter).
+      const jetzt = Date.now();
+      const n = Math.min(150, Math.round(((jetzt - (peVerlauf.zuletzt || jetzt - 250)) * 30) / 1000));
+      peVerlauf.zuletzt = jetzt;
+      for (let i = 0; i < n; i++) {
+        const m = pegelJetzt();
+        const alt = peVerlauf.punkte[peVerlauf.punkte.length - 1] ?? [-60, -60, 0];
+        const g = (a: number, b: number) => { const v = Math.max(-60, Math.min(0, b)); return a + (v - a) * (v > a ? 0.55 : 0.12); };
+        peVerlauf.punkte.push([g(alt[0], m.inPeak), g(alt[1], m.outPeak), 1 - m.discordLevel]);
+        pe.pegel = m;
+      }
+      peVerlauf.punkte.splice(0, Math.max(0, peVerlauf.punkte.length - 150));
+      peVerlauf.nr += n;
+      return { ...structuredClone(pe), verlauf: peVerlauf.punkte.map((p) => [...p]), verlauf_nr: peVerlauf.nr } as T;
+    }
     case "pilotears_starten":
       pe.verbunden = true;
       return null as T;

@@ -87,3 +87,20 @@
              wuerde dann jeden folgenden Login-Versuch fuer immer blockieren"
         );
     }
+
+    /// VATSIM-Seite vor dem Flugstart (Pruefbefund 09.12.2026): Buchung und
+    /// OFP-Vorschau des abgemeldeten Piloten werden VOR den
+    /// fehlschlagfaehigen Keyring-/Datei-Schritten geleert, sonst saehe der
+    /// naechste Pilot dessen Rufzeichen und Strecke.
+    #[test]
+    fn logout_leert_vatsim_buchung_und_ofp_vorschau() {
+        const SRC: &str = crate::quelle_gesamt::PRODUKTION;
+        let koerper = funktionskoerper_ohne_leerraum(SRC, "async fn phpvms_logout(");
+        let buchung = koerper.find(&ohne_leerraum("crate::vatsim::buchung_merken(&[]);"));
+        let vorschau = koerper.find(&ohne_leerraum("crate::hoppie::vorschau_verwerfen();"));
+        let keyring = koerper.find(&ohne_leerraum("secrets::delete_api_key(KEYRING_ACCOUNT)"));
+        match (buchung, vorschau, keyring) {
+            (Some(b), Some(v), Some(k)) => assert!(b < k && v < k, "Leeren muss vor delete_api_key stehen"),
+            _ => panic!("VATSIM-Leerung in phpvms_logout nicht gefunden — Test anpassen, nicht loeschen"),
+        }
+    }

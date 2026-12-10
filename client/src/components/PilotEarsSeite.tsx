@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { formatIpcError, invoke } from "../lib/ipc";
 import { StartHinweis } from "./vatsim/StartHinweis";
 import "./vatsim.css";
+import { PegelVerlauf } from "./vatsim/PegelVerlauf";
 
 export interface PilotEarsStatus {
   unterstuetzt: boolean;
@@ -36,6 +37,9 @@ export interface PilotEarsStatus {
     outPeak?: number;
     discordLevel?: number;
   } | null;
+  /** Ab Client 3.3.1: geglätteter Verlauf 30 Hz [ein dB, aus dB, Absenkung], älteste zuerst. */
+  verlauf?: [number, number, number][];
+  verlauf_nr?: number;
   presets: { name: string; builtIn: boolean }[] | null;
   letzter_fehler: { code: string; message: string } | null;
   /** Läuft ohne Pipe-Verbindung: Version ohne Fernsteuerung. */
@@ -77,8 +81,8 @@ export interface PilotEarsConfig {
 
 export const PILOTEARS_TAKT_MS = 250;
 export const PILOTEARS_DOWNLOAD = "https://github.com/MANFahrer-GF/PilotEars/releases/latest";
-/** Verlauf: 10 s bei 250 ms. */
-const VERLAUF_PUNKTE = 40;
+/** Rückfall ohne Backend-Verlauf: 5 s bei 250 ms, wie die Grafik sonst. */
+const VERLAUF_PUNKTE = 20;
 
 /** dBFS (−120…0) auf 0…100 % einer Pegelleiste; unter −60 dB ist leer. */
 export function pegelProzent(db: number | undefined): number {
@@ -206,7 +210,7 @@ export function PilotEarsSeite() {
       const s = await invoke<PilotEarsStatus>("pilotears_status");
       setSt(s);
       const p = s.pegel;
-      if (s.verbunden && p) setVerlauf((v) => [...v.slice(-(VERLAUF_PUNKTE - 1)), { ein: p.inPeak ?? -120, aus: p.outPeak ?? -120 }]);
+      if (s.verbunden && p && !s.verlauf) setVerlauf((v) => [...v.slice(-(VERLAUF_PUNKTE - 1)), { ein: p.inPeak ?? -120, aus: p.outPeak ?? -120 }]);
     } catch {
       /* nächster Takt versucht es wieder */
     }
@@ -325,8 +329,6 @@ export function PilotEarsSeite() {
   const laeuft = zustand === "laeuft" || zustand === "verbindet";
   const c = cfg ?? {};
   const ziel = c.normalizerTargetDb ?? -18;
-  const y = (db: number) => 100 - Math.max(0, Math.min(100, ((db + 60) / 60) * 100));
-  const linie = (k: "ein" | "aus") => verlauf.map((v, i) => `${(i * 400) / (VERLAUF_PUNKTE - 1)},${y(v[k])}`).join(" ");
   const discordProzent = Math.round((p.discordLevel ?? 1) * 100);
   const eingebaut = (st.presets ?? []).filter((x) => x.builtIn).map((x) => x.name);
   const presetFehler = s.lastError ?? st.letzter_fehler;
@@ -396,14 +398,15 @@ export function PilotEarsSeite() {
           <h3>
             {t("vatsim.pilotears.verlauf")}{" "}
             <span className="vt-dim vt-klein0">
-              {t("vatsim.pilotears.verlauf_zeit")} · <span className="vt-leg vt-leg--ein" /> {t("vatsim.pilotears.vom_lotsen")} <span className="vt-leg vt-leg--aus" /> {t("vatsim.pilotears.im_kopfhoerer")}
+              {t("vatsim.pilotears.verlauf_zeit_5")} · <span className="vt-leg vt-leg--ein" /> {t("vatsim.pilotears.vom_lotsen")} <span className="vt-leg vt-leg--aus" /> {t("vatsim.pilotears.im_kopfhoerer")}
             </span>
           </h3>
-          <svg viewBox="0 0 400 100" preserveAspectRatio="none" className="vt-verlauf__bild" role="img" aria-label={t("vatsim.pilotears.verlauf")}>
-            <line x1="0" x2="400" y1={y(ziel)} y2={y(ziel)} className="vt-verlauf__ziel" />
-            {verlauf.length > 1 && <polyline points={linie("ein")} className="vt-verlauf__ein" />}
-            {verlauf.length > 1 && <polyline points={linie("aus")} className="vt-verlauf__aus" />}
-          </svg>
+          {st.verlauf ? (
+            <PegelVerlauf verlauf={st.verlauf} nr={st.verlauf_nr ?? 0} zielDb={ziel} label={t("vatsim.pilotears.verlauf")} />
+          ) : (
+            // Client vor 3.3.1 liefert keinen Verlauf: aus den Abfragen, ohne Lauf.
+            <PegelVerlauf verlauf={verlauf.map((v) => [v.ein, v.aus, 0] as const)} nr={verlauf.length} zielDb={ziel} label={t("vatsim.pilotears.verlauf")} fluessig={false} />
+          )}
           <div className="vt-werte">
             <div><span className="vt-dim">{t("vatsim.pilotears.eingang")}</span><b>{Math.round(p.inPeak ?? -120)} dB</b></div>
             <div><span className="vt-dim">{t("vatsim.pilotears.ausgleich")}</span><b>{(p.agcGainDb ?? 0) > 0 ? "+" : ""}{(p.agcGainDb ?? 0).toFixed(1)} dB</b></div>
@@ -430,7 +433,10 @@ export function PilotEarsSeite() {
                 onClick={() => void ausfuehren("applyPreset", { name: pr.name, custom: !pr.builtIn })}
               >
                 <b>{pr.name}{!pr.builtIn ? " ★" : ""}</b>
-                <span className="vt-dim">{pr.builtIn ? t(`vatsim.pilotears.profil_text.${pr.name}`, { defaultValue: "" }) : t("vatsim.pilotears.profil_eigen")}</span>
+                {(() => {
+                  const text = pr.builtIn ? t(`vatsim.pilotears.profil_text.${pr.name}`, { defaultValue: "" }) : t("vatsim.pilotears.profil_eigen");
+                  return <span className="vt-dim">{text}</span>;
+                })()}
               </button>
             );
           })}

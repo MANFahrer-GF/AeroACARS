@@ -1526,7 +1526,11 @@ mod tests {
                     // oberster Klammerebene) oder ein `try {`, das den Aufruf umschliesst
                     // (zwischen `try {` und Aufruf kein `}`). Ein inneres try/catch
                     // daneben zaehlt nicht.
-                    let ruf = quelle.find(&format!("(\"{b}\")")).unwrap_or_else(|| panic!("{b}: {ort} ruft den Befehl nicht"));
+                    // `("befehl")` oder mit Argumenten `("befehl", {...})`.
+                    let ruf = quelle
+                        .find(&format!("(\"{b}\")"))
+                        .or_else(|| quelle.find(&format!("(\"{b}\",")))
+                        .unwrap_or_else(|| panic!("{b}: {ort} ruft den Befehl nicht"));
                     let mut tiefe = 0i32;
                     let mut ende = quelle.len();
                     for (i, c) in quelle[ruf..].char_indices() {

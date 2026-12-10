@@ -1914,7 +1914,7 @@
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
     "neu_verstanden": "Verstanden",
-    "neu_text": "Mit AeroACARS 3.3.0 neu unter Windows: der Reiter „VATSIM“. Mit vPilot verbindest du dich als Pilot, im Shared Cockpit oder als Observer, siehst die Lotsen in deiner Nähe, stellst Frequenzen per Klick und bedienst Squawk, Mode C und IDENT. Nachrichten, METAR/ATIS und Verkehr stehen auf einer Seite, die Prüfzeile vergleicht deinen VATSIM-Flugplan mit dem OFP. Pilot Ears (ab 2.0) hat einen eigenen Reiter und startet mit AeroACARS. AeroACARS läuft jetzt auch im Tablet von MSFS 2024; das Tablet-Paket gibt es beim Release 3.3.0 zum Download."
+    "neu_text": "Mit AeroACARS 3.3.1 arbeitet der Reiter „VATSIM“ wie das Handoff-Plugin: Das zuständige Center kommt aus den FIR-Grenzen und zeigt, wann du einfliegst. Oben stehen deine Frequenzen und Anfragen (contact me, SELCAL), neue Stationen blinken. Anheftungen, Lesestand und Farben teilen PC und Tablet, dazu gibt es Farbthemen bei Grün- oder Rotschwäche. Der Pegel von Pilot Ears läuft flüssiger."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",
@@ -6155,6 +6155,7 @@
       "loesen": "Lösen",
       "atis_lesen": "ATIS lesen",
       "auf_com": "AUF COM{{com}}",
+      "gruppe_aktiv": "Auf Frequenz und Anfragen",
       "gruppe_fest": "Angeheftet",
       "gruppe_hier": "Hier {{icao}}",
       "gruppe_route": "Entlang der Route",
@@ -6168,9 +6169,16 @@
       "ruft_dich": "RUFT DICH",
       "wahrscheinlich": "WOHL NÄCHSTER"
     },
+    "ausweich": {
+      "frage": "VATSIM-Flugplan zeigt ein neues Ziel: {{ziel}} (geplant {{geplant}}). Als Ausweichziel übernehmen?",
+      "bestaetigen": "Übernehmen",
+      "verwerfen": "Verwerfen",
+      "aktiv": "Ausweichziel {{ziel}} (geplant {{geplant}}): Wetter und Lotsen gelten für {{ziel}}."
+    },
     "nachrichten": {
       "funk": "Funk",
       "neu_an": "Neu an …",
+      "reiter_schliessen": "Gespräch mit {{an}} schließen",
       "leer": "Noch keine Nachrichten.",
       "funk_platzhalter": "Funktext auf {{freq}} (COM{{com}}) …",
       "privat_platzhalter": "Nachricht an {{an}}",
@@ -6194,7 +6202,12 @@
       "code_setzen": "Code setzen",
       "com_einstellen": "COM{{com}} einstellen",
       "eintippen": "Klicken zum Eintippen",
-      "hilfe_frequenz": "Ziffern tippen, die führende 1 darf fehlen (21800 = 121.800). Esc schließt.",
+      "fehler_band": "Außerhalb des Flugfunkbands (118,000–136,990).",
+      "fehler_raster": "Kein gültiger {{raster}}-kHz-Kanal.",
+      "fehler_raster_wechsel": "Kein gültiger {{raster}}-kHz-Kanal – auf {{anderes}} kHz umschalten?",
+      "hilfe_frequenz": "Startet mit der aktiven Frequenz, CLR leert. Ziffern tippen, die führende 1 darf fehlen (21800 = 121.800). Esc schließt.",
+      "raster_umschalten": "Raster für diese Eingabe umschalten (25 / 8,33 kHz)",
+      "raster_wert": "Raster {{wert}} kHz",
       "hilfe_xpdr": "Vier Ziffern 0–7. Esc schließt.",
       "hoeren": "HÖREN",
       "senden": "SENDEN",
@@ -6275,7 +6288,7 @@
       "im_kopfhoerer": "in deinem Kopfhörer",
       "klick_aus": "Klicken zum Ausschalten",
       "klick_ein": "Klicken zum Einschalten",
-      "latenz_hilfe": "Kleiner = direkter, größer = stabiler. Wirkt beim nächsten Einschalten.",
+      "latenz_hilfe": "Kleiner = direkter, größer = stabiler. Greift in der nächsten Funkpause (ab Pilot Ears 2.0.2).",
       "latenz_regler": "Latenz",
       "nicht_installiert_titel": "Pilot Ears ist nicht installiert",
       "nicht_installiert_fuss": "Nur Windows. Nach der Installation erkennt AeroACARS es von selbst.",
@@ -6303,6 +6316,7 @@
       "vergleich_aktiv": "Vergleich: Original",
       "verlauf": "Pegel-Verlauf",
       "verlauf_zeit": "letzte 10 s",
+      "verlauf_zeit_5": "letzte 5 s",
       "vom_lotsen": "vom Lotsen",
       "vorgriff": "Vorgriff",
       "vorgriff_hilfe": "Fängt Spitzen ab, bevor sie zu hören sind",
@@ -6323,6 +6337,18 @@
     },
     "abbrechen": "Abbrechen",
     "trennen": "Trennen",
+    "trennen_frage": "Verbindung zu VATSIM wirklich trennen?",
+    "status": {
+      "plugin": "Mit dem vPilot-Plugin verbunden",
+      "sim": "Mit dem Simulator verbunden (Funk)",
+      "feed": "VATSIM-Datenfeed geladen",
+      "simbrief": "SimBrief-Flugplan geholt",
+      "simbrief_keiner": "Kein SimBrief-Flugplan (VFR, Observer)",
+      "alles_ok": "Alle Verbindungen stehen",
+      "fehlen_one": "{{count}} Verbindung fehlt",
+      "fehlen_other": "{{count}} Verbindungen fehlen",
+      "versionen": "vPilot {{vpilot}} · Plugin {{plugin}}"
+    },
     "observer_hinweis": "Observer: Du hörst und liest mit. Senden, Schreiben und Transponder sind gesperrt (VATSIM-Kodex C3).",
     "cdm": {
       "bahn": "Bahn / SID",
@@ -6346,6 +6372,12 @@
       "vorlage_farbenblind": "Farbenblind (Okabe-Ito)",
       "vorlage_gedeckt": "Gedeckt",
       "vorlage_eigen": "Eigene Farben",
+      "vorlage_gruen": "Grünschwäche (Deuteranopie)",
+      "vorlage_rot": "Rotschwäche (Protanopie)",
+      "thema_name": "Name für eigenes Thema",
+      "thema_speichern": "Als Thema speichern",
+      "thema_loeschen": "Thema löschen",
+      "zeilenton": "Zeilenton",
       "gruppe_del": "Delivery",
       "gruppe_gnd": "Boden",
       "gruppe_twr": "Turm",
@@ -6385,7 +6417,10 @@
       "shared": "{{ruf}} · Shared Cockpit mit {{captain}}"
     },
     "pruef": {
+      "neu_laden": "↻ Neu laden",
+      "neu_laden_titel": "VATSIM-Datenfeed jetzt neu holen (sonst alle 15 s)",
       "feed_wartet": "VATSIM-Flugplan: warte auf den Datenfeed …",
+      "cid_anders": "VATSIM-Plan evtl. nicht deiner (CID weicht ab)",
       "kein_flugplan": "Kein VATSIM-Flugplan aufgegeben",
       "plan_ok": "VATSIM-Flugplan passt zur Buchung",
       "ruf_anders": "Rufzeichen {{ruf}}, SimBrief nennt {{simbrief}}",
@@ -6415,8 +6450,9 @@
     "vorher": {
       "titel": "Vor dem Verbinden",
       "feed_laedt": "VATSIM-Daten werden geladen …",
-      "kein_flug": "Kein gebuchter Flug: SimBrief-Abgleich entfällt.",
+      "kein_flug": "Kein Flug mit SimBrief-OFP geladen (Tab {{tab}}): Abgleich entfällt.",
       "kein_plan": "Für {{ruf}} liegt noch kein VATSIM-Flugplan vor.",
+      "ruf_fehlt": "Rufzeichen eingeben, um den VATSIM-Flugplan zu prüfen.",
       "niemand_online": "In {{abflug}} ist gerade kein Lotse online.",
       "online": "Online: {{liste}}",
       "plan_abflug": "VATSIM-Flugplan von {{abflug}}, geplant ab {{gebucht}}",

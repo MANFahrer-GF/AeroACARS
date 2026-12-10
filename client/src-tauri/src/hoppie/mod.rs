@@ -1014,6 +1014,8 @@ pub(crate) struct VorschauFlug {
     pub(crate) dep: String,
     pub(crate) arr: String,
     pub(crate) muster: String,
+    /// SELCAL aus dem OFP (`<aircraft><selcal>`), fuer die VATSIM-Vorbelegung.
+    pub(crate) selcal: Option<String>,
     pub(crate) abgerufen: chrono::DateTime<chrono::Utc>,
 }
 
@@ -1022,12 +1024,13 @@ static VORSCHAU: StdMutex<Option<VorschauFlug>> = StdMutex::new(None);
 /// So lange gilt eine Vorschau ohne Flugstart.
 const VORSCHAU_GILT_STUNDEN: i64 = 12;
 
-pub(crate) fn vorschau_merken(callsign: String, dep: &str, arr: &str, muster: &str) {
+pub(crate) fn vorschau_merken(callsign: String, dep: &str, arr: &str, muster: &str, selcal: Option<String>) {
     *VORSCHAU.lock().unwrap_or_else(|e| e.into_inner()) = Some(VorschauFlug {
         callsign,
         dep: dep.to_string(),
         arr: arr.to_string(),
         muster: muster.to_string(),
+        selcal,
         abgerufen: chrono::Utc::now(),
     });
 }
@@ -1037,6 +1040,23 @@ pub(crate) fn vorschau_merken(callsign: String, dep: &str, arr: &str, muster: &s
 /// nach JEDEM Flug weg, auch wenn PDC waehrend des Flugs nie offen war.
 pub(crate) fn vorschau_verwerfen() {
     *VORSCHAU.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+/// Die gueltige Vorschau jetzt (leer wenn keine oder zu alt). Die VATSIM-Seite
+/// fuellt damit vor dem Flugstart Rufzeichen, Typ, Abflug und Ziel.
+pub(crate) fn vorschau_jetzt() -> FlightContext {
+    vorschau_kontext(VORSCHAU.lock().unwrap_or_else(|e| e.into_inner()).as_ref(), chrono::Utc::now())
+}
+
+/// SELCAL aus der gueltigen Vorschau (gleiche Frist wie `vorschau_jetzt`).
+pub(crate) fn vorschau_selcal() -> Option<String> {
+    vorschau_selcal_aus(VORSCHAU.lock().unwrap_or_else(|e| e.into_inner()).as_ref(), chrono::Utc::now())
+}
+
+pub(crate) fn vorschau_selcal_aus(vorschau: Option<&VorschauFlug>, jetzt: chrono::DateTime<chrono::Utc>) -> Option<String> {
+    vorschau
+        .filter(|v| jetzt - v.abgerufen < chrono::Duration::hours(VORSCHAU_GILT_STUNDEN))
+        .and_then(|v| v.selcal.clone())
 }
 
 /// Rein (testbar): Kontext aus der Vorschau, leer wenn keine oder zu alt.
@@ -2437,8 +2457,10 @@ mod rufzeichen_je_flug_tests {
             dep: "ltfm".into(),
             arr: "LRCL".into(),
             muster: "A319".into(),
+            selcal: Some("AB-CD".into()),
             abgerufen: jetzt - chrono::Duration::minutes(5),
         };
+        assert_eq!(super::vorschau_selcal_aus(Some(&v), jetzt).as_deref(), Some("AB-CD"));
         let k = super::vorschau_kontext(Some(&v), jetzt);
         assert_eq!(k.callsign.as_deref(), Some("THY4TK"));
         assert_eq!(k.dep_icao.as_deref(), Some("LTFM"));
@@ -2454,9 +2476,11 @@ mod rufzeichen_je_flug_tests {
             dep: "LTFM".into(),
             arr: "LRCL".into(),
             muster: "A319".into(),
+            selcal: Some("AB-CD".into()),
             abgerufen: jetzt - chrono::Duration::hours(13),
         };
         assert_eq!(super::vorschau_kontext(Some(&v), jetzt).callsign, None);
+        assert_eq!(super::vorschau_selcal_aus(Some(&v), jetzt), None);
         assert_eq!(super::vorschau_kontext(None, jetzt).callsign, None);
     }
 

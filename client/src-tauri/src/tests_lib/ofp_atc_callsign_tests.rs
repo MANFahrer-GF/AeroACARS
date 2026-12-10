@@ -44,6 +44,7 @@
         ofp.ofp_origin_icao = " eddm ".to_string();
         ofp.ofp_destination_icao = "LOWW".to_string();
         ofp.aircraft_icao = Some("a20n".to_string());
+        ofp.aircraft_selcal = Some("fs-ak".to_string());
         let mut stats = FlightStats::new();
         ofp_eckdaten_setzen(&mut stats, &ofp);
         let json = serde_json::to_string(&PersistedFlightStats::snapshot_from(&stats)).unwrap();
@@ -54,6 +55,7 @@
             (back.planned_ofp_dpt.as_deref(), back.planned_ofp_arr.as_deref(), back.planned_ofp_typ.as_deref()),
             (Some("EDDM"), Some("LOWW"), Some("A20N"))
         );
+        assert_eq!(back.planned_ofp_selcal.as_deref(), Some("FS-AK"));
         // Leerer OFP-Wert: None statt leerer Text.
         ofp.aircraft_icao = Some("  ".to_string());
         ofp_eckdaten_setzen(&mut stats, &ofp);

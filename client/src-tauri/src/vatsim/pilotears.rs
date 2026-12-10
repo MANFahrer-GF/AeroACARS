@@ -26,7 +26,12 @@ pub const PIPE_NAME: &str = r"\\.\pipe\PilotEars.v1";
 pub const API: i64 = 1;
 const ANTWORT_FRIST: Duration = Duration::from_secs(8);
 /// Pegel für die Anzeige; die Seite fragt zweimal je Sekunde.
-const PEGEL_HZ: u32 = 10;
+// 30 Hz wie die Anzeige im Programm selbst (ScopeView: 5 s bei 30 fps); mit
+// 10 Hz und Abfrage alle 250 ms gingen Spitzen verloren und die Kurve ruckelte
+// (Feldbefund 09.12.2026). Pilot Ears erlaubt 0–30.
+const PEGEL_HZ: u32 = 30;
+/// Pegelverlauf für die Grafik: 5 s bei 30 Hz, wie im Programm.
+const VERLAUF_PUNKTE: usize = 150;
 /// Befehle, die die Oberfläche schicken darf. Nicht dabei: `shutdown` (das
 /// Programm gehört dem Piloten), `subscribeMeters` und `hello` (macht die
 /// Verbindung selbst).
@@ -60,6 +65,10 @@ struct Innen {
     app_version: Option<String>,
     status: Option<Value>,
     pegel: Option<Value>,
+    /// Geglätteter Verlauf [Eingang dB, Kopfhörer dB, Discord-Absenkung 0..1].
+    verlauf: std::collections::VecDeque<[f32; 3]>,
+    /// Zahl aller bisher angehängten Punkte (die Seite rechnet daraus den Lauf).
+    verlauf_nr: u64,
     presets: Option<Value>,
     letzter_fehler: Option<Value>,
     exe: Option<(Option<PathBuf>, Instant)>,
@@ -110,6 +119,10 @@ pub struct PilotEarsStatus {
     pub status: Option<Value>,
     /// Letztes `meters`-Ereignis, unverändert.
     pub pegel: Option<Value>,
+    /// Geglätteter Pegelverlauf (älteste zuerst), [ein dB, aus dB, Absenkung].
+    pub verlauf: Vec<[f32; 3]>,
+    /// Laufende Nummer des letzten Verlaufspunkts.
+    pub verlauf_nr: u64,
     pub presets: Option<Value>,
     pub letzter_fehler: Option<Value>,
     /// Das Programm läuft (mit oder ohne Pipe).
@@ -119,6 +132,25 @@ pub struct PilotEarsStatus {
     pub zu_alt: bool,
     /// Pipe offen, aber hello scheitert wiederholt: Pilot Ears hängt.
     pub antwortet_nicht: bool,
+}
+
+/// Wie Pilot Ears selbst (MainWindow `Smooth`): schnell hoch, sanft runter;
+/// runde Kurven statt Sägezahn.
+fn glaetten(gezeigt: f64, jetzt: f64) -> f64 {
+    gezeigt + (jetzt - gezeigt) * if jetzt > gezeigt { 0.55 } else { 0.12 }
+}
+
+impl Innen {
+    fn verlauf_anhaengen(&mut self, daten: &Value) {
+        let db = |k: &str| daten.get(k).and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(-60.0).clamp(-60.0, 0.0);
+        let (ein_alt, aus_alt) = self.verlauf.back().map(|p| (p[0] as f64, p[1] as f64)).unwrap_or((-60.0, -60.0));
+        let duck = (1.0 - daten.get("discordLevel").and_then(Value::as_f64).unwrap_or(1.0)).clamp(0.0, 1.0);
+        self.verlauf.push_back([glaetten(ein_alt, db("inPeak")) as f32, glaetten(aus_alt, db("outPeak")) as f32, duck as f32]);
+        while self.verlauf.len() > VERLAUF_PUNKTE {
+            self.verlauf.pop_front();
+        }
+        self.verlauf_nr += 1;
+    }
 }
 
 impl PilotEarsHub {
@@ -155,7 +187,10 @@ impl PilotEarsHub {
             }
             protokoll::Eingang::Ereignis { name, daten } => match name.as_str() {
                 "status" => i.status = Some(daten),
-                "meters" => i.pegel = Some(daten),
+                "meters" => {
+                    i.verlauf_anhaengen(&daten);
+                    i.pegel = Some(daten);
+                }
                 "error" => i.letzter_fehler = Some(daten),
                 _ => {}
             },
@@ -279,6 +314,8 @@ impl PilotEarsHub {
             app_version: i.app_version.clone(),
             status: i.status.clone(),
             pegel: i.pegel.clone(),
+            verlauf: i.verlauf.iter().copied().collect(),
+            verlauf_nr: i.verlauf_nr,
             presets: i.presets.clone(),
             letzter_fehler: i.letzter_fehler.clone(),
             prozess_laeuft,
@@ -430,6 +467,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn pegelverlauf_glaettet_und_haelt_150_punkte() {
+        let mut i = Innen::default();
+        for _ in 0..200 {
+            i.verlauf_anhaengen(&json!({ "inPeak": -10.0, "outPeak": -18.0, "discordLevel": 0.25 }));
+        }
+        assert_eq!((i.verlauf.len(), i.verlauf_nr), (VERLAUF_PUNKTE, 200));
+        let p = *i.verlauf.back().unwrap();
+        assert!((p[0] - -10.0).abs() < 0.01 && (p[1] - -18.0).abs() < 0.01 && (p[2] - 0.75).abs() < 0.001, "{p:?}");
+        // Abfall nur sanft: ein Schritt auf Stille sinkt um 12 % der Differenz.
+        i.verlauf_anhaengen(&json!({ "inPeak": -120.0, "outPeak": null }));
+        let q = *i.verlauf.back().unwrap();
+        assert!((q[0] - (-10.0 - 50.0 * 0.12)).abs() < 0.01, "{q:?}");
+        assert!((q[1] - (-18.0 - 42.0 * 0.12)).abs() < 0.01, "{q:?}");
+        assert_eq!(q[2], 0.0);
+    }
+
+    #[test]
     fn zu_alt_erst_nach_der_startfrist() {
         let t0 = Instant::now();
         let spaeter = t0 + ZU_ALT_NACH;
@@ -512,7 +566,7 @@ mod tests {
         assert_eq!(z["args"]["client"], "AeroACARS");
         hub.zeile(&format!(r#"{{"id":{},"ok":true,"result":{{"api":1,"appVersion":"2.1.0"}}}}"#, z["id"]));
         let z: Value = serde_json::from_str(&rx.recv().await.unwrap()).unwrap();
-        assert_eq!((z["cmd"].as_str(), z["args"]["hz"].as_u64()), (Some("subscribeMeters"), Some(10)));
+        assert_eq!((z["cmd"].as_str(), z["args"]["hz"].as_u64()), (Some("subscribeMeters"), Some(30)));
         hub.zeile(&format!(r#"{{"id":{},"ok":true,"result":{{"ok":true}}}}"#, z["id"]));
         let z: Value = serde_json::from_str(&rx.recv().await.unwrap()).unwrap();
         assert_eq!(z["cmd"], "listPresets");
@@ -528,6 +582,9 @@ mod tests {
         assert_eq!((s.api, s.app_version.as_deref()), (Some(1), Some("2.1.0")));
         assert_eq!(s.status.unwrap()["state"], "running");
         assert_eq!(s.pegel.unwrap()["inPeak"], -20.5);
+        // Verlauf geglättet wie im Programm: schnell hoch (0,55), sanft runter (0,12).
+        assert_eq!(s.verlauf_nr, 1);
+        assert!((s.verlauf[0][0] - (-60.0 + 39.5 * 0.55)).abs() < 0.01, "{:?}", s.verlauf[0]);
         assert_eq!(s.presets.unwrap()[0]["name"], "VATSIM");
         // Fehlerantwort kommt mit dem Code von Pilot Ears an
         let h = hub.clone();

@@ -52,6 +52,14 @@ export function eigenerPilot(
   return pilots.find((p) => p.callsign === ruf);
 }
 
+/** Wie Handoff `vatsimCidMismatch`: der gefundene Feed-Eintrag hat eine andere CID als
+ *  die eigene Verbindung (nur über das Rufzeichen gefunden). Nur zur Warnung, der Plan
+ *  wird weiter verwendet. Beim Shared Cockpit gehört der Eintrag dem Kapitän: keine Warnung. */
+export function cidAbweichend(ich: VatsimPilot | undefined, netz: { cid: string }, captain: string | null = null): boolean {
+  const cid = Number(netz.cid);
+  return !!ich && !captain && Number.isFinite(cid) && cid > 0 && typeof ich.cid === "number" && ich.cid !== cid;
+}
+
 /** Beginn der eigenen Verbindung. Ist der Backend-Wert nur geschätzt (erste
  * Sichtung nach einem Neustart von AeroACARS mitten im Flug), zählt die frühere
  * Anmeldezeit im Feed; nach einem echten Verbinden nie (der Feed führt den alten
@@ -139,4 +147,32 @@ export function flugplanBefunde(
     if (nm > STANDORT_GRENZE_NM) befunde.push({ code: "standort", abflug, nm: Math.round(nm) });
   }
   return befunde;
+}
+
+/**
+ * Ausweichziel (R15, wie das Handoff-Plugin `diversionPending`): Ändert sich
+ * das Ziel im eigenen VATSIM-Flugplan, nachdem man abgehoben hat, wird nachgefragt,
+ * bevor es gilt. Am Boden vor dem Start ist eine Zieländerung ein neuer bzw.
+ * geänderter Plan, kein Ausweichen. Ein Feed-Schluckauf oder Tippfehler des
+ * Lotsen setzt so nicht still das Ziel um.
+ */
+export interface Ausweich {
+  /** Zuletzt im Feed gesehenes Ziel. */
+  letztes: string | null;
+  /** Neues Ziel, das auf Bestätigung wartet. */
+  offen: string | null;
+  /** Bestätigtes Ausweichziel; gilt statt des geplanten Ziels. */
+  bestaetigt: string | null;
+}
+export const AUSWEICH_LEER: Ausweich = { letztes: null, offen: null, bestaetigt: null };
+
+export function ausweichSchritt(a: Ausweich, feedZiel: string | null | undefined, abgehoben: boolean, geplant: string | null): Ausweich {
+  const ziel = gross(feedZiel);
+  if (!ziel) return a;
+  // Wieder das geplante Ziel: kein Ausweichen (mehr).
+  if (ziel === gross(geplant)) return { letztes: ziel, offen: null, bestaetigt: null };
+  let offen = a.offen;
+  if (a.letztes && ziel !== a.letztes && ziel !== a.bestaetigt && abgehoben) offen = ziel;
+  if (offen && ziel !== offen) offen = null;
+  return { letztes: ziel, offen, bestaetigt: a.bestaetigt };
 }

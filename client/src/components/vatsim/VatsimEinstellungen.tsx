@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatIpcError, invoke } from "../../lib/ipc";
 import { vatsimVerfuegbar } from "../../lib/vatsimVerfuegbar";
-import { FARB_GRUPPEN, FARBENBLIND, GEDECKT, STANDARD, useAnzeige, type Anzeige } from "../../lib/vatsimEinstellungen";
+import { FARB_GRUPPEN, THEMEN_MAX, farbenVon, themaLoeschen, themaSpeichern, useAnzeige, useGeteilteAnzeige, type Anzeige } from "../../lib/vatsimEinstellungen";
 import type { VatsimStatus } from "../VatsimPanel";
 import "../vatsim.css";
 import { pilotEarsZustand, type PilotEarsConfig, type PilotEarsStatus } from "../PilotEarsSeite";
@@ -31,6 +31,8 @@ export function VatsimEinstellungen() {
   const [peCfg, setPeCfg] = useState<PilotEarsConfig | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [anzeige, setAnzeige] = useAnzeige();
+  const [themaName, setThemaName] = useState("");
+  useGeteilteAnzeige(st?.geteilt);
 
   const laden = useCallback(async () => {
     try {
@@ -71,13 +73,28 @@ export function VatsimEinstellungen() {
   const aendern = (teil: Partial<Anzeige>) => setAnzeige({ ...anzeige, ...teil });
 
   if (!an || !st) return null;
-  const vorlagen: [Anzeige["vorlage"], string][] = [
+  const vorlagen: [string, string][] = [
     ["standard", t("vatsim.einst.vorlage_standard")],
-    ["farbenblind", t("vatsim.einst.vorlage_farbenblind")],
+    ["gruen", t("vatsim.einst.vorlage_gruen")],
+    ["rot", t("vatsim.einst.vorlage_rot")],
     ["gedeckt", t("vatsim.einst.vorlage_gedeckt")],
+    ...anzeige.themen.map((x): [string, string] => [`thema:${x.name}`, `★ ${x.name}`]),
     ["eigen", t("vatsim.einst.vorlage_eigen")],
   ];
-  const farben = anzeige.vorlage === "farbenblind" ? FARBENBLIND : anzeige.vorlage === "gedeckt" ? GEDECKT : anzeige.vorlage === "eigen" ? anzeige.eigen : STANDARD;
+  const auswahl = anzeige.vorlage === "eigen" && anzeige.thema && anzeige.themen.some((x) => x.name === anzeige.thema) ? `thema:${anzeige.thema}` : anzeige.vorlage;
+  const waehlen = (w: string) => {
+    if (w.startsWith("thema:")) {
+      const x = anzeige.themen.find((y) => y.name === w.slice(6));
+      if (x) aendern({ vorlage: "eigen", eigen: { ...x.farben }, thema: x.name });
+    } else aendern({ vorlage: w as Anzeige["vorlage"], thema: null });
+  };
+  const farben = farbenVon(anzeige);
+  // Wie Handoff: eine Farbe ändern macht aus der Vorlage eine eigene Kopie.
+  const farbeSetzen = (g: (typeof FARB_GRUPPEN)[number], wert: string) => aendern({ vorlage: "eigen", eigen: { ...farben, [g]: wert }, thema: null });
+  const themaSichern = () => {
+    setAnzeige(themaSpeichern(anzeige, themaName));
+    setThemaName("");
+  };
   const peZustand = pe ? pilotEarsZustand(pe) : null;
 
   return (
@@ -87,24 +104,58 @@ export function VatsimEinstellungen() {
         {fehler && <p className="settings__row-hint" role="alert">{fehler}</p>}
         <label className="settings__field">
           <span className="settings__field-label">{t("vatsim.einst.farben")}</span>
-          <select value={anzeige.vorlage} onChange={(e) => aendern({ vorlage: e.target.value as Anzeige["vorlage"] })}>
+          <select value={auswahl} onChange={(e) => waehlen(e.target.value)}>
             {vorlagen.map(([w, n]) => <option key={w} value={w}>{n}</option>)}
           </select>
         </label>
+        <div className="vt-themen">
+          <input
+            value={themaName}
+            maxLength={30}
+            placeholder={t("vatsim.einst.thema_name")}
+            aria-label={t("vatsim.einst.thema_name")}
+            onChange={(e) => setThemaName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && themaName.trim()) themaSichern(); }}
+          />
+          <button
+            className="button button--secondary"
+            disabled={!themaName.trim() || (anzeige.themen.length >= THEMEN_MAX && !anzeige.themen.some((x) => x.name === themaName.trim()))}
+            onClick={themaSichern}
+          >
+            {t("vatsim.einst.thema_speichern")}
+          </button>
+          {auswahl.startsWith("thema:") && (
+            <button className="button button--ghost" onClick={() => setAnzeige(themaLoeschen(anzeige, anzeige.thema ?? ""))}>
+              {t("vatsim.einst.thema_loeschen")}
+            </button>
+          )}
+        </div>
         <div className="vt-farben">
           {FARB_GRUPPEN.map((g) => (
             <label key={g} className="vt-farbe">
               <input
                 type="color"
                 value={farben[g]}
-                disabled={anzeige.vorlage !== "eigen"}
                 aria-label={t(`vatsim.einst.gruppe_${g}`)}
-                onChange={(e) => aendern({ eigen: { ...anzeige.eigen, [g]: e.target.value } })}
+                onChange={(e) => farbeSetzen(g, e.target.value)}
               />
               {t(`vatsim.einst.gruppe_${g}`)}
             </label>
           ))}
         </div>
+        <label className="settings__field">
+          <span className="settings__field-label">{t("vatsim.einst.zeilenton")}</span>
+          <input
+            type="range"
+            min={5}
+            max={45}
+            step={1}
+            value={anzeige.zeilenton}
+            aria-label={t("vatsim.einst.zeilenton")}
+            onChange={(e) => aendern({ zeilenton: Number(e.target.value) })}
+          />
+          <span className="vt-dim">{anzeige.zeilenton} %</span>
+        </label>
         <label className="settings__field">
           <span className="settings__field-label">{t("vatsim.einst.raster")}</span>
           <select value={anzeige.raster} onChange={(e) => aendern({ raster: e.target.value as Anzeige["raster"] })}>

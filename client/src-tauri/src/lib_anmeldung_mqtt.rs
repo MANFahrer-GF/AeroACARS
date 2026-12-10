@@ -1355,6 +1355,11 @@ async fn phpvms_logout(app: AppHandle, state: tauri::State<'_, AppState>) -> Res
         .simbrief_settings
         .lock()
         .expect("simbrief_settings lock") = SimBriefSettings::default();
+    // VATSIM-Seite vor dem Flugstart: Buchung und OFP-Vorschau gehoeren dem
+    // abgemeldeten Piloten (Pruefbefund 09.12.2026), der naechste saehe sonst
+    // dessen Rufzeichen und Strecke.
+    crate::vatsim::buchung_merken(&[]);
+    crate::hoppie::vorschau_verwerfen();
     secrets::delete_api_key(KEYRING_ACCOUNT).map_err(|e| UiError::new("keyring", e.to_string()))?;
     clear_site_config(&app)?;
     tracing::info!("logged out");

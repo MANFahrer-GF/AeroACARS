@@ -238,6 +238,7 @@
     "pilotears_befehl": "fachlich",
     "vatsim_selcal_quittieren": "fachlich",
     "vatsim_auto_wetter_setzen": "fachlich",
-    "vatsim_autostart_setzen": "fachlich"
+    "vatsim_autostart_setzen": "fachlich",
+    "vatsim_geteilt_setzen": "fachlich"
   }
 }

@@ -21,27 +21,38 @@ const netz = vi.hoisted(() => ({
 }));
 vi.mock("../lib/vatsimKarte", async (orig) => ({
   ...(await orig<typeof import("../lib/vatsimKarte")>()),
-  fetchVatsimData: () => Promise.resolve(netz.daten),
-  loadVatSpy: () => Promise.resolve({ airports: new Map([["EDDF", [8.5706, 50.0333]]]), prefixToBoundary: new Map() }),
+  // Wie der echte Abruf: jedes Mal ein neues Objekt (sonst überspringt React das Neuzeichnen).
+  fetchVatsimData: () => Promise.resolve({ ...netz.daten, pilots: netz.daten.pilots.map((p) => ({ ...p, flight_plan: p.flight_plan && { ...p.flight_plan } })) }),
+  loadVatSpy: () => Promise.resolve({
+    airports: new Map([["EDDF", [8.5706, 50.0333]]]), prefixToBoundary: new Map(),
+    platzNamen: new Map([["EDDF", "Frankfurt"]]), firNamen: new Map([["EDGG", "Langen Radar"]]),
+  }),
+  // Ohne Umrisse: Rückfall „nächster Center im Umkreis“, keine ETA (eigene Tests in vatsimFir.test.ts).
+  loadBoundaries: () => Promise.resolve(new Map()),
 }));
 import {
   VatsimPanel, anMichGerichtet, eingriffUebernommen, frequenzAusEingabe, frequenzGueltig, frequenzText,
   squawkAusEingabe, type VatsimFunk, type VatsimStatus,
   zielErreicht,
 } from "./VatsimPanel";
-import { FARBENBLIND, farbVariablen, ANZEIGE_STANDARD } from "../lib/vatsimEinstellungen";
+import { lesestandVereint } from "./vatsim/Nachrichten";
+import { GRUENSCHWAECHE, ROTSCHWAECHE, farbVariablen, ANZEIGE_STANDARD, anzeigeAus, themaLoeschen, themaSpeichern, THEMEN_MAX } from "../lib/vatsimEinstellungen";
 import { Sidebar, erlaubterReiter } from "./Sidebar";
 import { vatsimVerfuegbar } from "../lib/vatsimVerfuegbar";
-import { eigenerPilot, nurHoeren, sharedMit, verkehrInDerNaehe } from "../lib/vatsimNetz";
-import { rufzeichenOk } from "./vatsim/VerbindenMaske";
+import { cidAbweichend, eigenerPilot, nurHoeren, sharedMit, verkehrInDerNaehe } from "../lib/vatsimNetz";
+import { entwurfVergessen, rufzeichenOk } from "./vatsim/VerbindenMaske";
+import { reiterZuruecksetzen } from "./vatsim/Nachrichten";
 import {
   PilotEarsSeite, pilotEarsZustand, profilAnhaengen, schwelleDb, schwelleLinear, type PilotEarsStatus,
 } from "./PilotEarsSeite";
+import { glattePfad, laufende } from "./vatsim/PegelVerlauf";
 import { VatsimEinstellungen } from "./vatsim/VatsimEinstellungen";
 
 afterEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
+  entwurfVergessen();
+  reiterZuruecksetzen();
 });
 
 describe("Hilfsfunktionen", () => {
@@ -93,6 +104,13 @@ describe("Hilfsfunktionen", () => {
     expect(eigenerPilot(feed, { cid: "222", callsign: "DLH4AB" })?.callsign).toBe("XYZ1");
     expect(eigenerPilot(feed, { cid: "999", callsign: "DLH4AB" })?.callsign).toBe("DLH4AB");
     expect(eigenerPilot(feed, { cid: "222", callsign: "DLH4ABA" }, "DLH4AB")?.callsign).toBe("DLH4AB");
+    // Wie Handoff vatsimCidMismatch: nur über das Rufzeichen gefunden, andere CID → Warnung.
+    const perRuf = eigenerPilot(feed, { cid: "999", callsign: "DLH4AB" });
+    expect(cidAbweichend(perRuf, { cid: "999" })).toBe(true);
+    expect(cidAbweichend(eigenerPilot(feed, { cid: "222", callsign: "DLH4AB" }), { cid: "222" })).toBe(false);
+    expect(cidAbweichend(perRuf, { cid: "999" }, "DLH4AB")).toBe(false); // Shared Cockpit: Kapitän
+    expect(cidAbweichend(undefined, { cid: "999" })).toBe(false);
+    expect(cidAbweichend({ ...perRuf!, cid: undefined as unknown as number }, { cid: "999" })).toBe(false); // Feed ohne CID
   });
   it("Verkehr um die Sim-Position, auch ohne eigenen Feed-Eintrag (F14, F16)", () => {
     const p = (callsign: string, lat: number) => ({ callsign, latitude: lat, longitude: 8, altitude: 0, groundspeed: 0, heading: 0, flight_plan: null });
@@ -102,10 +120,35 @@ describe("Hilfsfunktionen", () => {
   });
   it("Farbschema: Standard ohne Variablen, Vorlage und eigene Farben gesetzt, Unsinn verworfen", () => {
     expect(farbVariablen(ANZEIGE_STANDARD)).toEqual({});
-    expect(farbVariablen({ ...ANZEIGE_STANDARD, vorlage: "farbenblind" })["--vatsim-farbe-twr"]).toBe("#D55E00");
-    const eigen = farbVariablen({ ...ANZEIGE_STANDARD, vorlage: "eigen", eigen: { ...FARBENBLIND, twr: "#123456", ctr: "rot" } });
+    // Handoff: Deuteranopie Tower #D55E00, Protanopie Tower #E69F00.
+    expect(farbVariablen({ ...ANZEIGE_STANDARD, vorlage: "gruen" })["--vatsim-farbe-twr"]).toBe("#D55E00");
+    expect(farbVariablen({ ...ANZEIGE_STANDARD, vorlage: "rot" })["--vatsim-farbe-twr"]).toBe("#E69F00");
+    const eigen = farbVariablen({ ...ANZEIGE_STANDARD, vorlage: "eigen", eigen: { ...GRUENSCHWAECHE, twr: "#123456", ctr: "rot" } });
     expect(eigen["--vatsim-farbe-twr"]).toBe("#123456");
     expect(eigen["--vatsim-farbe-ctr"]).toBeUndefined();
+    expect(farbVariablen({ ...ANZEIGE_STANDARD, zeilenton: 35 })).toEqual({ "--vatsim-zeilenton": "35%" });
+  });
+  it("R18 wie Handoff: alte Vorlage „farbenblind“ wird Grünschwäche, Zeilenton begrenzt, kaputte Themen verworfen", () => {
+    const a = anzeigeAus({ vorlage: "farbenblind" as never, zeilenton: 99, themen: [{ name: "", farben: ROTSCHWAECHE }, { name: "Nacht", farben: { twr: "#111111" } as never }] });
+    expect(a.vorlage).toBe("gruen");
+    expect(a.zeilenton).toBe(45);
+    expect(a.themen.map((x) => x.name)).toEqual(["Nacht"]);
+    expect(a.themen[0].farben.twr).toBe("#111111");
+    expect(a.themen[0].farben.gnd).toBeTruthy(); // fehlende Gruppen aus Standard
+  });
+  it("R18 wie Handoff: Thema speichern (gleicher Name ersetzt), wählen, löschen setzt Standard", () => {
+    let a = themaSpeichern({ ...ANZEIGE_STANDARD, vorlage: "rot" }, "  Nacht ");
+    expect(a.themen).toEqual([{ name: "Nacht", farben: ROTSCHWAECHE }]);
+    expect([a.vorlage, a.thema]).toEqual(["eigen", "Nacht"]);
+    a = themaSpeichern({ ...a, eigen: { ...a.eigen, twr: "#222222" } }, "Nacht");
+    expect(a.themen).toHaveLength(1);
+    expect(a.themen[0].farben.twr).toBe("#222222");
+    expect(themaSpeichern(a, "   ")).toBe(a);
+    let voll = { ...ANZEIGE_STANDARD };
+    for (let i = 0; i < THEMEN_MAX + 2; i++) voll = themaSpeichern(voll, `T${i}`);
+    expect(voll.themen).toHaveLength(THEMEN_MAX);
+    const weg = themaLoeschen(a, "Nacht");
+    expect([weg.themen.length, weg.vorlage, weg.thema]).toEqual([0, "standard", null]);
   });
 });
 
@@ -150,11 +193,17 @@ function status(teil: Partial<VatsimStatus> = {}): VatsimStatus {
     plugin_enthalten: true, plugin_verbunden: true, plugin_version: "1.0.0", vpilot_version: "3.12.1", netzwerk: null,
     lotsen: { EDDF_TWR: { callsign: "EDDF_TWR", frequenz_khz: 119900, lat: 50, lon: 8 } }, nachrichten: [], metars: {}, atis: {},
     selcal: null,
-    vorschlag: { rufzeichen: "DLH4AB", typ: "A320", selcal: null, flugzeug: null, simbrief_rufzeichen: "DLH4AB", flugnummer: "DLH5364", zuletzt: null },
+    vorschlag: { rufzeichen: "DLH4AB", typ: "A320", selcal: null, flugzeug: null, simbrief_rufzeichen: "DLH4AB", flugnummer: "DLH5364", zuletzt: null, ofp: true, geplant_typ: "A320" },
     sitzung: 1, auto_wetter: true, flughaefen: ["EDDF", "LOWS"], abflug: "EDDF", ziel: "LOWS", abgehoben: false, funk: funkLeer,
     vpilot_autostart: false, pilotears_autostart: true, ...teil,
   };
 }
+/** Verbunden mit festem Zeitpunkt (der Schwall zählt ab `netzwerk.seit_ms`, wie Handoff ab
+ *  NetworkConnected); `verbunden()` rechnet ihn bei jeder Abfrage neu aus der Uhr. */
+const frischVerbunden = (teil: Partial<VatsimStatus> = {}, seit = Date.now()) => {
+  const s = verbunden(teil);
+  return { ...s, netzwerk: s.netzwerk && { ...s.netzwerk, seit_ms: seit } };
+};
 const verbunden = (teil: Partial<VatsimStatus> = {}, callsign = "DLH4AB", observer = false) =>
   status({ netzwerk: { cid: "1", callsign, type_code: observer ? "" : "A320", selcal: "", observer, seit_ms: Date.now() - 65 * 60_000, abgehoben: false, seit_geschaetzt: false }, ...teil });
 
@@ -218,6 +267,83 @@ describe("Verbinden als Pilot, Shared Cockpit, Observer", () => {
       expect(ipc.invoke).toHaveBeenCalledWith("vatsim_verbinden", expect.objectContaining({ args: expect.objectContaining({ rufzeichen: "DLH4ABA", beobachter: true }) })),
     );
   });
+  it("Eingaben überstehen den Tab-Wechsel (Feldbefund 09.12.2026)", async () => {
+    antwortet(() => status());
+    const { unmount } = render(<VatsimPanel />);
+    const ruf = await screen.findByDisplayValue("DLH4AB");
+    fireEvent.change(ruf, { target: { value: "dlh9tk" } });
+    fireEvent.change(screen.getByDisplayValue("A320"), { target: { value: "a321" } });
+    fireEvent.change(screen.getByPlaceholderText("AB-CD"), { target: { value: "ab-cd" } });
+    unmount();
+    render(<VatsimPanel />);
+    expect(await screen.findByDisplayValue("DLH9TK")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("A321")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("AB-CD")).toBeInTheDocument();
+  });
+  it("Ein anderer Flug verwirft den Entwurf: sein Vorschlag gilt", async () => {
+    antwortet(() => status());
+    const { unmount } = render(<VatsimPanel />);
+    fireEvent.change(await screen.findByDisplayValue("DLH4AB"), { target: { value: "DLH9TK" } });
+    unmount();
+    antwortet(() => status({ vorschlag: { rufzeichen: "BTX566", typ: "A319", selcal: null, flugzeug: null, simbrief_rufzeichen: "BTX566", flugnummer: "BTX566", zuletzt: null, ofp: true, geplant_typ: "A319" } }));
+    render(<VatsimPanel />);
+    expect(await screen.findByDisplayValue("BTX566")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("DLH9TK")).toBeNull();
+  });
+  it("Nur Buchung ohne OFP: Rufzeichen und Abflug ja, keine SimBrief-Zeile, zuletzt benutzter Typ nicht „wie in SimBrief“", async () => {
+    // Plan mit Typ A320 für BTX566; im Feld steht der zuletzt benutzte B738 → keine Typwarnung „geplant B738“.
+    netz.daten.pilots.push({ callsign: "BTX566", latitude: 47.43, longitude: 19.26, altitude: 0, groundspeed: 0, heading: 0, flight_plan: { departure: "LHBP", arrival: "EPWA", aircraft_short: "A320" } });
+    try {
+      antwortet(() => status({ vorschlag: { rufzeichen: "BTX566", typ: "B738", selcal: null, flugzeug: null, simbrief_rufzeichen: null, flugnummer: "BTX566", zuletzt: null, ofp: false, geplant_typ: null }, abflug: "LHBP", ziel: "EPWA" }));
+      render(<VatsimPanel />);
+      expect(await screen.findByDisplayValue("BTX566")).toBeInTheDocument();
+      expect(screen.getByText("Kein Flug mit SimBrief-OFP geladen (Tab Flug): Abgleich entfällt.")).toBeInTheDocument();
+      expect(screen.queryByText(/^SimBrief:/)).toBeNull();
+      expect(screen.queryByText("wie in SimBrief")).toBeNull();
+      // Ohne geplanten Typ wird nicht verglichen: „passt“ statt „Typ A320, geplant B738“.
+      expect(await screen.findByText("VATSIM-Flugplan passt.")).toBeInTheDocument();
+      expect(screen.queryByText(/geplant B738/)).toBeNull();
+    } finally {
+      netz.daten.pilots.pop();
+    }
+  });
+  it("Vorschlag wechselt bei offener Maske: unveränderte Felder folgen, eigene Eingaben bleiben", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let vorschlag = { ...status().vorschlag, selcal: "EF-GH" };
+      antwortet(() => status({ vorschlag }));
+      render(<VatsimPanel />);
+      await screen.findByDisplayValue("DLH4AB");
+      expect(screen.getByDisplayValue("EF-GH")).toBeInTheDocument();
+      fireEvent.change(screen.getByPlaceholderText("z. B. A20N"), { target: { value: "B38M" } });
+      vorschlag = { ...vorschlag, rufzeichen: "BTX566", typ: "A319", selcal: null, simbrief_rufzeichen: "BTX566", flugnummer: "BTX566", geplant_typ: "A319" };
+      // Die Seite fragt alle 5 s nach (VatsimPanel.tsx, Takt); so kommt der neue Vorschlag an.
+      await act(async () => { vi.advanceTimersByTime(5000); });
+      expect(await screen.findByDisplayValue("BTX566")).toBeInTheDocument();
+      // Eigene Eingabe bleibt; unverändertes SELCAL folgt dem leeren Vorschlag.
+      expect(screen.getByDisplayValue("B38M")).toBeInTheDocument();
+      expect(screen.queryByDisplayValue("EF-GH")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("Art Observer und Observer-Rufzeichen überstehen den Tab-Wechsel", async () => {
+    antwortet(() => status());
+    const { unmount } = render(<VatsimPanel />);
+    fireEvent.click(await screen.findByRole("radio", { name: /Observer/ }));
+    fireEvent.change(screen.getByPlaceholderText("TK_OBS"), { target: { value: "tk_obs" } });
+    unmount();
+    render(<VatsimPanel />);
+    expect(await screen.findByDisplayValue("TK_OBS")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Observer/ })).toBeChecked();
+  });
+  it("Ohne Rufzeichen kein „Für  liegt …“, sondern ein Hinweis", async () => {
+    antwortet(() => status({ vorschlag: { rufzeichen: null, typ: null, selcal: null, flugzeug: null, simbrief_rufzeichen: null, flugnummer: null, zuletzt: null, ofp: false, geplant_typ: null }, abflug: null, ziel: null }));
+    render(<VatsimPanel />);
+    expect(await screen.findByText("Rufzeichen eingeben, um den VATSIM-Flugplan zu prüfen.")).toBeInTheDocument();
+    expect(screen.getByText("Kein Flug mit SimBrief-OFP geladen (Tab Flug): Abgleich entfällt.")).toBeInTheDocument();
+    expect(screen.queryByText(/liegt noch kein VATSIM-Flugplan vor/)).toBeNull();
+  });
   it("Kodex wird einmal bestätigt und gemerkt", async () => {
     antwortet(() => status());
     const { unmount } = render(<VatsimPanel />);
@@ -234,16 +360,79 @@ describe("Verbinden als Pilot, Shared Cockpit, Observer", () => {
 });
 
 describe("Verbundene Seite", () => {
+  it("Ohne OFP kein „✓ SimBrief …“, obwohl Abflug und Ziel aus der Buchung bekannt sind", async () => {
+    const ohne = { ...status().vorschlag, simbrief_rufzeichen: null, ofp: false, geplant_typ: null };
+    antwortet(() => verbunden({ vorschlag: ohne, abflug: "LHBP", ziel: "EPWA" }));
+    render(<VatsimPanel />);
+    await screen.findAllByText(/DLH4AB/);
+    expect(screen.queryByText(/SimBrief LHBP → EPWA/)).toBeNull();
+  });
+  it("Mit OFP steht „✓ SimBrief …“", async () => {
+    antwortet(() => verbunden({ abflug: "LHBP", ziel: "EPWA" }));
+    render(<VatsimPanel />);
+    expect(await screen.findByText(/SimBrief LHBP → EPWA/)).toBeInTheDocument();
+  });
   it("Tastenfeld über die COM1-Kachel: 23725 auf Standby", async () => {
     antwortet(() => verbunden());
     render(<VatsimPanel />);
     fireEvent.click(await screen.findByRole("button", { name: "COM1 einstellen" }));
     const dialog = screen.getByRole("dialog", { name: "COM1 einstellen" });
+    // Wie Handoff vorbelegt mit der aktiven Frequenz (121.500), CLR leert.
+    expect(within(dialog).getByText("121.500", { selector: ".vt-dialog__anzeige" })).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "CLR" }));
     for (const z of ["2", "3", "7", "2", "5"]) fireEvent.click(within(dialog).getByRole("button", { name: z }));
     expect(within(dialog).getByText("123.725")).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Auf Standby" }));
     await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("vatsim_funk", { eingriff: { art: "standby", com: 1, khz: 123725 } }));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("X7 wie Handoff: Statuszeile mit Verbindungen und Versionen", async () => {
+    antwortet(() => verbunden());
+    const { container } = render(<VatsimPanel />);
+    await screen.findByRole("button", { name: "Trennen" });
+    const zeile = container.querySelector(".vt-verbstatus")!;
+    expect(zeile).not.toBeNull();
+    expect(within(zeile as HTMLElement).getByText(/Mit dem vPilot-Plugin verbunden/)).toBeInTheDocument();
+    expect(within(zeile as HTMLElement).getByText(/VATSIM-Datenfeed geladen/)).toBeInTheDocument();
+    expect(within(zeile as HTMLElement).getByText(/^vPilot .* · Plugin /)).toBeInTheDocument();
+  });
+  it("X7: ohne SimBrief-OFP (VFR, Observer) zeigt die Ampel keinen Fehler", async () => {
+    const st = verbunden();
+    antwortet(() => ({ ...st, vorschlag: { ...st.vorschlag, ofp: false } }));
+    const { container } = render(<VatsimPanel />);
+    await screen.findByRole("button", { name: "Trennen" });
+    await waitFor(() => expect(container.querySelector(".vt-verbstatus")).toHaveTextContent("Alle Verbindungen stehen"));
+    const simbrief = within(container.querySelector(".vt-verbstatus") as HTMLElement).getByText(/SimBrief/);
+    expect(simbrief).toHaveClass("vt-dim");
+    expect(simbrief).toHaveTextContent("– Kein SimBrief-Flugplan (VFR, Observer)");
+    expect(container.querySelector(".vt-verbstatus--nein")).toBeNull();
+  });
+  it("R9 wie Handoff: Raster im Tastenfeld je Eingabe umschalten", async () => {
+    antwortet(() => verbunden());
+    render(<VatsimPanel />);
+    fireEvent.click(await screen.findByRole("button", { name: "COM1 einstellen" }));
+    const dialog = screen.getByRole("dialog", { name: "COM1 einstellen" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "CLR" }));
+    for (const z of ["2", "1", "8", "0", "5"]) fireEvent.click(within(dialog).getByRole("button", { name: z }));
+    const aktiv = within(dialog).getByRole("button", { name: "Aktiv setzen" });
+    expect(aktiv).toBeEnabled(); // 121.805 ist ein 8,33-Kanal (Vorgabe)
+    const raster = within(dialog).getByRole("button", { name: /Raster für diese Eingabe/ });
+    expect(raster).toHaveTextContent("Raster 8,33 kHz");
+    fireEvent.click(raster);
+    expect(raster).toHaveTextContent("Raster 25 kHz");
+    expect(aktiv).toBeDisabled();
+    // Grund wie Handoff, mit dem anderen Raster als Vorschlag.
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Kein gültiger 25-kHz-Kanal – auf 8,33 kHz umschalten?");
+    fireEvent.click(raster);
+    expect(aktiv).toBeEnabled();
+    expect(within(dialog).queryByRole("alert")).toBeNull();
+    // Außerhalb des Bands; kein Vorschlag, wenn das andere Raster auch nicht passt.
+    fireEvent.click(within(dialog).getByRole("button", { name: "CLR" }));
+    for (const z of ["1", "4", "0"]) fireEvent.click(within(dialog).getByRole("button", { name: z }));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Außerhalb des Flugfunkbands");
+    fireEvent.click(within(dialog).getByRole("button", { name: "CLR" }));
+    for (const z of ["1", "1", "8", "0", "2", "0"]) fireEvent.click(within(dialog).getByRole("button", { name: z }));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(/^Kein gültiger 8,33-kHz-Kanal\.$/);
   });
   it("Lotse antippen öffnet das Menü, STBY 1 setzt die Frequenz", async () => {
     antwortet(() => verbunden());
@@ -285,7 +474,9 @@ describe("Verbundene Seite", () => {
   it("Rating und Name aus dem Feed, Anheften gemerkt, Nachricht öffnet den Reiter", async () => {
     antwortet(() => verbunden());
     render(<VatsimPanel />);
-    expect(await screen.findByText("Max Muster")).toBeInTheDocument();
+    // Zeile: Stationsname aus VatSpy (Feldbefund 09.12.2026), der Lotse klein darunter.
+    const station = await screen.findByText("Frankfurt Tower");
+    expect(station.closest(".vt-zeile__wer")).toHaveTextContent("Max Muster");
     expect(screen.getByText("C1")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Anheften" }));
     expect(screen.getByRole("button", { name: "Lösen" })).toBeInTheDocument();
@@ -294,11 +485,99 @@ describe("Verbundene Seite", () => {
     fireEvent.click(screen.getByRole("button", { name: "Nachricht" }));
     expect(screen.getByRole("tab", { name: "EDDF_TWR" })).toHaveAttribute("aria-selected", "true");
   });
+  it("R5/R11/R18 PC und Tablet: geteilte Anheftung, Lesestand und Anzeige aus AeroACARS", async () => {
+    localStorage.clear();
+    const geteilt = {
+      angeheftet: ["EDDF_TWR"],
+      anzeige: { vorlage: "gedeckt" },
+      gelesen: null as unknown,
+    };
+    antwortet(() => verbunden({ geteilt }));
+    render(<VatsimPanel />);
+    // Am anderen Gerät angeheftet: hier auch angeheftet, Gerätespeicher folgt.
+    expect(await screen.findByRole("button", { name: "Lösen" })).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("aeroacars.vatsim.angeheftet.v1")!)).toEqual(["EDDF_TWR"]);
+    // Anzeige des anderen Geräts übernommen, ohne sie zurückzuschicken.
+    await waitFor(() => expect(JSON.parse(localStorage.getItem("aeroacars.vatsim.anzeige.v2")!).vorlage).toBe("gedeckt"));
+    expect(ipc.invoke).not.toHaveBeenCalledWith("vatsim_geteilt_setzen", expect.objectContaining({ feld: "anzeige" }));
+    // Lösen geht an AeroACARS (für das andere Gerät).
+    fireEvent.click(screen.getByRole("button", { name: "Lösen" }));
+    await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("vatsim_geteilt_setzen", { feld: "angeheftet", wert: [] }));
+  });
+  it("R5: bisherige Anheftung des Geräts geht einmal an AeroACARS, wenn dort noch keine ist", async () => {
+    localStorage.clear();
+    localStorage.setItem("aeroacars.vatsim.angeheftet.v1", JSON.stringify(["EDGG_KTG_CTR"]));
+    antwortet(() => verbunden({ geteilt: { angeheftet: [], anzeige: null, gelesen: null } }));
+    render(<VatsimPanel />);
+    await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("vatsim_geteilt_setzen", { feld: "angeheftet", wert: ["EDGG_KTG_CTR"] }));
+  });
+  it("R5: lehnt AeroACARS den Umzug ab (älterer Client), gilt er nicht als erledigt und wird später nachgeholt", async () => {
+    localStorage.clear();
+    localStorage.setItem("aeroacars.vatsim.angeheftet.v1", JSON.stringify(["EDGG_KTG_CTR"]));
+    localStorage.setItem("aeroacars.vatsim.anzeige.v2", JSON.stringify({ vorlage: "rot", wach: true }));
+    const st = () => verbunden({ geteilt: { angeheftet: [], anzeige: null, gelesen: null } });
+    ipc.invoke.mockReset();
+    ipc.invoke.mockImplementation((b: string) => (b === "vatsim_geteilt_setzen" ? Promise.reject(new Error("not allowed")) : Promise.resolve(b === "vatsim_status" ? st() : null)));
+    const erster = render(<VatsimPanel />);
+    await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("vatsim_geteilt_setzen", { feld: "angeheftet", wert: ["EDGG_KTG_CTR"] }));
+    await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("vatsim_geteilt_setzen", expect.objectContaining({ feld: "anzeige" })));
+    await act(async () => { await Promise.resolve(); });
+    expect(localStorage.getItem("aeroacars.vatsim.angeheftet.geteilt.v1")).toBeNull();
+    expect(localStorage.getItem("aeroacars.vatsim.anzeige.geteilt.v1")).toBeNull();
+    erster.unmount();
+    antwortet(st);
+    render(<VatsimPanel />);
+    await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("vatsim_geteilt_setzen", { feld: "angeheftet", wert: ["EDGG_KTG_CTR"] }));
+    await waitFor(() => expect(localStorage.getItem("aeroacars.vatsim.angeheftet.geteilt.v1")).toBe("true"));
+    await waitFor(() => expect(localStorage.getItem("aeroacars.vatsim.anzeige.geteilt.v1")).toBe("1"));
+    // Geteilt werden nur die Farben, Wachhalten bleibt am Gerät.
+    const anzeigeRuf = ipc.invoke.mock.calls.find((c) => c[0] === "vatsim_geteilt_setzen" && (c[1] as { feld: string }).feld === "anzeige")!;
+    expect((anzeigeRuf[1] as { wert: object }).wert).toEqual({ vorlage: "rot", eigen: expect.any(Object), themen: [], thema: null, zeilenton: 20 });
+  });
+  it("R18: vom anderen Gerät kommen nur die Farben, Wachhalten und Ton bleiben je Gerät", async () => {
+    localStorage.clear();
+    localStorage.setItem("aeroacars.vatsim.anzeige.v2", JSON.stringify({ wach: false, ton: true }));
+    antwortet(() => verbunden({ geteilt: { angeheftet: [], anzeige: { vorlage: "gedeckt", wach: true, ton: false }, gelesen: null } }));
+    render(<VatsimPanel />);
+    await waitFor(() => expect(JSON.parse(localStorage.getItem("aeroacars.vatsim.anzeige.v2")!).vorlage).toBe("gedeckt"));
+    const a = JSON.parse(localStorage.getItem("aeroacars.vatsim.anzeige.v2")!);
+    expect([a.wach, a.ton]).toEqual([false, true]);
+  });
+  it("R11: Lesestand des anderen Geräts zählt je Reiter mit der höheren Nummer, nur in derselben Sitzung", () => {
+    const lokal = { sitzung: 7, je: { funk: 3, EDDF_TWR: 5 } };
+    expect(lesestandVereint(lokal, { sitzung: 7, je: { funk: 9, EDDF_TWR: 2, EGLL_N_APP: 4 } }, 7)).toEqual({ funk: 9, EDDF_TWR: 5, EGLL_N_APP: 4 });
+    expect(lesestandVereint(lokal, { sitzung: 6, je: { funk: 99 } }, 7)).toEqual({ funk: 3, EDDF_TWR: 5 });
+    expect(lesestandVereint(lokal, "kaputt", 7)).toEqual({ funk: 3, EDDF_TWR: 5 });
+    expect(lesestandVereint({ sitzung: 1, je: { funk: 3 } }, null, 7)).toEqual({});
+  });
   it("Prüfzeile: Rufzeichen wie SimBrief, Zielabweichung im VATSIM-Flugplan", async () => {
     antwortet(() => verbunden());
     render(<VatsimPanel />);
     expect(await screen.findByText(/Rufzeichen DLH4AB = SimBrief/)).toBeInTheDocument();
     expect(await screen.findByText(/VATSIM-Flugplan: Ziel LOWW, geplant LOWS/)).toBeInTheDocument();
+  });
+  it("Trennen-Rückfrage: Abbrechen trennt nicht", async () => {
+    antwortet(() => verbunden());
+    render(<VatsimPanel />);
+    fireEvent.click(await screen.findByRole("button", { name: "Trennen" }));
+    expect(screen.getByText("Verbindung zu VATSIM wirklich trennen?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(ipc.invoke).not.toHaveBeenCalledWith("vatsim_trennen", undefined);
+  });
+  it("Neu laden holt den Feed sofort (geänderter VATSIM-Plan ohne 15-s-Warten)", async () => {
+    const ich = netz.daten.pilots[0];
+    const alt = ich.flight_plan.arrival;
+    try {
+      antwortet(() => verbunden());
+      render(<VatsimPanel />);
+      expect(await screen.findByText(/VATSIM-Flugplan: Ziel LOWW, geplant LOWS/)).toBeInTheDocument();
+      ich.flight_plan.arrival = "LOWS";
+      fireEvent.click(screen.getByRole("button", { name: "↻ Neu laden" }));
+      await waitFor(() => expect(screen.queryByText(/VATSIM-Flugplan: Ziel LOWW, geplant LOWS/)).toBeNull());
+    } finally {
+      ich.flight_plan.arrival = alt;
+    }
   });
   it("Trennen, obwohl vPilot schon getrennt hat: kein Fehler, Ziel erreicht (F8)", async () => {
     antwortet(() => verbunden());
@@ -308,6 +587,9 @@ describe("Verbundene Seite", () => {
     );
     render(<VatsimPanel />);
     fireEvent.click(await screen.findByRole("button", { name: "Trennen" }));
+    // Erst die Rückfrage (wie Handoff), dann trennen.
+    expect(ipc.invoke).not.toHaveBeenCalledWith("vatsim_trennen", undefined);
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Trennen" }));
     await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("vatsim_trennen", undefined));
     expect(screen.queryByRole("alert")).toBeNull();
     expect(zielErreicht("vatsim_verbinden", { code: "already_connected" })).toBe(true);
@@ -347,6 +629,42 @@ describe("Verbundene Seite", () => {
     fireEvent.click(await screen.findByRole("tab", { name: /Verkehr \(1\)/ }));
     expect(screen.getByText("BAW12")).toBeInTheDocument();
   });
+  it("Gruppen angeglichen (Thomas 09.12.): Abgestimmtes ganz oben, nach dem Abheben der Abflug nach unten", async () => {
+    const lotsen = {
+      EDDF_DEL: { callsign: "EDDF_DEL", frequenz_khz: 121900, lat: 50.03, lon: 8.57 },
+      EDGG_KTG_CTR: { callsign: "EDGG_KTG_CTR", frequenz_khz: 124725, lat: 50.2, lon: 8.3 },
+      LOWW_TWR: { callsign: "LOWW_TWR", frequenz_khz: 119400, lat: 48.1, lon: 16.6 },
+    };
+    const reihenfolge = (c: HTMLElement) => [...c.querySelectorAll(".vt-gruppe")].map((g) => g.textContent);
+    const funk = { ...funkLeer, com1_aktiv_khz: 124725 };
+    antwortet(() => verbunden({ lotsen, funk, abgehoben: false }));
+    const vorher = render(<VatsimPanel />);
+    await screen.findByRole("button", { name: /^EDGG_KTG_CTR/ });
+    // Ziel wie Handoff aus dem eigenen VATSIM-Plan (EDDF → LOWW im Test-Feed), nicht aus dem OFP.
+    await waitFor(() => expect(reihenfolge(vorher.container)).toEqual(["Auf Frequenz und Anfragen", "Hier EDDF", "Ziel LOWW"]));
+    vorher.unmount();
+    antwortet(() => verbunden({ lotsen, funk: { ...funk, com1_aktiv_khz: 121500 }, abgehoben: true }));
+    const nachher = render(<VatsimPanel />);
+    await screen.findByRole("button", { name: /^EDGG_KTG_CTR/ });
+    await waitFor(() => expect(reihenfolge(nachher.container)).toEqual(["Ziel LOWW", "Entlang der Route", "Hier EDDF"]));
+  });
+  it("F1 wie Handoff: Antippen der Zeile lässt „contact me“ stehen", async () => {
+    const jetzt = Date.now();
+    antwortet(() =>
+      verbunden({
+        nachrichten: [{ nr: 1, zeit_ms: jetzt, art: "privat", von: "EDDF_TWR", partner: "EDDF_TWR", text: "contact me", ausgehend: false, frequenzen_khz: [] }],
+        sitzung: 41,
+      }),
+    );
+    render(<VatsimPanel />);
+    const zeile = await screen.findByRole("button", { name: /^EDDF_TWR/ });
+    expect(within(zeile).getByText("RUFT DICH")).toBeInTheDocument();
+    fireEvent.click(zeile);
+    fireEvent.keyDown(document, { key: "Escape" });
+    const danach = await screen.findByRole("button", { name: /^EDDF_TWR/ });
+    expect(within(danach).getByText("RUFT DICH")).toBeInTheDocument();
+    expect(within(danach).getByText("contact me")).toBeInTheDocument();
+  });
   it("„contact me“ von unbekanntem Lotsen: eigene Zeile mit RUFT DICH", async () => {
     const jetzt = Date.now();
     antwortet(() =>
@@ -357,13 +675,105 @@ describe("Verbundene Seite", () => {
     render(<VatsimPanel />);
     const zeile = await screen.findByRole("button", { name: /^EDGG_KTG_CTR/ });
     expect(within(zeile).getByText("RUFT DICH")).toBeInTheDocument();
+    // X1 wie Handoff: der Wortlaut steht direkt in der Zeile.
+    expect(within(zeile).getByText("Please contact me on 124.725")).toBeInTheDocument();
     expect(within(zeile).getByText("124.725")).toBeInTheDocument();
+  });
+  it("Ausweichziel: neues Ziel im VATSIM-Plan nach dem Abheben wird erst nach Bestätigung übernommen", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const ich = netz.daten.pilots[0];
+    const alt = ich.flight_plan.arrival;
+    try {
+      ich.flight_plan.arrival = "LOWS";
+      antwortet(() => verbunden({ abgehoben: true }));
+      render(<VatsimPanel />);
+      await screen.findAllByText(/EDDF → LOWS/);
+      ich.flight_plan.arrival = "LOWI";
+      await act(async () => { vi.advanceTimersByTime(15_000); });
+      expect(await screen.findByText(/neues Ziel: LOWI \(geplant LOWS\)/)).toBeInTheDocument();
+      // Verwerfen: Ziel bleibt, Hinweis weg.
+      fireEvent.click(screen.getByRole("button", { name: "Verwerfen" }));
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(document.querySelector(".vt-kopf")).toHaveTextContent("EDDF → LOWS");
+      // Erneute Änderung: Übernehmen stellt Kopf und Wetter um.
+      ich.flight_plan.arrival = "LOWG";
+      await act(async () => { vi.advanceTimersByTime(15_000); });
+      fireEvent.click(await screen.findByRole("button", { name: "Übernehmen" }));
+      expect(await screen.findByText(/Ausweichziel LOWG \(geplant LOWS\)/)).toBeInTheDocument();
+      expect(document.querySelector(".vt-kopf")).toHaveTextContent("EDDF → LOWG");
+      expect(ipc.invoke).toHaveBeenCalledWith("vatsim_metar_anfordern", { station: "LOWG" });
+    } finally {
+      ich.flight_plan.arrival = alt;
+      vi.useRealTimers();
+    }
+  });
+  it("Ausweichziel: am Boden vor dem Start ist eine Zieländerung ein neuer Plan, keine Rückfrage", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const ich = netz.daten.pilots[0];
+    const alt = ich.flight_plan.arrival;
+    try {
+      ich.flight_plan.arrival = "LOWS";
+      antwortet(() => verbunden({ abgehoben: false }));
+      render(<VatsimPanel />);
+      await screen.findAllByText(/EDDF → LOWS/);
+      ich.flight_plan.arrival = "LOWI";
+      await act(async () => { vi.advanceTimersByTime(15_000); });
+      await act(async () => { await Promise.resolve(); });
+      expect(screen.queryByText(/Als Ausweichziel übernehmen/)).toBeNull();
+    } finally {
+      ich.flight_plan.arrival = alt;
+      vi.useRealTimers();
+    }
+  });
+  it("Privat-Reiter lässt sich schließen und kommt mit neuer Nachricht zurück", async () => {
+    const jetzt = Date.now();
+    const msg = (nr: number, text: string) => ({ nr, zeit_ms: jetzt, art: "privat" as const, von: "DLH12", partner: "DLH12", text, ausgehend: false, frequenzen_khz: [] });
+    let nachrichten = [msg(1, "hallo")];
+    antwortet(() => verbunden({ nachrichten }));
+    const ruf: { f?: () => void } = {};
+    ipc.listen.mockImplementation(((_n: string, f: () => void) => { ruf.f = f; return Promise.resolve(() => undefined); }) as never);
+    const { unmount } = render(<VatsimPanel />);
+    fireEvent.click(await screen.findByRole("tab", { name: /DLH12/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Gespräch mit DLH12 schließen" }));
+    expect(screen.queryByRole("tab", { name: /DLH12/ })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Funk" })).toHaveAttribute("aria-selected", "true");
+    // Bleibt zu über den Tab-Wechsel der App.
+    unmount();
+    render(<VatsimPanel />);
+    await screen.findByRole("tab", { name: "Funk" });
+    expect(screen.queryByRole("tab", { name: /DLH12/ })).toBeNull();
+    // Neue Nachricht des Partners holt den Reiter samt Verlauf zurück.
+    nachrichten = [...nachrichten, msg(2, "noch da?")];
+    act(() => ruf.f?.());
+    fireEvent.click(await screen.findByRole("tab", { name: /DLH12/ }));
+    expect(screen.getByText("hallo")).toBeInTheDocument();
+    expect(screen.getByText("noch da?")).toBeInTheDocument();
+  });
+  it("geschlossener Reiter gilt nur in seiner Sitzung: nach Neustart von AeroACARS (Nummern ab 1) kommt die Nachricht", async () => {
+    const jetzt = Date.now();
+    const msg = (nr: number, text: string) => ({ nr, zeit_ms: jetzt, art: "privat" as const, von: "DLH12", partner: "DLH12", text, ausgehend: false, frequenzen_khz: [] });
+    let sitzung = 1;
+    let nachrichten = [msg(1, "hallo"), msg(2, "da?")];
+    antwortet(() => verbunden({ nachrichten, sitzung }));
+    const ruf: { f?: () => void } = {};
+    ipc.listen.mockImplementation(((_n: string, f: () => void) => { ruf.f = f; return Promise.resolve(() => undefined); }) as never);
+    render(<VatsimPanel />);
+    fireEvent.click(await screen.findByRole("tab", { name: /DLH12/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Gespräch mit DLH12 schließen" }));
+    expect(screen.queryByRole("tab", { name: /DLH12/ })).toBeNull();
+    // AeroACARS neu gestartet: neue Sitzung, Nachricht Nr. 1 (kleiner als der Merker 2).
+    sitzung = 2;
+    nachrichten = [msg(1, "neu verbunden")];
+    act(() => ruf.f?.());
+    fireEvent.click(await screen.findByRole("tab", { name: /DLH12/ }));
+    expect(screen.getByText("neu verbunden")).toBeInTheDocument();
   });
   it("neuer Lotse nach dem Verbindungsschwall wird markiert, bis man ihn antippt", async () => {
     let t0 = 1_000_000;
     vi.spyOn(Date, "now").mockImplementation(() => t0);
     let lotsen: VatsimStatus["lotsen"] = { EDDF_TWR: { callsign: "EDDF_TWR", frequenz_khz: 119900, lat: 0, lon: 0 } };
-    antwortet(() => verbunden({ lotsen }));
+    // Verbindung seit 65 min: der Schwall zählt ab dem ersten Blick auf diese Verbindung.
+    antwortet(() => frischVerbunden({ lotsen }, 1_000_000 - 65 * 60_000));
     const ruf: { f?: () => void } = {};
     ipc.listen.mockImplementation(((_n: string, f: () => void) => { ruf.f = f; return Promise.resolve(() => undefined); }) as never);
     const { container } = render(<VatsimPanel />);
@@ -376,11 +786,108 @@ describe("Verbundene Seite", () => {
     fireEvent.click(container.querySelector(".vt-zeile--neu")!);
     expect(container.querySelector(".vt-zeile--neu")).toBeNull();
   });
+  it("neue Station wie Handoff: nur am Abflughafen, vor dem Start, blinkt ~5 s; Rückkehr binnen 2 min ist nicht neu", async () => {
+    let t0 = 3_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => t0);
+    let lotsen: VatsimStatus["lotsen"] = {};
+    antwortet(() => frischVerbunden({ lotsen }, 3_000_000 - 65 * 60_000));
+    const ruf: { f?: () => void } = {};
+    ipc.listen.mockImplementation(((_n: string, f: () => void) => { ruf.f = f; return Promise.resolve(() => undefined); }) as never);
+    const { container } = render(<VatsimPanel />);
+    await screen.findByRole("button", { name: "Trennen" });
+    t0 += 20_000;
+    // Fremder Platz und Center: nicht neu. Abflughafen EDDF: neu.
+    lotsen = {
+      LOWW_TWR: { callsign: "LOWW_TWR", frequenz_khz: 119400, lat: 0, lon: 0 },
+      EDGG_CTR: { callsign: "EDGG_CTR", frequenz_khz: 124725, lat: 0, lon: 0 },
+      EDDF_DEL: { callsign: "EDDF_DEL", frequenz_khz: 121900, lat: 0, lon: 0 },
+    };
+    // Blink-Zeitgeber unter vorgespulter Uhr (läuft nebenher weiter, damit waitFor arbeitet).
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    try {
+      act(() => ruf.f?.());
+      await waitFor(() => expect(container.querySelectorAll(".vt-zeile--neu")).toHaveLength(1));
+      expect(container.querySelector(".vt-zeile--neu")).toHaveTextContent("EDDF_DEL");
+      // Nach etwa 5 s von selbst aus.
+      act(() => { vi.advanceTimersByTime(4500); });
+      expect(container.querySelector(".vt-zeile--neu")).not.toBeNull();
+      act(() => { vi.advanceTimersByTime(700); });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(container.querySelector(".vt-zeile--neu")).toBeNull();
+    // Kurz weg und binnen 2 min zurück: nicht neu.
+    lotsen = { LOWW_TWR: lotsen.LOWW_TWR, EDGG_CTR: lotsen.EDGG_CTR };
+    act(() => ruf.f?.());
+    t0 += 30_000;
+    lotsen = { ...lotsen, EDDF_DEL: { callsign: "EDDF_DEL", frequenz_khz: 121900, lat: 0, lon: 0 } };
+    act(() => ruf.f?.());
+    await screen.findByRole("button", { name: /^EDDF_DEL/ });
+    expect(container.querySelector(".vt-zeile--neu")).toBeNull();
+  });
+  it("B2: Seite neu öffnen (Reiterwechsel) markiert die längst bekannten Stationen nicht als neu", async () => {
+    let t0 = 4_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => t0);
+    const lotsen: VatsimStatus["lotsen"] = {
+      EDDF_TWR: { callsign: "EDDF_TWR", frequenz_khz: 119900, lat: 0, lon: 0 },
+      EDDF_APP: { callsign: "EDDF_APP", frequenz_khz: 120800, lat: 0, lon: 0 },
+    };
+    antwortet(() => frischVerbunden({ lotsen }, 4_000_000 - 65 * 60_000));
+    const erst = render(<VatsimPanel />);
+    await screen.findByRole("button", { name: /^EDDF_APP/ });
+    erst.unmount();
+    t0 += 60_000;
+    const wieder = render(<VatsimPanel />);
+    await screen.findByRole("button", { name: /^EDDF_APP/ });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(wieder.container.querySelector(".vt-zeile--neu")).toBeNull();
+  });
+  it("N1: Station öffnet, während die Seite zu ist → beim Zurückwechseln nicht „neu“ (Handoff: nur 5 s ab Öffnen)", async () => {
+    let t0 = 5_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => t0);
+    let lotsen: VatsimStatus["lotsen"] = { EDDF_TWR: { callsign: "EDDF_TWR", frequenz_khz: 119900, lat: 0, lon: 0 } };
+    antwortet(() => frischVerbunden({ lotsen }, 5_000_000 - 65 * 60_000));
+    const erst = render(<VatsimPanel />);
+    await screen.findByRole("button", { name: /^EDDF_TWR/ });
+    erst.unmount();
+    // Seite zu: am Abflughafen öffnet Ground, 10 min später zurück.
+    lotsen = { ...lotsen, EDDF_GND: { callsign: "EDDF_GND", frequenz_khz: 121800, lat: 0, lon: 0 } };
+    t0 += 10 * 60_000;
+    const wieder = render(<VatsimPanel />);
+    await screen.findByRole("button", { name: /^EDDF_GND/ });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(wieder.container.querySelector(".vt-zeile--neu")).toBeNull();
+  });
+  it("N3: Station fällt bei zuer Seite weg und kommt kurz nach dem Zurückwechseln wieder → nicht „neu“", async () => {
+    let t0 = 6_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => t0);
+    const twr = { callsign: "EDDF_TWR", frequenz_khz: 119900, lat: 0, lon: 0 };
+    const gnd = { callsign: "EDDF_GND", frequenz_khz: 121800, lat: 0, lon: 0 };
+    let lotsen: VatsimStatus["lotsen"] = { EDDF_TWR: twr, EDDF_GND: gnd };
+    antwortet(() => frischVerbunden({ lotsen }, 6_000_000 - 65 * 60_000));
+    const ruf: { f?: () => void } = {};
+    ipc.listen.mockImplementation(((_n: string, f: () => void) => { ruf.f = f; return Promise.resolve(() => undefined); }) as never);
+    const erst = render(<VatsimPanel />);
+    await screen.findByRole("button", { name: /^EDDF_GND/ });
+    erst.unmount();
+    // Seite zu: Ground fällt weg (FSD-Aussetzer).
+    lotsen = { EDDF_TWR: twr };
+    t0 += 30_000;
+    const wieder = render(<VatsimPanel />);
+    await screen.findByRole("button", { name: /^EDDF_TWR/ });
+    await new Promise((r) => setTimeout(r, 20));
+    // 30 s später zurück, binnen 2 min.
+    t0 += 30_000;
+    lotsen = { EDDF_TWR: twr, EDDF_GND: gnd };
+    act(() => ruf.f?.());
+    await screen.findByRole("button", { name: /^EDDF_GND/ });
+    expect(wieder.container.querySelector(".vt-zeile--neu")).toBeNull();
+  });
   it("im Schwall direkt nach dem Verbinden: keine NEU-Marke (F4)", async () => {
     const t0 = 2_000_000;
     vi.spyOn(Date, "now").mockImplementation(() => t0);
     let lotsen: VatsimStatus["lotsen"] = {};
-    antwortet(() => verbunden({ lotsen }));
+    antwortet(() => frischVerbunden({ lotsen }, 2_000_000));
     const ruf: { f?: () => void } = {};
     ipc.listen.mockImplementation(((_n: string, f: () => void) => { ruf.f = f; return Promise.resolve(() => undefined); }) as never);
     const { container } = render(<VatsimPanel />);
@@ -454,6 +961,26 @@ describe("Pilot Ears", () => {
     fireEvent.pointerUp(ab);
     await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("pilotears_befehl", { cmd: "setBypass", args: { on: false } }));
   });
+  it("Pegelverlauf wie im Programm: glatte Kurve, läuft zwischen den Abfragen weiter", () => {
+    // Quadratische Stücke durch die Mittelpunkte (ScopeView.Trace).
+    expect(glattePfad([[0, 10], [10, 20], [20, 0]])).toBe("M0,10 Q10,20 15,10 L20,0");
+    expect(glattePfad([])).toBe("");
+    // 30 Hz, 10 Punkte Puffer: direkt nach dem Empfang steht Punkt nr−10 am Rand,
+    // nach 100 ms drei Punkte weiter, nie über den neuesten hinaus.
+    expect(laufende(500, 1000, 1000)).toBe(490);
+    expect(laufende(500, 1000, 1100)).toBeCloseTo(493);
+    expect(laufende(500, 1000, 9000)).toBe(500);
+  });
+  it("Pegelverlauf aus dem Backend wird gezeichnet (Fläche, Linie, Discord-Band)", async () => {
+    const verlauf = Array.from({ length: 150 }, (_, i) => [-30 + (i % 10), -18, i > 100 ? 0.75 : 0] as [number, number, number]);
+    peAntwortet({ ...peBasis, verlauf, verlauf_nr: 900 });
+    const { container } = render(<PilotEarsSeite />);
+    await waitFor(() => expect(container.querySelector(".vt-verlauf__aus")).not.toBeNull());
+    expect(container.querySelector(".vt-verlauf__aus")!.getAttribute("d")).toMatch(/^M[-\d.]+,[\d.]+ Q/);
+    expect(container.querySelector(".vt-verlauf__ein")!.getAttribute("d")).toMatch(/Z$/);
+    expect(container.querySelectorAll(".vt-verlauf__duck").length).toBeGreaterThan(30);
+    expect(screen.getByText(/letzte 5 s/)).toBeInTheDocument();
+  });
   it("Profil antippen wendet es an, Testton fragt Pilot Ears", async () => {
     peAntwortet(peBasis);
     render(<PilotEarsSeite />);
@@ -480,6 +1007,37 @@ describe("Einstellungen › VATSIM und Pilot Ears", () => {
     fireEvent.click(await screen.findByRole("checkbox", { name: /Einschalten, sobald vPilot läuft/ }));
     await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("pilotears_befehl", { cmd: "setConfig", args: { autoEngageOnVPilot: true } }));
     expect(screen.getByRole("checkbox", { name: /Pilot Ears mit Windows starten/ })).toBeChecked();
+  });
+  it("R18 Farbthemen: Farbe ändern macht eine eigene Kopie, Thema speichern, wählen, löschen; geht an AeroACARS", async () => {
+    localStorage.clear();
+    ipc.invoke.mockReset();
+    ipc.invoke.mockImplementation((b: string) => {
+      if (b === "paket_info") return Promise.resolve({ faehigkeiten: ["vatsim-1"] });
+      if (b === "vatsim_status") return Promise.resolve(status());
+      if (b === "pilotears_status") return Promise.resolve(peBasis);
+      return Promise.resolve(null);
+    });
+    render(<VatsimEinstellungen />);
+    const auswahl = (await screen.findByRole("combobox", { name: "Farben der Lotsen" })) as HTMLSelectElement;
+    fireEvent.change(auswahl, { target: { value: "rot" } });
+    expect(auswahl.value).toBe("rot");
+    fireEvent.input(screen.getByLabelText("Turm"), { target: { value: "#123456" } });
+    expect(auswahl.value).toBe("eigen");
+    fireEvent.change(screen.getByRole("textbox", { name: "Name für eigenes Thema" }), { target: { value: "Nacht" } });
+    fireEvent.click(screen.getByRole("button", { name: "Als Thema speichern" }));
+    expect(auswahl.value).toBe("thema:Nacht");
+    expect(screen.getByRole("option", { name: "★ Nacht" })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(ipc.invoke).toHaveBeenCalledWith("vatsim_geteilt_setzen", expect.objectContaining({ feld: "anzeige", wert: expect.objectContaining({ thema: "Nacht" }) })),
+    );
+    fireEvent.change(auswahl, { target: { value: "standard" } });
+    fireEvent.change(auswahl, { target: { value: "thema:Nacht" } });
+    expect((screen.getByLabelText("Turm") as HTMLInputElement).value).toBe("#123456");
+    fireEvent.click(screen.getByRole("button", { name: "Thema löschen" }));
+    expect(auswahl.value).toBe("standard");
+    expect(screen.queryByRole("option", { name: "★ Nacht" })).toBeNull();
+    fireEvent.change(screen.getByRole("slider", { name: "Zeilenton" }), { target: { value: "30" } });
+    expect(JSON.parse(localStorage.getItem("aeroacars.vatsim.anzeige.v2")!).zeilenton).toBe(30);
   });
   it("ohne Fähigkeit: nichts", async () => {
     ipc.invoke.mockReset();

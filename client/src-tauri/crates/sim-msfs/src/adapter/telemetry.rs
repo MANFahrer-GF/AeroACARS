@@ -3687,17 +3687,13 @@ fn telemetry_to_snapshot_gesperrt(
     // L:A32NX_TRANSPONDER_CODE = 2523 means squawk 2523), the
     // standard SimVar is BCD-encoded (0x1234 = squawk 1234).
     //
-    // v0.7.17 (B-002): Bei Fenix-Profilen liefert der Standard-
-    // `TRANSPONDER CODE:1` SimVar Werte, die NICHT mit dem cockpit-
-    // seitigen RMP/ATC-Display synchronisiert sind — Pilot stellt
-    // 2532 ein, AeroACARS meldet weiterhin 2000 (oder einen
-    // zufaelligen Pre-Power-Default). Bis ein Fenix-eigener LVAR
-    // identifiziert ist, der den echten Code haelt, blenden wir
-    // den Wert komplett aus, damit das Activity-Log keinen falschen
-    // Squawk loggt. Siehe docs/qs/v0.7.16-fenix-beta-bugs.md B-002.
-    let transponder_code = if is_fenix {
-        None
-    } else if is_fbw && t.fbw_xpdr > 0.0 {
+    // Fenix: Die Ausblendung aus v0.7.17 (B-002, damals blieb der SimVar
+    // auf 2000) ist aufgehoben. Messung am Fenix A319 (MSFS 2024,
+    // 09.12.2026): `TRANSPONDER CODE:1` folgt dem ATC-Panel (Cockpit 2345
+    // -> 0x2345) und `XPNDR_SET` aus der VATSIM-Seite kommt im Cockpit an
+    // (4521, Fenix-LVar `N_FREQ_XPDR_SELECTED` zieht nach). Ohne Anzeige
+    // sah der Pilot seinen gesetzten Squawk nie.
+    let transponder_code = if is_fbw && t.fbw_xpdr > 0.0 {
         Some(t.fbw_xpdr.round().clamp(0.0, 7777.0) as u16)
     } else if t.transponder_bcd > 0.0 {
         let raw = t.transponder_bcd.round() as u32;
@@ -6061,17 +6057,16 @@ mod tests {
     }
 
     #[test]
-    fn b002_fenix_transponder_code_suppressed_regardless_of_simvar() {
-        // v0.7.17 (B-002): Bei Fenix wird der Squawk im Snapshot
-        // immer None gemeldet — der Standard-SimVar liefert dort
-        // falsche/eingefrorene Werte. Auch wenn der Sim einen Wert
-        // zurueck gibt, blendet AeroACARS ihn aus.
+    fn b002_fenix_transponder_code_aus_dem_standard_simvar() {
+        // Feldbefund 09.12.2026: Der Fenix haelt `TRANSPONDER CODE:1` mit
+        // dem ATC-Panel gleich (gemessen), die alte Ausblendung (v0.7.17)
+        // liess die VATSIM-Seite auf „----“ stehen.
         let mut t = Telemetry::default();
-        t.title = "FenixA320 CFM SL".into();
-        t.atc_model = "A320".into();
-        t.transponder_bcd = 0x2532 as f64; // Sim sagt 2532, wir glauben's bei Fenix nicht
+        t.title = "FenixA319 IAE WF SD".into();
+        t.atc_model = "A319".into();
+        t.transponder_bcd = 0x2345 as f64;
         let snap = telemetry_to_snapshot(t, Simulator::Msfs2024);
-        assert_eq!(snap.transponder_code, None);
+        assert_eq!(snap.transponder_code, Some(2345));
     }
 
     /// v1.5.3 (Thomas' Feldbefund 10.08.2026 + Serverlog-Beleg): der iFly
@@ -13760,7 +13755,7 @@ mod tests {
         #[test]
         fn s4_129_transponder_code_je_quelle() {
             // 0x2532 BCD = 9522 dezimal.
-            assert_eq!(s(FENIX, &[("TRANSPONDER CODE:1", 9_522.0)]).transponder_code, None);
+            assert_eq!(s(FENIX, &[("TRANSPONDER CODE:1", 9_522.0)]).transponder_code, Some(2_532));
             assert_eq!(s(A32NX, &[("L:A32NX_TRANSPONDER_CODE", 9_999.0)]).transponder_code, Some(7_777));
             assert_eq!(s(ASOBO, &[("TRANSPONDER CODE:1", 9_522.0)]).transponder_code, Some(2_532));
             assert_eq!(s(ASOBO, &[("TRANSPONDER CODE:1", 0.0)]).transponder_code, None);

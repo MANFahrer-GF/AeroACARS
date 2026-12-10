@@ -24,27 +24,51 @@ export function selcalOk(s: string): boolean {
   return s.trim() === "" || /^[A-HJ-MP-S]{2}-?[A-HJ-MP-S]{2}$/.test(s.trim().toUpperCase());
 }
 
+/** Eingaben der Maske für die laufende Sitzung: Der Tab-Wechsel baut die
+ *  Maske ab, ohne diesen Entwurf wären die Eingaben weg (Feldbefund 09.12.2026).
+ *  Er gilt nur zum selben Vorschlag (`basis`): Kommt ein anderer Flug, zählt
+ *  dessen Vorschlag, sonst hinge das alte Rufzeichen im neuen Flug. */
+type Entwurf = { basis: string; art: Art; ruf: string; sharedRuf: string; obsRuf: string; typ: string; selcal: string };
+let entwurf: Entwurf | null = null;
+export function entwurfVergessen() { entwurf = null; }
+
+function vorschlagsWerte(v: VatsimStatus["vorschlag"]) {
+  return { ruf: v.rufzeichen ?? "", shared: v.rufzeichen ? `${v.rufzeichen}A` : "", typ: v.typ ?? "", selcal: v.selcal ?? "" };
+}
+
 export function VerbindenMaske({ st, busy, ausfuehren, feed }: { st: VatsimStatus; busy: boolean; ausfuehren: Ausfuehren; feed: VatsimData | null }) {
   const { t } = useTranslation();
   const v = st.vorschlag;
-  const [art, setArt] = useState<Art>("pilot");
-  const [ruf, setRuf] = useState(v.rufzeichen ?? "");
-  const [sharedRuf, setSharedRuf] = useState(v.rufzeichen ? `${v.rufzeichen}A` : "");
-  const [obsRuf, setObsRuf] = useState("");
-  const [typ, setTyp] = useState(v.typ ?? "");
-  const [selcal, setSelcal] = useState(v.selcal ?? "");
+  const basis = `${v.rufzeichen ?? ""}|${v.typ ?? ""}`;
+  const [e0] = useState(() => (entwurf && entwurf.basis === basis ? entwurf : null));
+  const [art, setArt] = useState<Art>(e0?.art ?? "pilot");
+  const [ruf, setRuf] = useState(e0?.ruf || v.rufzeichen || "");
+  const [sharedRuf, setSharedRuf] = useState(e0?.sharedRuf || (v.rufzeichen ? `${v.rufzeichen}A` : ""));
+  const [obsRuf, setObsRuf] = useState(e0?.obsRuf ?? "");
+  const [typ, setTyp] = useState(e0?.typ || v.typ || "");
+  const [selcal, setSelcal] = useState(e0?.selcal || v.selcal || "");
+  useEffect(() => { entwurf = { basis, art, ruf, sharedRuf, obsRuf, typ, selcal }; }, [basis, art, ruf, sharedRuf, obsRuf, typ, selcal]);
   const [kodexOk, setKodexOk] = useState<boolean>(() => gespeichert(KODEX_SCHLUESSEL, false));
   const [haken, setHaken] = useState(false);
   const [wartetSeit, setWartetSeit] = useState<number | null>(null);
   const [zeitUeber, setZeitUeber] = useState(false);
   const zeit = useRef<number | null>(null);
 
-  // Vorschlag kommt nach (Flug gestartet): leere Felder füllen, Eingaben nicht überschreiben.
+  // Vorschlag ändert sich bei offener Maske (OFP geladen, Flug gestartet, auch
+  // vom Tablet): ein Feld folgt, solange es leer ist oder noch den alten
+  // Vorschlag trägt; was der Pilot selbst eingetragen hat, bleibt.
+  const vorher = useRef(vorschlagsWerte(v));
   useEffect(() => {
-    setRuf((r) => r || v.rufzeichen || "");
-    setSharedRuf((r) => r || (v.rufzeichen ? `${v.rufzeichen}A` : ""));
-    setTyp((x) => x || v.typ || "");
-    setSelcal((x) => x || v.selcal || "");
+    const alt = vorher.current;
+    const neu = vorschlagsWerte(v);
+    // Unverändertes Feld folgt auch einem leeren Vorschlag (kein SELCAL des
+    // alten Flugzeugs stehen lassen); ein leeres Feld nimmt den neuen.
+    const folgen = (x: string, a: string, n: string) => (x === a ? n : x || n);
+    setRuf((r) => folgen(r, alt.ruf, neu.ruf));
+    setSharedRuf((r) => folgen(r, alt.shared, neu.shared));
+    setTyp((x) => folgen(x, alt.typ, neu.typ));
+    setSelcal((x) => folgen(x, alt.selcal, neu.selcal));
+    vorher.current = neu;
   }, [v.rufzeichen, v.typ, v.selcal]);
 
   useEffect(() => () => {
@@ -123,7 +147,7 @@ export function VerbindenMaske({ st, busy, ausfuehren, feed }: { st: VatsimStatu
               <span>{t("vatsim.verbinden.typ")}</span>
               <input value={art === "pilot" ? typ : ""} maxLength={4} list="vt-typen" disabled={art !== "pilot"} placeholder={t("vatsim.verbinden.typ_suchen")} onChange={(e) => setTyp(e.target.value.toUpperCase())} />
               {art !== "pilot" ? <span /> : !typGut ? <span className="vt-warnfarbe">{t("vatsim.verbinden.typ_form")}</span>
-                : typBekannt(typ) ? <span className="vt-ok">{v.typ && typ.trim().toUpperCase() === v.typ ? t("vatsim.verbinden.typ_simbrief") : ""}</span>
+                : typBekannt(typ) ? <span className="vt-ok">{v.geplant_typ && typ.trim().toUpperCase() === v.geplant_typ ? t("vatsim.verbinden.typ_simbrief") : ""}</span>
                 : <span className="vt-warnfarbe">{t("vatsim.verbinden.typ_unbekannt")}</span>}
               <datalist id="vt-typen">{ICAO_TYPEN.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</datalist>
             </label>
@@ -163,9 +187,10 @@ function VorDemVerbinden({ st, feed, ruf }: { st: VatsimStatus; feed: VatsimData
   const v = st.vorschlag;
   const [plaetze, setPlaetze] = useState<Map<string, [number, number]> | null>(null);
   useEffect(() => {
-    const ab = new AbortController();
-    loadVatSpy(ab.signal).then((d) => setPlaetze(d.airports), () => undefined);
-    return () => ab.abort();
+    // Ohne Abbruchsignal (gemeinsamer Zwischenspeicher, siehe LotsenListe).
+    let aktiv = true;
+    loadVatSpy().then((d) => { if (aktiv) setPlaetze(d.airports); }, () => undefined);
+    return () => { aktiv = false; };
   }, []);
   const plan = feed?.pilots.find((p) => p.callsign === ruf) ?? feed?.prefiles?.find((p) => p.callsign === ruf);
   const belegt = feed?.pilots.some((p) => p.callsign === ruf) ?? false;
@@ -189,15 +214,17 @@ function VorDemVerbinden({ st, feed, ruf }: { st: VatsimStatus; feed: VatsimData
   return (
     <section className="vt-karte">
       <h3>{t("vatsim.vorher.titel")}</h3>
-      {st.abflug
-        ? zeile("ok", t("vatsim.vorher.simbrief", { flug: v.flugnummer ?? "—", ruf: v.simbrief_rufzeichen ?? "—", abflug: st.abflug, ziel: st.ziel ?? "—", typ: v.typ ?? "—" }), "sb")
-        : zeile("info", t("vatsim.vorher.kein_flug"), "sb")}
+      {st.abflug && v.ofp
+        ? zeile("ok", t("vatsim.vorher.simbrief", { flug: v.flugnummer ?? "—", ruf: v.simbrief_rufzeichen ?? v.flugnummer ?? "—", abflug: st.abflug, ziel: st.ziel ?? "—", typ: v.geplant_typ ?? "—" }), "sb")
+        : zeile("info", t("vatsim.vorher.kein_flug", { tab: t("tabs.flug") }), "sb")}
       {!feed
         ? zeile("info", t("vatsim.vorher.feed_laedt"), "fp")
+        : !ruf
+          ? zeile("info", t("vatsim.vorher.ruf_fehlt"), "fp")
         : !fp
           ? zeile("warn", t("vatsim.vorher.kein_plan", { ruf }), "fp")
-          : fp.aircraft_short && v.typ && fp.aircraft_short.toUpperCase() !== v.typ
-            ? zeile("warn", t("vatsim.vorher.plan_typ", { ruf, typ: fp.aircraft_short, gebucht: v.typ }), "fp")
+          : fp.aircraft_short && v.geplant_typ && fp.aircraft_short.toUpperCase() !== v.geplant_typ
+            ? zeile("warn", t("vatsim.vorher.plan_typ", { ruf, typ: fp.aircraft_short, gebucht: v.geplant_typ }), "fp")
             : fp.departure && st.abflug && fp.departure.toUpperCase() !== st.abflug
               ? zeile("warn", t("vatsim.vorher.plan_abflug", { ruf, abflug: fp.departure, gebucht: st.abflug }), "fp")
               : zeile("ok", t("vatsim.vorher.plan_ok", { ruf }), "fp")}
