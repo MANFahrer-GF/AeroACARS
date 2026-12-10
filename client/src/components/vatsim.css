@@ -168,6 +168,7 @@
 .vt-punkt--aus { background: var(--text-muted); box-shadow: none; }
 .vt-ok { color: var(--sem-ok); }
 .vt-warnfarbe { color: var(--sem-warn); }
+.vt-fehlerfarbe { color: var(--sem-danger); }
 
 .vt-pruef { background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg); }
 .vt-pruef__zeile { display: flex; gap: var(--sp-4); align-items: center; padding: 8px var(--sp-4); flex-wrap: wrap; font-size: var(--fs-300); }
@@ -216,12 +217,16 @@
 /* ---- Pilot Ears Runde 2 ---- */
 .vt-pill { font-size: var(--fs-200); padding: 3px 10px; border-radius: 999px; background: var(--surface-3); color: var(--text-dim); }
 .vt-pill--an { background: var(--sem-ok-bg); color: var(--sem-ok); }
+.vt-pill--warn { background: var(--sem-warn-bg); color: var(--sem-warn); }
+.vt-pill--weg { background: color-mix(in srgb, var(--sem-danger) 18%, transparent); color: var(--sem-danger); }
+.vt-pill--info { background: color-mix(in srgb, var(--accent, #22d3ee) 18%, transparent); color: var(--accent, #22d3ee); }
 .vt-pe__oben { display: grid; grid-template-columns: 300px 1fr; gap: var(--sp-4); }
 .vt-pe__unten { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-4); align-items: start; }
 .vt-power { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); text-align: center; }
 .vt-power__knopf { width: 150px; height: 150px; border-radius: 50%; border: 4px solid var(--line); background: var(--surface-2); color: var(--text-dim); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: inherit; font-weight: var(--fw-bold); letter-spacing: var(--ls-caps); cursor: pointer; transition: all var(--dur-base); }
 .vt-power__knopf:hover { border-color: var(--accent); }
 .vt-power__knopf--an { border-color: var(--sem-ok); color: var(--sem-ok); box-shadow: 0 0 0 8px var(--sem-ok-bg), 0 0 40px color-mix(in srgb, var(--sem-ok) 35%, transparent); }
+.vt-power__knopf--weg { border-color: var(--sem-danger); color: var(--sem-danger); }
 .vt-power__info { display: grid; gap: 2px; font-size: var(--fs-300); text-align: left; align-self: stretch; padding: 0 var(--sp-3); }
 .vt-neu-api { font-size: 10px; color: var(--sem-warn); border: 1px dashed var(--sem-warn); border-radius: 4px; padding: 1px 6px; }
 /* Wie ScopeView im Programm Pilot Ears; flacher als vorher (170 px → 120 px, Feldbefund 09.12.2026). */
@@ -247,6 +252,12 @@
 /* Zwei Zeilen statt Tooltip: am Tablet (LAN-Brücke) gibt es kein Hover. */
 .vt-profile--reihe .vt-profil > span { font-size: 0.8em; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .vt-profil--neu { border-style: dashed; }
+/* Eigenes Profil mit Löschen-Knopf oben rechts (zweiter Klick bestätigt). */
+.vt-profil-huelle { position: relative; display: grid; min-width: 0; }
+.vt-profil__weg { position: absolute; top: 3px; right: 4px; border: 0; background: transparent; color: var(--text-dim); font: inherit; font-size: 0.75em; padding: 2px 5px; border-radius: 6px; cursor: pointer; }
+.vt-profil__weg:hover, .vt-profil__weg--frage { background: color-mix(in srgb, var(--sem-danger) 18%, transparent); color: var(--sem-danger); }
+.vt-discord-status { margin-bottom: var(--sp-3); }
+.vt-diagnose { margin-top: var(--sp-2); font-family: var(--font-mono); overflow-wrap: anywhere; }
 .vt-regler { display: grid; gap: 2px; margin-bottom: var(--sp-3); }
 .vt-regler__kopf { display: flex; justify-content: space-between; font-size: var(--fs-300); }
 .vt-regler__kopf b { font-family: var(--font-mono); }
@@ -325,3 +336,7 @@
 .vt-verbstatus--nein { color: var(--sem-warn); }
 
 .vt-dialog__fehler { color: var(--sem-warn); margin: 4px 0; }
+/* Einstellungen → Pilot Ears: weitere Funk-Programme */
+.vt-programme-block { display: grid; gap: 4px; }
+.vt-programme { flex-wrap: wrap; align-items: center; gap: 6px; }
+.vt-programme input { min-width: 10em; }

@@ -43,7 +43,7 @@ import { cidAbweichend, eigenerPilot, nurHoeren, sharedMit, verkehrInDerNaehe } 
 import { entwurfVergessen, rufzeichenOk } from "./vatsim/VerbindenMaske";
 import { reiterZuruecksetzen } from "./vatsim/Nachrichten";
 import {
-  PilotEarsSeite, pilotEarsZustand, profilAnhaengen, schwelleDb, schwelleLinear, type PilotEarsStatus,
+  PilotEarsSeite, driftText, pilotEarsStufe, pilotEarsZustand, profilAnhaengen, programmName, schwelleDb, schwelleLinear, type PilotEarsStatus,
 } from "./PilotEarsSeite";
 import { glattePfad, laufende } from "./vatsim/PegelVerlauf";
 import { VatsimEinstellungen } from "./vatsim/VatsimEinstellungen";
@@ -1013,6 +1013,99 @@ describe("Pilot Ears", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Testton abspielen" }));
     await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("pilotears_befehl", { cmd: "playTestTone", args: {} }));
   });
+
+  // Abgleich mit dem Fenster von Pilot Ears (Thomas 10.12.2026: Bluetooth-Headset aus und wieder an).
+  const geraetWeg = { code: "device_lost", message: "audio device stopped" };
+  function peMit(st: PilotEarsStatus, extra: (cmd?: string, args?: Record<string, unknown>) => unknown = () => undefined) {
+    ipc.invoke.mockReset();
+    ipc.invoke.mockImplementation((b: string, a?: { cmd?: string; args?: Record<string, unknown> }) => {
+      if (b === "pilotears_status") return Promise.resolve(st);
+      const r = b === "pilotears_befehl" ? extra(a?.cmd, a?.args) : undefined;
+      if (r !== undefined) return Promise.resolve(r);
+      if (a?.cmd === "getConfig") return Promise.resolve({ normalizerTargetDb: -18, inputDeviceId: "q", outputDeviceId: "a", customPresets: [{ name: "Mein Headset", targetDb: -20, ceilingDb: -1, releaseMs: 50, lookaheadMs: 5, pan: 0 }] });
+      if (a?.cmd === "getDevices") return Promise.resolve({ render: [{ id: "q", name: "Quelle" }, { id: "a", name: "Headset", isDefault: true }] });
+      return Promise.resolve({ ok: true });
+    });
+  }
+  it("Stufen wie im Fenster: Gerät weg, Discord leiser, Live 3 s, wartet, Einrichtung, aus", () => {
+    const cfg = { inputDeviceId: "q", outputDeviceId: "a" };
+    expect(pilotEarsStufe("verbindet", false, 10, cfg)).toBe("verloren");
+    expect(pilotEarsStufe("laeuft", true, 10, cfg)).toBe("geduckt");
+    expect(pilotEarsStufe("laeuft", false, 2999, cfg)).toBe("live");
+    expect(pilotEarsStufe("laeuft", false, 3000, cfg)).toBe("wartet");
+    expect(pilotEarsStufe("laeuft", false, null, cfg)).toBe("wartet");
+    expect(pilotEarsStufe("aus", false, null, { inputDeviceId: "q", outputDeviceId: "Q" })).toBe("einrichtung");
+    expect(pilotEarsStufe("aus", false, null, { outputDeviceId: "a" })).toBe("einrichtung");
+    expect(pilotEarsStufe("aus", false, null, cfg)).toBe("aus");
+    expect(pilotEarsStufe("aus", false, null, null)).toBe("aus");
+    expect([driftText(3.4), driftText(-2.6), driftText(0.2)]).toEqual(["+3", "−3", "0"]);
+    expect(programmName('  "C:\\Tools\\MeinClient.EXE" ')).toBe("MeinClient");
+    expect(programmName("swift")).toBe("swift");
+  });
+  it("Gerät weg: rote Stufe mit Versuchen; wieder da: Meldung verschwindet, obwohl das error-Ereignis stehen bleibt", async () => {
+    peMit({ ...peBasis, status: { ...peBasis.status, running: false, state: "reconnecting", reconnectAttempts: 3, lastError: geraetWeg }, letzter_fehler: geraetWeg });
+    const { unmount } = render(<PilotEarsSeite />);
+    expect(await screen.findByText("Gerät weg · verbinde neu … (Versuch 3)")).toBeInTheDocument();
+    expect(screen.getByText("Das Audiogerät ist weg, Pilot Ears verbindet neu.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /SUCHT/ })).toHaveClass("vt-power__knopf--weg");
+    expect(screen.queryByText("Ein · bearbeitet den Funkton")).toBeNull();
+    unmount();
+    // Pilot Ears hat neu verbunden: lastError im Status ist leer, `letzter_fehler` (Backend) steht noch.
+    peMit({ ...peBasis, status: { ...peBasis.status, lastError: null }, letzter_fehler: geraetWeg });
+    render(<PilotEarsSeite />);
+    expect(await screen.findByText(/^Ein · /)).toBeInTheDocument();
+    expect(screen.queryByText("Das Audiogerät ist weg, Pilot Ears verbindet neu.")).toBeNull();
+  });
+  it("Geräteliste wird beim Öffnen neu gelesen; ein gewähltes, gerade fehlendes Gerät bleibt gewählt", async () => {
+    let liste = [{ id: "q", name: "Quelle" }];
+    peMit(peBasis, (cmd) => (cmd === "getDevices" ? { render: liste } : undefined));
+    render(<PilotEarsSeite />);
+    const ausgabe = (await screen.findByRole("combobox", { name: "Ausgabe an" })) as HTMLSelectElement;
+    await waitFor(() => expect(ausgabe.value).toBe("a"));
+    expect(ausgabe.selectedOptions[0].textContent).toBe("Gewähltes Gerät ist gerade nicht verbunden");
+    liste = [{ id: "q", name: "Quelle" }, { id: "a", name: "Bose NC 700" }];   // Headset wieder an
+    fireEvent.focus(ausgabe);
+    await waitFor(() => expect(ausgabe.selectedOptions[0].textContent).toBe("Bose NC 700"));
+  });
+  it("Eigenes Profil löschen: erster Klick fragt, zweiter löscht", async () => {
+    peMit(peBasis);
+    render(<PilotEarsSeite />);
+    const x = await screen.findByRole("button", { name: "Profil „Mein Headset“ löschen" });
+    await waitFor(() => expect(x).not.toBeDisabled());
+    fireEvent.click(x);
+    expect(ipc.invoke).not.toHaveBeenCalledWith("pilotears_befehl", expect.objectContaining({ cmd: "setConfig" }));
+    fireEvent.click(screen.getByRole("button", { name: "Profil „Mein Headset“ löschen" }));
+    await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("pilotears_befehl", { cmd: "setConfig", args: { customPresets: [] } }));
+  });
+  it("Pilot Ears 2.0.3: Discord, Signal (auch aus) und Diagnose aus getStatus", async () => {
+    const details = {
+      discord: { found: true, deviceNames: "Kopfhörer (Bose)", sessions: 1, ducking: false, seenApps: "Discord, msedge" },
+      sourceSignal: true, sourcePeakDb: -12,
+      engine: { inputFormat: "48000 Hz · 2 ch · 32 bit", outputFormat: "48000 Hz · 2 ch", bufferedMs: 61.4, targetMs: 60, driftPpm: -3.2, underruns: 0 },
+    };
+    peMit(peBasis, (cmd) => (cmd === "getStatus" ? { running: true, state: "running", details } : undefined));
+    render(<PilotEarsSeite />);
+    expect(await screen.findByText(/Discord gefunden auf Kopfhörer \(Bose\)/)).toBeInTheDocument();
+    expect(screen.getByText("Apps mit Ton: Discord, msedge")).toBeInTheDocument();
+    expect(screen.getByText("Funk kommt an")).toBeInTheDocument();
+    expect(screen.getByText("Diagnose: 48000 Hz · 2 ch · 32 bit → 48000 Hz · 2 ch · Zwischenpuffer 61 ms (Ziel 60) · Taktabweichung −3 ppm · Aussetzer 0")).toBeInTheDocument();
+    expect(screen.queryByText(/ab Pilot Ears 2.0.3/)).toBeNull();
+  });
+  it("Pilot Ears 2.0.3 ausgeschaltet: Signal aus dem Endpunkt, Diagnose läuft nicht", async () => {
+    const details = { discord: { found: false, deviceNames: "", sessions: 0, ducking: false, seenApps: "" }, sourceSignal: false, sourcePeakDb: -120, engine: null };
+    peMit({ ...peBasis, status: { ...peBasis.status, running: false, state: "off" } }, (cmd) => (cmd === "getStatus" ? { running: false, state: "off", details } : undefined));
+    render(<PilotEarsSeite />);
+    expect(await screen.findByText(/Discord noch nicht gefunden/)).toBeInTheDocument();
+    expect(screen.getByText("Gerade Stille. Zum Prüfen in vPilot etwas abspielen.")).toBeInTheDocument();
+    expect(screen.getByText("Diagnose: läuft nicht.")).toBeInTheDocument();
+    expect(screen.getByText("Aus · Funkton geht unbearbeitet durch")).toBeInTheDocument();
+  });
+  it("Pilot Ears vor 2.0.3 (getStatus ohne details): Hinweis statt leerer Zeilen", async () => {
+    peMit(peBasis, (cmd) => (cmd === "getStatus" ? { running: true, state: "running" } : undefined));
+    render(<PilotEarsSeite />);
+    expect(await screen.findByText(/gibt es ab Pilot Ears 2.0.3/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Diagnose/)).toBeNull();
+  });
 });
 
 describe("Einstellungen › VATSIM und Pilot Ears", () => {
@@ -1031,6 +1124,25 @@ describe("Einstellungen › VATSIM und Pilot Ears", () => {
     fireEvent.click(await screen.findByRole("checkbox", { name: /Einschalten, sobald vPilot läuft/ }));
     await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("pilotears_befehl", { cmd: "setConfig", args: { autoEngageOnVPilot: true } }));
     expect(screen.getByRole("checkbox", { name: /Pilot Ears mit Windows starten/ })).toBeChecked();
+  });
+  it("Weitere Funk-Programme wie im Fenster: hinzufügen ohne Pfad und .exe, entfernen", async () => {
+    ipc.invoke.mockReset();
+    ipc.invoke.mockImplementation((b: string, a?: { cmd?: string }) => {
+      if (b === "paket_info") return Promise.resolve({ faehigkeiten: ["vatsim-1"] });
+      if (b === "vatsim_status") return Promise.resolve(status());
+      if (b === "pilotears_status") return Promise.resolve(peBasis);
+      if (a?.cmd === "getConfig") return Promise.resolve({ autoEngageOnVPilot: true, extraClientPrograms: ["Alt"] });
+      return Promise.resolve(null);
+    });
+    render(<VatsimEinstellungen />);
+    const feld = await screen.findByPlaceholderText("Name der .exe");
+    fireEvent.change(feld, { target: { value: "C:\\Tools\\" + "x".repeat(65) + ".exe" } });
+    expect(screen.getByRole("button", { name: "Hinzufügen" })).toBeDisabled();   // Name > 64 Zeichen
+    fireEvent.change(feld, { target: { value: "C:\\Tools\\MeinClient.exe" } });
+    fireEvent.click(screen.getByRole("button", { name: "Hinzufügen" }));
+    await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("pilotears_befehl", { cmd: "setConfig", args: { extraClientPrograms: ["Alt", "MeinClient"] } }));
+    fireEvent.click(screen.getByRole("button", { name: "Alt entfernen" }));
+    await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("pilotears_befehl", { cmd: "setConfig", args: { extraClientPrograms: [] } }));
   });
   it("R18 Farbthemen: Farbe ändern macht eine eigene Kopie, Thema speichern, wählen, löschen; geht an AeroACARS", async () => {
     localStorage.clear();

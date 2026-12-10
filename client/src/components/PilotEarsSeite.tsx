@@ -28,6 +28,7 @@ export interface PilotEarsStatus {
     preset?: string | null;
     presetIsCustom?: boolean;
     latencyMs?: number;
+    reconnectAttempts?: number;
     lastError?: { code: string; message: string } | null;
   } | null;
   pegel: {
@@ -48,6 +49,17 @@ export interface PilotEarsStatus {
   zu_alt?: boolean;
   /** Pipe offen, hello scheitert wiederholt (Backend): Pilot Ears hängt. */
   antwortet_nicht?: boolean;
+}
+
+/** Ab Pilot Ears 2.0.3 in der Antwort auf `getStatus` (nie im status-Ereignis): was das Fenster zusätzlich zeigt. */
+export interface PilotEarsDetails {
+  discord?: { found?: boolean; deviceNames?: string; sessions?: number; ducking?: boolean; seenApps?: string };
+  /** Funk kommt an der Quelle an (Endpunkt-Pegel, auch ausgeschaltet; hält 2 s). */
+  sourceSignal?: boolean;
+  /** Lautester Quellpegel seit der letzten Abfrage, dBFS. */
+  sourcePeakDb?: number;
+  /** Nur bei laufendem Ton. */
+  engine?: { inputFormat?: string; outputFormat?: string; bufferedMs?: number; targetMs?: number; driftPpm?: number; underruns?: number } | null;
 }
 
 /** Eigenes Profil, wie Pilot Ears es in `customPresets` führt. */
@@ -77,9 +89,15 @@ export interface PilotEarsConfig {
   autoEngageOnVPilot?: boolean;
   startWithWindows?: boolean;
   customPresets?: EigenesProfil[];
+  extraClientPrograms?: string[];
 }
 
 export const PILOTEARS_TAKT_MS = 250;
+/** Details (Discord, Quellsignal, Diagnose) holen; Pilot Ears misst die Quelle nur, solange gefragt wird. */
+export const PILOTEARS_DETAILS_MS = 1000;
+/** Wie im Fenster: Funk = Eingang über −50 dB, „Live“ bis 3 s danach. */
+const FUNK_DB = -50;
+const FUNK_HALTEN_MS = 3000;
 export const PILOTEARS_DOWNLOAD = "https://github.com/MANFahrer-GF/PilotEars/releases/latest";
 /** Rückfall ohne Backend-Verlauf: 5 s bei 250 ms, wie die Grafik sonst. */
 const VERLAUF_PUNKTE = 20;
@@ -113,6 +131,34 @@ export function pilotEarsZustand(s: PilotEarsStatus): PilotEarsZustand {
   const z = s.status?.state;
   if (z === "reconnecting") return "verbindet";
   return z === "running" || s.status?.running ? "laeuft" : "aus";
+}
+
+/** Taktabweichung wie im Fenster ({4:+0;-0;0}): ganze ppm mit Vorzeichen, 0 ohne. */
+export function driftText(ppm: number | undefined): string {
+  const n = Math.round(ppm ?? 0);
+  return n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0";
+}
+
+/** Quelle und Ausgabe gewählt und verschieden (Fenster: SetupComplete). */
+export function einrichtungKomplett(c: PilotEarsConfig): boolean {
+  return !!c.inputDeviceId && !!c.outputDeviceId && c.inputDeviceId.toLowerCase() !== c.outputDeviceId.toLowerCase();
+}
+
+export type PilotEarsStufe = "verloren" | "geduckt" | "live" | "wartet" | "einrichtung" | "aus";
+
+/** Statuspille wie im Fenster von Pilot Ears (UpdateStatus); `funkVorMs` = seit dem letzten Funk, null = noch keiner. */
+export function pilotEarsStufe(zustand: PilotEarsZustand, ducking: boolean, funkVorMs: number | null, cfg: PilotEarsConfig | null): PilotEarsStufe {
+  if (zustand === "verbindet") return "verloren";
+  if (zustand === "laeuft") return ducking ? "geduckt" : funkVorMs !== null && funkVorMs < FUNK_HALTEN_MS ? "live" : "wartet";
+  return cfg && !einrichtungKomplett(cfg) ? "einrichtung" : "aus";
+}
+
+/** Programmname wie Pilot Ears ihn führt: ohne Pfad, ohne „.exe“ (VatsimClients.NormalizeProgram). */
+export function programmName(eingabe: string): string {
+  let n = eingabe.trim().replace(/^"+|"+$/g, "");
+  n = n.split(/[\\/]/).pop() ?? "";
+  if (/\.exe$/i.test(n)) n = n.slice(0, -4);
+  return n.trim();
 }
 
 /** Eigenes Profil aus der aktuellen Einstellung; Namen 1–40 Zeichen, eindeutig, kein eingebauter Name. */
@@ -204,12 +250,20 @@ export function PilotEarsSeite() {
   const [speichernOffen, setSpeichernOffen] = useState(false);
   const [profilName, setProfilName] = useState("");
   const [testton, setTestton] = useState(false);
+  const [details, setDetails] = useState<PilotEarsDetails | null>(null);
+  /** Pilot Ears vor 2.0.3: getStatus ohne `details`. */
+  const [ohneDetails, setOhneDetails] = useState(false);
+  const [loeschFrage, setLoeschFrage] = useState<string | null>(null);
+  const letzterFunk = useRef<number | null>(null);
 
   const laden = useCallback(async () => {
     try {
       const s = await invoke<PilotEarsStatus>("pilotears_status");
       setSt(s);
       const p = s.pegel;
+      // „Live“ wie im Fenster: Funk in den letzten 3 s; ohne laufenden Ton vergessen.
+      if (s.status?.state !== "running") letzterFunk.current = null;
+      else if ((p?.inPeak ?? -120) > FUNK_DB) letzterFunk.current = Date.now();
       if (s.verbunden && p && !s.verlauf) setVerlauf((v) => [...v.slice(-(VERLAUF_PUNKTE - 1)), { ein: p.inPeak ?? -120, aus: p.outPeak ?? -120 }]);
     } catch {
       /* nächster Takt versucht es wieder */
@@ -241,10 +295,47 @@ export function PilotEarsSeite() {
     }
     void befehl<PilotEarsConfig>("getConfig").then((c) => c && setCfg(c));
   }, [verbunden, preset, befehl]);
+  // Geräte wie im Fenster beim Öffnen der Auswahl neu lesen (später eingeschaltetes Bluetooth-Headset),
+  // dazu nach jedem Zustandswechsel (Gerät weg / wieder da). Nur bei Änderung neu zeichnen.
+  const geraeteLaden = useCallback(() => {
+    void befehl<{ render?: { id: string; name: string; isDefault?: boolean }[] }>("getDevices").then((d) => {
+      if (!d) return;
+      const neu = d.render ?? [];
+      setGeraete((alt) => (JSON.stringify(alt) === JSON.stringify(neu) ? alt : neu));
+    });
+  }, [befehl]);
+  const peZustandRoh = st?.status?.state;
   useEffect(() => {
-    if (!verbunden) return;
-    void befehl<{ render?: { id: string; name: string; isDefault?: boolean }[] }>("getDevices").then((d) => setGeraete(d?.render ?? []));
-  }, [verbunden, befehl]);
+    if (verbunden) geraeteLaden();
+  }, [verbunden, peZustandRoh, geraeteLaden]);
+
+  // Details (ab Pilot Ears 2.0.3) im Sekundentakt, nur solange die Seite offen und verbunden ist.
+  useEffect(() => {
+    if (!verbunden) {
+      setDetails(null);
+      return;
+    }
+    let weg = false;
+    const holen = () =>
+      void invoke<{ details?: PilotEarsDetails | null }>("pilotears_befehl", { cmd: "getStatus", args: {} })
+        .then((r) => {
+          if (weg) return;
+          setOhneDetails(!r || r.details === undefined);
+          setDetails(r?.details ?? null);
+        })
+        .catch(() => undefined);
+    holen();
+    const id = window.setInterval(holen, PILOTEARS_DETAILS_MS);
+    return () => {
+      weg = true;
+      window.clearInterval(id);
+    };
+  }, [verbunden]);
+  useEffect(() => {
+    if (!loeschFrage) return;
+    const id = window.setTimeout(() => setLoeschFrage(null), 4000);
+    return () => window.clearTimeout(id);
+  }, [loeschFrage]);
 
   // A/B: Loslassen schaltet zurück; auch beim Verlassen der Seite (Pilot Ears setzt es sonst erst beim Stopp zurück).
   const bypassAn = useRef(false);
@@ -326,21 +417,36 @@ export function PilotEarsSeite() {
 
   const s = st.status ?? {};
   const p = st.pegel ?? {};
-  const laeuft = zustand === "laeuft" || zustand === "verbindet";
+  const an = zustand === "laeuft";
+  // Gerät weg, Pilot Ears verbindet alle 2 s neu (Fenster: rote Pille, roter Ring, Versuche).
+  const weg = zustand === "verbindet";
+  const stufe = pilotEarsStufe(zustand, !!s.duckingActive, letzterFunk.current === null ? null : Date.now() - letzterFunk.current, cfg);
+  const versuche = s.reconnectAttempts ?? 0;
+  const stufeText = stufe === "verloren" && versuche > 0 ? t("vatsim.pilotears.stufe.verloren_n", { n: versuche }) : t(`vatsim.pilotears.stufe.${stufe}`);
+  const stufeKlasse = { live: " vt-pill--an", wartet: " vt-pill--an", geduckt: " vt-pill--warn", verloren: " vt-pill--weg", einrichtung: " vt-pill--info", aus: "" }[stufe];
+  const dc = details?.discord;
   const c = cfg ?? {};
   const ziel = c.normalizerTargetDb ?? -18;
   const discordProzent = Math.round((p.discordLevel ?? 1) * 100);
   const eingebaut = (st.presets ?? []).filter((x) => x.builtIn).map((x) => x.name);
-  const presetFehler = s.lastError ?? st.letzter_fehler;
-  const geraetWahl = (feld: "inputDeviceId" | "outputDeviceId" | "discordSourceDeviceId", label: string) => (
-    <label className="vt-feld">
-      <span className="vt-dim">{label}</span>
-      <select value={c[feld] ?? ""} disabled={busy || !cfg} onChange={(e) => setzen({ [feld]: e.target.value || null })}>
-        <option value="">{t("vatsim.pilotears.geraet_waehlen")}</option>
-        {geraete.map((g) => <option key={g.id} value={g.id}>{g.name}{g.isDefault ? ` (${t("vatsim.pilotears.standard")})` : ""}</option>)}
-      </select>
-    </label>
-  );
+  // Nur der Fehler aus dem Status: Pilot Ears löscht ihn nach dem Neuverbinden. Das error-Ereignis
+  // (`letzter_fehler`) bleibt im Backend stehen und hielt „Das Audiogerät ist weg“ für immer (Thomas 10.12.2026).
+  const presetFehler = s.lastError ?? null;
+  const geraetWahl = (feld: "inputDeviceId" | "outputDeviceId" | "discordSourceDeviceId", label: string) => {
+    const wert = c[feld] ?? "";
+    // Gewählt, aber gerade nicht da (Headset aus): bleibt gewählt und sagt es, statt „Gerät wählen“.
+    const fehlt = !!wert && !geraete.some((g) => g.id.toLowerCase() === wert.toLowerCase());
+    return (
+      <label className="vt-feld">
+        <span className="vt-dim">{label}</span>
+        <select value={wert} disabled={busy || !cfg} onFocus={geraeteLaden} onChange={(e) => setzen({ [feld]: e.target.value || null })}>
+          <option value="">{t("vatsim.pilotears.geraet_waehlen")}</option>
+          {fehlt && <option value={wert}>{t("vatsim.pilotears.geraet_fehlt")}</option>}
+          {geraete.map((g) => <option key={g.id} value={g.id}>{g.name}{g.isDefault ? ` (${t("vatsim.pilotears.standard")})` : ""}</option>)}
+        </select>
+      </label>
+    );
+  };
   const profilSpeichern = () => {
     if (!cfg) return;
     const r = profilAnhaengen(cfg, profilName, eingebaut);
@@ -358,8 +464,8 @@ export function PilotEarsSeite() {
       {meldungen}
       <div className="vt-kopf">
         <span className="vt-kopf__titel">Pilot Ears</span>
-        <span className={`vt-pill${laeuft ? " vt-pill--an" : ""}`}>
-          {laeuft ? (vergleich ? t("vatsim.pilotears.vergleich_aktiv") : t("vatsim.pilotears.ein_text")) : t("vatsim.pilotears.aus_text")}
+        <span className={`vt-pill${an && vergleich ? " vt-pill--an" : stufeKlasse}`}>
+          {an && vergleich ? t("vatsim.pilotears.vergleich_aktiv") : stufeText}
         </span>
         <span className="vt-kopf__rechts">
           {st.app_version && <span className="vt-dim">Pilot Ears {st.app_version}</span>}
@@ -369,19 +475,24 @@ export function PilotEarsSeite() {
 
       <div className="vt-pe__oben">
         <section className="vt-karte vt-power">
-          <button className={`vt-power__knopf${laeuft ? " vt-power__knopf--an" : ""}`} disabled={busy} aria-pressed={laeuft} onClick={() => void ausfuehren(laeuft ? "stop" : "start")}>
+          {/* Wie im Fenster: ein Klick bei „Gerät weg“ startet von Hand (gewinnt gegen das Neuverbinden). */}
+          <button className={`vt-power__knopf${an ? " vt-power__knopf--an" : weg ? " vt-power__knopf--weg" : ""}`} disabled={busy} aria-pressed={an} onClick={() => void ausfuehren(an ? "stop" : "start")}>
             <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 3v9" /><path d="M6.3 7.3a8 8 0 1 0 11.4 0" /></svg>
-            <span>{laeuft ? t("vatsim.pilotears.ein") : t("vatsim.pilotears.aus")}</span>
+            <span>{an ? t("vatsim.pilotears.ein") : weg ? t("vatsim.pilotears.weg_knopf") : t("vatsim.pilotears.aus")}</span>
           </button>
-          <span className="vt-dim vt-klein">{laeuft ? t("vatsim.pilotears.klick_aus") : t("vatsim.pilotears.klick_ein")}</span>
+          <span className={`vt-klein ${weg ? "vt-fehlerfarbe" : "vt-dim"}`}>{weg ? t("vatsim.pilotears.weg_hinweis") : an ? t("vatsim.pilotears.klick_aus") : t("vatsim.pilotears.klick_ein")}</span>
           <div className="vt-power__info">
             <div><span className={s.vpilotDetected ? "vt-ok" : "vt-dim"}>●</span> {s.vpilotDetected ? t("vatsim.pilotears.vpilot_erkannt") : t("vatsim.pilotears.vpilot_nicht_erkannt")}</div>
-            <div><span className={c.discordSourceDeviceId ? "vt-ok" : "vt-dim"}>●</span> {c.discordSourceDeviceId ? t("vatsim.pilotears.discord_da") : t("vatsim.pilotears.discord_fehlt")}</div>
-            {typeof s.latencyMs === "number" && <div className="vt-dim">{t("vatsim.pilotears.latenz", { ms: s.latencyMs })}</div>}
+            {dc ? (
+              <div><span className={dc.found ? (dc.ducking ? "vt-warnfarbe" : "vt-ok") : "vt-dim"}>●</span> {dc.found ? t("vatsim.pilotears.discord_kurz_gefunden") : t("vatsim.pilotears.discord_kurz_fehlt")}</div>
+            ) : (
+              <div><span className={c.discordSourceDeviceId ? "vt-ok" : "vt-dim"}>●</span> {c.discordSourceDeviceId ? t("vatsim.pilotears.discord_da") : t("vatsim.pilotears.discord_fehlt")}</div>
+            )}
+            {an && typeof s.latencyMs === "number" && <div className="vt-dim">{t("vatsim.pilotears.latenz", { ms: s.latencyMs })}</div>}
           </div>
           <button
             className={`button ${vergleich ? "button--primary" : "button--ghost"} vt-breit`}
-            disabled={!laeuft}
+            disabled={!an}
             onPointerDown={() => bypass(true)}
             onPointerUp={() => bypass(false)}
             onPointerLeave={() => bypass(false)}
@@ -414,7 +525,7 @@ export function PilotEarsSeite() {
             <div><span className="vt-dim">{t("vatsim.pilotears.ausgang")}</span><b>{Math.round(p.outPeak ?? -120)} dB</b></div>
             <div><span className="vt-dim">{t("vatsim.pilotears.discord")}</span><b>{s.duckingActive ? t("vatsim.pilotears.geduckt") : `${discordProzent} %`}</b></div>
           </div>
-          {!laeuft && <p className="vt-dim vt-klein">{t("vatsim.pilotears.aus_erklaerung")}</p>}
+          {!an && !weg && <p className="vt-dim vt-klein">{t("vatsim.pilotears.aus_erklaerung")}</p>}
         </section>
       </div>
 
@@ -423,7 +534,7 @@ export function PilotEarsSeite() {
         <div className="vt-profile vt-profile--reihe" role="radiogroup" aria-label={t("vatsim.pilotears.preset")}>
           {(st.presets ?? []).map((pr) => {
             const aktiv = s.preset === pr.name && !!s.presetIsCustom === !pr.builtIn;
-            return (
+            const knopf = (
               <button
                 key={`${pr.builtIn ? "b" : "c"}-${pr.name}`}
                 role="radio"
@@ -438,6 +549,27 @@ export function PilotEarsSeite() {
                   return <span className="vt-dim">{text}</span>;
                 })()}
               </button>
+            );
+            if (pr.builtIn) return knopf;
+            // Eigenes Profil löschen (Fenster: Kontextmenü „Löschen“); zweiter Klick bestätigt.
+            const frage = loeschFrage === pr.name;
+            return (
+              <div key={`c-${pr.name}`} className="vt-profil-huelle">
+                {knopf}
+                <button
+                  className={`vt-profil__weg${frage ? " vt-profil__weg--frage" : ""}`}
+                  disabled={busy || !cfg}
+                  aria-label={t("vatsim.pilotears.profil_loeschen", { name: pr.name })}
+                  onClick={() => {
+                    if (!frage) return setLoeschFrage(pr.name);
+                    setLoeschFrage(null);
+                    const rest = (cfg?.customPresets ?? []).filter((x) => x.name !== pr.name);
+                    void ausfuehren("setConfig", { customPresets: rest }, () => t("vatsim.pilotears.profil_geloescht", { name: pr.name }));
+                  }}
+                >
+                  {frage ? t("vatsim.pilotears.profil_loeschen_frage") : "✕"}
+                </button>
+              </div>
             );
           })}
           {!speichernOffen ? (
@@ -483,6 +615,13 @@ export function PilotEarsSeite() {
               {t("vatsim.pilotears.ducking")}
               <Schalter an={c.duckEnabled ?? false} disabled={busy} label={t("vatsim.pilotears.ducking")} onChange={(v) => setzen({ duckEnabled: v })} />
             </h3>
+            {dc && (
+              <div className="vt-klein vt-discord-status">
+                <div><span className={dc.found ? (dc.ducking ? "vt-warnfarbe" : "vt-ok") : "vt-dim"}>●</span> {dc.found ? t("vatsim.pilotears.discord_gefunden_auf", { name: dc.deviceNames }) : t("vatsim.pilotears.discord_nicht_gefunden")}</div>
+                {/* Am Tablet gibt es kein Hover: die Apps als Zeile statt Tooltip. */}
+                <div className="vt-dim">{dc.seenApps ? t("vatsim.pilotears.discord_apps", { apps: dc.seenApps }) : t("vatsim.pilotears.discord_keine_apps")}</div>
+              </div>
+            )}
             <div className={c.duckEnabled ? "" : "vt-aus"}>
               <div className="vt-discord">
                 <div className="vt-discord__balken"><div style={{ width: `${discordProzent}%` }} /></div>
@@ -510,8 +649,12 @@ export function PilotEarsSeite() {
             {geraetWahl("inputDeviceId", t("vatsim.pilotears.quelle"))}
             <div className="vt-quelle">
               <span className="vt-dim vt-klein0">{t("vatsim.pilotears.signal")}</span>
-              <div className="vt-discord__balken vt-quelle__balken"><div style={{ width: `${pegelProzent(p.inPeak)}%` }} /></div>
+              {/* Ab 2.0.3 der Endpunkt-Pegel: zeigt den Funk auch, solange Pilot Ears aus ist. */}
+              <div className="vt-discord__balken vt-quelle__balken"><div style={{ width: `${pegelProzent(an || !details ? p.inPeak : details.sourcePeakDb)}%` }} /></div>
             </div>
+            {details && (
+              <p className={`vt-klein0 ${details.sourceSignal ? "vt-ok" : "vt-dim"}`}>{details.sourceSignal ? t("vatsim.pilotears.signal_ja") : t("vatsim.pilotears.signal_nein")}</p>
+            )}
             {geraetWahl("outputDeviceId", t("vatsim.pilotears.ausgabe"))}
             <Regler name={t("vatsim.pilotears.latenz_regler")} wert={c.latencyMs ?? 30} min={10} max={200} schritt={5} einheit=" ms" hilfe={t("vatsim.pilotears.latenz_hilfe")} onAendern={(v) => setzen({ latencyMs: v })} />
             <div className="vt-reihe">
@@ -529,6 +672,22 @@ export function PilotEarsSeite() {
                 {testton ? t("vatsim.pilotears.testton_laeuft") : t("vatsim.pilotears.testton")}
               </button>
             </div>
+            {details ? (
+              <p className="vt-dim vt-klein0 vt-diagnose">
+                {details.engine
+                  ? t("vatsim.pilotears.diagnose", {
+                      ein: details.engine.inputFormat ?? "",
+                      aus: details.engine.outputFormat ?? "",
+                      puffer: Math.round(details.engine.bufferedMs ?? 0),
+                      ziel: Math.round(details.engine.targetMs ?? 0),
+                      drift: driftText(details.engine.driftPpm),
+                      aussetzer: details.engine.underruns ?? 0,
+                    })
+                  : t("vatsim.pilotears.diagnose_aus")}
+              </p>
+            ) : (
+              ohneDetails && <p className="vt-dim vt-klein0">{t("vatsim.pilotears.ab_203")}</p>
+            )}
           </section>
         </div>
       )}

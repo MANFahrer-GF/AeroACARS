@@ -1914,7 +1914,7 @@
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
     "neu_verstanden": "Verstanden",
-    "neu_text": "Mit AeroACARS 3.3.1 arbeitet der Reiter „VATSIM“ wie das Handoff-Plugin: Das zuständige Center kommt aus den FIR-Grenzen und zeigt, wann du einfliegst. Oben stehen deine Frequenzen und Anfragen (contact me, SELCAL), neue Stationen blinken. Anheftungen, Lesestand und Farben teilen PC und Tablet, dazu gibt es Farbthemen bei Grün- oder Rotschwäche. Der Pegel von Pilot Ears läuft flüssiger."
+    "neu_text": "Der Reiter „Pilot Ears“ zeigt jetzt dasselbe wie das Fenster von Pilot Ears. Ist das Headset kurz weg (zum Beispiel Bluetooth aus), steht dort „Gerät weg · verbinde neu …“. Ist es wieder da, verschwindet die Meldung, und es taucht ohne Neustart in der Geräteliste auf. Eigene Profile lassen sich löschen, unter Einstellungen gibt es weitere Funk-Programme. Mit Pilot Ears 2.0.3 siehst du außerdem, ob Discord gefunden ist, ob Funk von vPilot ankommt (auch ausgeschaltet) und eine Diagnosezeile."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",
@@ -6333,7 +6333,33 @@
       "startet_titel": "Pilot Ears startet",
       "startet": "Pilot Ears läuft und baut gerade die Verbindung auf. Das dauert ein paar Sekunden.",
       "antwortet_nicht_titel": "Pilot Ears antwortet nicht",
-      "antwortet_nicht": "Pilot Ears läuft, reagiert aber nicht auf AeroACARS. Beende Pilot Ears und starte es neu; AeroACARS verbindet sich dann von selbst."
+      "antwortet_nicht": "Pilot Ears läuft, reagiert aber nicht auf AeroACARS. Beende Pilot Ears und starte es neu; AeroACARS verbindet sich dann von selbst.",
+      "stufe": {
+        "live": "Ein · bearbeitet den Funkton",
+        "wartet": "Ein · wartet auf Funk",
+        "geduckt": "Ein · Discord leiser",
+        "verloren": "Gerät weg · verbinde neu …",
+        "verloren_n": "Gerät weg · verbinde neu … (Versuch {{n}})",
+        "einrichtung": "Einrichtung nötig",
+        "aus": "Aus · Funkton geht unbearbeitet durch"
+      },
+      "weg_knopf": "SUCHT",
+      "weg_hinweis": "Audiogerät verloren (abgesteckt oder im Ruhezustand?). Pilot Ears verbindet neu, sobald es wieder da ist.",
+      "geraet_fehlt": "Gewähltes Gerät ist gerade nicht verbunden",
+      "profil_loeschen": "Profil „{{name}}“ löschen",
+      "profil_loeschen_frage": "Löschen?",
+      "profil_geloescht": "Profil „{{name}}“ gelöscht.",
+      "discord_kurz_gefunden": "Discord gefunden",
+      "discord_kurz_fehlt": "Discord nicht gefunden",
+      "discord_gefunden_auf": "Discord gefunden auf {{name}}",
+      "discord_nicht_gefunden": "Discord noch nicht gefunden. Discord öffnen, dann „Discord erkennen“.",
+      "discord_apps": "Apps mit Ton: {{apps}}",
+      "discord_keine_apps": "Gerade spielt keine App Ton ab.",
+      "signal_ja": "Funk kommt an",
+      "signal_nein": "Gerade Stille. Zum Prüfen in vPilot etwas abspielen.",
+      "diagnose": "Diagnose: {{ein}} → {{aus}} · Zwischenpuffer {{puffer}} ms (Ziel {{ziel}}) · Taktabweichung {{drift}} ppm · Aussetzer {{aussetzer}}",
+      "diagnose_aus": "Diagnose: läuft nicht.",
+      "ab_203": "Discord-Erkennung, Signal vor dem Einschalten und Diagnose gibt es ab Pilot Ears 2.0.3."
     },
     "abbrechen": "Abbrechen",
     "trennen": "Trennen",
@@ -6408,7 +6434,12 @@
       "pe_mit_vpilot_hinweis": "Pilot Ears bearbeitet den Funkton dann ohne Klick.",
       "pe_windows": "Pilot Ears mit Windows starten",
       "pe_geraete": "Geräte, Profile und Feineinstellung stehen im Reiter „Pilot Ears“.",
-      "pe_nicht_verbunden": "Weitere Einstellungen erscheinen, sobald Pilot Ears läuft."
+      "pe_nicht_verbunden": "Weitere Einstellungen erscheinen, sobald Pilot Ears läuft.",
+      "pe_programme": "Weitere Funk-Programme",
+      "pe_programme_hinweis": "Pilot Ears schaltet auch bei diesen Programmen ein. vPilot, xPilot, swift und die Lotsen-Programme kennt es schon.",
+      "pe_programm_platzhalter": "Name der .exe",
+      "pe_programm_dazu": "Hinzufügen",
+      "pe_programm_weg": "{{name}} entfernen"
     },
     "kopf": {
       "flug": "Flug {{flug}} · {{abflug}} → {{ziel}}",
