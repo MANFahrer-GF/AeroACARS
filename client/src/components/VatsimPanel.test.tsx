@@ -1,8 +1,8 @@
 // VATSIM-Seite und Pilot Ears (vPilot-Brücke): Hilfsfunktionen, Startzustände,
 // Verbinden als Pilot/Shared Cockpit/Observer, Funkleiste, Lotsenliste,
 // Prüfzeile, Pilot-Ears-Seite und Einstellungen.
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 const ipc = vi.hoisted(() => ({ invoke: vi.fn(), listen: vi.fn(() => Promise.resolve(() => undefined)), openExternal: vi.fn() }));
 vi.mock("../lib/ipc", () => ({
   isTauri: true, invoke: ipc.invoke, listen: ipc.listen, openExternal: ipc.openExternal, formatIpcError: (e: unknown) => String(e),
@@ -48,8 +48,16 @@ import {
 import { glattePfad, laufende } from "./vatsim/PegelVerlauf";
 import { VatsimEinstellungen } from "./vatsim/VatsimEinstellungen";
 
+// Zuerst aushängen, dann zurücksetzen: Vitest führt afterEach-Hooks rückwärts
+// aus, das automatische cleanup() von Testing Library lief also erst NACH dem
+// Zurücksetzen. Stand der Effekt der Maske beim Aushängen noch aus (CI-Last),
+// schrieb er den Entwurf danach wieder in den Modulspeicher, und der nächste
+// Test übernahm ihn (PR #246, „Ein anderer Flug verwirft den Entwurf“).
 afterEach(() => {
+  cleanup();
   vi.restoreAllMocks();
+});
+beforeEach(() => {
   localStorage.clear();
   entwurfVergessen();
   reiterZuruecksetzen();
@@ -279,6 +287,22 @@ describe("Verbinden als Pilot, Shared Cockpit, Observer", () => {
     expect(await screen.findByDisplayValue("DLH9TK")).toBeInTheDocument();
     expect(screen.getByDisplayValue("A321")).toBeInTheDocument();
     expect(screen.getByDisplayValue("AB-CD")).toBeInTheDocument();
+  });
+  it("Aufräumen I: ein Entwurf wird erst nach dem Aufräumen dieses Tests geschrieben", async () => {
+    // Stellt nach, was unter CI-Last geschah: Der Einhänge-Effekt der Maske lief
+    // erst beim Aushängen, also nach dem Zurücksetzen des Modulspeichers.
+    onTestFinished(async () => {
+      antwortet(() => status());
+      const { unmount } = render(<VatsimPanel />);
+      fireEvent.change(await screen.findByDisplayValue("DLH4AB"), { target: { value: "DLH9TK" } });
+      unmount();
+    });
+  });
+  it("Aufräumen II: der Entwurf aus dem vorigen Test hängt nicht nach", async () => {
+    antwortet(() => status());
+    render(<VatsimPanel />);
+    expect(await screen.findByDisplayValue("DLH4AB")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("DLH9TK")).toBeNull();
   });
   it("Ein anderer Flug verwirft den Entwurf: sein Vorschlag gilt", async () => {
     antwortet(() => status());
