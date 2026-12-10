@@ -1914,7 +1914,7 @@
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
     "neu_verstanden": "Ho capito",
-    "neu_text": "Con AeroACARS 3.3.1 la scheda «VATSIM» funziona come il plugin Handoff: il center competente deriva dai confini FIR e mostra quando ci entrerai. In alto ci sono le tue frequenze e le richieste (contact me, SELCAL), le nuove stazioni lampeggiano. PC e tablet condividono le stazioni fissate, lo stato di lettura e i colori, e ci sono temi di colore per il daltonismo verde o rosso. L'indicatore di livello di Pilot Ears è più fluido."
+    "neu_text": "La scheda «Pilot Ears» ora mostra le stesse informazioni della finestra di Pilot Ears. Se le cuffie spariscono per un attimo (ad esempio Bluetooth spento), compare «Dispositivo perso · riconnessione …». Quando tornano, il messaggio scompare e il dispositivo appare nell’elenco senza riavvio. I profili personali si possono eliminare, e nelle impostazioni ci sono altri programmi radio. Con Pilot Ears 2.0.3 vedi anche se Discord è stato trovato, se arriva l’audio radio da vPilot (anche da spento) e una riga di diagnostica."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",
@@ -6333,7 +6333,33 @@
       "startet_titel": "Pilot Ears si sta avviando",
       "startet": "Pilot Ears è in esecuzione e sta stabilendo la connessione. Ci vuole qualche secondo.",
       "antwortet_nicht_titel": "Pilot Ears non risponde",
-      "antwortet_nicht": "Pilot Ears è in esecuzione ma non risponde ad AeroACARS. Chiudi Pilot Ears e riavvialo; AeroACARS si ricollega da solo."
+      "antwortet_nicht": "Pilot Ears è in esecuzione ma non risponde ad AeroACARS. Chiudi Pilot Ears e riavvialo; AeroACARS si ricollega da solo.",
+      "stufe": {
+        "live": "Acceso · elabora la radio",
+        "wartet": "Acceso · in attesa della radio",
+        "geduckt": "Acceso · Discord abbassato",
+        "verloren": "Dispositivo perso · riconnessione …",
+        "verloren_n": "Dispositivo perso · riconnessione … (tentativo {{n}})",
+        "einrichtung": "Configurazione necessaria",
+        "aus": "Spento · la radio passa senza elaborazione"
+      },
+      "weg_knopf": "CERCA",
+      "weg_hinweis": "Dispositivo audio perso (scollegato o in standby?). Pilot Ears si riconnette appena torna disponibile.",
+      "geraet_fehlt": "Il dispositivo scelto non è collegato in questo momento",
+      "profil_loeschen": "Elimina il profilo «{{name}}»",
+      "profil_loeschen_frage": "Eliminare?",
+      "profil_geloescht": "Profilo «{{name}}» eliminato.",
+      "discord_kurz_gefunden": "Discord trovato",
+      "discord_kurz_fehlt": "Discord non trovato",
+      "discord_gefunden_auf": "Discord trovato su {{name}}",
+      "discord_nicht_gefunden": "Discord non ancora trovato. Apri Discord, poi «Rileva Discord».",
+      "discord_apps": "App con audio: {{apps}}",
+      "discord_keine_apps": "Al momento nessuna app riproduce audio.",
+      "signal_ja": "L’audio radio arriva",
+      "signal_nein": "Silenzio al momento. Per verificare riproduci qualcosa in vPilot.",
+      "diagnose": "Diagnostica: {{ein}} → {{aus}} · buffer {{puffer}} ms (obiettivo {{ziel}}) · deriva di clock {{drift}} ppm · interruzioni {{aussetzer}}",
+      "diagnose_aus": "Diagnostica: non in funzione.",
+      "ab_203": "Rilevamento di Discord, segnale prima dell’accensione e diagnostica richiedono Pilot Ears 2.0.3."
     },
     "abbrechen": "Annulla",
     "trennen": "Disconnetti",
@@ -6408,7 +6434,12 @@
       "pe_mit_vpilot_hinweis": "Pilot Ears elabora l'audio radio senza clic.",
       "pe_windows": "Avvia Pilot Ears con Windows",
       "pe_geraete": "Dispositivi, profili e regolazioni si trovano nella scheda “Pilot Ears”.",
-      "pe_nicht_verbunden": "Altre impostazioni compaiono quando Pilot Ears è in esecuzione."
+      "pe_nicht_verbunden": "Altre impostazioni compaiono quando Pilot Ears è in esecuzione.",
+      "pe_programme": "Altri programmi radio",
+      "pe_programme_hinweis": "Pilot Ears si accende anche con questi programmi. Conosce già vPilot, xPilot, swift e i programmi per controllori.",
+      "pe_programm_platzhalter": "Nome del file .exe",
+      "pe_programm_dazu": "Aggiungi",
+      "pe_programm_weg": "Rimuovi {{name}}"
     },
     "kopf": {
       "flug": "Volo {{flug}} · {{abflug}} → {{ziel}}",

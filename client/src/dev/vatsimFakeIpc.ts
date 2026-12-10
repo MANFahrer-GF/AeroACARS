@@ -99,17 +99,19 @@ const pe = {
   verbunden: peZustand !== "fehlt" && peZustand !== "getrennt",
   api: 1,
   app_version: "2.1.0",
+  // ?pe=weg: Gerät weg, Pilot Ears verbindet neu; ?pe=alt: Pilot Ears vor 2.0.3 (ohne details)
   status: {
-    running: peZustand !== "aus",
-    state: peZustand === "aus" ? "off" : "running",
+    running: peZustand !== "aus" && peZustand !== "weg",
+    state: peZustand === "aus" ? "off" : peZustand === "weg" ? "reconnecting" : "running",
+    reconnectAttempts: peZustand === "weg" ? 4 : 0,
     bypass: false,
     vpilotDetected: true,
     duckingActive: false,
     preset: "VATSIM" as string | null,
     presetIsCustom: false,
-    latencyMs: 40,
-    lastError: null,
-  },
+    latencyMs: peZustand === "weg" ? 0 : 40,
+    lastError: peZustand === "weg" ? { code: "device_lost", message: "audio device stopped" } : null,
+  } as Record<string, unknown>,
   pegel: null as Record<string, number> | null,
   presets: [
     { name: "VATSIM", builtIn: true },
@@ -124,7 +126,7 @@ const pe = {
 const peConfig: Record<string, unknown> = {
   normalizerTargetDb: -18, limiterCeilingDb: -1, limiterReleaseMs: 50, limiterLookaheadMs: 5, latencyMs: 40, pan: 0,
   duckEnabled: true, duckAmount: 0.75, duckThreshold: 0.01, discordSourceDeviceId: "hs", inputDeviceId: "cable", outputDeviceId: "hs",
-  autoEngageOnVPilot: true, startWithWindows: false, customPresets: [{ name: "Mein Headset", targetDb: -16, ceilingDb: -2, releaseMs: 60, lookaheadMs: 5, pan: 0 }],
+  autoEngageOnVPilot: true, startWithWindows: false, extraClientPrograms: ["MeinClient"], customPresets: [{ name: "Mein Headset", targetDb: -16, ceilingDb: -2, releaseMs: 60, lookaheadMs: 5, pan: 0 }],
 };
 
 const peVerlauf = { punkte: [] as [number, number, number][], nr: 0, zuletzt: 0 };
@@ -183,6 +185,21 @@ export async function invoke<T>(cmd: string, args?: Record<string, unknown>): Pr
       if (c === "stop") Object.assign(pe.status, { running: false, state: "off" });
       if (c === "applyPreset") Object.assign(pe.status, { preset: a.name, presetIsCustom: a.custom === true });
       if (c === "getConfig") return structuredClone(peConfig) as T;
+      if (c === "getStatus") {
+        const st = structuredClone(pe.status);
+        if (peZustand === "alt") return st as T;
+        const laeuft = st.state === "running";
+        const funkt = (pe.pegel?.inPeak ?? -120) > -50 || !laeuft;
+        return {
+          ...st,
+          details: {
+            discord: { found: true, deviceNames: "Headset (Logitech G Pro X)", sessions: 1, ducking: laeuft && (pe.pegel?.discordLevel ?? 1) < 0.9, seenApps: "Discord, Spotify" },
+            sourceSignal: funkt,
+            sourcePeakDb: funkt ? -14 : -120,
+            engine: laeuft ? { inputFormat: "48000 Hz · 2 ch · 32 bit", outputFormat: "48000 Hz · 2 ch", bufferedMs: 41.3, targetMs: 40, driftPpm: 2.4, underruns: 0 } : null,
+          },
+        } as T;
+      }
       if (c === "setConfig") {
         Object.assign(peConfig, a);
         return structuredClone(peConfig) as T;

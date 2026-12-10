@@ -1914,7 +1914,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "With AeroACARS 3.3.1 the \"VATSIM\" tab works like the Handoff plugin: the responsible center comes from the FIR boundaries and shows when you will enter. Your frequencies and requests (contact me, SELCAL) are at the top, new stations flash. PC and tablet share pins, read state and colours, and there are colour themes for green or red colour blindness. The Pilot Ears level meter runs more smoothly."
+    "neu_text": "The \"Pilot Ears\" tab now shows the same as the Pilot Ears window. If the headset drops out for a moment (Bluetooth off, for example), it says \"Device lost · reconnecting …\". Once it is back, the message disappears and the device shows up in the list without a restart. Your own profiles can be deleted, and the settings have additional radio programs. With Pilot Ears 2.0.3 you also see whether Discord was found, whether radio audio from vPilot is arriving (even while switched off) and a diagnostics line."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",
@@ -6333,7 +6333,33 @@
       "startet_titel": "Pilot Ears is starting",
       "startet": "Pilot Ears is running and setting up the connection. This takes a few seconds.",
       "antwortet_nicht_titel": "Pilot Ears is not responding",
-      "antwortet_nicht": "Pilot Ears is running but does not respond to AeroACARS. Quit Pilot Ears and start it again; AeroACARS reconnects on its own."
+      "antwortet_nicht": "Pilot Ears is running but does not respond to AeroACARS. Quit Pilot Ears and start it again; AeroACARS reconnects on its own.",
+      "stufe": {
+        "live": "On · processing the radio",
+        "wartet": "On · waiting for radio",
+        "geduckt": "On · Discord ducked",
+        "verloren": "Device lost · reconnecting …",
+        "verloren_n": "Device lost · reconnecting … (attempt {{n}})",
+        "einrichtung": "Setup needed",
+        "aus": "Off · radio passes through unprocessed"
+      },
+      "weg_knopf": "SEARCHING",
+      "weg_hinweis": "Audio device lost (unplugged or asleep?). Pilot Ears reconnects as soon as it is back.",
+      "geraet_fehlt": "Selected device is not connected right now",
+      "profil_loeschen": "Delete profile “{{name}}”",
+      "profil_loeschen_frage": "Delete?",
+      "profil_geloescht": "Profile “{{name}}” deleted.",
+      "discord_kurz_gefunden": "Discord found",
+      "discord_kurz_fehlt": "Discord not found",
+      "discord_gefunden_auf": "Discord found on {{name}}",
+      "discord_nicht_gefunden": "Discord not found yet. Open Discord, then “Find Discord”.",
+      "discord_apps": "Apps playing sound: {{apps}}",
+      "discord_keine_apps": "No app is playing sound right now.",
+      "signal_ja": "Radio audio is arriving",
+      "signal_nein": "Silent right now. Play something in vPilot to check.",
+      "diagnose": "Diagnostics: {{ein}} → {{aus}} · jitter buffer {{puffer}} ms (target {{ziel}}) · clock drift {{drift}} ppm · dropouts {{aussetzer}}",
+      "diagnose_aus": "Diagnostics: not running.",
+      "ab_203": "Discord detection, signal before switching on and diagnostics need Pilot Ears 2.0.3."
     },
     "abbrechen": "Cancel",
     "trennen": "Disconnect",
@@ -6408,7 +6434,12 @@
       "pe_mit_vpilot_hinweis": "Pilot Ears then processes the radio audio without a click.",
       "pe_windows": "Start Pilot Ears with Windows",
       "pe_geraete": "Devices, profiles and fine tuning are on the “Pilot Ears” tab.",
-      "pe_nicht_verbunden": "More settings appear once Pilot Ears is running."
+      "pe_nicht_verbunden": "More settings appear once Pilot Ears is running.",
+      "pe_programme": "Additional radio programs",
+      "pe_programme_hinweis": "Pilot Ears also switches on for these programs. It already knows vPilot, xPilot, swift and the controller programs.",
+      "pe_programm_platzhalter": "Name of the .exe",
+      "pe_programm_dazu": "Add",
+      "pe_programm_weg": "Remove {{name}}"
     },
     "kopf": {
       "flug": "Flight {{flug}} · {{abflug}} → {{ziel}}",

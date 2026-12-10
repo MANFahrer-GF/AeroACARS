@@ -9,7 +9,7 @@ import { vatsimVerfuegbar } from "../../lib/vatsimVerfuegbar";
 import { FARB_GRUPPEN, THEMEN_MAX, farbenVon, themaLoeschen, themaSpeichern, useAnzeige, useGeteilteAnzeige, type Anzeige } from "../../lib/vatsimEinstellungen";
 import type { VatsimStatus } from "../VatsimPanel";
 import "../vatsim.css";
-import { pilotEarsZustand, type PilotEarsConfig, type PilotEarsStatus } from "../PilotEarsSeite";
+import { pilotEarsZustand, programmName, type PilotEarsConfig, type PilotEarsStatus } from "../PilotEarsSeite";
 
 function Haken({ an, onChange, titel, hinweis, disabled }: { an: boolean; onChange: (v: boolean) => void; titel: string; hinweis?: string; disabled?: boolean }) {
   return (
@@ -29,6 +29,7 @@ export function VatsimEinstellungen() {
   const [st, setSt] = useState<VatsimStatus | null>(null);
   const [pe, setPe] = useState<PilotEarsStatus | null>(null);
   const [peCfg, setPeCfg] = useState<PilotEarsConfig | null>(null);
+  const [neuesProgramm, setNeuesProgramm] = useState("");
   const [fehler, setFehler] = useState<string | null>(null);
   const [anzeige, setAnzeige] = useAnzeige();
   const [themaName, setThemaName] = useState("");
@@ -193,6 +194,43 @@ export function VatsimEinstellungen() {
         {peCfg ? (
           <>
             <Haken an={peCfg.autoEngageOnVPilot ?? false} onChange={(v) => peSetzen({ autoEngageOnVPilot: v })} titel={t("vatsim.einst.pe_mit_vpilot")} hinweis={t("vatsim.einst.pe_mit_vpilot_hinweis")} />
+            {/* Weitere Funk-Programme wie im Fenster (Liste, Klick entfernt, „+ Programm“). */}
+            {Array.isArray(peCfg.extraClientPrograms) && (() => {
+              const liste = peCfg.extraClientPrograms;
+              const dazu = () => {
+                const n = programmName(neuesProgramm);
+                if (n.length > 64) return;   // Pilot Ears nimmt 1–64 Zeichen (ConfigRules); ein Pfad davor ist erlaubt
+                setNeuesProgramm("");
+                if (!n || liste.some((x) => x.toLowerCase() === n.toLowerCase())) return;
+                peSetzen({ extraClientPrograms: [...liste, n] });
+              };
+              return (
+                <div className="vt-programme-block">
+                  <strong>{t("vatsim.einst.pe_programme")}</strong>
+                  <span className="settings__row-hint">{t("vatsim.einst.pe_programme_hinweis")}</span>
+                  <div className="vt-reihe vt-programme">
+                    {liste.map((n) => (
+                      <button
+                        key={n}
+                        className="button button--ghost"
+                        aria-label={t("vatsim.einst.pe_programm_weg", { name: n })}
+                        onClick={() => peSetzen({ extraClientPrograms: liste.filter((x) => x !== n) })}
+                      >
+                        {n}.exe ✕
+                      </button>
+                    ))}
+                    <input
+                      value={neuesProgramm}
+                      maxLength={200}
+                      placeholder={t("vatsim.einst.pe_programm_platzhalter")}
+                      onChange={(e) => setNeuesProgramm(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter") dazu(); }}
+                    />
+                    <button className="button button--ghost" disabled={!programmName(neuesProgramm) || programmName(neuesProgramm).length > 64} onClick={dazu}>{t("vatsim.einst.pe_programm_dazu")}</button>
+                  </div>
+                </div>
+              );
+            })()}
             {typeof peCfg.startWithWindows === "boolean" && (
               <Haken an={peCfg.startWithWindows} onChange={(v) => peSetzen({ startWithWindows: v })} titel={t("vatsim.einst.pe_windows")} />
             )}
