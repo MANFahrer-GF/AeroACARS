@@ -1914,7 +1914,7 @@
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
     "neu_verstanden": "Ho capito",
-    "neu_text": "Pagina VATSIM: il riquadro dei messaggi a destra è alto solo quanto i suoi messaggi e non supera mai il bordo inferiore della finestra; altrimenti i messaggi scorrono nel riquadro. Pilot Ears: con Pilot Ears 2.0.4 Discord può abbassarsi o spegnersi anche mentre tieni premuto il tasto PTT di VATSIM. Il tasto (anche un pulsante del joystick) si assegna nella scheda «Pilot Ears», dove trovi anche come impostare «Push to Mute» in Discord. Pagina VATSIM: sotto COM1/COM2 ci sono ora sempre i pulsanti per advisory 122.800 e il CTAF degli aeroporti di partenza e arrivo; un clic la imposta su COM1."
+    "neu_text": "Pilot Ears: in una finestra di dimensioni normali la pagina ora entra senza scorrere. In basso ci sono quattro schede della stessa altezza: regolazione fine, Discord durante la radio, Discord durante la trasmissione e configurazione. Il campo «Uscita Discord» non c'è più: da Pilot Ears 2.0.5 Discord viene abbassato su ogni dispositivo e vengono mostrati tutti i dispositivi su cui suona. Da spento il pulsante grande mostra «AVVIA». Quando è pronto un aggiornamento di Pilot Ears, in alto compare «Aggiorna ora»: Pilot Ears lo installa e si riavvia (da Pilot Ears 2.0.6). Le versioni precedenti sono segnate come «Non aggiornato»."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",
@@ -6264,7 +6264,13 @@
         "internal_error": "Errore interno di Pilot Ears."
       },
       "ab_vergleich": "A/B: ascolta l'originale (tieni premuto)",
-      "aus": "OFF",
+      "update_bereit": "Aggiornamento {{v}} pronto",
+      "update_jetzt": "Aggiorna ora",
+      "update_laeuft": "Pilot Ears installa l'aggiornamento e si riavvia. Ci vogliono pochi secondi.",
+      "veraltet": "Non aggiornato",
+      "veraltet_hinweis": "La finestra di Pilot Ears è aperta: in alto fai clic su “Update ready – restart”. Se il pulsante non c'è, scarica la nuova versione.",
+      "herunterladen_kurz": "Scarica",
+      "start": "AVVIA",
       "ein": "ON",
       "aus_erklaerung": "Spento: i controllori arrivano forti o deboli come trasmettono.",
       "aus_fuss": "Di solito si avvia con AeroACARS (Impostazioni › Cockpit › Pilot Ears).",
@@ -6274,7 +6280,6 @@
       "ausgleich": "Guadagno",
       "decke": "Limite massimo",
       "decke_hilfe": "Non diventa mai più forte (protegge le orecchie)",
-      "discord_ausgabe": "Uscita Discord",
       "discord_da": "Discord configurato",
       "discord_fehlt": "Discord non configurato",
       "ducking": "Abbassa Discord durante la radio",

@@ -44,7 +44,7 @@ import { cidAbweichend, eigenerPilot, nurHoeren, sharedMit, verkehrInDerNaehe } 
 import { entwurfVergessen, rufzeichenOk } from "./vatsim/VerbindenMaske";
 import { chatHoechstHoehe, reiterZuruecksetzen } from "./vatsim/Nachrichten";
 import {
-  PilotEarsSeite, driftText, pttTastenText, pilotEarsStufe, pilotEarsZustand, profilAnhaengen, programmName, schwelleDb, schwelleLinear, type PilotEarsStatus,
+  PilotEarsSeite, driftText, pttTastenText, pilotEarsStufe, pilotEarsVeraltet, pilotEarsZustand, profilAnhaengen, programmName, schwelleDb, schwelleLinear, type PilotEarsStatus,
 } from "./PilotEarsSeite";
 import { glattePfad, laufende } from "./vatsim/PegelVerlauf";
 import { VatsimEinstellungen } from "./vatsim/VatsimEinstellungen";
@@ -1123,6 +1123,61 @@ describe("Pilot Ears", () => {
     expect(screen.getByText("Gerade Stille. Zum Prüfen in vPilot etwas abspielen.")).toBeInTheDocument();
     expect(screen.getByText("Diagnose: läuft nicht.")).toBeInTheDocument();
     expect(screen.getByText("Aus · Funkton geht unbearbeitet durch")).toBeInTheDocument();
+  });
+  it("Update (Thomas 11.12.2026): bereites Update mit „Jetzt aktualisieren“, alte Versionen als veraltet", async () => {
+    expect(pilotEarsVeraltet("2.0.5")).toBe(true);
+    expect(pilotEarsVeraltet("2.0.5+4cd7fd4")).toBe(true);
+    expect(pilotEarsVeraltet("1.9.9")).toBe(true);
+    expect(pilotEarsVeraltet("2.0.6")).toBe(false);
+    expect(pilotEarsVeraltet("2.1.0")).toBe(false);
+    expect(pilotEarsVeraltet("10.0.0")).toBe(false);
+    expect(pilotEarsVeraltet(null)).toBe(false);
+    expect(pilotEarsVeraltet("unbekannt")).toBe(false);
+
+    // 2.0.6 mit bereitem Update: Knopf schickt showWindow mit update:true
+    const details = { discord: { found: true, deviceNames: "Headset", sessions: 1, ducking: false, seenApps: "Discord" }, sourceSignal: true, sourcePeakDb: -20, engine: null, update: { version: "2.0.7" } };
+    peMit({ ...peBasis, app_version: "2.0.6" }, (cmd) => (cmd === "getStatus" ? { running: true, state: "running", details } : cmd === "showWindow" ? { ok: true, updating: true } : undefined));
+    const { unmount } = render(<PilotEarsSeite />);
+    expect(await screen.findByText("Update 2.0.7 bereit")).toBeInTheDocument();
+    expect(screen.queryByText("Veraltet")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Jetzt aktualisieren" }));
+    await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("pilotears_befehl", { cmd: "showWindow", args: { update: true } }));
+    expect(await screen.findByText(/installiert das Update und startet neu/)).toBeInTheDocument();
+    unmount();
+
+    // 2.0.6 ohne Update: nichts davon
+    peMit({ ...peBasis, app_version: "2.0.6" }, (cmd) => (cmd === "getStatus" ? { running: true, state: "running", details: { ...details, update: null } } : undefined));
+    const zwei = render(<PilotEarsSeite />);
+    expect(await screen.findByText("Pilot Ears 2.0.6")).toBeInTheDocument();
+    await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("pilotears_befehl", { cmd: "getStatus", args: {} }));
+    expect(screen.queryByRole("button", { name: "Jetzt aktualisieren" })).toBeNull();
+    expect(screen.queryByText("Veraltet")).toBeNull();
+    zwei.unmount();
+
+    // 2.0.5 meldet kein Update: veraltet, derselbe Knopf öffnet sein Fenster mit dem Update-Knopf
+    peMit({ ...peBasis, app_version: "2.0.5" }, (cmd) => (cmd === "getStatus" ? { running: true, state: "running", details: { discord: details.discord, sourceSignal: true, sourcePeakDb: -20, engine: null } } : undefined));
+    render(<PilotEarsSeite />);
+    expect(await screen.findByText("Veraltet")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Jetzt aktualisieren" }));
+    await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("pilotears_befehl", { cmd: "showWindow", args: { update: true } }));
+    expect(await screen.findByText(/Update bereit – neu starten/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Herunterladen/ }));
+    expect(ipc.openExternal).toHaveBeenCalledWith("https://github.com/MANFahrer-GF/PilotEars/releases/latest");
+  });
+  it("kompakte Seite (Thomas 11.12.2026): kein Discord-Gerätefeld, Senden als eigene Karte, aus heißt der Knopf START", async () => {
+    const details = { discord: { found: true, deviceNames: "Hörer (Jabra), Lautsprecher (Realtek)", sessions: 2, ducking: false, seenApps: "Discord" }, sourceSignal: false, sourcePeakDb: -120, engine: null };
+    peMit({ ...peBasis, status: { ...peBasis.status, running: false, state: "off" } }, (cmd) => (cmd === "getStatus" ? { running: false, state: "off", details } : undefined));
+    const { container } = render(<PilotEarsSeite />);
+    expect(await screen.findByText(/Discord gefunden auf Hörer \(Jabra\), Lautsprecher \(Realtek\)/)).toBeInTheDocument();
+    // Seit Pilot Ears 2.0.5 wird Discord auf jedem Gerät leiser: die Gerätewahl hatte keine Wirkung mehr.
+    expect(screen.queryByText("Discord-Ausgabe")).toBeNull();
+    expect(screen.getAllByRole("combobox")).toHaveLength(2);   // nur Funkquelle und Ausgabe
+    const karten = [...container.querySelectorAll(".vt-pe__unten > section")].map((k) => k.querySelector("h3")?.textContent ?? "");
+    expect(karten).toHaveLength(4);
+    expect(karten[1]).toMatch(/^Discord leiser beim Funk/);
+    expect(karten[2]).toMatch(/^Auch beim Senden/);
+    expect(screen.getByRole("button", { name: "START" })).toBeInTheDocument();
+    expect(screen.queryByText("AUS")).toBeNull();
   });
   it("Pilot Ears 2.0.4: Discord beim Senden – Schalter, Stärke, Taste zuweisen/abbrechen/entfernen, Anzeige „sendet“", async () => {
     const tt = (k: string, o?: Record<string, unknown>) => `${k}${o ? JSON.stringify(o) : ""}`;

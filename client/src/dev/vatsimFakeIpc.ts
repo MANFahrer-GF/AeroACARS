@@ -98,7 +98,8 @@ const pe = {
   installiert: peZustand !== "fehlt",
   verbunden: peZustand !== "fehlt" && peZustand !== "getrennt",
   api: 1,
-  app_version: "2.1.0",
+  // ?upd=bereit: Update 2.1.1 liegt bereit; ?upd=alt: Pilot Ears 2.0.5 (meldet kein Update)
+  app_version: q.get("upd") === "alt" ? "2.0.5" : "2.1.0",
   // ?pe=weg: Gerät weg, Pilot Ears verbindet neu; ?pe=alt: Pilot Ears vor 2.0.3 (ohne details)
   status: {
     running: peZustand !== "aus" && peZustand !== "weg",
@@ -222,6 +223,7 @@ export async function invoke<T>(cmd: string, args?: Record<string, unknown>): Pr
         return {
           ...st,
           details: {
+            update: q.get("upd") === "bereit" ? { version: "2.1.1" } : null,
             discord: { found: true, deviceNames: "Headset (Logitech G Pro X)", sessions: 1, ducking: laeuft && (pe.pegel?.discordLevel ?? 1) < 0.9, seenApps: "Discord, Spotify" },
             sourceSignal: funkt,
             sourcePeakDb: funkt ? -14 : -120,

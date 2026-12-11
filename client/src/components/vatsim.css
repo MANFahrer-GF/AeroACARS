@@ -220,17 +220,25 @@
 .vt-pill--warn { background: var(--sem-warn-bg); color: var(--sem-warn); }
 .vt-pill--weg { background: color-mix(in srgb, var(--sem-danger) 18%, transparent); color: var(--sem-danger); }
 .vt-pill--info { background: color-mix(in srgb, var(--accent, #22d3ee) 18%, transparent); color: var(--accent, #22d3ee); }
-.vt-pe__oben { display: grid; grid-template-columns: 300px 1fr; gap: var(--sp-4); }
-.vt-pe__unten { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-4); align-items: start; }
-.vt-power { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); text-align: center; }
-.vt-power__knopf { width: 150px; height: 150px; border-radius: 50%; border: 4px solid var(--line); background: var(--surface-2); color: var(--text-dim); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: inherit; font-weight: var(--fw-bold); letter-spacing: var(--ls-caps); cursor: pointer; transition: all var(--dur-base); }
+.vt-pe__oben { display: grid; grid-template-columns: 230px 1fr; gap: var(--sp-3); }
+/* Vier gleich breite Karten: Feineinstellung, Discord bei Funk, Discord beim Senden, Einrichtung (Thomas 11.12.2026: ohne Scrollen). */
+.vt-pe__unten { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); align-items: stretch; }
+.vt-pe { gap: var(--sp-3); }
+.vt-pe .vt-karte { padding: var(--sp-3) var(--sp-4); }
+.vt-pe .vt-karte h3 { margin-bottom: var(--sp-3); }
+.vt-pe .vt-regler { margin-bottom: var(--sp-2); }
+.vt-pe .vt-feld select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.vt-pe .vt-pe__unten .vt-reihe { flex-wrap: wrap; gap: 6px; }
+.vt-pe .vt-pe__unten .vt-reihe .button { white-space: nowrap; }
+.vt-power { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); text-align: center; }
+.vt-power__knopf { width: 104px; height: 104px; border-radius: 50%; border: 4px solid var(--line); background: var(--surface-2); color: var(--text-dim); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: inherit; font-weight: var(--fw-bold); letter-spacing: var(--ls-caps); cursor: pointer; transition: all var(--dur-base); }
 .vt-power__knopf:hover { border-color: var(--accent); }
 .vt-power__knopf--an { border-color: var(--sem-ok); color: var(--sem-ok); box-shadow: 0 0 0 8px var(--sem-ok-bg), 0 0 40px color-mix(in srgb, var(--sem-ok) 35%, transparent); }
 .vt-power__knopf--weg { border-color: var(--sem-danger); color: var(--sem-danger); }
 .vt-power__info { display: grid; gap: 2px; font-size: var(--fs-300); text-align: left; align-self: stretch; padding: 0 var(--sp-3); }
 .vt-neu-api { font-size: 10px; color: var(--sem-warn); border: 1px dashed var(--sem-warn); border-radius: 4px; padding: 1px 6px; }
 /* Wie ScopeView im Programm Pilot Ears; flacher als vorher (170 px → 120 px, Feldbefund 09.12.2026). */
-.vt-verlauf__bild { width: 100%; height: 120px; background: rgba(5, 8, 18, 0.22); border-radius: var(--r-md); display: block; }
+.vt-verlauf__bild { width: 100%; height: 96px; background: rgba(5, 8, 18, 0.22); border-radius: var(--r-md); display: block; }
 .vt-verlauf__gitter { stroke: rgba(255, 255, 255, 0.08); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .vt-verlauf__ein { fill: rgba(124, 134, 166, 0.25); stroke: rgba(124, 134, 166, 0.7); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
 .vt-verlauf__glanz { fill: none; stroke: rgba(129, 140, 248, 0.19); stroke-width: 7; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
@@ -270,6 +278,9 @@
 .vt-quelle__balken { height: 6px; }
 .vt-quelle__balken > div { background: var(--sem-ok); }
 @media (max-width: 1100px) {
+  .vt-pe__unten { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
   .vt-pe__oben, .vt-pe__unten { grid-template-columns: 1fr; }
 }
 
@@ -342,8 +353,6 @@
 .vt-programme input { min-width: 10em; }
 
 /* Pilot Ears 2.0.4: Discord auch beim Senden */
-.vt-ptt { margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
-.vt-ptt h4 { margin: 0 0 var(--sp-2); font-size: var(--fs-300); }
 .vt-ptt__taste { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-1, 4px); }
 .vt-ptt__name { flex: 1 1 auto; font-size: var(--fs-200); color: var(--text-dim); }
 .vt-ptt__chip {
