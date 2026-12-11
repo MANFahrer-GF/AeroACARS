@@ -60,6 +60,30 @@ export interface PilotEarsDetails {
   sourcePeakDb?: number;
   /** Nur bei laufendem Ton. */
   engine?: { inputFormat?: string; outputFormat?: string; bufferedMs?: number; targetMs?: number; driftPpm?: number; underruns?: number } | null;
+  /** Ab 2.0.4: die Sprechtaste, die Pilot Ears beobachtet. */
+  ptt?: PilotEarsPtt;
+}
+
+/** Sprechtaste (Pilot Ears 2.0.4): Taste, Maustaste oder Joystick-Knopf; `button` zählt ab 1. */
+export interface PilotEarsPtt {
+  binding?: string | null;
+  kind?: "key" | "mouse" | "joystick" | null;
+  code?: number | null;
+  keyName?: string | null;
+  device?: string | null;
+  button?: number | null;
+  pressed?: boolean;
+  capturing?: boolean;
+}
+
+/** Anzeigetext der Sprechtaste, wie im Fenster von Pilot Ears. */
+export function pttTastenText(t: (k: string, o?: Record<string, unknown>) => string, p?: PilotEarsPtt | null): string {
+  if (p?.capturing) return t("vatsim.pilotears.ptt_warte");
+  if (!p?.binding) return t("vatsim.pilotears.ptt_keine");
+  const name = p.kind === "key" ? (p.keyName || `VK ${p.code ?? "?"}`)
+    : p.kind === "mouse" ? t("vatsim.pilotears.ptt_maus", { n: p.code === 4 ? 3 : p.code === 5 ? 4 : 5 })
+    : t("vatsim.pilotears.ptt_joy", { name: p.device || "Joystick", knopf: p.button ?? "?" });
+  return t(p.pressed ? "vatsim.pilotears.ptt_taste_sendet" : "vatsim.pilotears.ptt_taste", { name });
 }
 
 /** Eigenes Profil, wie Pilot Ears es in `customPresets` führt. */
@@ -90,6 +114,10 @@ export interface PilotEarsConfig {
   startWithWindows?: boolean;
   customPresets?: EigenesProfil[];
   extraClientPrograms?: string[];
+  /** Ab 2.0.4: Discord auch beim Senden leiser (1 = aus). `pttBinding: "capture"` startet das Zuweisen. */
+  pttDuckEnabled?: boolean;
+  pttDuckAmount?: number;
+  pttBinding?: string | null;
 }
 
 export const PILOTEARS_TAKT_MS = 250;
@@ -194,8 +222,11 @@ function fehlerText(t: (k: string, o?: Record<string, unknown>) => string, e: un
   return formatIpcError(e);
 }
 
-function Regler({ name, wert, min, max, schritt, einheit, hilfe, onAendern }: {
-  name: string; wert: number; min: number; max: number; schritt: number; einheit: string; hilfe: string; onAendern: (v: number) => void;
+function Regler({ name, wert, min, max, schritt, einheit, hilfe, text, onAendern }: {
+  name: string; wert: number; min: number; max: number; schritt: number; einheit: string; hilfe?: string;
+  /** Eigene Anzeige des Werts (z. B. „aus“ bei 100 %). */
+  text?: (v: number) => string;
+  onAendern: (v: number) => void;
 }) {
   const [lokal, setLokal] = useState(wert);
   const zieht = useRef(false);
@@ -204,10 +235,10 @@ function Regler({ name, wert, min, max, schritt, einheit, hilfe, onAendern }: {
     if (!zieht.current) setLokal(wert);
   }, [wert]);
   useEffect(() => () => { if (frist.current) window.clearTimeout(frist.current); }, []);
-  const anzeige = schritt < 1 ? lokal.toFixed(1) : String(Math.round(lokal));
+  const anzeige = text ? text(lokal) : (schritt < 1 ? lokal.toFixed(1) : String(Math.round(lokal))) + einheit;
   return (
     <label className="vt-regler">
-      <span className="vt-regler__kopf"><span>{name}</span><b>{anzeige}{einheit}</b></span>
+      <span className="vt-regler__kopf"><span>{name}</span><b>{anzeige}</b></span>
       <input
         type="range"
         min={min}
@@ -224,7 +255,7 @@ function Regler({ name, wert, min, max, schritt, einheit, hilfe, onAendern }: {
           frist.current = window.setTimeout(() => onAendern(v), 300);
         }}
       />
-      <span className="vt-dim vt-klein0">{hilfe}</span>
+      {hilfe && <span className="vt-dim vt-klein0">{hilfe}</span>}
     </label>
   );
 }
@@ -426,6 +457,9 @@ export function PilotEarsSeite() {
   const stufeKlasse = { live: " vt-pill--an", wartet: " vt-pill--an", geduckt: " vt-pill--warn", verloren: " vt-pill--weg", einrichtung: " vt-pill--info", aus: "" }[stufe];
   const dc = details?.discord;
   const c = cfg ?? {};
+  const ptt = details?.ptt;
+  /** Pilot Ears ab 2.0.4 kennt die Sprechtaste (Feld in getConfig). */
+  const pttDa = c.pttDuckEnabled !== undefined;
   const ziel = c.normalizerTargetDb ?? -18;
   const discordProzent = Math.round((p.discordLevel ?? 1) * 100);
   const eingebaut = (st.presets ?? []).filter((x) => x.builtIn).map((x) => x.name);
@@ -642,6 +676,43 @@ export function PilotEarsSeite() {
                   {t("vatsim.pilotears.ducking_testen")}
                 </button>
               </div>
+            </div>
+            {/* 2.0.4: Discord auch beim Senden (Thomas 11.12.2026). vPilot meldet die Sprechtaste nicht, Pilot Ears beobachtet sie selbst. */}
+            <div className="vt-ptt">
+              <h4 className="vt-h3-zeile">
+                {t("vatsim.pilotears.ptt_titel")}
+                {pttDa && <Schalter an={c.pttDuckEnabled ?? false} disabled={busy} label={t("vatsim.pilotears.ptt_titel")} onChange={(v) => setzen({ pttDuckEnabled: v })} />}
+              </h4>
+              {pttDa ? (
+                <div className={c.pttDuckEnabled ? "" : "vt-aus"}>
+                  <div className="vt-ptt__taste">
+                    <span className="vt-ptt__name">{t("vatsim.pilotears.ptt_sprechtaste")}</span>
+                    <button
+                      className="button button--ghost vt-ptt__knopf"
+                      disabled={busy}
+                      onClick={() => setzen({ pttBinding: ptt?.capturing ? (ptt.binding ?? null) : "capture" })}
+                    >
+                      {ptt?.capturing ? t("vatsim.pilotears.ptt_abbrechen") : ptt?.binding ? t("vatsim.pilotears.ptt_aendern") : t("vatsim.pilotears.ptt_zuweisen")}
+                    </button>
+                    {ptt?.binding && !ptt.capturing && (
+                      <button className="button button--ghost vt-ptt__knopf" disabled={busy} aria-label={t("vatsim.pilotears.ptt_entfernen")} title={t("vatsim.pilotears.ptt_entfernen")} onClick={() => setzen({ pttBinding: null })}>
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                  <span className={`vt-ptt__chip${ptt?.pressed && !ptt.capturing ? " vt-ptt__chip--sendet" : ""}${ptt?.capturing ? " vt-ptt__chip--wartet" : ""}`}>{pttTastenText(t, ptt)}</span>
+                  <Regler
+                    name={t("vatsim.pilotears.ptt_staerke")}
+                    wert={Math.round((c.pttDuckAmount ?? 1) * 100)}
+                    min={0} max={100} schritt={5} einheit=" %"
+                    text={(v) => (v >= 100 ? t("vatsim.pilotears.ptt_aus") : `−${Math.round(v)} %`)}
+                    onAendern={(v) => setzen({ pttDuckAmount: v / 100 })}
+                  />
+                </div>
+              ) : (
+                <p className="vt-klein vt-dim">{t("vatsim.pilotears.ptt_ab_204")}</p>
+              )}
+              <p className="vt-klein vt-dim vt-ptt__tipp">{t("vatsim.pilotears.ptt_discord_tipp")}</p>
             </div>
           </section>
           <section className="vt-karte">

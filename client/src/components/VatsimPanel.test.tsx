@@ -36,14 +36,15 @@ import {
   zielErreicht,
 } from "./VatsimPanel";
 import { lesestandVereint } from "./vatsim/Nachrichten";
+import { ADVISORY_KHZ, CTAF_URL, OhneLotsen, ctafVergessen } from "./vatsim/OhneLotsen";
 import { GRUENSCHWAECHE, ROTSCHWAECHE, farbVariablen, ANZEIGE_STANDARD, anzeigeAus, themaLoeschen, themaSpeichern, THEMEN_MAX } from "../lib/vatsimEinstellungen";
 import { Sidebar, erlaubterReiter } from "./Sidebar";
 import { vatsimVerfuegbar } from "../lib/vatsimVerfuegbar";
 import { cidAbweichend, eigenerPilot, nurHoeren, sharedMit, verkehrInDerNaehe } from "../lib/vatsimNetz";
 import { entwurfVergessen, rufzeichenOk } from "./vatsim/VerbindenMaske";
-import { reiterZuruecksetzen } from "./vatsim/Nachrichten";
+import { chatHoechstHoehe, reiterZuruecksetzen } from "./vatsim/Nachrichten";
 import {
-  PilotEarsSeite, driftText, pilotEarsStufe, pilotEarsZustand, profilAnhaengen, programmName, schwelleDb, schwelleLinear, type PilotEarsStatus,
+  PilotEarsSeite, driftText, pttTastenText, pilotEarsStufe, pilotEarsZustand, profilAnhaengen, programmName, schwelleDb, schwelleLinear, type PilotEarsStatus,
 } from "./PilotEarsSeite";
 import { glattePfad, laufende } from "./vatsim/PegelVerlauf";
 import { VatsimEinstellungen } from "./vatsim/VatsimEinstellungen";
@@ -384,6 +385,29 @@ describe("Verbinden als Pilot, Shared Cockpit, Observer", () => {
 });
 
 describe("Verbundene Seite", () => {
+  it("Nachrichtenkasten: wächst mit, endet aber am unteren Rand (Thomas 11.12.2026)", async () => {
+    // Kasten beginnt 340 px unter dem Fensteroberrand, Fenster 1150 hoch → höchstens 798 px (endet bei 1138).
+    expect(chatHoechstHoehe(340, 1150, 1150)).toBe(798);
+    // Darunter nur 100 px Platz: 88 px, die Unterkante bleibt auch vor dem Scrollen im Bild.
+    expect(chatHoechstHoehe(600, 700, 700)).toBe(88);
+    // Nach dem Scrollen klebt er oben (oben = 0): fast der ganze Bereich.
+    expect(chatHoechstHoehe(0, 700, 700)).toBe(688);
+    // Unter dem Rand (noch nicht sichtbar): 0, nie negativ.
+    expect(chatHoechstHoehe(900, 600, 600)).toBe(0);
+    // Für jede Lage: Unterkante (oben + Höhe) nie unter dem Rand, nie höher als der Bereich.
+    for (const [o, u, h] of [[0, 300, 300], [500, 520, 520], [10, 2000, 2000], [600, 700, 700], [-50, 800, 800], [150, 200, 200]]) {
+      const x = chatHoechstHoehe(o, u, h);
+      expect(x).toBeLessThanOrEqual(h);
+      if (x > 0) expect(o + x).toBeLessThanOrEqual(u);
+    }
+    antwortet(() => verbunden());
+    const { container } = render(<VatsimPanel />);
+    await screen.findByRole("button", { name: "Trennen" });
+    const chat = container.querySelector(".vt-chat") as HTMLElement;
+    // jsdom: Rechteck 0, Fenster 768 → 756 px als Höchstmaß gesetzt (keine feste Höhe).
+    await waitFor(() => expect(chat.style.getPropertyValue("--vt-chat-max")).toBe(`${chatHoechstHoehe(0, window.innerHeight, window.innerHeight)}px`));
+    expect(chat.style.height).toBe("");
+  });
   it("Ohne OFP kein „✓ SimBrief …“, obwohl Abflug und Ziel aus der Buchung bekannt sind", async () => {
     const ohne = { ...status().vorschlag, simbrief_rufzeichen: null, ofp: false, geplant_typ: null };
     antwortet(() => verbunden({ vorschlag: ohne, abflug: "LHBP", ziel: "EPWA" }));
@@ -1100,6 +1124,51 @@ describe("Pilot Ears", () => {
     expect(screen.getByText("Diagnose: läuft nicht.")).toBeInTheDocument();
     expect(screen.getByText("Aus · Funkton geht unbearbeitet durch")).toBeInTheDocument();
   });
+  it("Pilot Ears 2.0.4: Discord beim Senden – Schalter, Stärke, Taste zuweisen/abbrechen/entfernen, Anzeige „sendet“", async () => {
+    const tt = (k: string, o?: Record<string, unknown>) => `${k}${o ? JSON.stringify(o) : ""}`;
+    expect(pttTastenText(tt, { binding: "key:124", kind: "key", code: 124, keyName: "F13", pressed: true })).toBe('vatsim.pilotears.ptt_taste_sendet{"name":"F13"}');
+    expect(pttTastenText(tt, { binding: "mouse:5", kind: "mouse", code: 5 })).toBe('vatsim.pilotears.ptt_taste{"name":"vatsim.pilotears.ptt_maus{\\"n\\":4}"}');
+    expect(pttTastenText(tt, { binding: "joy:x:3", kind: "joystick", code: 3, device: "Yoke", button: 4 })).toContain('Yoke');
+    expect(pttTastenText(tt, { binding: "key:124", capturing: true })).toBe("vatsim.pilotears.ptt_warte");
+    expect(pttTastenText(tt, null)).toBe("vatsim.pilotears.ptt_keine");
+
+    let ptt: Record<string, unknown> = { binding: "joy:6f1d2b60-d5a0-11cf-bfc7-444553540000:3", kind: "joystick", code: 3, device: "Honeycomb Alpha", button: 4, pressed: true, capturing: false };
+    const details = () => ({ discord: { found: true, deviceNames: "Headset", sessions: 1, ducking: true, seenApps: "Discord" }, sourceSignal: false, sourcePeakDb: -120, engine: null, ptt });
+    peMit(peBasis, (cmd, args) => {
+      if (cmd === "getStatus") return { running: true, state: "running", details: details() };
+      if (cmd === "getConfig") return { inputDeviceId: "q", outputDeviceId: "a", pttDuckEnabled: true, pttDuckAmount: 1, pttBinding: ptt.binding, customPresets: [] };
+      if (cmd === "setConfig") {
+        if (args?.pttBinding === "capture") ptt = { ...ptt, capturing: true };
+        else if (args && "pttBinding" in args) ptt = { ...ptt, binding: args.pttBinding, capturing: false };
+        return { inputDeviceId: "q", outputDeviceId: "a", pttDuckEnabled: true, pttDuckAmount: 1, pttBinding: ptt.binding, customPresets: [] };
+      }
+      return undefined;
+    });
+    render(<PilotEarsSeite />);
+    expect(await screen.findByText("Honeycomb Alpha · Knopf 4 · sendet")).toBeInTheDocument();
+    expect(screen.getByText("stumm")).toBeInTheDocument();   // 100 % = Discord stumm (Thomas: „aus“ las sich wie Funktion aus)
+    expect(screen.getByRole("switch", { name: "Auch beim Senden" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByText(/Push to Mute/)).toBeInTheDocument();   // Anleitung für Discord
+
+    fireEvent.click(screen.getByRole("button", { name: "Ändern" }));
+    await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("pilotears_befehl", { cmd: "setConfig", args: { pttBinding: "capture" } }));
+    expect(await screen.findByText("Jetzt Taste drücken …", {}, { timeout: 3000 })).toBeInTheDocument();
+    // Abbrechen setzt die alte Taste ausdrücklich (beendet das Zuweisen in Pilot Ears)
+    fireEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
+    await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("pilotears_befehl", { cmd: "setConfig", args: { pttBinding: "joy:6f1d2b60-d5a0-11cf-bfc7-444553540000:3" } }));
+    const weg = await screen.findByRole("button", { name: "Sprechtaste entfernen" }, { timeout: 3000 });
+    await waitFor(() => expect(weg).toBeEnabled(), { timeout: 3000 });   // nach dem nächsten Status (1 s)
+    fireEvent.click(weg);
+    await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("pilotears_befehl", { cmd: "setConfig", args: { pttBinding: null } }));
+  });
+  it("Pilot Ears vor 2.0.4 (getConfig ohne pttDuckEnabled): Hinweis statt Bedienelementen, Anleitung bleibt", async () => {
+    peMit(peBasis, (cmd) => (cmd === "getStatus" ? { running: true, state: "running", details: { discord: { found: true, deviceNames: "H", sessions: 1, ducking: false, seenApps: "" }, sourceSignal: false, sourcePeakDb: -120, engine: null } } : undefined));
+    render(<PilotEarsSeite />);
+    expect(await screen.findByText(/ab Pilot Ears 2.0.4/)).toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Auch beim Senden" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Taste zuweisen" })).toBeNull();
+    expect(screen.getByText(/Push to Mute/)).toBeInTheDocument();
+  });
   it("Pilot Ears vor 2.0.3 (getStatus ohne details): Hinweis statt leerer Zeilen", async () => {
     peMit(peBasis, (cmd) => (cmd === "getStatus" ? { running: true, state: "running" } : undefined));
     render(<PilotEarsSeite />);
@@ -1181,5 +1250,65 @@ describe("Einstellungen › VATSIM und Pilot Ears", () => {
     const { container } = render(<VatsimEinstellungen />);
     await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("paket_info"));
     expect(container.textContent).toBe("");
+  });
+});
+
+describe("Advisory/CTAF-Knöpfe (Thomas 11.12.2026)", () => {
+  let abrufe: string[] = [];
+  afterEach(() => { cleanup(); ctafVergessen(); vi.unstubAllGlobals(); });
+  /** live.kant.ovh/api/oeffentlich/ctaf; `null` = Server nicht erreichbar. */
+  const server = (plaetze: Record<string, number | null> | null, status = 200) => {
+    abrufe = [];
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      abrufe.push(url);
+      if (!plaetze) return Promise.reject(new TypeError("Failed to fetch"));
+      const body = { plaetze: Object.fromEntries(Object.entries(plaetze).map(([k, v]) => [k, { khz: v, quelle: v ? "vatsim" : null, station: null }])) };
+      return Promise.resolve(new Response(JSON.stringify(body), { status }));
+    }));
+  };
+  const leer = () => Promise.resolve();
+
+  it("USA: CTAF online abgefragt (ein Abruf für beide Plätze); Klick setzt COM1 aktiv; die eingestellte leuchtet", async () => {
+    server({ KSEZ: 123000, KJFK: 119100 });
+    const funk = vi.fn(leer);
+    render(<OhneLotsen f={{ ...funkLeer, com1_aktiv_khz: 119100 }} funk={funk} busy={false} abflug="KSEZ" ziel="kjfk" />);
+    const sez = await screen.findByText("123.000");
+    expect(abrufe).toEqual([`${CTAF_URL}?icao=KSEZ%2CKJFK`]);
+    const jfk = screen.getByText("119.100").closest("button")!;
+    expect(jfk).toHaveClass("vt-frei__knopf--an");
+    expect(screen.getByText("122.800").closest("button")).not.toHaveClass("vt-frei__knopf--an");
+    fireEvent.click(sez.closest("button")!);
+    expect(funk).toHaveBeenCalledWith({ art: "aktiv", com: 1, khz: 123000 });
+    fireEvent.click(screen.getByText("ADVISORY").closest("button")!);
+    expect(funk).toHaveBeenCalledWith({ art: "aktiv", com: 1, khz: ADVISORY_KHZ });
+  });
+
+  it("Europa: Server sagt „keine CTAF“ → 122.800 mit Erklärung; Frequenz außerhalb des Funkbands zählt nicht", async () => {
+    server({ EDDF: null, EGLL: 5 });
+    render(<OhneLotsen f={funkLeer} funk={vi.fn(leer)} busy={false} abflug="EDDF" ziel="EGLL" />);
+    await waitFor(() => expect(screen.getAllByRole("button")[1]).toHaveAttribute("title", "EDDF hat kein CTAF: ohne Lotsen gilt Advisory 122.800."));
+    const knoepfe = screen.getAllByRole("button");
+    expect(knoepfe.map((k) => k.textContent)).toEqual(["ADVISORY122.800", "CTAFEDDF122.800", "CTAFEGLL122.800"]);
+    expect(knoepfe[2]).toHaveAttribute("title", "CTAF von EGLL gerade nicht abrufbar: ohne Lotsen gilt Advisory 122.800.");
+  });
+
+  it("Server nicht erreichbar oder Fehler: 122.800 mit Hinweis, beim nächsten Mal neu gefragt", async () => {
+    server(null);
+    const { unmount } = render(<OhneLotsen f={funkLeer} funk={vi.fn(leer)} busy={false} abflug="KSEZ" ziel={null} />);
+    await waitFor(() => expect(screen.getAllByRole("button")[1]).toHaveAttribute("title", "CTAF von KSEZ gerade nicht abrufbar: ohne Lotsen gilt Advisory 122.800."));
+    unmount();
+    server({ KSEZ: 123000 });
+    render(<OhneLotsen f={funkLeer} funk={vi.fn(leer)} busy={false} abflug="KSEZ" ziel={null} />);
+    expect(await screen.findByText("123.000")).toBeInTheDocument();
+  });
+
+  it("gleicher Platz nur einmal; ohne Simulator-Funk (X-Plane) gesperrt mit Hinweis", async () => {
+    server({ EDDF: null });
+    render(<OhneLotsen f={{ ...funkLeer, verfuegbar: false }} funk={vi.fn(leer)} busy={false} abflug="EDDF" ziel="eddf" />);
+    await waitFor(() => expect(abrufe).toEqual([`${CTAF_URL}?icao=EDDF`]));
+    const knoepfe = screen.getAllByRole("button");
+    expect(knoepfe).toHaveLength(2);
+    for (const k of knoepfe) expect(k).toBeDisabled();
+    expect(knoepfe[0]).toHaveAttribute("title", "Frequenz 122.800 bitte im Simulator von Hand einstellen.");
   });
 });

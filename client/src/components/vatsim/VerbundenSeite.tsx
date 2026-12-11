@@ -14,6 +14,7 @@ import { anlassfenster, referenz, minutenBis, useVdgsStand, VDGS_URL } from "../
 import type { Ausfuehren, FunkSetzen, VatsimStatus } from "../VatsimPanel";
 import { Funkleiste, modeCAn, Tastenfeld, type Ziel } from "./Funkleiste";
 import { LotsenListe } from "./LotsenListe";
+import { OhneLotsen } from "./OhneLotsen";
 import { Nachrichten, useLesestand } from "./Nachrichten";
 
 function dauer(ms: number): string {
@@ -143,6 +144,7 @@ export function VerbundenSeite({ st: stRoh, busy, ausfuehren, funk, feed, anzeig
         onModeC={() => void ausfuehren("vatsim_mode_c", { an: !(modeC ?? false) })}
         onIdent={() => ausfuehren("vatsim_ident")}
       />
+      <OhneLotsen f={f} funk={funk} busy={busy} abflug={st.abflug} ziel={st.ziel} />
       <div className="vt-haupt">
         <LotsenListe
           st={st}

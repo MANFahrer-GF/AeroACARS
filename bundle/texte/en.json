@@ -1914,7 +1914,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "The \"Pilot Ears\" tab now shows the same as the Pilot Ears window. If the headset drops out for a moment (Bluetooth off, for example), it says \"Device lost · reconnecting …\". Once it is back, the message disappears and the device shows up in the list without a restart. Your own profiles can be deleted, and the settings have additional radio programs. With Pilot Ears 2.0.3 you also see whether Discord was found, whether radio audio from vPilot is arriving (even while switched off) and a diagnostics line."
+    "neu_text": "VATSIM page: the message box on the right is only as tall as its messages and never reaches past the bottom of the window; otherwise the messages scroll inside the box. Pilot Ears: with Pilot Ears 2.0.4, Discord can also go quieter or off while you hold your VATSIM push-to-talk key. You assign the key (a joystick button works too) in the \"Pilot Ears\" tab, which also explains how to set up \"Push to Mute\" in Discord. VATSIM page: below COM1/COM2 there are now always buttons for advisory 122.800 and the CTAF of the departure and arrival airport; one click tunes it on COM1."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",
@@ -6359,7 +6359,23 @@
       "signal_nein": "Silent right now. Play something in vPilot to check.",
       "diagnose": "Diagnostics: {{ein}} → {{aus}} · jitter buffer {{puffer}} ms (target {{ziel}}) · clock drift {{drift}} ppm · dropouts {{aussetzer}}",
       "diagnose_aus": "Diagnostics: not running.",
-      "ab_203": "Discord detection, signal before switching on and diagnostics need Pilot Ears 2.0.3."
+      "ab_203": "Discord detection, signal before switching on and diagnostics need Pilot Ears 2.0.3.",
+      "ptt_titel": "Also while I transmit",
+      "ptt_staerke": "Discord while transmitting",
+      "ptt_zuweisen": "Assign key",
+      "ptt_abbrechen": "Cancel",
+      "ptt_entfernen": "Remove PTT key",
+      "ptt_keine": "none",
+      "ptt_warte": "Press the key now …",
+      "ptt_taste": "{{name}}",
+      "ptt_taste_sendet": "{{name}} · transmitting",
+      "ptt_maus": "Mouse button {{n}}",
+      "ptt_joy": "{{name}} · button {{knopf}}",
+      "ptt_ab_204": "Turning Discord down or off while you transmit needs Pilot Ears 2.0.4. Please update Pilot Ears.",
+      "ptt_discord_tipp": "Use the same key as in vPilot. Tip: in Discord, set “Push to Mute” to this key under Keybinds, so your friends don’t hear your radio calls.",
+      "ptt_sprechtaste": "PTT key",
+      "ptt_aus": "muted",
+      "ptt_aendern": "Change"
     },
     "abbrechen": "Cancel",
     "trennen": "Disconnect",
@@ -6494,6 +6510,15 @@
       "simbrief": "SimBrief: flight {{flug}} as {{ruf}}, {{abflug}} → {{ziel}}, {{typ}}",
       "standort_ok": "You are at {{abflug}}.",
       "standort_weg": "You are {{nm}} NM away from {{abflug}}."
+    },
+    "frei": {
+      "titel": "No ATC",
+      "klick": "Click = to COM1",
+      "advisory_tipp": "VATSIM advisory 122.800: used wherever there is no ATC and no CTAF.",
+      "ctaf_tipp": "CTAF of {{platz}}: used here instead of 122.800 when there is no ATC.",
+      "kein_ctaf": "{{platz}} has no CTAF: without ATC use advisory 122.800.",
+      "von_hand": "Please tune {{frequenz}} in the simulator by hand.",
+      "unbekannt": "CTAF of {{platz}} not available right now: without ATC use advisory 122.800."
     }
   }
 }

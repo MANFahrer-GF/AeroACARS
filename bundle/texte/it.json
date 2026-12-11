@@ -1914,7 +1914,7 @@
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
     "neu_verstanden": "Ho capito",
-    "neu_text": "La scheda «Pilot Ears» ora mostra le stesse informazioni della finestra di Pilot Ears. Se le cuffie spariscono per un attimo (ad esempio Bluetooth spento), compare «Dispositivo perso · riconnessione …». Quando tornano, il messaggio scompare e il dispositivo appare nell’elenco senza riavvio. I profili personali si possono eliminare, e nelle impostazioni ci sono altri programmi radio. Con Pilot Ears 2.0.3 vedi anche se Discord è stato trovato, se arriva l’audio radio da vPilot (anche da spento) e una riga di diagnostica."
+    "neu_text": "Pagina VATSIM: il riquadro dei messaggi a destra è alto solo quanto i suoi messaggi e non supera mai il bordo inferiore della finestra; altrimenti i messaggi scorrono nel riquadro. Pilot Ears: con Pilot Ears 2.0.4 Discord può abbassarsi o spegnersi anche mentre tieni premuto il tasto PTT di VATSIM. Il tasto (anche un pulsante del joystick) si assegna nella scheda «Pilot Ears», dove trovi anche come impostare «Push to Mute» in Discord. Pagina VATSIM: sotto COM1/COM2 ci sono ora sempre i pulsanti per advisory 122.800 e il CTAF degli aeroporti di partenza e arrivo; un clic la imposta su COM1."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",
@@ -6359,7 +6359,23 @@
       "signal_nein": "Silenzio al momento. Per verificare riproduci qualcosa in vPilot.",
       "diagnose": "Diagnostica: {{ein}} → {{aus}} · buffer {{puffer}} ms (obiettivo {{ziel}}) · deriva di clock {{drift}} ppm · interruzioni {{aussetzer}}",
       "diagnose_aus": "Diagnostica: non in funzione.",
-      "ab_203": "Rilevamento di Discord, segnale prima dell’accensione e diagnostica richiedono Pilot Ears 2.0.3."
+      "ab_203": "Rilevamento di Discord, segnale prima dell’accensione e diagnostica richiedono Pilot Ears 2.0.3.",
+      "ptt_titel": "Anche mentre trasmetto",
+      "ptt_staerke": "Discord mentre trasmetti",
+      "ptt_zuweisen": "Assegna tasto",
+      "ptt_abbrechen": "Annulla",
+      "ptt_entfernen": "Rimuovi tasto PTT",
+      "ptt_keine": "nessuno",
+      "ptt_warte": "Premi ora il tasto …",
+      "ptt_taste": "{{name}}",
+      "ptt_taste_sendet": "{{name}} · in trasmissione",
+      "ptt_maus": "Tasto del mouse {{n}}",
+      "ptt_joy": "{{name}} · pulsante {{knopf}}",
+      "ptt_ab_204": "Abbassare o spegnere Discord mentre trasmetti richiede Pilot Ears 2.0.4. Aggiorna Pilot Ears.",
+      "ptt_discord_tipp": "Usa lo stesso tasto di vPilot. Suggerimento: in Discord imposta «Push to Mute» su questo tasto in Scorciatoie da tastiera, così i tuoi amici non sentono le chiamate radio.",
+      "ptt_sprechtaste": "Tasto PTT",
+      "ptt_aus": "muto",
+      "ptt_aendern": "Cambia"
     },
     "abbrechen": "Annulla",
     "trennen": "Disconnetti",
@@ -6494,6 +6510,15 @@
       "simbrief": "SimBrief: volo {{flug}} come {{ruf}}, {{abflug}} → {{ziel}}, {{typ}}",
       "standort_ok": "Ti trovi a {{abflug}}.",
       "standort_weg": "Sei a {{nm}} NM da {{abflug}}."
+    },
+    "frei": {
+      "titel": "Senza ATC",
+      "klick": "Clic = su COM1",
+      "advisory_tipp": "Advisory VATSIM 122.800: vale ovunque non ci sia ATC né CTAF.",
+      "ctaf_tipp": "CTAF di {{platz}}: senza ATC vale qui al posto di 122.800.",
+      "kein_ctaf": "{{platz}} non ha CTAF: senza ATC vale advisory 122.800.",
+      "von_hand": "Imposta {{frequenz}} a mano nel simulatore.",
+      "unbekannt": "CTAF di {{platz}} non disponibile al momento: senza ATC vale advisory 122.800."
     }
   }
 }

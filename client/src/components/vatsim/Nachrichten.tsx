@@ -2,7 +2,7 @@
 // Wetter, Verkehr. An mich gerichtete Meldungen sind hervorgehoben, „contact
 // me“ bietet die genannte Frequenz an. Der Lesestand gilt je Plugin-Sitzung,
 // weil `nr` mit jeder Sitzung neu beginnt.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { VatsimData } from "../../lib/vatsimKarte";
 import { frequenzAusText, selcalAktiv } from "../../lib/vatsimLotsen";
@@ -58,6 +58,59 @@ export function useLesestand(st: VatsimStatus) {
     }
   };
   return { ungelesen, lesen, imReiter };
+}
+
+const CHAT_RAND_PX = 12;   // Luft zum unteren Rand
+
+/** Höchste Höhe des Kastens: vom eigenen oberen Rand bis zum unteren Rand des
+ *  scrollenden Bereichs (sonst des Fensters), nie mehr als der sichtbare
+ *  Bereich. Thomas 11.12.2026: „dynamisch aber nie länger als Fensterrand >
+ *  sonst scrollen“. In sehr kleinen Fenstern wird er flach; scrollt die Seite,
+ *  klebt er oben (sticky) und wird neu gemessen, also wieder höher. */
+export function chatHoechstHoehe(oben: number, unten: number, bereichHoehe: number): number {
+  const platz = Math.floor(unten - oben - CHAT_RAND_PX);
+  const ganz = Math.floor(bereichHoehe - CHAT_RAND_PX);
+  return Math.max(0, Math.min(platz, ganz));
+}
+
+function scrollBereich(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const y = getComputedStyle(p).overflowY;
+    if (y === "auto" || y === "scroll") return p;
+  }
+  return null;
+}
+
+/** Setzt `--vt-chat-max` am Kasten; neu bei Größe, Scrollen und wenn sich
+ *  der Inhalt darüber ändert (z. B. Hinweiszeilen). */
+function useBisZumRand() {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const bereich = scrollBereich(el);
+    let rahmen = 0;
+    const messen = () => {
+      rahmen = 0;
+      const r = bereich ? bereich.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+      el.style.setProperty("--vt-chat-max", `${chatHoechstHoehe(el.getBoundingClientRect().top, r.bottom, r.bottom - r.top)}px`);
+    };
+    const bald = () => { if (!rahmen) rahmen = requestAnimationFrame(messen); };
+    messen();
+    window.addEventListener("resize", bald);
+    bereich?.addEventListener("scroll", bald, { passive: true });
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(bald) : null;
+    const seite = el.closest(".vt-seite");
+    if (ro && seite) ro.observe(seite);
+    if (ro && bereich) ro.observe(bereich);
+    return () => {
+      window.removeEventListener("resize", bald);
+      bereich?.removeEventListener("scroll", bald);
+      ro?.disconnect();
+      if (rahmen) cancelAnimationFrame(rahmen);
+    };
+  }, []);
+  return ref;
 }
 
 export function Nachrichten({ st, feed, busy, ausfuehren, funk, ziel, nurHoeren, lese, jetzt }: {
@@ -139,8 +192,10 @@ export function Nachrichten({ st, feed, busy, ausfuehren, funk, ziel, nurHoeren,
     { id: "verkehr", name: t("vatsim.nachrichten.verkehr", { anzahl: verkehr.length }) },
   ];
 
+  const chatRef = useBisZumRand();
+
   return (
-    <div className="vt-chat">
+    <div className="vt-chat" ref={chatRef}>
       <div className="vt-reiter" role="tablist">
         {reiterListe.map((r) => {
           const n = r.id === "wetter" || r.id === "verkehr" ? 0 : lese.ungelesen(r.id);
