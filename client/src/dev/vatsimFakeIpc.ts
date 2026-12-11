@@ -86,9 +86,9 @@ const vatsim = {
   pilotears_autostart: true,
   auto_wetter: true,
   flughaefen: ["EDDF", "EGLL"],
-  abflug: "EDDF",
+  abflug: q.get("ab") ?? "EDDF",   // ?ab=KSEZ&an=KJFK: CTAF-Plätze
   abgehoben: q.get("phase") === "reise",
-  ziel: "EGLL",
+  ziel: q.get("an") ?? "EGLL",
   funk,
 };
 
@@ -126,8 +126,33 @@ const pe = {
 const peConfig: Record<string, unknown> = {
   normalizerTargetDb: -18, limiterCeilingDb: -1, limiterReleaseMs: 50, limiterLookaheadMs: 5, latencyMs: 40, pan: 0,
   duckEnabled: true, duckAmount: 0.75, duckThreshold: 0.01, discordSourceDeviceId: "hs", inputDeviceId: "cable", outputDeviceId: "hs",
-  autoEngageOnVPilot: true, startWithWindows: false, extraClientPrograms: ["MeinClient"], customPresets: [{ name: "Mein Headset", targetDb: -16, ceilingDb: -2, releaseMs: 60, lookaheadMs: 5, pan: 0 }],
+  autoEngageOnVPilot: true, startWithWindows: false, extraClientPrograms: ["MeinClient"], pttDuckEnabled: true, pttDuckAmount: 1, pttBinding: "joy:6f1d2b60-d5a0-11cf-bfc7-444553540000:3", customPresets: [{ name: "Mein Headset", targetDb: -16, ceilingDb: -2, releaseMs: 60, lookaheadMs: 5, pan: 0 }],
 };
+// Vorschau: CTAF-Abfrage bei live.kant.ovh (OhneLotsen) wie am 11.12.2026 gemessen.
+const CTAF_VORSCHAU: Record<string, { khz: number | null; quelle: string | null; station: string | null }> = {
+  KSEZ: { khz: 123000, quelle: "vatsim", station: "SEZ_CTAF" }, KJFK: { khz: 119100, quelle: "vatsim", station: "JFK_TWR" },
+  YSCB: { khz: 118700, quelle: "vatsim", station: "CB_TWR" },
+};
+if (typeof window !== "undefined") {
+  const echt = window.fetch.bind(window);
+  window.fetch = (eingabe: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(eingabe instanceof Request ? eingabe.url : eingabe);
+    if (!url.startsWith("https://live.kant.ovh/api/oeffentlich/ctaf?")) return echt(eingabe, init);
+    const plaetze = decodeURIComponent(url.split("icao=")[1] ?? "").split(",");
+    const antwort = Object.fromEntries(plaetze.map((p) => [p, CTAF_VORSCHAU[p] ?? { khz: null, quelle: null, station: null }]));
+    return Promise.resolve(new Response(JSON.stringify({ plaetze: antwort }), { headers: { "Content-Type": "application/json" } }));
+  };
+}
+
+let pttFangen = false;
+function fakePtt() {
+  const b = (peConfig as Record<string, unknown>).pttBinding as string | null | undefined;
+  const gedrueckt = Math.floor(Date.now() / 2000) % 3 === 0;   // Vorschau: zeitweise „sendet“
+  if (!b) return { binding: null, kind: null, code: null, keyName: null, device: null, button: null, pressed: false, capturing: pttFangen };
+  if (b.startsWith("key:")) return { binding: b, kind: "key", code: Number(b.slice(4)), keyName: "F13", device: null, button: null, pressed: gedrueckt, capturing: pttFangen };
+  const knopf = Number(b.split(":")[2]);
+  return { binding: b, kind: "joystick", code: knopf, keyName: null, device: "Honeycomb Alpha Flight Controls", button: knopf + 1, pressed: gedrueckt, capturing: pttFangen };
+}
 
 const peVerlauf = { punkte: [] as [number, number, number][], nr: 0, zuletzt: 0 };
 
@@ -184,7 +209,11 @@ export async function invoke<T>(cmd: string, args?: Record<string, unknown>): Pr
       if (c === "start") Object.assign(pe.status, { running: true, state: "running" });
       if (c === "stop") Object.assign(pe.status, { running: false, state: "off" });
       if (c === "applyPreset") Object.assign(pe.status, { preset: a.name, presetIsCustom: a.custom === true });
-      if (c === "getConfig") return structuredClone(peConfig) as T;
+      if (c === "getConfig") {
+        const k = structuredClone(peConfig) as Record<string, unknown>;
+        if (peZustand === "alt") { delete k.pttDuckEnabled; delete k.pttDuckAmount; delete k.pttBinding; }
+        return k as T;
+      }
       if (c === "getStatus") {
         const st = structuredClone(pe.status);
         if (peZustand === "alt") return st as T;
@@ -197,10 +226,20 @@ export async function invoke<T>(cmd: string, args?: Record<string, unknown>): Pr
             sourceSignal: funkt,
             sourcePeakDb: funkt ? -14 : -120,
             engine: laeuft ? { inputFormat: "48000 Hz · 2 ch · 32 bit", outputFormat: "48000 Hz · 2 ch", bufferedMs: 41.3, targetMs: 40, driftPpm: 2.4, underruns: 0 } : null,
+            ptt: fakePtt(),
           },
         } as T;
       }
       if (c === "setConfig") {
+        if (a.pttBinding === "capture") {
+          // Vorschau: nach 3 s „drückt“ der Pilot F13
+          pttFangen = true;
+          const { pttBinding: _weg, ...rest } = a;
+          Object.assign(peConfig, rest);
+          setTimeout(() => { if (pttFangen) { pttFangen = false; (peConfig as Record<string, unknown>).pttBinding = "key:124"; } }, 3000);
+          return structuredClone(peConfig) as T;
+        }
+        if ("pttBinding" in a) pttFangen = false;
         Object.assign(peConfig, a);
         return structuredClone(peConfig) as T;
       }

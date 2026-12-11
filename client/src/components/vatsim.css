@@ -340,3 +340,34 @@
 .vt-programme-block { display: grid; gap: 4px; }
 .vt-programme { flex-wrap: wrap; align-items: center; gap: 6px; }
 .vt-programme input { min-width: 10em; }
+
+/* Pilot Ears 2.0.4: Discord auch beim Senden */
+.vt-ptt { margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
+.vt-ptt h4 { margin: 0 0 var(--sp-2); font-size: var(--fs-300); }
+.vt-ptt__taste { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-1, 4px); }
+.vt-ptt__name { flex: 1 1 auto; font-size: var(--fs-200); color: var(--text-dim); }
+.vt-ptt__chip {
+  display: block; margin-bottom: var(--sp-3); overflow-wrap: anywhere;
+  padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); font-size: var(--fs-200);
+}
+.vt-ptt__chip--sendet { border-color: var(--sem-warn); color: var(--sem-warn); }
+.vt-ptt__chip--wartet { border-style: dashed; }
+.vt-ptt__knopf { flex: 0 0 auto; padding-inline: 10px; }
+.vt-ptt__tipp { margin-top: var(--sp-2); }
+
+/* Advisory/CTAF-Knöpfe unter der Funkleiste (Thomas 11.12.2026) */
+.vt-frei { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-3); }
+.vt-frei__titel { font-size: var(--fs-200); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--text-dim); margin-right: 2px; }
+.vt-frei__knopf {
+  display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px;
+  border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2);
+  color: var(--text); cursor: pointer; font: inherit;
+}
+.vt-frei__knopf:hover:not(:disabled) { border-color: var(--text-dim); }
+.vt-frei__knopf:disabled { cursor: default; opacity: .6; }
+.vt-frei__knopf--an { border-color: var(--sem-ok); background: var(--sem-ok-bg); }
+.vt-frei__art { font-size: var(--fs-300); font-weight: 600; letter-spacing: var(--ls-caps); color: var(--text-dim); }
+.vt-frei__knopf--an .vt-frei__art { color: var(--sem-ok); }
+.vt-frei__ort { font-size: var(--fs-300); color: var(--text-dim); }
+.vt-frei__frequenz { font-family: var(--font-mono); font-size: var(--fs-500); font-weight: 600; }
+.vt-frei__hinweis { font-size: var(--fs-200); color: var(--text-dim); margin-left: 4px; }

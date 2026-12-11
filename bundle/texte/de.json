@@ -1914,7 +1914,7 @@
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
     "neu_verstanden": "Verstanden",
-    "neu_text": "VATSIM-Seite: Der Nachrichtenkasten rechts ist jetzt nur so hoch wie seine Nachrichten und reicht nie über den unteren Fensterrand. Wird er voll, scrollen die Nachrichten im Kasten, die Seite selbst nicht mehr."
+    "neu_text": "VATSIM-Seite: Der Nachrichtenkasten rechts ist nur so hoch wie seine Nachrichten und reicht nie über den unteren Fensterrand, sonst scrollen die Nachrichten im Kasten. Pilot Ears: Mit Pilot Ears 2.0.4 kann Discord auch beim Senden leiser werden oder ganz aus sein, solange du die VATSIM-Sprechtaste hältst. Die Taste (auch ein Joystick-Knopf) weist du im Reiter „Pilot Ears“ zu, dort steht auch, wie du in Discord „Push to Mute“ einrichtest. VATSIM-Seite: Unter COM1/COM2 gibt es jetzt immer Knöpfe für Advisory 122.800 und das CTAF von Abflug- und Zielplatz; ein Klick setzt die Frequenz auf COM1."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",
@@ -6359,7 +6359,23 @@
       "signal_nein": "Gerade Stille. Zum Prüfen in vPilot etwas abspielen.",
       "diagnose": "Diagnose: {{ein}} → {{aus}} · Zwischenpuffer {{puffer}} ms (Ziel {{ziel}}) · Taktabweichung {{drift}} ppm · Aussetzer {{aussetzer}}",
       "diagnose_aus": "Diagnose: läuft nicht.",
-      "ab_203": "Discord-Erkennung, Signal vor dem Einschalten und Diagnose gibt es ab Pilot Ears 2.0.3."
+      "ab_203": "Discord-Erkennung, Signal vor dem Einschalten und Diagnose gibt es ab Pilot Ears 2.0.3.",
+      "ptt_titel": "Auch beim Senden",
+      "ptt_staerke": "Discord beim Senden",
+      "ptt_zuweisen": "Taste zuweisen",
+      "ptt_abbrechen": "Abbrechen",
+      "ptt_entfernen": "Sprechtaste entfernen",
+      "ptt_keine": "keine",
+      "ptt_warte": "Jetzt Taste drücken …",
+      "ptt_taste": "{{name}}",
+      "ptt_taste_sendet": "{{name}} · sendet",
+      "ptt_maus": "Maustaste {{n}}",
+      "ptt_joy": "{{name}} · Knopf {{knopf}}",
+      "ptt_ab_204": "Discord beim Senden leiser oder aus gibt es ab Pilot Ears 2.0.4. Bitte Pilot Ears aktualisieren.",
+      "ptt_discord_tipp": "Nimm dieselbe Taste wie in vPilot. Tipp: Leg in Discord unter Tastenbelegungen „Push to Mute“ auf diese Taste, dann hören deine Freunde den Funk nicht.",
+      "ptt_sprechtaste": "Sprechtaste",
+      "ptt_aus": "stumm",
+      "ptt_aendern": "Ändern"
     },
     "abbrechen": "Abbrechen",
     "trennen": "Trennen",
@@ -6494,6 +6510,15 @@
       "simbrief": "SimBrief: Flug {{flug}} als {{ruf}}, {{abflug}} → {{ziel}}, {{typ}}",
       "standort_ok": "Du stehst in {{abflug}}.",
       "standort_weg": "Du stehst {{nm}} NM von {{abflug}} entfernt."
+    },
+    "frei": {
+      "titel": "Ohne Lotsen",
+      "klick": "Klick = auf COM1",
+      "advisory_tipp": "VATSIM-Advisory 122.800: gilt überall, wo kein Lotse ist und es kein CTAF gibt.",
+      "ctaf_tipp": "CTAF von {{platz}}: gilt hier ohne Lotsen statt 122.800.",
+      "kein_ctaf": "{{platz}} hat kein CTAF: ohne Lotsen gilt Advisory 122.800.",
+      "von_hand": "Frequenz {{frequenz}} bitte im Simulator von Hand einstellen.",
+      "unbekannt": "CTAF von {{platz}} gerade nicht abrufbar: ohne Lotsen gilt Advisory 122.800."
     }
   }
 }

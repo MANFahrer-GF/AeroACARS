@@ -44,3 +44,15 @@ if (!i18next.isInitialized) {
     interpolation: { escapeValue: false },
   });
 }
+
+// Tests fragen nie den echten Server: die CTAF-Abfrage der VATSIM-Seite
+// (OhneLotsen, live.kant.ovh) scheitert hier, wie offline. Tests, die sie
+// brauchen, setzen fetch selbst (vi.stubGlobal).
+{
+  const echt = globalThis.fetch?.bind(globalThis);
+  globalThis.fetch = ((eingabe: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(eingabe instanceof Request ? eingabe.url : eingabe);
+    if (url.startsWith("https://live.kant.ovh/")) return Promise.reject(new TypeError("Test: kein Netz zu live.kant.ovh"));
+    return echt ? echt(eingabe, init) : Promise.reject(new TypeError("Test: kein fetch"));
+  }) as typeof fetch;
+}
