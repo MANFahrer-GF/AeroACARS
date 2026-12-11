@@ -41,7 +41,7 @@ import { Sidebar, erlaubterReiter } from "./Sidebar";
 import { vatsimVerfuegbar } from "../lib/vatsimVerfuegbar";
 import { cidAbweichend, eigenerPilot, nurHoeren, sharedMit, verkehrInDerNaehe } from "../lib/vatsimNetz";
 import { entwurfVergessen, rufzeichenOk } from "./vatsim/VerbindenMaske";
-import { reiterZuruecksetzen } from "./vatsim/Nachrichten";
+import { chatHoechstHoehe, reiterZuruecksetzen } from "./vatsim/Nachrichten";
 import {
   PilotEarsSeite, driftText, pilotEarsStufe, pilotEarsZustand, profilAnhaengen, programmName, schwelleDb, schwelleLinear, type PilotEarsStatus,
 } from "./PilotEarsSeite";
@@ -384,6 +384,29 @@ describe("Verbinden als Pilot, Shared Cockpit, Observer", () => {
 });
 
 describe("Verbundene Seite", () => {
+  it("Nachrichtenkasten: wächst mit, endet aber am unteren Rand (Thomas 11.12.2026)", async () => {
+    // Kasten beginnt 340 px unter dem Fensteroberrand, Fenster 1150 hoch → höchstens 798 px (endet bei 1138).
+    expect(chatHoechstHoehe(340, 1150, 1150)).toBe(798);
+    // Darunter nur 100 px Platz: 88 px, die Unterkante bleibt auch vor dem Scrollen im Bild.
+    expect(chatHoechstHoehe(600, 700, 700)).toBe(88);
+    // Nach dem Scrollen klebt er oben (oben = 0): fast der ganze Bereich.
+    expect(chatHoechstHoehe(0, 700, 700)).toBe(688);
+    // Unter dem Rand (noch nicht sichtbar): 0, nie negativ.
+    expect(chatHoechstHoehe(900, 600, 600)).toBe(0);
+    // Für jede Lage: Unterkante (oben + Höhe) nie unter dem Rand, nie höher als der Bereich.
+    for (const [o, u, h] of [[0, 300, 300], [500, 520, 520], [10, 2000, 2000], [600, 700, 700], [-50, 800, 800], [150, 200, 200]]) {
+      const x = chatHoechstHoehe(o, u, h);
+      expect(x).toBeLessThanOrEqual(h);
+      if (x > 0) expect(o + x).toBeLessThanOrEqual(u);
+    }
+    antwortet(() => verbunden());
+    const { container } = render(<VatsimPanel />);
+    await screen.findByRole("button", { name: "Trennen" });
+    const chat = container.querySelector(".vt-chat") as HTMLElement;
+    // jsdom: Rechteck 0, Fenster 768 → 756 px als Höchstmaß gesetzt (keine feste Höhe).
+    await waitFor(() => expect(chat.style.getPropertyValue("--vt-chat-max")).toBe(`${chatHoechstHoehe(0, window.innerHeight, window.innerHeight)}px`));
+    expect(chat.style.height).toBe("");
+  });
   it("Ohne OFP kein „✓ SimBrief …“, obwohl Abflug und Ziel aus der Buchung bekannt sind", async () => {
     const ohne = { ...status().vorschlag, simbrief_rufzeichen: null, ofp: false, geplant_typ: null };
     antwortet(() => verbunden({ vorschlag: ohne, abflug: "LHBP", ziel: "EPWA" }));

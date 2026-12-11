@@ -1914,7 +1914,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "The \"Pilot Ears\" tab now shows the same as the Pilot Ears window. If the headset drops out for a moment (Bluetooth off, for example), it says \"Device lost · reconnecting …\". Once it is back, the message disappears and the device shows up in the list without a restart. Your own profiles can be deleted, and the settings have additional radio programs. With Pilot Ears 2.0.3 you also see whether Discord was found, whether radio audio from vPilot is arriving (even while switched off) and a diagnostics line."
+    "neu_text": "VATSIM page: the message box on the right is now only as tall as its messages and never reaches past the bottom of the window. When it fills up, the messages scroll inside the box, the page itself no longer scrolls."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",

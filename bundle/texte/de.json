@@ -1914,7 +1914,7 @@
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
     "neu_verstanden": "Verstanden",
-    "neu_text": "Der Reiter „Pilot Ears“ zeigt jetzt dasselbe wie das Fenster von Pilot Ears. Ist das Headset kurz weg (zum Beispiel Bluetooth aus), steht dort „Gerät weg · verbinde neu …“. Ist es wieder da, verschwindet die Meldung, und es taucht ohne Neustart in der Geräteliste auf. Eigene Profile lassen sich löschen, unter Einstellungen gibt es weitere Funk-Programme. Mit Pilot Ears 2.0.3 siehst du außerdem, ob Discord gefunden ist, ob Funk von vPilot ankommt (auch ausgeschaltet) und eine Diagnosezeile."
+    "neu_text": "VATSIM-Seite: Der Nachrichtenkasten rechts ist jetzt nur so hoch wie seine Nachrichten und reicht nie über den unteren Fensterrand. Wird er voll, scrollen die Nachrichten im Kasten, die Seite selbst nicht mehr."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",

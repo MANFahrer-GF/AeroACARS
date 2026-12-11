@@ -73,14 +73,14 @@
 .vt-pop__zeile { display: flex; gap: var(--sp-2); margin-top: var(--sp-3); }
 
 /* Nachrichten */
-.vt-chat { position: sticky; top: 0; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg); display: flex; flex-direction: column; height: calc(100vh - 230px); min-height: 460px; overflow: hidden; }
+.vt-chat { position: sticky; top: 0; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg); display: flex; flex-direction: column; max-height: var(--vt-chat-max, calc(100vh - 230px)); overflow: hidden; }
 .vt-reiter { display: flex; gap: 4px; padding: var(--sp-2); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .vt-reiter__knopf { background: none; border: 0; color: var(--text-dim); font: inherit; font-size: var(--fs-300); padding: 6px 12px; border-radius: var(--r-md); cursor: pointer; display: inline-flex; align-items: center; }
 .vt-reiter__knopf--an { background: var(--surface-3); color: var(--text); }
 .vt-reiter__gruppe { display: inline-flex; align-items: center; }
 .vt-reiter__zu { background: none; border: 0; color: var(--text-dim); font: inherit; font-size: var(--fs-300); line-height: 1; padding: 6px 8px 6px 2px; margin-left: -6px; border-radius: var(--r-md); cursor: pointer; }
 .vt-reiter__zu:hover, .vt-reiter__zu:focus-visible { color: var(--text); }
-.vt-chat__liste { flex: 1; overflow: auto; padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); }
+.vt-chat__liste { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); }
 .vt-msg { background: var(--surface-2); border-radius: var(--r-md); padding: 8px 12px; font-size: var(--fs-400); display: flex; flex-direction: column; gap: 2px; max-width: 92%; }
 .vt-msg__kopf { font-family: var(--font-mono); font-size: var(--fs-100); color: var(--text-dim); display: flex; gap: 6px; align-items: center; }
 .vt-msg--ich { align-self: flex-end; background: color-mix(in srgb, var(--accent) 22%, var(--surface-2)); }
@@ -141,7 +141,7 @@
 /* Tablet (LAN-Brücke) */
 @media (max-width: 1100px) {
   .vt-haupt { grid-template-columns: 1fr; }
-  .vt-chat { position: static; height: 420px; }
+  .vt-chat { position: static; max-height: 420px; }
   .vt-pe__raster { grid-template-columns: 1fr; }
   .vt-pe__raster > :first-child { grid-row: auto; }
 }

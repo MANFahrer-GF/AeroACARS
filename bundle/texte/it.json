@@ -1914,7 +1914,7 @@
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
     "neu_verstanden": "Ho capito",
-    "neu_text": "La scheda «Pilot Ears» ora mostra le stesse informazioni della finestra di Pilot Ears. Se le cuffie spariscono per un attimo (ad esempio Bluetooth spento), compare «Dispositivo perso · riconnessione …». Quando tornano, il messaggio scompare e il dispositivo appare nell’elenco senza riavvio. I profili personali si possono eliminare, e nelle impostazioni ci sono altri programmi radio. Con Pilot Ears 2.0.3 vedi anche se Discord è stato trovato, se arriva l’audio radio da vPilot (anche da spento) e una riga di diagnostica."
+    "neu_text": "Pagina VATSIM: il riquadro dei messaggi a destra ora è alto solo quanto i suoi messaggi e non supera mai il bordo inferiore della finestra. Quando si riempie, i messaggi scorrono all’interno del riquadro, la pagina non scorre più."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",
