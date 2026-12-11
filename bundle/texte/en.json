@@ -1914,7 +1914,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "VATSIM page: the message box on the right is only as tall as its messages and never reaches past the bottom of the window; otherwise the messages scroll inside the box. Pilot Ears: with Pilot Ears 2.0.4, Discord can also go quieter or off while you hold your VATSIM push-to-talk key. You assign the key (a joystick button works too) in the \"Pilot Ears\" tab, which also explains how to set up \"Push to Mute\" in Discord. VATSIM page: below COM1/COM2 there are now always buttons for advisory 122.800 and the CTAF of the departure and arrival airport; one click tunes it on COM1."
+    "neu_text": "Pilot Ears: in a normal-sized window the page now fits without scrolling. At the bottom there are four cards of equal height: fine-tuning, Discord during radio, Discord while transmitting and setup. The \"Discord output\" field is gone: since Pilot Ears 2.0.5 Discord is ducked on every device, and every device Discord plays on is shown. When off, the big button reads \"START\". When a Pilot Ears update is ready, \"Update now\" appears at the top: Pilot Ears installs it and restarts (from Pilot Ears 2.0.6). Older versions are marked \"Outdated\"."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",
@@ -6264,7 +6264,13 @@
         "internal_error": "Internal error in Pilot Ears."
       },
       "ab_vergleich": "A/B: hear the original (hold)",
-      "aus": "OFF",
+      "update_bereit": "Update {{v}} ready",
+      "update_jetzt": "Update now",
+      "update_laeuft": "Pilot Ears is installing the update and restarting. This takes a few seconds.",
+      "veraltet": "Outdated",
+      "veraltet_hinweis": "The Pilot Ears window is open: click “Update ready – restart” at the top. If the button isn't there, download the new version.",
+      "herunterladen_kurz": "Download",
+      "start": "START",
       "ein": "ON",
       "aus_erklaerung": "Off: controllers arrive as loud or quiet as they transmit.",
       "aus_fuss": "Normally it starts with AeroACARS (Settings › Cockpit › Pilot Ears).",
@@ -6274,7 +6280,6 @@
       "ausgleich": "Gain",
       "decke": "Ceiling",
       "decke_hilfe": "It never gets louder than this (protects your ears)",
-      "discord_ausgabe": "Discord output",
       "discord_da": "Discord set up",
       "discord_fehlt": "Discord not set up",
       "ducking": "Lower Discord during radio",

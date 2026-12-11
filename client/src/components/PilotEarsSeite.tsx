@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { formatIpcError, invoke } from "../lib/ipc";
+import { formatIpcError, invoke, openExternal } from "../lib/ipc";
 import { StartHinweis } from "./vatsim/StartHinweis";
 import "./vatsim.css";
 import { PegelVerlauf } from "./vatsim/PegelVerlauf";
@@ -62,6 +62,8 @@ export interface PilotEarsDetails {
   engine?: { inputFormat?: string; outputFormat?: string; bufferedMs?: number; targetMs?: number; driftPpm?: number; underruns?: number } | null;
   /** Ab 2.0.4: die Sprechtaste, die Pilot Ears beobachtet. */
   ptt?: PilotEarsPtt;
+  /** Ab 2.0.6: heruntergeladenes Update, das `showWindow` mit `update: true` installiert. */
+  update?: { version?: string } | null;
 }
 
 /** Sprechtaste (Pilot Ears 2.0.4): Taste, Maustaste oder Joystick-Knopf; `button` zählt ab 1. */
@@ -148,6 +150,21 @@ export function schwelleLinear(db: number): number {
 export type PilotEarsZustand = "nicht_installiert" | "zu_alt" | "antwortet_nicht" | "startet" | "nicht_verbunden" | "aus" | "laeuft" | "verbindet";
 
 /** Zustand der Seite. „Zu alt“: das Programm läuft, meldet sich aber nicht an der Pipe. */
+/** Ab dieser Version meldet Pilot Ears ein bereites Update selbst und installiert es auf Zuruf. */
+export const PILOTEARS_UPDATE_AB = "2.0.6";
+
+/**
+ * Pilot Ears älter als 2.0.6 (Thomas 11.12.2026: „Anzeige, dass das zu alt ist“):
+ * es meldet kein Update, also hier selbst als veraltet zeigen. Unlesbar = nicht veraltet.
+ */
+export function pilotEarsVeraltet(version: string | null | undefined): boolean {
+  const m = /^(\d+)\.(\d+)\.(\d+)/.exec(version ?? "");
+  if (!m) return false;
+  const [a, b, c] = PILOTEARS_UPDATE_AB.split(".").map(Number);
+  const [x, y, z] = m.slice(1).map(Number);
+  return x !== a ? x < a : y !== b ? y < b : z < c;
+}
+
 export function pilotEarsZustand(s: PilotEarsStatus): PilotEarsZustand {
   if (!s.verbunden) {
     if (s.zu_alt) return "zu_alt";
@@ -466,7 +483,7 @@ export function PilotEarsSeite() {
   // Nur der Fehler aus dem Status: Pilot Ears löscht ihn nach dem Neuverbinden. Das error-Ereignis
   // (`letzter_fehler`) bleibt im Backend stehen und hielt „Das Audiogerät ist weg“ für immer (Thomas 10.12.2026).
   const presetFehler = s.lastError ?? null;
-  const geraetWahl = (feld: "inputDeviceId" | "outputDeviceId" | "discordSourceDeviceId", label: string) => {
+  const geraetWahl = (feld: "inputDeviceId" | "outputDeviceId", label: string) => {
     const wert = c[feld] ?? "";
     // Gewählt, aber gerade nicht da (Headset aus): bleibt gewählt und sagt es, statt „Gerät wählen“.
     const fehlt = !!wert && !geraete.some((g) => g.id.toLowerCase() === wert.toLowerCase());
@@ -503,6 +520,36 @@ export function PilotEarsSeite() {
         </span>
         <span className="vt-kopf__rechts">
           {st.app_version && <span className="vt-dim">Pilot Ears {st.app_version}</span>}
+          {/* Update (Thomas 11.12.2026): ab 2.0.6 installiert Pilot Ears es auf Zuruf und startet neu;
+              ältere öffnen auf denselben Befehl ihr Fenster, dort steht ihr Update-Knopf. */}
+          {details?.update?.version ? (
+            <>
+              <span className="vt-pill vt-pill--info">{t("vatsim.pilotears.update_bereit", { v: details.update.version })}</span>
+              <button
+                className="button button--primary"
+                disabled={busy}
+                onClick={() => void ausfuehren("showWindow", { update: true }, (r) => ((r as { updating?: boolean } | null)?.updating ? t("vatsim.pilotears.update_laeuft") : null))}
+              >
+                {t("vatsim.pilotears.update_jetzt")}
+              </button>
+            </>
+          ) : (
+            pilotEarsVeraltet(st.app_version) && (
+              <>
+                <span className="vt-pill vt-pill--warn">{t("vatsim.pilotears.veraltet")}</span>
+                <button
+                  className="button button--primary"
+                  disabled={busy}
+                  onClick={() => void ausfuehren("showWindow", { update: true }, () => t("vatsim.pilotears.veraltet_hinweis"))}
+                >
+                  {t("vatsim.pilotears.update_jetzt")}
+                </button>
+                <button className="button button--ghost" onClick={() => void openExternal(PILOTEARS_DOWNLOAD)}>
+                  {t("vatsim.pilotears.herunterladen_kurz")}<span aria-hidden="true"> ↗</span>
+                </button>
+              </>
+            )
+          )}
           <button className="button button--ghost" disabled={busy} onClick={() => void ausfuehren("showWindow")}>{t("vatsim.pilotears.fenster")}</button>
         </span>
       </div>
@@ -512,7 +559,7 @@ export function PilotEarsSeite() {
           {/* Wie im Fenster: ein Klick bei „Gerät weg“ startet von Hand (gewinnt gegen das Neuverbinden). */}
           <button className={`vt-power__knopf${an ? " vt-power__knopf--an" : weg ? " vt-power__knopf--weg" : ""}`} disabled={busy} aria-pressed={an} onClick={() => void ausfuehren(an ? "stop" : "start")}>
             <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 3v9" /><path d="M6.3 7.3a8 8 0 1 0 11.4 0" /></svg>
-            <span>{an ? t("vatsim.pilotears.ein") : weg ? t("vatsim.pilotears.weg_knopf") : t("vatsim.pilotears.aus")}</span>
+            <span>{an ? t("vatsim.pilotears.ein") : weg ? t("vatsim.pilotears.weg_knopf") : t("vatsim.pilotears.start")}</span>
           </button>
           <span className={`vt-klein ${weg ? "vt-fehlerfarbe" : "vt-dim"}`}>{weg ? t("vatsim.pilotears.weg_hinweis") : an ? t("vatsim.pilotears.klick_aus") : t("vatsim.pilotears.klick_ein")}</span>
           <div className="vt-power__info">
@@ -663,7 +710,6 @@ export function PilotEarsSeite() {
               </div>
               <Regler name={t("vatsim.pilotears.staerke")} wert={Math.round((c.duckAmount ?? 0.75) * 100)} min={0} max={100} schritt={5} einheit=" %" hilfe={t("vatsim.pilotears.staerke_hilfe")} onAendern={(v) => setzen({ duckAmount: v / 100 })} />
               <Regler name={t("vatsim.pilotears.schwelle")} wert={schwelleDb(c.duckThreshold)} min={-80} max={0} schritt={1} einheit=" dB" hilfe={t("vatsim.pilotears.schwelle_hilfe")} onAendern={(v) => setzen({ duckThreshold: schwelleLinear(v) })} />
-              {geraetWahl("discordSourceDeviceId", t("vatsim.pilotears.discord_ausgabe"))}
               <div className="vt-reihe">
                 <button
                   className="button button--ghost"
@@ -677,43 +723,44 @@ export function PilotEarsSeite() {
                 </button>
               </div>
             </div>
-            {/* 2.0.4: Discord auch beim Senden (Thomas 11.12.2026). vPilot meldet die Sprechtaste nicht, Pilot Ears beobachtet sie selbst. */}
-            <div className="vt-ptt">
-              <h4 className="vt-h3-zeile">
-                {t("vatsim.pilotears.ptt_titel")}
-                {pttDa && <Schalter an={c.pttDuckEnabled ?? false} disabled={busy} label={t("vatsim.pilotears.ptt_titel")} onChange={(v) => setzen({ pttDuckEnabled: v })} />}
-              </h4>
-              {pttDa ? (
-                <div className={c.pttDuckEnabled ? "" : "vt-aus"}>
-                  <div className="vt-ptt__taste">
-                    <span className="vt-ptt__name">{t("vatsim.pilotears.ptt_sprechtaste")}</span>
-                    <button
-                      className="button button--ghost vt-ptt__knopf"
-                      disabled={busy}
-                      onClick={() => setzen({ pttBinding: ptt?.capturing ? (ptt.binding ?? null) : "capture" })}
-                    >
-                      {ptt?.capturing ? t("vatsim.pilotears.ptt_abbrechen") : ptt?.binding ? t("vatsim.pilotears.ptt_aendern") : t("vatsim.pilotears.ptt_zuweisen")}
+          </section>
+          {/* 2.0.4: Discord auch beim Senden (Thomas 11.12.2026). vPilot meldet die Sprechtaste nicht, Pilot Ears beobachtet sie selbst.
+              Eigene Karte statt unter „Discord beim Funk“: die eine Spalte war doppelt so lang wie die anderen (Thomas 11.12.2026). */}
+          <section className="vt-karte vt-ptt">
+            <h3 className="vt-h3-zeile">
+              {t("vatsim.pilotears.ptt_titel")}
+              {pttDa && <Schalter an={c.pttDuckEnabled ?? false} disabled={busy} label={t("vatsim.pilotears.ptt_titel")} onChange={(v) => setzen({ pttDuckEnabled: v })} />}
+            </h3>
+            {pttDa ? (
+              <div className={c.pttDuckEnabled ? "" : "vt-aus"}>
+                <div className="vt-ptt__taste">
+                  <span className="vt-ptt__name">{t("vatsim.pilotears.ptt_sprechtaste")}</span>
+                  <button
+                    className="button button--ghost vt-ptt__knopf"
+                    disabled={busy}
+                    onClick={() => setzen({ pttBinding: ptt?.capturing ? (ptt.binding ?? null) : "capture" })}
+                  >
+                    {ptt?.capturing ? t("vatsim.pilotears.ptt_abbrechen") : ptt?.binding ? t("vatsim.pilotears.ptt_aendern") : t("vatsim.pilotears.ptt_zuweisen")}
+                  </button>
+                  {ptt?.binding && !ptt.capturing && (
+                    <button className="button button--ghost vt-ptt__knopf" disabled={busy} aria-label={t("vatsim.pilotears.ptt_entfernen")} title={t("vatsim.pilotears.ptt_entfernen")} onClick={() => setzen({ pttBinding: null })}>
+                      ✕
                     </button>
-                    {ptt?.binding && !ptt.capturing && (
-                      <button className="button button--ghost vt-ptt__knopf" disabled={busy} aria-label={t("vatsim.pilotears.ptt_entfernen")} title={t("vatsim.pilotears.ptt_entfernen")} onClick={() => setzen({ pttBinding: null })}>
-                        ✕
-                      </button>
-                    )}
-                  </div>
-                  <span className={`vt-ptt__chip${ptt?.pressed && !ptt.capturing ? " vt-ptt__chip--sendet" : ""}${ptt?.capturing ? " vt-ptt__chip--wartet" : ""}`}>{pttTastenText(t, ptt)}</span>
-                  <Regler
-                    name={t("vatsim.pilotears.ptt_staerke")}
-                    wert={Math.round((c.pttDuckAmount ?? 1) * 100)}
-                    min={0} max={100} schritt={5} einheit=" %"
-                    text={(v) => (v >= 100 ? t("vatsim.pilotears.ptt_aus") : `−${Math.round(v)} %`)}
-                    onAendern={(v) => setzen({ pttDuckAmount: v / 100 })}
-                  />
+                  )}
                 </div>
-              ) : (
-                <p className="vt-klein vt-dim">{t("vatsim.pilotears.ptt_ab_204")}</p>
-              )}
-              <p className="vt-klein vt-dim vt-ptt__tipp">{t("vatsim.pilotears.ptt_discord_tipp")}</p>
-            </div>
+                <span className={`vt-ptt__chip${ptt?.pressed && !ptt.capturing ? " vt-ptt__chip--sendet" : ""}${ptt?.capturing ? " vt-ptt__chip--wartet" : ""}`}>{pttTastenText(t, ptt)}</span>
+                <Regler
+                  name={t("vatsim.pilotears.ptt_staerke")}
+                  wert={Math.round((c.pttDuckAmount ?? 1) * 100)}
+                  min={0} max={100} schritt={5} einheit=" %"
+                  text={(v) => (v >= 100 ? t("vatsim.pilotears.ptt_aus") : `−${Math.round(v)} %`)}
+                  onAendern={(v) => setzen({ pttDuckAmount: v / 100 })}
+                />
+              </div>
+            ) : (
+              <p className="vt-klein vt-dim">{t("vatsim.pilotears.ptt_ab_204")}</p>
+            )}
+            <p className="vt-klein vt-dim vt-ptt__tipp">{t("vatsim.pilotears.ptt_discord_tipp")}</p>
           </section>
           <section className="vt-karte">
             <h3>{t("vatsim.pilotears.einrichtung")}</h3>
