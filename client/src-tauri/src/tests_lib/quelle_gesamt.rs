@@ -474,6 +474,10 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// in `lib_flugdaten_typen.rs`/`lib_persistenz_typen.rs`, gesetzt in `ofp_eckdaten_setzen`, und der
 /// SELCAL als fuenftes Argument von `hoppie::vorschau_merken` (`lib_simbrief_bids.rs`), beides fuer
 /// die SELCAL-Vorbelegung wie im Handoff-Plugin.
+/// — plus Nachreichen 12.12.2026 (`lib_anmeldung_mqtt.rs`): `von_phpvms_bestaetigt` liefert
+/// `PhpvmsAbgleich` mit endgueltigen Absagen (404, storniert, geloescht); die Merkliste
+/// `nachreichen_nicht_eingereicht.json` haelt sie 30 Tage, `unbestaetigte_protokolle` fragt
+/// diese Fluege nicht mehr (Health-Report: geloeschte Fluege bei jedem Start erneut abgefragt).
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -484,4 +488,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "21324cb446146d85629fb1263c50295a2ca5b546638df3cbde85043b7afa3be0";
+const HASH_VOR_DER_ZERLEGUNG: &str = "8c0bd1202c31ba5d7981ae2ccb4eacc0efd1f29285cd70b30c0ff35c7764cd0f";

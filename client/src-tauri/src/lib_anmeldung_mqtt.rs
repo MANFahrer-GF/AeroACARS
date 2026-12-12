@@ -813,6 +813,46 @@ struct LokalesProtokoll {
     /// der Import legte sonst eine Sitzung fuer einen Flug an, den es in
     /// phpVMS so nie gab.
     eingereicht: bool,
+    /// phpVMS hat schon endgueltig gesagt, dass der Flug nicht eingereicht
+    /// ist (404 oder storniert/geloescht). Dann nie wieder nachfragen.
+    nicht_eingereicht_geklaert: bool,
+}
+
+/// Merkliste der Fluege, die phpVMS endgueltig nicht als eingereicht fuehrt
+/// (Health-Report 12.12.2026: der Client fragte geloeschte, abgebrochene
+/// Fluege bei jedem Start erneut ab, phpVMS antwortete jedes Mal 404).
+/// Eine Datei statt Merkern neben den Protokollen, damit nichts verwaist,
+/// wenn das Aufraeumen alte Protokolle loescht. Eintraege: ID -> Unix-Sekunden.
+const NACHREICHEN_GEKLAERT_DATEI: &str = "nachreichen_nicht_eingereicht.json";
+
+/// phpVMS `PirepState`: 3 = CANCELLED, 4 = DELETED. Beides wird nie mehr
+/// eingereicht.
+fn pirep_zustand_endgueltig_nicht_eingereicht(state: Option<i32>) -> bool {
+    matches!(state, Some(3) | Some(4))
+}
+
+fn nachreichen_geklaert_laden(pfad: &std::path::Path) -> std::collections::HashMap<String, u64> {
+    std::fs::read(pfad)
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
+}
+
+/// Traegt `ids` ein und vergisst Eintraege, die aelter sind als das
+/// Nachreichen zurueckschaut (dann liest es die Protokolle ohnehin nicht mehr).
+fn nachreichen_geklaert_merken(pfad: &std::path::Path, ids: &[String], jetzt: u64) -> std::io::Result<()> {
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let mut liste = nachreichen_geklaert_laden(pfad);
+    for id in ids {
+        liste.insert(id.clone(), jetzt);
+    }
+    let grenze = jetzt.saturating_sub(NACHREICHEN_MAX_ALTER.as_secs());
+    liste.retain(|_, seit| *seit >= grenze);
+    let tmp = pfad.with_extension("json.tmp");
+    std::fs::write(&tmp, serde_json::to_vec(&liste).unwrap_or_default())?;
+    std::fs::rename(&tmp, pfad)
 }
 
 /// Welche lokalen Protokolle kommen fuers Nachfragen beim Server in Frage?
@@ -847,7 +887,7 @@ fn unbestaetigte_protokolle(
 ) -> Vec<String> {
     let mut passend: Vec<&LokalesProtokoll> = protokolle
         .iter()
-        .filter(|p| !p.eingereicht)
+        .filter(|p| !p.eingereicht && !p.nicht_eingereicht_geklaert)
         .filter(|p| aktiver_pirep != Some(p.pirep_id.as_str()))
         .collect();
     passend.sort_by_key(|p| p.alter);
@@ -864,31 +904,44 @@ fn eigener_eingereichter_flug(p: &api_client::PirepFull, benutzer_id: i64) -> bo
     p.ist_eingereicht() && p.user_id == Some(benutzer_id)
 }
 
+/// Antwort von phpVMS auf die Nachfrage zu unbestaetigten Protokollen.
+#[derive(Debug, Default, PartialEq)]
+struct PhpvmsAbgleich {
+    /// eingereichte Fluege des angemeldeten Piloten
+    bestaetigt: Vec<String>,
+    /// endgueltig nicht eingereicht: entfernt (404) oder storniert/geloescht
+    nie_eingereicht: Vec<String>,
+}
+
 /// Welche der `ids` fuehrt phpVMS als eingereichten Flug des angemeldeten
 /// Piloten (`angemeldet` = Pilotennummer)? Die Benutzer-ID dazu liefert das
-/// Profil; passt dessen Pilotennummer nicht, zaehlt nichts.
-async fn von_phpvms_bestaetigt(client: &Client, angemeldet: i64, ids: &[String]) -> Vec<String> {
-    let mut bestaetigt = Vec::new();
+/// Profil; passt dessen Pilotennummer nicht, zaehlt nichts. Endgueltige
+/// Absagen kommen getrennt zurueck, damit sie nie wieder gefragt werden;
+/// Netz- oder Anmeldefehler gelten nicht als Absage.
+async fn von_phpvms_bestaetigt(client: &Client, angemeldet: i64, ids: &[String]) -> PhpvmsAbgleich {
+    let mut ergebnis = PhpvmsAbgleich::default();
     if ids.is_empty() {
-        return bestaetigt;
+        return ergebnis;
     }
     let benutzer_id = match client.get_profile().await {
         Ok(p) if p.pilot_id == angemeldet => p.id,
-        Ok(_) => return bestaetigt,
+        Ok(_) => return ergebnis,
         Err(e) => {
             tracing::warn!(error = %e, "Nachreichen: Profil nicht abrufbar — naechster Start");
-            return bestaetigt;
+            return ergebnis;
         }
     };
     for id in ids {
         match client.get_pirep(id).await {
-            Ok(p) if eigener_eingereichter_flug(&p, benutzer_id) => bestaetigt.push(id.clone()),
+            Ok(p) if eigener_eingereichter_flug(&p, benutzer_id) => ergebnis.bestaetigt.push(id.clone()),
+            Ok(p) if pirep_zustand_endgueltig_nicht_eingereicht(p.state) => ergebnis.nie_eingereicht.push(id.clone()),
             Ok(_) => {}
+            Err(e) if pirep_serverseitig_beendet(&e) => ergebnis.nie_eingereicht.push(id.clone()),
             Err(e) => tracing::debug!(pirep_id = %id, error = %e, "Nachreichen: PIREP nicht abfragbar"),
         }
         tokio::time::sleep(NACHREICHEN_PHPVMS_PAUSE).await;
     }
-    bestaetigt
+    ergebnis
 }
 
 fn fehlt_auf_dem_server(status: &[aeroacars_mqtt::pirep_status::PirepPruefstatus]) -> Vec<String> {
@@ -1049,6 +1102,9 @@ async fn flug_logs_nachreichen(app: &AppHandle) -> bool {
         .map(|f| f.pirep_id.clone());
 
     let jetzt = std::time::SystemTime::now();
+    let jetzt_unix = jetzt.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let geklaert_pfad = dir.join(NACHREICHEN_GEKLAERT_DATEI);
+    let geklaert = nachreichen_geklaert_laden(&geklaert_pfad);
     let mut protokolle = Vec::new();
     // Erst lesen, wenn der Schreib-Faden alles abgelegt hat (`record_event`).
     let _ = tokio::task::spawn_blocking(flugprotokoll_abwarten).await;
@@ -1077,10 +1133,12 @@ async fn flug_logs_nachreichen(app: &AppHandle) -> bool {
                 continue;
             }
             let eingereicht = protokoll_ist_eingereicht(&pfad);
+            let nicht_eingereicht_geklaert = geklaert.contains_key(&pirep_id);
             protokolle.push(LokalesProtokoll {
                 pirep_id,
                 alter,
                 eingereicht,
+                nicht_eingereicht_geklaert,
             });
         }
     }
@@ -1125,7 +1183,16 @@ async fn flug_logs_nachreichen(app: &AppHandle) -> bool {
                 .into_iter()
                 .filter(|id| unbestaetigt.contains(id))
                 .collect();
-            flug_kandidaten.extend(von_phpvms_bestaetigt(&client, angemeldet, &offen).await);
+            let abgleich = von_phpvms_bestaetigt(&client, angemeldet, &offen).await;
+            flug_kandidaten.extend(abgleich.bestaetigt);
+            if let Err(e) = nachreichen_geklaert_merken(&geklaert_pfad, &abgleich.nie_eingereicht, jetzt_unix) {
+                tracing::warn!(error = %e, "Nachreichen: Merkliste nicht speicherbar — naechster Start fragt erneut");
+            } else if !abgleich.nie_eingereicht.is_empty() {
+                tracing::info!(
+                    anzahl = abgleich.nie_eingereicht.len(),
+                    "Nachreichen: phpVMS kennt diese abgebrochenen Fluege nicht mehr — nicht mehr nachfragen"
+                );
+            }
         }
     }
     let fehlend = fehlt_auf_dem_server(&status).into_iter().filter(|id| flug_kandidaten.contains(id)).count();
