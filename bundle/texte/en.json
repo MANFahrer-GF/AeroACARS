@@ -1914,7 +1914,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "Pilot Ears: in a normal-sized window the page now fits without scrolling. At the bottom there are four cards of equal height: fine-tuning, Discord during radio, Discord while transmitting and setup. The \"Discord output\" field is gone: since Pilot Ears 2.0.5 Discord is ducked on every device, and every device Discord plays on is shown. When off, the big button reads \"START\". When a Pilot Ears update is ready, \"Update now\" appears at the top: Pilot Ears installs it and restarts (from Pilot Ears 2.0.6). Older versions are marked \"Outdated\"."
+    "neu_text": "VATSIM page: under \"No ATC\" a CTAF button only appears when the departure or arrival airport has its own frequency that differs from advisory 122.800. So 122.800 no longer shows up to three times."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",
@@ -6521,9 +6521,7 @@
       "klick": "Click = to COM1",
       "advisory_tipp": "VATSIM advisory 122.800: used wherever there is no ATC and no CTAF.",
       "ctaf_tipp": "CTAF of {{platz}}: used here instead of 122.800 when there is no ATC.",
-      "kein_ctaf": "{{platz}} has no CTAF: without ATC use advisory 122.800.",
-      "von_hand": "Please tune {{frequenz}} in the simulator by hand.",
-      "unbekannt": "CTAF of {{platz}} not available right now: without ATC use advisory 122.800."
+      "von_hand": "Please tune {{frequenz}} in the simulator by hand."
     }
   }
 }

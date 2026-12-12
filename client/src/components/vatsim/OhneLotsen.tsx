@@ -7,6 +7,8 @@
 // Rust-Freigabeliste neue Pfade erst mit einem neuen Client kennt; die
 // Inhaltsrichtlinie erlaubt live.kant.ovh (auch am Tablet). Ohne Antwort gilt
 // 122.800. Ein Klick setzt die Frequenz aktiv auf COM1.
+// Ein CTAF-Knopf erscheint nur, wenn der Platz eine eigene Frequenz hat, die von
+// 122.800 abweicht; sonst stünde dieselbe Frequenz bis zu dreimal da (Thomas 12.12.2026).
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { frequenzText, type FunkSetzen, type VatsimFunk } from "../VatsimPanel";
@@ -56,12 +58,12 @@ export function OhneLotsen({ f, funk, busy, abflug, ziel }: {
   const { t } = useTranslation();
   const plaetze = [...new Set([abflug, ziel].filter((p): p is string => !!p).map((p) => p.trim().toUpperCase()))];
   const schluessel = plaetze.join(",");
-  const [stand, setStand] = useState<{ fuer: string; ctaf: CtafStand; fehler: boolean }>({ fuer: "", ctaf: {}, fehler: false });
+  const [stand, setStand] = useState<{ fuer: string; ctaf: CtafStand }>({ fuer: "", ctaf: {} });
   useEffect(() => {
     let aktiv = true;
     ctafAbfragen(schluessel ? schluessel.split(",") : []).then(
-      (ctaf) => { if (aktiv) setStand({ fuer: schluessel, ctaf, fehler: false }); },
-      () => { if (aktiv) setStand({ fuer: schluessel, ctaf: {}, fehler: true }); },
+      (ctaf) => { if (aktiv) setStand({ fuer: schluessel, ctaf }); },
+      () => { if (aktiv) setStand({ fuer: schluessel, ctaf: {} }); },
     );
     return () => { aktiv = false; };
   }, [schluessel]);
@@ -89,10 +91,7 @@ export function OhneLotsen({ f, funk, busy, abflug, ziel }: {
       {knopf("advisory", "ADVISORY", null, ADVISORY_KHZ, t("vatsim.frei.advisory_tipp"))}
       {plaetze.map((p) => {
         const k = ctaf[p];
-        const titel = typeof k === "number" ? t("vatsim.frei.ctaf_tipp", { platz: p })
-          : k === null ? t("vatsim.frei.kein_ctaf", { platz: p })
-          : t("vatsim.frei.unbekannt", { platz: p });
-        return knopf(p, "CTAF", p, k ?? ADVISORY_KHZ, titel);
+        return typeof k === "number" && k !== ADVISORY_KHZ ? knopf(p, "CTAF", p, k, t("vatsim.frei.ctaf_tipp", { platz: p })) : null;
       })}
       <span className="vt-frei__hinweis">{t("vatsim.frei.klick")}</span>
     </div>
