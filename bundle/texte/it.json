@@ -1914,7 +1914,7 @@
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
     "neu_verstanden": "Ho capito",
-    "neu_text": "Annunci di cabina: sui voli brevi il servizio non finisce più così presto. «Fine del servizio» arriva più vicino alla discesa (un quinto del tempo dal decollo alla discesa prima di essa, almeno 3 minuti). Da circa 90 minuti di volo resta a 12 minuti prima della discesa."
+    "neu_text": "Pagina VATSIM: le frequenze accoppiate vengono riconosciute. Se un controllore lavora su più frequenze (a Francoforte, per esempio, tutte le frequenze di torre o di avvicinamento/partenza), compaiono in piccolo sotto la frequenza principale. Sintonizzandone una, il controllore appare in alto come SU COM1; anche «contact me» e il prossimo controllore ne tengono conto. Se la stessa frequenza è usata in più aeroporti, conta il trasmettitore entro la portata radio. Annunci di cabina: sui voli brevi il servizio non finisce più così presto. «Fine del servizio» arriva più vicino alla discesa (un quinto del tempo dal decollo alla discesa prima di essa, almeno 3 minuti). Da circa 90 minuti di volo resta a 12 minuti prima della discesa."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",
@@ -6155,6 +6155,9 @@
       "loesen": "Sblocca",
       "atis_lesen": "Leggi ATIS",
       "auf_com": "SU COM{{com}}",
+      "weitere_kurz": "anche su",
+      "weitere_titel": "Il controllore lavora anche su queste frequenze (accoppiate). Sintonizzandone una lo raggiungi anche lì.",
+      "weitere_lang": "Anche su {{liste}} (accoppiate)",
       "gruppe_aktiv": "Sintonizzati e richieste",
       "gruppe_fest": "Fissati",
       "gruppe_hier": "Qui {{icao}}",

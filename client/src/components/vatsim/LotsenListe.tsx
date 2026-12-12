@@ -7,7 +7,7 @@ import { loadBoundaries, loadVatSpy, ratingLabel, type VatSpyData, type VatsimDa
 import { centerBand, centerEta, firUmrisse } from "../../lib/vatsimFir";
 import { eigenerPilot, sharedMit } from "../../lib/vatsimNetz";
 import {
-  anheftungenPruefen, bereichVon, contactErledigt, contactMe, etaMarke, flughafenVon, gruppenFolge, gruppeVon, naechsterLotse, rang, SCHWALL_MS, selcalAktiv, sortieren, stationAusInfo, stationsname, type Gruppe, type LotseRoh,
+  anheftungenPruefen, aufFrequenz, bereichVon, contactErledigt, contactMe, etaMarke, flughafenVon, gruppenFolge, gruppeVon, naechsterLotse, rang, SCHWALL_MS, selcalAktiv, sortieren, stationAusInfo, stationsname, type Gruppe, type LotseRoh,
 } from "../../lib/vatsimLotsen";
 import type { Anzeige } from "../../lib/vatsimEinstellungen";
 import { frequenzGueltig, frequenzText, gespeichert, speichern, type Ausfuehren, type FunkSetzen, type VatsimStatus } from "../VatsimPanel";
@@ -149,7 +149,7 @@ export function LotsenListe({ st, feed, funk, busy, ausfuehren, anzeige, chatMit
   const selcal = selcalAktiv(st.selcal, jetzt);
   const fir = useMemo(() => {
     if (!umrisse) return null;
-    const gerastetCs = new Set(lotsen.filter((l) => l.frequenz_khz === f.com1_aktiv_khz || l.frequenz_khz === f.com2_aktiv_khz).map((l) => l.callsign));
+    const gerastetCs = new Set(lotsen.filter((l) => aufFrequenz(l, f.com1_aktiv_khz) || aufFrequenz(l, f.com2_aktiv_khz)).map((l) => l.callsign));
     const band = centerBand(lotsen, f.position, umrisse, gerastetCs);
     return { band, eta: centerEta(band, f.position) };
   }, [umrisse, lotsen, f.position, f.com1_aktiv_khz, f.com2_aktiv_khz]);
@@ -162,7 +162,8 @@ export function LotsenListe({ st, feed, funk, busy, ausfuehren, anzeige, chatMit
   const sortiert = sortieren(lotsen, {
     com1: f.com1_aktiv_khz, com2: f.com2_aktiv_khz, standby: [f.com1_standby_khz, f.com2_standby_khz], contact: contactSet, selcal, naechster,
   });
-  const gerastet = (l: LotseRoh) => l.frequenz_khz === f.com1_aktiv_khz || l.frequenz_khz === f.com2_aktiv_khz;
+  // Mit Kopplung zählt jede Frequenz, auf der man den Lotsen von hier erreicht (vatsimKopplung.ts).
+  const gerastet = (l: LotseRoh) => aufFrequenz(l, f.com1_aktiv_khz) || aufFrequenz(l, f.com2_aktiv_khz);
   const sichtbar = sortiert.filter((l) => !(anzeige.gerasteteAusblenden && gerastet(l)));
 
   // Anheftung verfällt nach 5 min offline (wie Handoff); nur verbunden, sonst ist die Liste leer.
@@ -200,9 +201,9 @@ export function LotsenListe({ st, feed, funk, busy, ausfuehren, anzeige, chatMit
   const marken = (l: LotseRoh): [string, string][] => {
     const m: [string, string][] = [];
     if (contactSet.has(l.callsign)) m.push(["ruft", t("vatsim.lotsen.ruft_dich")]);
-    if (l.frequenz_khz === f.com1_aktiv_khz) m.push(["com", t("vatsim.lotsen.auf_com", { com: 1 })]);
-    else if (l.frequenz_khz === f.com2_aktiv_khz) m.push(["com", t("vatsim.lotsen.auf_com", { com: 2 })]);
-    else if (l.frequenz_khz === f.com1_standby_khz || l.frequenz_khz === f.com2_standby_khz) m.push(["stby", "STBY"]);
+    if (aufFrequenz(l, f.com1_aktiv_khz)) m.push(["com", t("vatsim.lotsen.auf_com", { com: 1 })]);
+    else if (aufFrequenz(l, f.com2_aktiv_khz)) m.push(["com", t("vatsim.lotsen.auf_com", { com: 2 })]);
+    else if (aufFrequenz(l, f.com1_standby_khz) || aufFrequenz(l, f.com2_standby_khz)) m.push(["stby", "STBY"]);
     if (naechster.sicher === l.callsign) m.push(["naechster", t("vatsim.lotsen.naechster")]);
     else if (naechster.wahrscheinlich.includes(l.callsign)) m.push(["naechster", t("vatsim.lotsen.wahrscheinlich")]);
     const eta = etaMarke(naechster.etaJe?.[l.callsign]);
@@ -274,6 +275,15 @@ export function LotsenListe({ st, feed, funk, busy, ausfuehren, anzeige, chatMit
                       <span className="vt-marken">{ms.map(([k, text]) => <span key={k} className={`vt-marke vt-marke--${k}`}>{text}</span>)}</span>
                     </span>
                     <span className="vt-zeile__freq">{frequenzText(l.frequenz_khz)}</span>
+                    {/* Gekoppelte Frequenzen (Thomas 12.12.2026) als eigene Zeile darunter; die gerastete ist hervorgehoben. */}
+                    {l.weitere?.length ? (
+                      <span className="vt-zeile__weitere" title={t("vatsim.lotsen.weitere_titel")}>
+                        <span>{t("vatsim.lotsen.weitere_kurz")}</span>
+                        {l.weitere.map((k) => (
+                          <span key={k} className={k === f.com1_aktiv_khz || k === f.com2_aktiv_khz ? "vt-zeile__weitere--an" : undefined}>{frequenzText(k)}</span>
+                        ))}
+                      </span>
+                    ) : null}
                     <span className="vt-zeile__wer">
                       <span>{atis?.code ? t("vatsim.lotsen.information", { kennung: atis.code }) : station ?? info?.name ?? ""}</span>
                       {/* Lotsenname klein darunter wie in der iPad-App (Tablet hat kein Hover). */}
@@ -315,6 +325,7 @@ export function LotsenListe({ st, feed, funk, busy, ausfuehren, anzeige, chatMit
                         <button className="vt-x" onClick={() => setOffen(null)} aria-label={t("vatsim.schliessen")}>✕</button>
                       </div>
                       {info?.name && <div className="vt-dim vt-klein vt-pop__unter">{[info.name, info.rating > 0 ? ratingLabel(info.rating) : null].filter(Boolean).join(" · ")}</div>}
+                      {l.weitere?.length ? <div className="vt-dim vt-klein vt-pop__unter">{t("vatsim.lotsen.weitere_lang", { liste: l.weitere.map(frequenzText).join(" · ") })}</div> : null}
                       {funkMoeglich && frequenzGueltig(l.frequenz_khz) ? (
                         <div className="vt-pop__raster">
                           <button className="button button--primary" disabled={busy} onClick={() => abstimmen(l, "aktiv", 1)}>COM1</button>

@@ -1914,7 +1914,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "Cabin announcements: on short flights the service no longer ends so early. \"End of service\" now comes closer to the descent there (a fifth of the time from take-off to descent before it, at least 3 minutes). From about 90 minutes of flight time it stays at 12 minutes before the descent."
+    "neu_text": "VATSIM page: cross-coupled frequencies are recognised. When a controller works several frequencies (in Frankfurt, for example, all tower or all approach/departure frequencies), they appear in small print under the primary frequency. Tune one of them and the controller shows as ON COM1 at the top; “contact me” and the next controller take it into account too. Where the same frequency is used at several airports, the transmitter within radio range counts. Cabin announcements: on short flights the service no longer ends so early. \"End of service\" now comes closer to the descent there (a fifth of the time from take-off to descent before it, at least 3 minutes). From about 90 minutes of flight time it stays at 12 minutes before the descent."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",
@@ -6155,6 +6155,9 @@
       "loesen": "Unpin",
       "atis_lesen": "Read ATIS",
       "auf_com": "ON COM{{com}}",
+      "weitere_kurz": "also on",
+      "weitere_titel": "This controller also works these frequencies (cross-coupled). Tune one of them and you reach the same controller there.",
+      "weitere_lang": "Also on {{liste}} (cross-coupled)",
       "gruppe_aktiv": "Tuned and requests",
       "gruppe_fest": "Pinned",
       "gruppe_hier": "Here {{icao}}",

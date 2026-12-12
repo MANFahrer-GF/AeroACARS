@@ -14,6 +14,7 @@ export default defineConfig({
     alias: [
       { find: /^(\.\.\/lib\/ipc|\.\/ipc|\.\.\/\.\.\/lib\/ipc)$/, replacement: attrappe },
       { find: /^(\.\.\/lib\/vatsimKarte|\.\.\/\.\.\/lib\/vatsimKarte)$/, replacement: resolve(hier, "src/dev/vatsimFakeVatsimKarte.ts") },
+      { find: /^(\.\.\/lib\/vatsimKopplung|\.\.\/\.\.\/lib\/vatsimKopplung)$/, replacement: resolve(hier, "src/dev/vatsimFakeKopplung.ts") },
     ],
   },
 });
