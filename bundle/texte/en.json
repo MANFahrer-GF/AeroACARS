@@ -1914,7 +1914,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "VATSIM page: under \"No ATC\" a CTAF button only appears when the departure or arrival airport has its own frequency that differs from advisory 122.800. So 122.800 no longer shows up to three times."
+    "neu_text": "VATSIM page: cross-coupled frequencies are recognised. When a controller works several frequencies (in Frankfurt, for example, all tower or all approach/departure frequencies), they appear in small print under the primary frequency. Tune one of them and the controller shows as ON COM1 at the top; “contact me” and the next controller take it into account too. Where the same frequency is used at several airports, the transmitter within radio range counts."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",
@@ -6155,6 +6155,9 @@
       "loesen": "Unpin",
       "atis_lesen": "Read ATIS",
       "auf_com": "ON COM{{com}}",
+      "weitere_kurz": "also on",
+      "weitere_titel": "This controller also works these frequencies (cross-coupled). Tune one of them and you reach the same controller there.",
+      "weitere_lang": "Also on {{liste}} (cross-coupled)",
       "gruppe_aktiv": "Tuned and requests",
       "gruppe_fest": "Pinned",
       "gruppe_hier": "Here {{icao}}",

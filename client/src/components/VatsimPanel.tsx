@@ -35,6 +35,9 @@ export interface VatsimLotse {
   frequenz_khz: number;
   lat: number;
   lon: number;
+  /** Nur im Frontend ergänzt (vatsimKopplung.ts): weitere/erreichbare Frequenzen. */
+  weitere?: number[];
+  hoert?: number[];
 }
 export interface VatsimNachricht {
   nr: number;

@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { VatsimData } from "../../lib/vatsimKarte";
-import { frequenzAusText, selcalAktiv } from "../../lib/vatsimLotsen";
+import { aufFrequenz, frequenzAusText, selcalAktiv } from "../../lib/vatsimLotsen";
 import { sharedMit, verkehrInDerNaehe } from "../../lib/vatsimNetz";
 import {
   anMichGerichtet, frequenzGueltig, frequenzText, gespeichert, speichern, uhrzeit,
@@ -237,6 +237,11 @@ export function Nachrichten({ st, feed, busy, ausfuehren, funk, ziel, nurHoeren,
         {istChat && sichtbar.map((n) => {
           const direkt = !n.ausgehend && (n.art === "privat" || anMichGerichtet(n.text, eigenes));
           const contactKhz = n.art === "privat" && !n.ausgehend && /contact me/i.test(n.text) ? frequenzAusText(n.text) : null;
+          // Gekoppelte Frequenzen (12.12.2026): ist man über COM1 schon beim Absender und nennt er
+          // eine seiner eigenen Frequenzen, braucht es keinen Knopf (wie contactMe „beantwortet“).
+          const absender = st.lotsen[n.von];
+          const schonDa = contactKhz !== null && !!absender && aufFrequenz(absender, f.com1_aktiv_khz)
+            && (contactKhz === absender.frequenz_khz || (absender.weitere ?? []).includes(contactKhz));
           return (
             <div key={n.nr} className={`vt-msg${n.ausgehend ? " vt-msg--ich" : ""}${direkt && n.art !== "privat" ? " vt-msg--andich" : ""}${n.art === "rundruf" ? " vt-msg--rundruf" : ""}`}>
               <span className="vt-msg__kopf">
@@ -245,7 +250,7 @@ export function Nachrichten({ st, feed, busy, ausfuehren, funk, ziel, nurHoeren,
                 {direkt && n.art !== "privat" && <span className="vt-marke vt-marke--andich">{t("vatsim.nachrichten.an_dich")}</span>}
               </span>
               {n.text}
-              {contactKhz !== null && f.verfuegbar && frequenzGueltig(contactKhz) && contactKhz !== f.com1_aktiv_khz && (
+              {contactKhz !== null && f.verfuegbar && frequenzGueltig(contactKhz) && contactKhz !== f.com1_aktiv_khz && !schonDa && (
                 <span className="vt-hinweis">
                   {t("vatsim.nachrichten.frequenz_erkannt")}
                   <button className="button button--primary" disabled={busy} onClick={() => void funk({ art: "aktiv", com: 1, khz: contactKhz })}>

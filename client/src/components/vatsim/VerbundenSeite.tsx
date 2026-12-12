@@ -8,6 +8,7 @@ import { openExternal } from "../../lib/ipc";
 import { spieleChatTon } from "../../lib/chatTon";
 import { loadVatSpy, type VatsimData } from "../../lib/vatsimKarte";
 import { contactErledigt, contactMe, selcalAktiv } from "../../lib/vatsimLotsen";
+import { ladeSender, mitKopplung, type SenderJe } from "../../lib/vatsimKopplung";
 import { AUSWEICH_LEER, ausweichSchritt, cidAbweichend, eigenerPilot, flugplanBefunde, nurHoeren, sharedMit, verbindungsBeginn, type Ausweich, type FlugplanBefund } from "../../lib/vatsimNetz";
 import type { Anzeige } from "../../lib/vatsimEinstellungen";
 import { anlassfenster, referenz, minutenBis, useVdgsStand, VDGS_URL } from "../VdgsBand";
@@ -16,6 +17,26 @@ import { Funkleiste, modeCAn, Tastenfeld, type Ziel } from "./Funkleiste";
 import { LotsenListe } from "./LotsenListe";
 import { OhneLotsen } from "./OhneLotsen";
 import { Nachrichten, useLesestand } from "./Nachrichten";
+
+/** Senderverzeichnis (gekoppelte Frequenzen) alle 15 s, solange die Seite offen
+ *  ist. Fehler: `null` bzw. der letzte Stand bleibt — dann gilt wie bisher nur
+ *  die Hauptfrequenz. */
+function useSender(): SenderJe | null {
+  const [sender, setSender] = useState<SenderJe | null>(null);
+  useEffect(() => {
+    let aktiv = true;
+    const holen = () => {
+      ladeSender().then((s) => { if (aktiv) setSender(s); }, () => undefined);
+    };
+    holen();
+    const takt = window.setInterval(holen, 15_000);
+    return () => {
+      aktiv = false;
+      window.clearInterval(takt);
+    };
+  }, []);
+  return sender;
+}
 
 function dauer(ms: number): string {
   const min = Math.max(0, Math.floor(ms / 60000));
@@ -62,12 +83,20 @@ export function VerbundenSeite({ st: stRoh, busy, ausfuehren, funk, feed, anzeig
   useEffect(() => {
     ausweichSpeicher = { ruf: netz.callsign, sitzung: stRoh.sitzung, a: ausweich };
   }, [ausweich, netz.callsign, stRoh.sitzung]);
+  // Gekoppelte Frequenzen (Thomas 12.12.2026): jede Zeile kennt ihre weiteren
+  // Frequenzen und die, auf denen man den Lotsen von hier aus erreicht. Liste,
+  // Kopf und „contact me“ rechnen damit gleich.
+  const sender = useSender();
+  const lotsenK = useMemo(
+    () => Object.fromEntries(mitKopplung(Object.values(stRoh.lotsen), sender, stRoh.funk.position).map((l) => [l.callsign, l])),
+    [stRoh.lotsen, sender, stRoh.funk.position],
+  );
   const st = useMemo(() => {
     const neu = ausweich.bestaetigt;
-    if (!neu || neu === stRoh.ziel) return stRoh;
+    if (!neu || neu === stRoh.ziel) return { ...stRoh, lotsen: lotsenK };
     const flughaefen = stRoh.flughaefen.filter((x) => x !== stRoh.ziel && x !== neu);
-    return { ...stRoh, ziel: neu, flughaefen: [...flughaefen, neu] };
-  }, [stRoh, ausweich.bestaetigt]);
+    return { ...stRoh, lotsen: lotsenK, ziel: neu, flughaefen: [...flughaefen, neu] };
+  }, [stRoh, lotsenK, ausweich.bestaetigt]);
   const ausweichen = (an: boolean) => {
     const ziel = ausweich.offen;
     setAusweich((a) => ({ ...a, offen: null, bestaetigt: an ? a.offen : a.bestaetigt }));

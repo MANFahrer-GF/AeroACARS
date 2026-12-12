@@ -15,6 +15,18 @@ export interface LotseRoh {
   frequenz_khz: number;
   lat: number;
   lon: number;
+  /** Weitere (gekoppelte) Frequenzen für die Anzeige (vatsimKopplung.ts). */
+  weitere?: number[];
+  /** Frequenzen, auf denen man den Lotsen von der eigenen Position aus
+   *  erreicht (vatsimKopplung.ts); fehlt es, gilt nur die Hauptfrequenz. */
+  hoert?: number[];
+}
+
+/** Ist der Lotse auf `khz` erreichbar? Mit Kopplung über `hoert`, sonst wie
+ *  bisher über die Hauptfrequenz. */
+export function aufFrequenz(l: { frequenz_khz: number; hoert?: readonly number[] }, khz: number | null): boolean {
+  if (khz === null) return false;
+  return l.hoert ? l.hoert.includes(khz) : l.frequenz_khz === khz;
 }
 
 export interface EigenePosition {
@@ -224,7 +236,7 @@ export function naechsterLotse(
   });
   if (kandidaten.length === 0) return luftBand ? ausBand() : leer;
 
-  const aktuell = lotsen.find((l) => com1Khz !== null && l.frequenz_khz === com1Khz && stufeVon(l.callsign) !== null);
+  const aktuell = lotsen.find((l) => aufFrequenz(l, com1Khz) && stufeVon(l.callsign) !== null);
   const abflugPlatz = lotsen.find((l) => flughafenVon(l.callsign) === abflug);
   const zielPlatz = lotsen.find((l) => flughafenVon(l.callsign) === ziel);
   const zuZiel = p && zielPlatz ? abstand(p, zielPlatz) : Number.POSITIVE_INFINITY;
@@ -306,7 +318,7 @@ export function contactMe(
   nachrichten: readonly NachrichtRoh[],
   jetzt: number,
   aktiv: readonly (number | null)[],
-  lotsen: Readonly<Record<string, { frequenz_khz: number }>> = {},
+  lotsen: Readonly<Record<string, { frequenz_khz: number; hoert?: readonly number[] }>> = {},
   erledigt?: Map<string, number>,
 ): ContactMe[] {
   const je = new Map<string, ContactMe>();
@@ -318,8 +330,10 @@ export function contactMe(
   }
   return [...je.values()].filter((c) => {
     if (erledigt && (erledigt.get(c.callsign) ?? -Infinity) >= c.zeit_ms) return false;
-    const eigene = lotsen[c.callsign]?.frequenz_khz;
-    const beantwortet = [eigene, ...frequenzenAusText(c.text)].some((k) => k !== undefined && aktiv.includes(k));
+    // Mit Kopplung zählen alle Frequenzen, auf denen man den Lotsen erreicht.
+    const l = lotsen[c.callsign];
+    const eigene = l ? (l.hoert ?? [l.frequenz_khz]) : [];
+    const beantwortet = [...eigene, ...frequenzenAusText(c.text)].some((k) => aktiv.includes(k));
     if (beantwortet) erledigt?.set(c.callsign, c.zeit_ms);
     return !beantwortet;
   });
@@ -366,9 +380,9 @@ export function rang(
   l: LotseRoh,
   k: { com1: number | null; com2: number | null; standby: readonly (number | null)[]; contact: ReadonlySet<string>; selcal: string | null; naechster: Naechster },
 ): number {
-  if (k.com1 !== null && l.frequenz_khz === k.com1) return 0;
-  if (k.com2 !== null && l.frequenz_khz === k.com2) return 1;
-  if (k.standby.includes(l.frequenz_khz)) return 2;
+  if (aufFrequenz(l, k.com1)) return 0;
+  if (aufFrequenz(l, k.com2)) return 1;
+  if (k.standby.some((s) => aufFrequenz(l, s))) return 2;
   if (k.contact.has(l.callsign)) return 3;
   if (k.selcal === l.callsign) return 4;
   if (k.naechster.sicher === l.callsign || k.naechster.wahrscheinlich.includes(l.callsign)) return 5;
