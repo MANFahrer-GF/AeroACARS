@@ -19,7 +19,8 @@ const min = 60_000;
 
 const funk = {
   verfuegbar: true,
-  com1_aktiv_khz: 119900,
+  // ?kopplung=1: COM1 auf 120.155 (Abflug Frankfurt, bei EDDF_N_APP gekoppelt).
+  com1_aktiv_khz: q.get("kopplung") ? 120155 : 119900,
   com1_standby_khz: 121800,
   com2_aktiv_khz: 121500,
   com2_standby_khz: 118025,

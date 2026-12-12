@@ -30,6 +30,12 @@ vi.mock("../lib/vatsimKarte", async (orig) => ({
   // Ohne Umrisse: Rückfall „nächster Center im Umkreis“, keine ETA (eigene Tests in vatsimFir.test.ts).
   loadBoundaries: () => Promise.resolve(new Map()),
 }));
+// Senderverzeichnis (gekoppelte Frequenzen): kein Netzabruf im Test; Standard leer.
+const sender = vi.hoisted(() => ({ roh: [] as unknown[] }));
+vi.mock("../lib/vatsimKopplung", async (orig) => {
+  const echt = await orig<typeof import("../lib/vatsimKopplung")>();
+  return { ...echt, ladeSender: () => Promise.resolve(echt.senderAusRoh(sender.roh)) };
+});
 import {
   VatsimPanel, anMichGerichtet, eingriffUebernommen, frequenzAusEingabe, frequenzGueltig, frequenzText,
   squawkAusEingabe, type VatsimFunk, type VatsimStatus,
@@ -488,6 +494,75 @@ describe("Verbundene Seite", () => {
     fireEvent.click(await screen.findByRole("button", { name: /^EDDF_TWR/ }));
     fireEvent.click(within(screen.getByRole("dialog", { name: "EDDF_TWR" })).getByRole("button", { name: "STBY 1" }));
     await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("vatsim_funk", { eingriff: { art: "standby", com: 1, khz: 119900 } }));
+  });
+  it("Gekoppelte Frequenzen (Thomas 12.12.2026): COM1 auf 119.905 = EDDF_C1_TWR „AUF COM1“, weitere klein unter der Hauptfrequenz", async () => {
+    const tx = (hz: number) => ({ frequency: hz, latDeg: 50.0232, lonDeg: 8.5377, heightAglM: 30 });
+    sender.roh = [
+      { callsign: "EDDF_C1_TWR", transceivers: [tx(118780000), tx(119905000), tx(124855000), tx(136500000), tx(121500015)] },
+      { callsign: "EDDF_N_APP", transceivers: [tx(120805000)] },
+    ];
+    onTestFinished(() => { sender.roh = []; });
+    antwortet(() => verbunden({
+      lotsen: {
+        EDDF_C1_TWR: { callsign: "EDDF_C1_TWR", frequenz_khz: 118780, lat: 50.03, lon: 8.57 },
+        EDDF_N_APP: { callsign: "EDDF_N_APP", frequenz_khz: 120805, lat: 50.03, lon: 8.57 },
+      },
+      funk: { ...funkLeer, com1_aktiv_khz: 119905 },
+    }));
+    render(<VatsimPanel />);
+    await screen.findByRole("button", { name: /^EDDF_C1_TWR/ });
+    // Mit dem Verzeichnis rutscht die Zeile in die Gruppe „aktiv“ (neu eingehängt): neu suchen.
+    await waitFor(() => expect(screen.getByRole("button", { name: /^EDDF_C1_TWR/ })).toHaveTextContent("AUF COM1"));
+    const zeile = screen.getByRole("button", { name: /^EDDF_C1_TWR/ });
+    const weitere = zeile.querySelector(".vt-zeile__weitere")!;
+    expect(weitere).toHaveTextContent("auch auf119.905124.855136.500");
+    // Guard 121.500 steht nicht da; die gerastete ist hervorgehoben.
+    expect(weitere.textContent).not.toContain("121.500");
+    expect(within(weitere as HTMLElement).getByText("119.905")).toHaveClass("vt-zeile__weitere--an");
+    // Der Anflug koppelt nichts: keine Zeile.
+    expect(screen.getByRole("button", { name: /^EDDF_N_APP/ }).querySelector(".vt-zeile__weitere")).toBeNull();
+    // Aufklapper nennt sie ebenfalls; rasten bleibt bei der Hauptfrequenz (Punkt 3 weggelassen).
+    fireEvent.click(zeile);
+    const menue = screen.getByRole("dialog", { name: "EDDF_C1_TWR" });
+    expect(menue).toHaveTextContent("Auch auf 119.905 · 124.855 · 136.500 (gekoppelt)");
+    fireEvent.click(within(menue).getByRole("button", { name: "COM2" }));
+    await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("vatsim_funk", { eingriff: { art: "aktiv", com: 2, khz: 118780 } }));
+  });
+  it("„contact me … 120.805“, COM1 auf der gekoppelten 120.155: kein Knopf „auf COM1“ (man ist schon beim Lotsen)", async () => {
+    const tx = (hz: number) => ({ frequency: hz, latDeg: 50.0232, lonDeg: 8.5377, heightAglM: 30 });
+    sender.roh = [{ callsign: "EDDF_N_APP", transceivers: [tx(120805000), tx(120155000)] }];
+    onTestFinished(() => { sender.roh = []; });
+    const bitte = { nr: 1, zeit_ms: Date.now() - 60_000, art: "privat" as const, von: "EDDF_N_APP", partner: "EDDF_N_APP", text: "Please contact me on 120.805", ausgehend: false, frequenzen_khz: [] };
+    const st = (com1: number) => verbunden({
+      lotsen: { EDDF_N_APP: { callsign: "EDDF_N_APP", frequenz_khz: 120805, lat: 50.03, lon: 8.57 } },
+      nachrichten: [bitte],
+      funk: { ...funkLeer, com1_aktiv_khz: com1 },
+    });
+    let com1 = 120155;
+    antwortet(() => st(com1));
+    render(<VatsimPanel />);
+    fireEvent.click(await screen.findByRole("button", { name: /^EDDF_N_APP/ }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "EDDF_N_APP" })).getByRole("button", { name: "Nachricht" }));
+    expect(await screen.findByText("Please contact me on 120.805")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: /^EDDF_N_APP/ })).toHaveTextContent("AUF COM1"));
+    expect(screen.queryByRole("button", { name: "120.805 auf COM1" })).toBeNull();
+    // Gegenprobe (frisch gezeichnet): auf einer fremden Frequenz erscheint der Knopf.
+    cleanup();
+    com1 = 121500;
+    render(<VatsimPanel />);
+    fireEvent.click(await screen.findByRole("button", { name: /^EDDF_N_APP/ }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "EDDF_N_APP" })).getByRole("button", { name: "Nachricht" }));
+    expect(await screen.findByRole("button", { name: "120.805 auf COM1" })).toBeInTheDocument();
+  });
+  it("Ohne Senderverzeichnis: COM1 auf 119.905 markiert niemanden (bisheriges Verhalten)", async () => {
+    antwortet(() => verbunden({
+      lotsen: { EDDF_C1_TWR: { callsign: "EDDF_C1_TWR", frequenz_khz: 118780, lat: 50.03, lon: 8.57 } },
+      funk: { ...funkLeer, com1_aktiv_khz: 119905 },
+    }));
+    render(<VatsimPanel />);
+    const zeile = await screen.findByRole("button", { name: /^EDDF_C1_TWR/ });
+    expect(zeile).not.toHaveTextContent("AUF COM1");
+    expect(zeile.querySelector(".vt-zeile__weitere")).toBeNull();
   });
   it("„Info“ bei einer fremden Station: Antwort steht im Menü (nicht nur Abflug/Ziel)", async () => {
     antwortet(() => verbunden({

@@ -179,7 +179,7 @@
       "reiseflug25": "shortly after reaching cruise altitude",
       "reiseflug50": "halfway through the cruise",
       "reiseflug80": "about 90 minutes before descent",
-      "ende_service": "12 minutes before descent",
+      "ende_service": "before descent, later on short flights",
       "kapitaen_sinkflug": "shortly before the descent",
       "kabine_sinkflug": "after the captain's descent announcement",
       "nach_der_landung": "while taxiing in after landing",
@@ -319,7 +319,7 @@
       "reiseflug25": "10 minutes after reaching cruise altitude (and after \"seat belt sign off\"), at the latest after a quarter of the time to descent. On flights under one hour right after \"seat belt sign off\".",
       "reiseflug50": "At half of the time to descent, at least 15 minutes after the previous cruise announcement.",
       "reiseflug80": "Second service: about 90 minutes before descent, at the earliest 15 minutes after the halfway announcement; if there is not enough time, it is skipped. The end of service or onboard sales is a separate announcement shortly before descent.",
-      "ende_service": "The cabin ends the service or onboard sales: no more orders from then on. Plays on every flight 12 minutes before the planned descent, but never before the service announcement; at the latest when the descent begins, and then before the captain's announcement.",
+      "ende_service": "The cabin ends the service or onboard sales: no more orders from then on. Plays on every flight before the planned descent: 12 minutes before, later on short flights (a fifth of the time from take-off to descent, at least 3 minutes before), but never before the service announcement; at the latest when the descent begins, and then before the captain's announcement.",
       "kapitaen_sinkflug": "Shortly before the descent: 90 seconds before top of descent, 20 minutes before the expected landing, or when the descent begins.",
       "kabine_sinkflug": "At the earliest 2 minutes after the captain's announcement ends, below 20,000 feet in the descent, at the latest so that it still starts above 10,000 feet; immediately on approach.",
       "chime10000_sinkflug": "Chime when descending through 10,000 ft.",
@@ -1914,7 +1914,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "VATSIM page: under \"No ATC\" a CTAF button only appears when the departure or arrival airport has its own frequency that differs from advisory 122.800. So 122.800 no longer shows up to three times."
+    "neu_text": "VATSIM page: cross-coupled frequencies are recognised. When a controller works several frequencies (in Frankfurt, for example, all tower or all approach/departure frequencies), they appear in small print under the primary frequency. Tune one of them and the controller shows as ON COM1 at the top; “contact me” and the next controller take it into account too. Where the same frequency is used at several airports, the transmitter within radio range counts. Cabin announcements: on short flights the service no longer ends so early. \"End of service\" now comes closer to the descent there (a fifth of the time from take-off to descent before it, at least 3 minutes). From about 90 minutes of flight time it stays at 12 minutes before the descent."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",
@@ -6155,6 +6155,9 @@
       "loesen": "Unpin",
       "atis_lesen": "Read ATIS",
       "auf_com": "ON COM{{com}}",
+      "weitere_kurz": "also on",
+      "weitere_titel": "This controller also works these frequencies (cross-coupled). Tune one of them and you reach the same controller there.",
+      "weitere_lang": "Also on {{liste}} (cross-coupled)",
       "gruppe_aktiv": "Tuned and requests",
       "gruppe_fest": "Pinned",
       "gruppe_hier": "Here {{icao}}",

@@ -179,7 +179,7 @@
       "reiseflug25": "kurz nach Erreichen der Reiseflughöhe",
       "reiseflug50": "zur Halbzeit des Reiseflugs",
       "reiseflug80": "etwa 90 Minuten vor dem Sinkflug",
-      "ende_service": "12 Minuten vor dem Sinkflug",
+      "ende_service": "vor dem Sinkflug, auf kurzen Flügen später",
       "kapitaen_sinkflug": "kurz vor dem Sinkflug",
       "kabine_sinkflug": "nach der Sinkflug-Ansage des Kapitäns",
       "nach_der_landung": "beim Rollen nach der Landung",
@@ -319,7 +319,7 @@
       "reiseflug25": "10 Minuten nach Erreichen der Reiseflughöhe (und nach „Anschnallzeichen aus“), spätestens nach einem Viertel der Zeit bis zum Sinkflug. Auf Flügen unter einer Stunde gleich nach „Anschnallzeichen aus“.",
       "reiseflug50": "Zur Halbzeit der Zeit bis zum Sinkflug, mindestens 15 Minuten nach der vorigen Reiseflug-Ansage.",
       "reiseflug80": "Zweiter Service: etwa 90 Minuten vor dem Sinkflug, frühestens 15 Minuten nach der Ansage zur Halbzeit; reicht die Zeit nicht, entfällt er. Das Ende des Service bzw. Bordverkaufs ist eine eigene Ansage kurz vor dem Sinkflug.",
-      "ende_service": "Die Kabine beendet Service bzw. Bordverkauf: Ab dann gibt es keine Bestellungen mehr. Kommt auf jedem Flug 12 Minuten vor dem geplanten Sinkflug, aber nie vor der Service-Ansage; spätestens beim Beginn des Sinkflugs und dann vor der Ansage des Kapitäns.",
+      "ende_service": "Die Kabine beendet Service bzw. Bordverkauf: Ab dann gibt es keine Bestellungen mehr. Kommt auf jedem Flug vor dem geplanten Sinkflug: 12 Minuten davor, auf kurzen Flügen später (ein Fünftel der Zeit vom Start bis zum Sinkflug, mindestens 3 Minuten davor), aber nie vor der Service-Ansage; spätestens beim Beginn des Sinkflugs und dann vor der Ansage des Kapitäns.",
       "kapitaen_sinkflug": "Kurz vor dem Sinkflug: 90 Sekunden vor dem Top of Descent, 20 Minuten vor der erwarteten Landung oder mit Beginn des Sinkflugs.",
       "kabine_sinkflug": "Frühestens 2 Minuten nach dem Ende der Kapitänsansage, unter 20.000 Fuß im Sinkflug, spätestens so, dass sie noch über 10.000 Fuß beginnt; im Anflug sofort.",
       "chime10000_sinkflug": "Gong beim Sinken durch 10.000 Fuß.",
@@ -1914,7 +1914,7 @@
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
     "neu_verstanden": "Verstanden",
-    "neu_text": "VATSIM-Seite: Unter „Ohne Lotsen“ steht ein CTAF-Knopf nur noch, wenn der Abflug- oder Zielplatz eine eigene Frequenz hat, die von Advisory 122.800 abweicht. Damit steht 122.800 nicht mehr bis zu dreimal da."
+    "neu_text": "VATSIM-Seite: Gekoppelte Frequenzen werden erkannt. Betreut ein Lotse mehrere Frequenzen (in Frankfurt etwa alle Turm- oder alle An- und Abflugfrequenzen), stehen sie klein unter seiner Hauptfrequenz. Rastest du eine davon, steht er als AUF COM1 oben; auch „Contact me“ und der nächste Lotse rechnen damit. Bei gleichen Frequenzen an mehreren Plätzen zählt der Sender in Funkreichweite. Kabinenansagen: Auf kurzen Flügen endet der Service nicht mehr so früh. „Ende des Service“ kommt dort näher am Sinkflug (ein Fünftel der Zeit vom Start bis zum Sinkflug davor, mindestens 3 Minuten). Ab etwa 90 Minuten Flugzeit bleibt es bei 12 Minuten vor dem Sinkflug."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",
@@ -6155,6 +6155,9 @@
       "loesen": "Lösen",
       "atis_lesen": "ATIS lesen",
       "auf_com": "AUF COM{{com}}",
+      "weitere_kurz": "auch auf",
+      "weitere_titel": "Der Lotse funkt zusätzlich auf diesen Frequenzen (gekoppelt). Wer eine davon rastet, erreicht ihn auch dort.",
+      "weitere_lang": "Auch auf {{liste}} (gekoppelt)",
       "gruppe_aktiv": "Auf Frequenz und Anfragen",
       "gruppe_fest": "Angeheftet",
       "gruppe_hier": "Hier {{icao}}",

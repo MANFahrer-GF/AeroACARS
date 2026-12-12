@@ -49,6 +49,10 @@
 @media (prefers-reduced-motion: reduce) { .vt-zeile--neu { animation: none; outline: 2px solid var(--vatsim-farbe-ruft, #c45ad9); } .vt-zeile--ruft { animation: none; background: color-mix(in srgb, var(--vatsim-farbe-ruft, #c45ad9) 45%, var(--surface-2)); } }
 .vt-zeile__ruf { font-family: var(--font-mono); font-weight: var(--fw-bold); font-size: var(--fs-400); display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
 .vt-zeile__freq { font-family: var(--font-mono); font-size: 1.45rem; font-weight: var(--fw-bold); }
+/* Gekoppelte Frequenzen (Thomas 12.12.2026): volle Breite unter der Zeile, vor dem „contact me“-Wortlaut. */
+.vt-zeile__weitere { grid-column: 1 / -1; order: 9; display: flex; flex-wrap: wrap; gap: 0 10px; margin-top: -4px; font-family: var(--font-mono); font-size: var(--fs-200); color: var(--text-dim); }
+.vt-zeile__weitere > span:first-child { font-family: var(--font-sans); }
+.vt-zeile__weitere--an { color: var(--text); font-weight: var(--fw-bold); }
 .vt-zeile__wer { display: flex; flex-direction: column; font-size: var(--fs-200); text-align: right; }
 /* X1 wie Handoff: Wortlaut des „contact me“ in voller Breite unter der Zeile (order: hinter alle Spalten). */
 .vt-zeile__ruftext { grid-column: 1 / -1; order: 10; font-weight: var(--fw-medium, 500); font-size: var(--fs-300); white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
