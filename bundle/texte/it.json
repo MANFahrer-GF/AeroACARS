@@ -179,7 +179,7 @@
       "reiseflug25": "poco dopo aver raggiunto la quota di crociera",
       "reiseflug50": "a metà della crociera",
       "reiseflug80": "circa 90 minuti prima della discesa",
-      "ende_service": "12 minuti prima della discesa",
+      "ende_service": "prima della discesa, più tardi sui voli brevi",
       "kapitaen_sinkflug": "poco prima della discesa",
       "kabine_sinkflug": "dopo l'annuncio di discesa del comandante",
       "nach_der_landung": "durante il rullaggio dopo l'atterraggio",
@@ -319,7 +319,7 @@
       "reiseflug25": "10 minuti dopo aver raggiunto la quota di crociera (e dopo \"cinture spente\"), al più tardi dopo un quarto del tempo fino alla discesa. Sui voli sotto un'ora subito dopo \"cinture spente\".",
       "reiseflug50": "A metà del tempo fino alla discesa, almeno 15 minuti dopo l'annuncio di crociera precedente.",
       "reiseflug80": "Secondo servizio: circa 90 minuti prima della discesa, non prima di 15 minuti dopo l'annuncio a metà volo; se il tempo non basta viene saltato. La fine del servizio o della vendita a bordo è un annuncio a parte poco prima della discesa.",
-      "ende_service": "La cabina chiude il servizio o la vendita a bordo: da quel momento niente più ordini. Arriva su ogni volo 12 minuti prima della discesa prevista, ma mai prima dell'annuncio del servizio; al più tardi all'inizio della discesa e allora prima dell'annuncio del comandante.",
+      "ende_service": "La cabina chiude il servizio o la vendita a bordo: da quel momento niente più ordini. Arriva su ogni volo prima della discesa prevista: 12 minuti prima, più tardi sui voli brevi (un quinto del tempo dal decollo alla discesa, almeno 3 minuti prima), ma mai prima dell'annuncio del servizio; al più tardi all'inizio della discesa e allora prima dell'annuncio del comandante.",
       "kapitaen_sinkflug": "Poco prima della discesa: 90 secondi prima del top of descent, 20 minuti prima dell'atterraggio previsto o all'inizio della discesa.",
       "kabine_sinkflug": "Non prima di 2 minuti dopo la fine dell'annuncio del comandante, sotto 20.000 piedi in discesa, al più tardi in modo che inizi ancora sopra 10.000 piedi; in avvicinamento subito.",
       "chime10000_sinkflug": "Gong scendendo attraverso 10.000 piedi.",
@@ -1914,7 +1914,7 @@
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
     "neu_verstanden": "Ho capito",
-    "neu_text": "Pagina VATSIM: sotto «Senza ATC» un pulsante CTAF compare solo se l'aeroporto di partenza o di arrivo ha una frequenza propria diversa dall'advisory 122.800. Così 122.800 non appare più fino a tre volte."
+    "neu_text": "Annunci di cabina: sui voli brevi il servizio non finisce più così presto. «Fine del servizio» arriva più vicino alla discesa (un quinto del tempo dal decollo alla discesa prima di essa, almeno 3 minuti). Da circa 90 minuti di volo resta a 12 minuti prima della discesa."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",
