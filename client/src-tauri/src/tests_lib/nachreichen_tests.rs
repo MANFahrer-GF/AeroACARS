@@ -10,6 +10,7 @@
             pirep_id: id.into(),
             alter: Duration::from_secs(stunden * 3600),
             eingereicht,
+            nicht_eingereicht_geklaert: false,
         }
     }
 
@@ -84,7 +85,7 @@
 
     /// phpVMS-Attrappe: beantwortet die Anfragen der Reihe nach und merkt sich
     /// die Anfragezeilen. Gibt die bestaetigten IDs und die Anfragen zurueck.
-    fn bestaetigt(antworten: Vec<(&'static str, String)>, angemeldet: i64, ids: &[&str]) -> (Vec<String>, Vec<String>) {
+    fn bestaetigt(antworten: Vec<(&'static str, String)>, angemeldet: i64, ids: &[&str]) -> (super::PhpvmsAbgleich, Vec<String>) {
         use std::io::{Read, Write};
         use std::sync::{Arc, Mutex};
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -130,7 +131,7 @@
     #[test]
     fn eigener_flug_bei_abweichender_pilotennummer() {
         let (da, anfragen) = bestaetigt(vec![profil(), pirep(22)], 18, &["P1"]);
-        assert_eq!(da, vec!["P1"]);
+        assert_eq!(da.bestaetigt, vec!["P1"]);
         assert_eq!(anfragen.len(), 2);
         assert!(anfragen[1].starts_with("GET /api/pireps/P1 "), "{anfragen:?}");
     }
@@ -139,22 +140,77 @@
     #[test]
     fn fremder_flug_bleibt_liegen() {
         let (da, _) = bestaetigt(vec![profil(), pirep(18)], 18, &["P1"]);
-        assert!(da.is_empty());
+        assert_eq!(da, super::PhpvmsAbgleich::default());
     }
 
     #[test]
     fn ohne_passendes_profil_wird_nichts_bestaetigt() {
         // Anderes Konto angemeldet als erwartet.
         let (da, anfragen) = bestaetigt(vec![profil(), pirep(22)], 19, &["P1"]);
-        assert!(da.is_empty());
+        assert_eq!(da, super::PhpvmsAbgleich::default());
         assert_eq!(anfragen.len(), 1);
         // Profil nicht abrufbar.
         let (da, anfragen) = bestaetigt(vec![("401 Unauthorized", "{}".to_string()), pirep(22)], 18, &["P1"]);
-        assert!(da.is_empty());
+        assert_eq!(da, super::PhpvmsAbgleich::default());
         assert_eq!(anfragen.len(), 1);
         // Nichts offen: keine Anfrage.
         let (da, anfragen) = bestaetigt(vec![profil()], 18, &[]);
-        assert!(da.is_empty() && anfragen.is_empty());
+        assert!(da == super::PhpvmsAbgleich::default() && anfragen.is_empty());
+    }
+
+    fn pirep_zustand(user: i64, state: i32) -> (&'static str, String) {
+        ("200 OK", format!(r#"{{"data":{{"id":"P","state":{state},"user_id":{user}}}}}"#))
+    }
+
+    /// Health-Report 12.12.2026: Pilot 30 fragte bei jedem Start acht
+    /// geloeschte, abgebrochene Fluege ab, phpVMS antwortete jedes Mal 404.
+    /// 404 und storniert/geloescht sind endgueltig; alles andere nicht.
+    #[test]
+    fn endgueltige_absage_wird_erkannt() {
+        let nicht_gefunden = ("404 Not Found", r#"{"message":"No query results"}"#.to_string());
+        let (da, anfragen) = bestaetigt(
+            vec![
+                profil(),
+                nicht_gefunden,
+                pirep_zustand(22, 3),
+                pirep_zustand(22, 4),
+                pirep_zustand(22, 0),
+                ("500 Internal Server Error", "{}".to_string()),
+                pirep(22),
+            ],
+            18,
+            &["WEG", "STORNO", "GELOESCHT", "LAEUFT", "SERVERFEHLER", "FERTIG"],
+        );
+        assert_eq!(anfragen.len(), 7, "{anfragen:?}");
+        assert_eq!(da.nie_eingereicht, vec!["WEG", "STORNO", "GELOESCHT"]);
+        assert_eq!(da.bestaetigt, vec!["FERTIG"]);
+    }
+
+    /// Die Merkliste haelt die Absage fest, das naechste Abgleichen fragt
+    /// diese Fluege nicht mehr; nach 30 Tagen raeumt sie sich selbst auf.
+    #[test]
+    fn merkliste_haelt_absage_und_raeumt_auf() {
+        let ordner = tempfile::tempdir().unwrap();
+        let pfad = ordner.path().join(super::NACHREICHEN_GEKLAERT_DATEI);
+        assert!(super::nachreichen_geklaert_laden(&pfad).is_empty());
+        let tag = 24 * 3600;
+        let start = 1_800_000_000u64;
+        super::nachreichen_geklaert_merken(&pfad, &["ALT".to_string()], start).unwrap();
+        super::nachreichen_geklaert_merken(&pfad, &["WEG".to_string()], start + 29 * tag).unwrap();
+        let liste = super::nachreichen_geklaert_laden(&pfad);
+        assert!(liste.contains_key("ALT") && liste.contains_key("WEG"));
+        super::nachreichen_geklaert_merken(&pfad, &["NEU".to_string()], start + 31 * tag).unwrap();
+        let liste = super::nachreichen_geklaert_laden(&pfad);
+        assert!(!liste.contains_key("ALT"), "{liste:?}");
+        assert!(liste.contains_key("WEG") && liste.contains_key("NEU"));
+        // Kaputte Datei: leer statt Absturz, naechstes Merken ueberschreibt sie.
+        std::fs::write(&pfad, b"{kaputt").unwrap();
+        assert!(super::nachreichen_geklaert_laden(&pfad).is_empty());
+
+        let mut weg = p("WEG", 2, false);
+        weg.nicht_eingereicht_geklaert = true;
+        let liste = [weg, p("OFFEN", 3, false), p("FERTIG", 1, true)];
+        assert_eq!(super::unbestaetigte_protokolle(&liste, None), vec!["OFFEN"]);
     }
 
     /// P-7.23: 30 Tage, ohne Stueckgrenze — 120 Kandidaten gehen in drei
