@@ -513,7 +513,7 @@ pub(crate) fn bild_bytes(app: &AppHandle, pfad: &str) -> Result<Vec<u8>, UiError
 /// Windows: Game Bar, Bilder-Ordner (mit OneDrive), Steam, NVIDIA. X-Plane:
 /// `Output/screenshots` jeder erkannten Installation (Mac und Windows). Ohne
 /// Treffer eine leere Liste, nie ein Fehler.
-fn xplane_installationen() -> Vec<PathBuf> {
+fn xplane_installationen_suchen() -> Vec<PathBuf> {
     let mut installs: Vec<PathBuf> = sim_xplane::szenerie::installationen();
     if let Some(p) = crate::xplane_plugin_install::detect_install_path() {
         if !installs.contains(&p) {
@@ -523,10 +523,38 @@ fn xplane_installationen() -> Vec<PathBuf> {
     installs
 }
 
+/// Gemerktes Ergebnis der X-Plane-Suche. `bilder_liste` laeuft alle 20 s (Takt
+/// des Bilder-Hintergrunds) und suchte bis 3.3.3 jedes Mal neu: unter Windows
+/// zwei `reg.exe`-Starts plus Ordnerproben je Aufruf, den ganzen Flug lang,
+/// auch ohne X-Plane (Sim-PC-Log 09.12.2026: 5.385 Suchlaeufe an einem Tag).
+/// Gesucht wird jetzt einmal; neu nur, wenn der Pilot „Ordner pruefen“ waehlt
+/// (`bild_quellen_finden`).
+static XPLANE_GEMERKT: Mutex<Option<Vec<PathBuf>>> = Mutex::new(None);
+
+/// Liefert das gemerkte Ergebnis; sucht nur, wenn noch keins da ist. Die Sperre
+/// bleibt waehrend der Suche gehalten, damit zwei gleichzeitige Aufrufe nicht
+/// doppelt suchen.
+fn gemerkt_oder_suchen(zelle: &Mutex<Option<Vec<PathBuf>>>, suchen: impl FnOnce() -> Vec<PathBuf>) -> Vec<PathBuf> {
+    entsperren(zelle).get_or_insert_with(suchen).clone()
+}
+
+/// Sucht neu und merkt sich das Ergebnis.
+fn neu_suchen(zelle: &Mutex<Option<Vec<PathBuf>>>, suchen: impl FnOnce() -> Vec<PathBuf>) -> Vec<PathBuf> {
+    let mut g = entsperren(zelle);
+    *g = Some(suchen());
+    g.as_ref().cloned().unwrap_or_default()
+}
+
 /// Die wirkliche Screenshot-Taste der ersten erkannten X-Plane-Installation, die
 /// eine lesbare Belegung traegt (`xplane_taste`); sonst `null`, nie ein Fehler.
+/// Die Belegung selbst wird jedes Mal gelesen (der Pilot kann sie in X-Plane
+/// aendern), nur die Installationen kommen aus dem Gemerkten.
 fn simulator_taste() -> Value {
-    xplane_installationen()
+    simulator_taste_mit(&XPLANE_GEMERKT, xplane_installationen_suchen)
+}
+
+fn simulator_taste_mit(zelle: &Mutex<Option<Vec<PathBuf>>>, suchen: impl FnOnce() -> Vec<PathBuf>) -> Value {
+    gemerkt_oder_suchen(zelle, suchen)
         .iter()
         .find_map(|i| bilder_kern::xplane_taste::screenshot_taste(i))
         .map_or(Value::Null, |text| json!({ "simulator": "xplane", "text": text }))
@@ -534,7 +562,7 @@ fn simulator_taste() -> Value {
 
 #[tauri::command(async)]
 pub(crate) fn bild_quellen_finden() -> Vec<Fundort> {
-    let installs = xplane_installationen();
+    let installs = neu_suchen(&XPLANE_GEMERKT, xplane_installationen_suchen);
     let mut v = suche::xplane_fundorte(&installs);
     for f in plattform::windows_fundorte() {
         if !v.iter().any(|g| g.pfad == f.pfad) {
@@ -1492,6 +1520,84 @@ mod tests {
     }
 
     use super::*;
+
+    /// X-Plane-Ordner mit Screenshot-Belegung, wie X-Plane sie schreibt.
+    fn xplane_mit_taste(zeile: &str) -> tempfile::TempDir {
+        let t = tempfile::tempdir().unwrap();
+        let prefs = t.path().join("Output/preferences");
+        std::fs::create_dir_all(&prefs).unwrap();
+        std::fs::write(prefs.join("X-Plane Keys.prf"), format!("I\n1005 Version\n{zeile}\n")).unwrap();
+        t
+    }
+
+    /// Sim-PC-Log 09.12.2026: die X-Plane-Suche lief mit jedem `bilder_liste`
+    /// (20-s-Takt) neu. Ueber den Weg von `bilder_liste` wird nur einmal gesucht,
+    /// die Belegung aber jedes Mal frisch gelesen.
+    #[test]
+    fn bilderliste_sucht_x_plane_nur_einmal() {
+        let zelle = Mutex::new(None);
+        let xp = xplane_mit_taste("F12 <NONE> sim/operation/screenshot");
+        let pfad = xp.path().to_path_buf();
+        let suchen = std::sync::atomic::AtomicUsize::new(0);
+        let sucher = || {
+            suchen.fetch_add(1, Ordering::SeqCst);
+            vec![pfad.clone()]
+        };
+        for _ in 0..3 {
+            assert_eq!(simulator_taste_mit(&zelle, sucher)["text"], "F12");
+        }
+        assert_eq!(suchen.load(Ordering::SeqCst), 1, "nur der erste Aufruf darf suchen");
+
+        // Belegung in X-Plane geaendert: ohne neue Suche sichtbar.
+        std::fs::write(
+            pfad.join("Output/preferences/X-Plane Keys.prf"),
+            "I\n1005 Version\nSpace SHIFT sim/operation/screenshot\n",
+        )
+        .unwrap();
+        assert_eq!(simulator_taste_mit(&zelle, sucher)["text"], "Shift+Space");
+        assert_eq!(suchen.load(Ordering::SeqCst), 1);
+    }
+
+    /// Ohne X-Plane wird das leere Ergebnis gemerkt (der Fall vom Sim-PC);
+    /// „Ordner pruefen“ sucht neu und findet eine inzwischen installierte Version.
+    #[test]
+    fn leeres_ergebnis_gemerkt_ordner_pruefen_sucht_neu() {
+        let zelle = Mutex::new(None);
+        let suchen = std::sync::atomic::AtomicUsize::new(0);
+        for _ in 0..3 {
+            let v = simulator_taste_mit(&zelle, || {
+                suchen.fetch_add(1, Ordering::SeqCst);
+                Vec::new()
+            });
+            assert_eq!(v, Value::Null);
+        }
+        assert_eq!(suchen.load(Ordering::SeqCst), 1);
+
+        let xp = xplane_mit_taste("F12 <NONE> sim/operation/screenshot");
+        let neu = neu_suchen(&zelle, || vec![xp.path().to_path_buf()]);
+        assert_eq!(neu, vec![xp.path().to_path_buf()]);
+        let v = simulator_taste_mit(&zelle, || panic!("darf nach Ordner pruefen nicht erneut suchen"));
+        assert_eq!(v["text"], "F12");
+    }
+
+    /// Verdrahtung ueber die echten Funktionen: `simulator_taste()` (so ruft
+    /// `bilder_liste` sie auf) liest das gemeinsame Gedaechtnis und sucht nicht
+    /// neu; der Befehl `bild_quellen_finden` („Ordner pruefen“) ersetzt es durch
+    /// eine echte Suche. Nur dieser Test fasst `XPLANE_GEMERKT` an.
+    #[test]
+    fn bilderliste_und_ordner_pruefen_teilen_das_gemerkte() {
+        let xp = xplane_mit_taste("F7 CTRL sim/operation/screenshot");
+        *entsperren(&XPLANE_GEMERKT) = Some(vec![xp.path().to_path_buf()]);
+        for _ in 0..3 {
+            assert_eq!(simulator_taste()["text"], "Ctrl+F7", "bilder_liste nutzt das Gemerkte");
+        }
+        assert_eq!(entsperren(&XPLANE_GEMERKT).clone(), Some(vec![xp.path().to_path_buf()]), "keine Neusuche");
+
+        let _ = bild_quellen_finden();
+        let nachher = entsperren(&XPLANE_GEMERKT).clone().expect("Ordner pruefen merkt das Ergebnis");
+        assert!(!nachher.contains(&xp.path().to_path_buf()), "echte Suche kennt den Testordner nicht: {nachher:?}");
+        assert_ne!(simulator_taste()["text"], "Ctrl+F7", "bilder_liste sieht das neue Ergebnis");
+    }
 
     #[test]
     fn das_tablet_liest_nur_fertige_bilder() {
