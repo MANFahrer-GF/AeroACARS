@@ -1914,7 +1914,7 @@
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
     "neu_verstanden": "Ho capito",
-    "neu_text": "Pilot Ears: in una finestra di dimensioni normali la pagina ora entra senza scorrere. In basso ci sono quattro schede della stessa altezza: regolazione fine, Discord durante la radio, Discord durante la trasmissione e configurazione. Il campo «Uscita Discord» non c'è più: da Pilot Ears 2.0.5 Discord viene abbassato su ogni dispositivo e vengono mostrati tutti i dispositivi su cui suona. Da spento il pulsante grande mostra «AVVIA». Quando è pronto un aggiornamento di Pilot Ears, in alto compare «Aggiorna ora»: Pilot Ears lo installa e si riavvia (da Pilot Ears 2.0.6). Le versioni precedenti sono segnate come «Non aggiornato»."
+    "neu_text": "Pagina VATSIM: sotto «Senza ATC» un pulsante CTAF compare solo se l'aeroporto di partenza o di arrivo ha una frequenza propria diversa dall'advisory 122.800. Così 122.800 non appare più fino a tre volte."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",
@@ -6521,9 +6521,7 @@
       "klick": "Clic = su COM1",
       "advisory_tipp": "Advisory VATSIM 122.800: vale ovunque non ci sia ATC né CTAF.",
       "ctaf_tipp": "CTAF di {{platz}}: senza ATC vale qui al posto di 122.800.",
-      "kein_ctaf": "{{platz}} non ha CTAF: senza ATC vale advisory 122.800.",
-      "von_hand": "Imposta {{frequenz}} a mano nel simulatore.",
-      "unbekannt": "CTAF di {{platz}} non disponibile al momento: senza ATC vale advisory 122.800."
+      "von_hand": "Imposta {{frequenz}} a mano nel simulatore."
     }
   }
 }

@@ -1338,19 +1338,29 @@ describe("Advisory/CTAF-Knöpfe (Thomas 11.12.2026)", () => {
     expect(funk).toHaveBeenCalledWith({ art: "aktiv", com: 1, khz: ADVISORY_KHZ });
   });
 
-  it("Europa: Server sagt „keine CTAF“ → 122.800 mit Erklärung; Frequenz außerhalb des Funkbands zählt nicht", async () => {
+  it("CTAF gleich 122.800, keine CTAF oder nicht abrufbar: nur ADVISORY, kein doppelter Knopf (Thomas 12.12.2026)", async () => {
+    // Europa: Server sagt „keine CTAF“; außerhalb des Funkbands zählt nicht
     server({ EDDF: null, EGLL: 5 });
-    render(<OhneLotsen f={funkLeer} funk={vi.fn(leer)} busy={false} abflug="EDDF" ziel="EGLL" />);
-    await waitFor(() => expect(screen.getAllByRole("button")[1]).toHaveAttribute("title", "EDDF hat kein CTAF: ohne Lotsen gilt Advisory 122.800."));
-    const knoepfe = screen.getAllByRole("button");
-    expect(knoepfe.map((k) => k.textContent)).toEqual(["ADVISORY122.800", "CTAFEDDF122.800", "CTAFEGLL122.800"]);
-    expect(knoepfe[2]).toHaveAttribute("title", "CTAF von EGLL gerade nicht abrufbar: ohne Lotsen gilt Advisory 122.800.");
+    const eu = render(<OhneLotsen f={funkLeer} funk={vi.fn(leer)} busy={false} abflug="EDDF" ziel="EGLL" />);
+    await waitFor(() => expect(abrufe).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.getAllByRole("button").map((k) => k.textContent)).toEqual(["ADVISORY122.800"]);
+    eu.unmount();
+    ctafVergessen();
+    // CTAF des Platzes ist selbst 122.800: ausblenden; ein abweichender Platz bleibt
+    server({ KSEZ: 122800, KJFK: 119100 });
+    render(<OhneLotsen f={funkLeer} funk={vi.fn(leer)} busy={false} abflug="KSEZ" ziel="KJFK" />);
+    await screen.findByText("119.100");
+    expect(screen.getAllByRole("button").map((k) => k.textContent)).toEqual(["ADVISORY122.800", "CTAFKJFK119.100"]);
+    expect(screen.getAllByText("122.800")).toHaveLength(1);
   });
 
-  it("Server nicht erreichbar oder Fehler: 122.800 mit Hinweis, beim nächsten Mal neu gefragt", async () => {
+  it("Server nicht erreichbar oder Fehler: nur ADVISORY, beim nächsten Mal neu gefragt", async () => {
     server(null);
     const { unmount } = render(<OhneLotsen f={funkLeer} funk={vi.fn(leer)} busy={false} abflug="KSEZ" ziel={null} />);
-    await waitFor(() => expect(screen.getAllByRole("button")[1]).toHaveAttribute("title", "CTAF von KSEZ gerade nicht abrufbar: ohne Lotsen gilt Advisory 122.800."));
+    await waitFor(() => expect(abrufe).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.getAllByRole("button")).toHaveLength(1);
     unmount();
     server({ KSEZ: 123000 });
     render(<OhneLotsen f={funkLeer} funk={vi.fn(leer)} busy={false} abflug="KSEZ" ziel={null} />);
@@ -1358,9 +1368,10 @@ describe("Advisory/CTAF-Knöpfe (Thomas 11.12.2026)", () => {
   });
 
   it("gleicher Platz nur einmal; ohne Simulator-Funk (X-Plane) gesperrt mit Hinweis", async () => {
-    server({ EDDF: null });
-    render(<OhneLotsen f={{ ...funkLeer, verfuegbar: false }} funk={vi.fn(leer)} busy={false} abflug="EDDF" ziel="eddf" />);
-    await waitFor(() => expect(abrufe).toEqual([`${CTAF_URL}?icao=EDDF`]));
+    server({ KSEZ: 123000 });
+    render(<OhneLotsen f={{ ...funkLeer, verfuegbar: false }} funk={vi.fn(leer)} busy={false} abflug="KSEZ" ziel="ksez" />);
+    await waitFor(() => expect(abrufe).toEqual([`${CTAF_URL}?icao=KSEZ`]));
+    await screen.findByText("123.000");
     const knoepfe = screen.getAllByRole("button");
     expect(knoepfe).toHaveLength(2);
     for (const k of knoepfe) expect(k).toBeDisabled();
