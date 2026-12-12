@@ -155,6 +155,14 @@ const REISEHOEHE_AB_FT: f64 = 18_000.0;
 const REISEHOEHE_REST_MIN: f64 = 35.0;
 /// Längere Lücke zwischen zwei Takten: Die Höhe gilt nicht als gehalten.
 const REISEHOEHE_LUECKE_S: i64 = 120;
+/// „Ende des Service“ kommt auf kurzen Flügen nicht volle
+/// `werte.reiseflug80_vor_tod_s` vor dem Sinkflug, sondern diesen Anteil der
+/// Zeit vom Abheben bis zum Sinkflug (Thomas 12.12.2026, BTX 568/569: „Service
+/// viel zu früh eingestellt, noch über die Hälfte Flug über“; ESSA–ENGM: 22 min
+/// bis zum Sinkflug, der Service lief 6 min). Ab 60 min bis zum Sinkflug
+/// bleibt es bei den 12 min. Code statt Tabelle: Ein neuer Tabellenwert
+/// bräuchte einen neuen Client (der Client liest `kabine.json` mit).
+const ENDE_SERVICE_ANTEIL: f64 = 0.2;
 /// So lange darf sie auf Text, Ton und eine freie Pause warten.
 const REISEHOEHE_VERFALL_S: i64 = 420;
 
@@ -585,6 +593,17 @@ impl Planer {
         })
     }
 
+    /// Wie lange vor dem Sinkflug der Service endet (s): der Anteil
+    /// [`ENDE_SERVICE_ANTEIL`] der Zeit bis zum Sinkflug, höchstens
+    /// `werte.reiseflug80_vor_tod_s`, mindestens zweimal
+    /// `werte.kapitaen_vor_tod_s` (vor der Sinkflug-Ansage des Kapitäns).
+    fn ende_service_vor_tod_s(bis_sinkflug_s: f64) -> i64 {
+        let w = &crate::tabelle().werte;
+        let hoechstens = w.reiseflug80_vor_tod_s.wert;
+        let mindestens = (2 * w.kapitaen_vor_tod_s.wert).min(hoechstens);
+        ((ENDE_SERVICE_ANTEIL * bis_sinkflug_s).round() as i64).clamp(mindestens, hoechstens)
+    }
+
     fn reiseflug_schwellen(&self) -> Option<[(i64, Slot); 3]> {
         let bis_sinkflug_s = self.bis_sinkflug_s()?;
         let r25 = (0.25 * bis_sinkflug_s).round() as i64;
@@ -596,7 +615,7 @@ impl Planer {
             // `melde_reiseflug`).
             (bis_sinkflug_s.round() as i64 - crate::tabelle().werte.zweiter_service_vor_tod_s.wert).max(r50 + crate::tabelle().werte.reiseflug_abstand_s.wert)
         } else {
-            (bis_sinkflug_s.round() as i64 - crate::tabelle().werte.reiseflug80_vor_tod_s.wert).max(r50)
+            (bis_sinkflug_s.round() as i64 - Self::ende_service_vor_tod_s(bis_sinkflug_s)).max(r50)
         };
         Some([(r25, Slot::Reiseflug25), (r50, Slot::Reiseflug50), (r80, Slot::Reiseflug80)])
     }
@@ -878,7 +897,7 @@ impl Planer {
                     return None;
                 }
                 let b = self.bis_sinkflug_s()?;
-                Some(self.abheben_epoch? + b.round() as i64 - crate::tabelle().werte.reiseflug80_vor_tod_s.wert)
+                Some(self.abheben_epoch? + b.round() as i64 - Self::ende_service_vor_tod_s(b))
             }
             // Kabine: nach dem Ende der Kapitänsansage (frühestens 2 min);
             // vorher keine eigene Uhrzeit — die Seite sagt „nach dem Kapitän“
@@ -1211,7 +1230,8 @@ impl Planer {
 
         // ---- Ende des Service/Bordverkaufs (2.1.0) ----
         // Auf jedem Flug (Thomas 19.10.: „ab dann kann man nichts mehr
-        // kaufen“) 12 min vor dem geplanten Sinkflug — spätestens beim
+        // kaufen“) 12 min vor dem geplanten Sinkflug, auf kurzen Flügen
+        // weniger ([`Self::ende_service_vor_tod_s`]) — spätestens beim
         // tatsächlichen Sinkflugbeginn, damit es bei frühem Sinkflug nicht
         // wegfällt (Peter DLH454: Reiseflug 80 fiel so weg).
         // Altes Modul (art=ende_bordverkauf): Dann ist Reiseflug 80 schon das
@@ -1230,7 +1250,7 @@ impl Planer {
             let geplant = self
                 .abheben_epoch
                 .zip(self.bis_sinkflug_s())
-                .is_some_and(|(ab, b)| t.jetzt >= ab + b.round() as i64 - crate::tabelle().werte.reiseflug80_vor_tod_s.wert);
+                .is_some_and(|(ab, b)| t.jetzt >= ab + b.round() as i64 - Self::ende_service_vor_tod_s(b));
             let im_fenster = in_luft && (rang(Climb)..=rang(Descent)).contains(&r);
             match self.service {
                 _ if self.service_gelaufen() => {
@@ -3318,6 +3338,58 @@ mod tests {
         let mut z = Planer::neu(flug(100));
         z.tick(&tick(0, Takeoff, 500.0, 2_000.0));
         assert_eq!(z.restflug_min(40 * 60, None), Some(60.0));
+    }
+
+    /// Thomas 12.12.2026, BTX 569 ESSA–ENGM (Flugprotokoll): Sinkflug laut OFP
+    /// 1.316 s nach dem Abheben, Service gespielt bei 3,5 min, „Ende des
+    /// Service“ kam bei 596 s (12 min vor dem Sinkflug) — 6 min Service, noch
+    /// 36 min Flug. Jetzt: ein Fünftel der Zeit bis zum Sinkflug davor.
+    #[test]
+    fn ende_service_auf_kurzstrecke_naeher_am_sinkflug() {
+        let ende = |bis_s: i64, plan_min: u32, t: i64| {
+            let mut f = flug(plan_min);
+            f.abheben_epoch = Some(0);
+            f.tod_nach_abheben_s = Some(bis_s);
+            let mut p = Planer::fortsetzen(f, Cruise);
+            p.schon_gespielt([Slot::Reiseflug25]);
+            p.service_ende(true);
+            let zeit = p.zeitpunkt(Slot::EndeService, None);
+            (zeit, p.tick(&tick(t, Cruise, 30_000.0, 0.0)).iter().any(|x| x.slot == Slot::EndeService))
+        };
+        // BTX 569: nicht mehr bei 596 s, sondern 1.316 − 263 = 1.053 s.
+        assert_eq!(ende(1316, 45, 596), (Some(1053), false), "alte 12-min-Zeit spielt nicht mehr");
+        assert_eq!(ende(1316, 45, 1052), (Some(1053), false));
+        assert_eq!(ende(1316, 45, 1053), (Some(1053), true), "angezeigte Zeit = Auslöser");
+        // BTX 568 EVRA–ESSA: 1.963 s bis zum Sinkflug → 393 s davor statt 720.
+        assert_eq!(ende(1963, 63, 1570), (Some(1570), true));
+        assert_eq!(ende(1963, 63, 1569).1, false);
+        // Ab 60 min bis zum Sinkflug bleibt es bei 12 min (Thomas 18.10.2026).
+        let voll = crate::tabelle().werte.reiseflug80_vor_tod_s.wert;
+        assert_eq!(ende(3600, 90, 3600 - voll), (Some(3600 - voll), true));
+        assert_eq!(ende(3599, 90, 0).0, Some(3599 - 720), "knapp darunter: 20 % = 720 s");
+        assert_eq!(ende(3500, 90, 0).0, Some(3500 - 700));
+        // Sehr kurz: nie näher als zweimal die Kapitänsansage vor dem Sinkflug.
+        let min = 2 * crate::tabelle().werte.kapitaen_vor_tod_s.wert;
+        assert_eq!(ende(600, 30, 600 - min), (Some(600 - min), true));
+        // Ohne OFP-TOD (Planzeit − 30 min): gleiche Regel, 45 min Plan → 15 min bis Sinkflug.
+        let mut f = flug(45);
+        f.abheben_epoch = Some(0);
+        let mut p = Planer::fortsetzen(f, Cruise);
+        p.schon_gespielt([Slot::Reiseflug25]);
+        p.service_ende(true);
+        assert_eq!(p.zeitpunkt(Slot::EndeService, None), Some(900 - 180));
+    }
+
+    /// Altes Modul (Reiseflug 80 = Ende des Bordverkaufs, erst ab 60 min Plan):
+    /// dieselbe Regel. 70 min Plan → 40 min bis zum Sinkflug → 480 s davor.
+    #[test]
+    fn reiseflug80_als_ende_folgt_der_kurzstrecken_regel() {
+        let mut f = flug(70);
+        f.abheben_epoch = Some(0);
+        let mut p = Planer::fortsetzen(f, Cruise);
+        p.reiseflug80_art(Some(false));
+        p.schon_gespielt([Slot::Reiseflug25, Slot::Reiseflug50]);
+        assert_eq!(p.zeitpunkt(Slot::Reiseflug80, None), Some(2400 - 480));
     }
 
     /// 2.1.0 (Thomas/Peter): „Ende des Service/Bordverkaufs“ auf jedem Flug,
