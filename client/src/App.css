@@ -4472,6 +4472,20 @@ input:disabled {
   color: #a16207;
 }
 
+/* Vergessen-Wächter: gleiche Leiste, aber Fehler-Rand — hier geht ein Flug
+   verloren, wenn niemand handelt. Knopf rechts, Text bekommt den Rest. */
+.bids__vergessen {
+  border-left-color: var(--sem-danger);
+  align-items: center;
+}
+.bids__vergessen .bids__auto-start-skip-text {
+  flex: 1 1 auto;
+}
+.bids__vergessen-stumm {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 .bids__sim-position-message {
   flex: 1 1 auto;
   line-height: 1.4;

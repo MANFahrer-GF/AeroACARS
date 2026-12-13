@@ -225,6 +225,8 @@
     "allow-vdgs-fenster-oeffnen",
     "allow-vdgs-fenster-offen",
     "allow-vdgs-stand",
+    "allow-vergessen-waechter-status",
+    "allow-vergessen-waechter-stumm",
     "allow-verify-simbrief-identifier",
     "allow-vermessung-beenden",
     "allow-vermessung-liste",

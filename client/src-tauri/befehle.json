@@ -14,6 +14,8 @@
     "auto_start_get_enabled": "lesen",
     "auto_start_set_enabled": "fachlich",
     "auto_start_skip_status": "lesen",
+    "vergessen_waechter_status": "lesen",
+    "vergessen_waechter_stumm": "fachlich",
     "bid_simbrief_preview": "fachlich",
     "bild_aufnehmen": "fachlich",
     "bild_export": "system",

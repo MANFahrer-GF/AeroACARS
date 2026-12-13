@@ -652,6 +652,12 @@ pub async fn dispatch(ctx: &RemoteContext, name: &str, body: &Value) -> Dispatch
             }
         }
         "auto_start_skip_status" => ok_json(crate::auto_start_skip_status(st!())),
+        // Vergessen-Wächter: Leiste und „nicht aufzeichnen“ auch vom Tablet.
+        "vergessen_waechter_status" => ok_json(crate::vergessen_waechter_status()),
+        "vergessen_waechter_stumm" => {
+            crate::vergessen_waechter_stumm();
+            Ok(Value::Null)
+        }
         "auto_start_get_enabled" => ok_json(crate::auto_start_get_enabled(st!())),
         "ofp_callsign_warning_get" => ok_json(crate::ofp_callsign_warning_get(st!())),
         "inspector_list" => ok_json(crate::inspector_list(st!())),
