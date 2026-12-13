@@ -198,6 +198,10 @@ export function pilotEarsStufe(zustand: PilotEarsZustand, ducking: boolean, funk
   return cfg && !einrichtungKomplett(cfg) ? "einrichtung" : "aus";
 }
 
+/** Obergrenze der Ziel-Lautstärke wie Pilot Ears ab 2.0.7: darüber nahm der Limiter die
+ *  Lautstärke gleich wieder weg (−12 → −6 dB brachte nur 1–2 dB, Thomas 13.12.2026). */
+export const ZIEL_MAX_DB = -12;
+
 /** Programmname wie Pilot Ears ihn führt: ohne Pfad, ohne „.exe“ (VatsimClients.NormalizeProgram). */
 export function programmName(eingabe: string): string {
   let n = eingabe.trim().replace(/^"+|"+$/g, "");
@@ -477,7 +481,8 @@ export function PilotEarsSeite() {
   const ptt = details?.ptt;
   /** Pilot Ears ab 2.0.4 kennt die Sprechtaste (Feld in getConfig). */
   const pttDa = c.pttDuckEnabled !== undefined;
-  const ziel = c.normalizerTargetDb ?? -18;
+  // Pilot Ears vor 2.0.7 kann noch bis −6 gespeichert haben: angezeigt wird höchstens die Obergrenze.
+  const ziel = Math.min(c.normalizerTargetDb ?? -18, ZIEL_MAX_DB);
   const discordProzent = Math.round((p.discordLevel ?? 1) * 100);
   const eingebaut = (st.presets ?? []).filter((x) => x.builtIn).map((x) => x.name);
   // Nur der Fehler aus dem Status: Pilot Ears löscht ihn nach dem Neuverbinden. Das error-Ereignis
@@ -685,7 +690,7 @@ export function PilotEarsSeite() {
         <div className="vt-pe__unten">
           <section className="vt-karte">
             <h3>{t("vatsim.pilotears.fein")}</h3>
-            <Regler name={t("vatsim.pilotears.ziel")} wert={ziel} min={-30} max={-6} schritt={1} einheit=" dB" hilfe={t("vatsim.pilotears.ziel_hilfe")} onAendern={(v) => setzen({ normalizerTargetDb: v })} />
+            <Regler name={t("vatsim.pilotears.ziel")} wert={ziel} min={-30} max={ZIEL_MAX_DB} schritt={1} einheit=" dB" hilfe={t("vatsim.pilotears.ziel_hilfe")} onAendern={(v) => setzen({ normalizerTargetDb: v })} />
             <Regler name={t("vatsim.pilotears.decke")} wert={c.limiterCeilingDb ?? -1} min={-24} max={0} schritt={1} einheit=" dB" hilfe={t("vatsim.pilotears.decke_hilfe")} onAendern={(v) => setzen({ limiterCeilingDb: v })} />
             <Regler name={t("vatsim.pilotears.erholung")} wert={c.limiterReleaseMs ?? 50} min={5} max={500} schritt={5} einheit=" ms" hilfe={t("vatsim.pilotears.erholung_hilfe")} onAendern={(v) => setzen({ limiterReleaseMs: v })} />
             <Regler name={t("vatsim.pilotears.vorgriff")} wert={c.limiterLookaheadMs ?? 5} min={0} max={200} schritt={1} einheit=" ms" hilfe={t("vatsim.pilotears.vorgriff_hilfe")} onAendern={(v) => setzen({ limiterLookaheadMs: v })} />

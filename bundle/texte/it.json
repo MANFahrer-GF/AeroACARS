@@ -6329,7 +6329,7 @@
       "vorgriff": "Lookahead",
       "vorgriff_hilfe": "Intercetta i picchi prima che si sentano",
       "ziel": "Livello obiettivo",
-      "ziel_hilfe": "Quanto forte deve arrivare ogni controllore",
+      "ziel_hilfe": "Quanto forte deve arrivare ogni controllore. Oltre −12 dB verrebbe solo tagliato: allora alza le cuffie in Windows.",
       "zu_alt_titel": "Pilot Ears è troppo vecchio",
       "zu_alt": "Pilot Ears è in esecuzione ma non può ancora essere controllato a distanza. Installa l'ultima versione per gestirlo qui.",
       "profil_text": {

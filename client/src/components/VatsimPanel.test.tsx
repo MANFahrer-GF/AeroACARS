@@ -1104,6 +1104,22 @@ describe("Pilot Ears", () => {
     expect(container.querySelectorAll(".vt-verlauf__duck").length).toBeGreaterThan(30);
     expect(screen.getByText(/letzte 5 s/)).toBeInTheDocument();
   });
+  it("Ziel-Lautstärke reicht nur bis −12 dB, dort wird sie gesendet", async () => {
+    peAntwortet(peBasis);
+    render(<PilotEarsSeite />);
+    const regler = await screen.findByRole("slider", { name: /Ziel-Lautstärke/ });
+    expect([regler.getAttribute("min"), regler.getAttribute("max")]).toEqual(["-30", "-12"]);
+    expect(screen.getByText(/Lauter als −12 dB würde nur abgeschnitten/)).toBeInTheDocument();
+    fireEvent.change(regler, { target: { value: "-12" } });
+    await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("pilotears_befehl", { cmd: "setConfig", args: { normalizerTargetDb: -12 } }), { timeout: 2000 });
+  });
+  it("älter gespeicherte −6 dB (Pilot Ears vor 2.0.7): Anzeige und Regler stehen auf −12", async () => {
+    peMit(peBasis, (cmd) => (cmd === "getConfig" ? { normalizerTargetDb: -6, inputDeviceId: "q", outputDeviceId: "a" } : undefined));
+    render(<PilotEarsSeite />);
+    const regler = await screen.findByRole("slider", { name: /Ziel-Lautstärke/ });
+    await waitFor(() => expect(regler).toHaveValue("-12"));
+    expect(regler.closest("label")!.querySelector("b")!.textContent).toBe("-12 dB");
+  });
   it("Profil antippen wendet es an, Testton fragt Pilot Ears", async () => {
     peAntwortet(peBasis);
     render(<PilotEarsSeite />);
