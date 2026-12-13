@@ -1914,7 +1914,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "VATSIM page: the newest message is now at the top, in the Radio tab and in private conversations. Until now new messages arrived at the bottom and went unseen when the list was longer. Pilot Ears: the target level under “Fine tuning” now goes from −30 to −12 dB. Above that the limiter caught everything again, so it hardly got louder. If the radio is still too quiet at −12 dB, turn up your headset in Windows. Pilot Ears 2.0.7 is out for this and updates itself."
+    "neu_text": "New with AeroACARS 3.3.5: if you booked a flight and the engines are running but the flight is not being recorded, AeroACARS warns you. The taskbar flashes, a notification names the flight and a short sequence of tones plays, even when the window is behind the simulator. The “Flight” tab also shows a “Don't record this flight” button. Please update AeroACARS when it is offered to you."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",

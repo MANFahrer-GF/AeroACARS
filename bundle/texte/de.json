@@ -1914,7 +1914,7 @@
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
     "neu_verstanden": "Verstanden",
-    "neu_text": "VATSIM-Seite: Die neueste Nachricht steht jetzt oben, im Funk-Reiter wie in privaten Gesprächen. Bisher kamen neue Nachrichten unten an und blieben ungesehen, wenn die Liste länger war. Pilot Ears: Die Ziel-Lautstärke unter „Feineinstellung“ reicht jetzt von −30 bis −12 dB. Darüber fing der Limiter alles wieder ab, lauter wurde es kaum. Ist dir der Funk bei −12 dB noch zu leise, stell den Kopfhörer in Windows lauter. Pilot Ears 2.0.7 ist dazu erschienen und aktualisiert sich selbst."
+    "neu_text": "Neu mit AeroACARS 3.3.5: Hast du einen Flug gebucht und laufen die Triebwerke, ohne dass der Flug aufgezeichnet wird, warnt AeroACARS. Die Taskleiste blinkt, eine Mitteilung nennt den Flug und eine kurze Tonfolge erklingt, auch wenn das Fenster hinter dem Simulator liegt. Im Reiter „Flug“ steht dazu der Knopf „Diesen Flug nicht aufzeichnen“. Bitte aktualisiere AeroACARS, wenn es dir angeboten wird."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",
