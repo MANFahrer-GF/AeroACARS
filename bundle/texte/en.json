@@ -6329,7 +6329,7 @@
       "vorgriff": "Lookahead",
       "vorgriff_hilfe": "Catches peaks before they can be heard",
       "ziel": "Target level",
-      "ziel_hilfe": "How loud every controller should arrive",
+      "ziel_hilfe": "How loud every controller should arrive. Louder than −12 dB would only be clipped: then turn up your headset in Windows.",
       "zu_alt_titel": "Pilot Ears is too old",
       "zu_alt": "Pilot Ears is running but cannot be remote controlled yet. Install the latest version to control it here.",
       "profil_text": {

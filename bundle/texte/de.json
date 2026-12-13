@@ -6329,7 +6329,7 @@
       "vorgriff": "Vorgriff",
       "vorgriff_hilfe": "Fängt Spitzen ab, bevor sie zu hören sind",
       "ziel": "Ziel-Lautstärke",
-      "ziel_hilfe": "Wie laut jeder Lotse ankommen soll",
+      "ziel_hilfe": "Wie laut jeder Lotse ankommen soll. Lauter als −12 dB würde nur abgeschnitten: dann den Kopfhörer in Windows lauter stellen.",
       "zu_alt_titel": "Pilot Ears ist zu alt",
       "zu_alt": "Pilot Ears läuft, kann aber noch nicht ferngesteuert werden. Installiere die neueste Version, dann bedienst du es hier.",
       "profil_text": {
