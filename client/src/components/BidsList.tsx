@@ -1109,6 +1109,11 @@ export function BidsList({
           wartet die nie kommt. Pollt das Backend alle 3 s. */}
       <AutoStartSkipBanner />
 
+      {/* Vergessen-Wächter: Flug gebucht, Triebwerke an oder Rollen, aber
+          nichts aufgezeichnet. Taskleiste/Mitteilung/Ton kommen vom Backend;
+          hier steht, was zu tun ist, und der Ausweg „nicht aufzeichnen“. */}
+      <VergessenBanner />
+
       {/* Briefing-2a §9: Ladevorgang = Platzhalterflaechen in der
           Card-Sollhoehe statt Spinner-Overlay (keine Endlos-Animation
           auf diesem Screen). */}
@@ -2129,6 +2134,71 @@ function Rubric({ title, unit, headline, headlineLabel, inset, insetDanger, rows
  * der Pilot wartet im Briefing-Tab auf eine Meldung, schaut nicht
  * im Settings-Log nach.
  */
+/**
+ * Vergessen-Wächter (13.12.2026).
+ *
+ * Pollt alle 3 s `vergessen_waechter_status`. Ältere Clients kennen den
+ * Befehl nicht — dann wirft `invoke`, und die Leiste bleibt unsichtbar.
+ */
+interface VergessenDto {
+  stufe: "triebwerke" | "rollt";
+  flug: string | null;
+}
+
+export function VergessenBanner() {
+  const { t } = useTranslation();
+  const [lage, setLage] = useState<VergessenDto | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function poll() {
+      try {
+        const next = await invoke<VergessenDto | null>("vergessen_waechter_status");
+        if (!cancelled) setLage(next);
+      } catch {
+        if (!cancelled) setLage(null);
+      }
+    }
+    void poll();
+    const id = window.setInterval(poll, 3000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, []);
+
+  if (!lage) return null;
+
+  const flug = lage.flug
+    ? t("bids.vergessen.flug_name", { name: lage.flug })
+    : t("bids.vergessen.flug_allgemein");
+  const text =
+    lage.stufe === "rollt"
+      ? t("bids.vergessen.rollt", { flug })
+      : t("bids.vergessen.triebwerke", { flug });
+
+  async function stumm() {
+    setLage(null);
+    try {
+      await invoke("vergessen_waechter_stumm");
+    } catch {
+      // Älterer Client: nichts zu tun.
+    }
+  }
+
+  return (
+    <div className="bids__auto-start-skip bids__vergessen" role="alert">
+      <div className="bids__auto-start-skip-text">
+        <strong>{t("bids.vergessen.titel")}</strong>
+        <span>{text}</span>
+      </div>
+      <button type="button" className="button bids__vergessen-stumm" onClick={() => void stumm()}>
+        {t("bids.vergessen.stumm")}
+      </button>
+    </div>
+  );
+}
+
 interface AutoStartSkipDto {
   reason: string;
   age_secs: number;

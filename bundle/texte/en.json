@@ -2035,6 +2035,13 @@
     "age_stale": "outdated"
   },
   "activity": {
+    "vergessen": {
+      "titel": "Flight not started",
+      "triebwerke": "The engines are running, but flight {{flug}} is not being recorded.",
+      "triebwerke_allgemein": "The engines are running, but your booked flight is not being recorded.",
+      "rollt": "The aircraft is taxiing, but flight {{flug}} is not being recorded.",
+      "rollt_allgemein": "The aircraft is taxiing, but your booked flight is not being recorded."
+    },
     "refuel": {
       "line": "Refuelled in flight: {{kg}} kg. This flight's fuel burn includes that amount.",
       "before": "tank before {{kg}} kg",
@@ -3194,6 +3201,14 @@
       "retry_pending": "The last auto-start failed — retrying shortly. The activity log shows why. Or use 'Start flight' manually.",
       "sim_not_ready": "Auto-start is waiting until the simulator has finished loading and has been running steadily for 20 seconds (not paused, no position jumps).",
       "start_running": "Auto-start is creating the flight right now — one moment."
+    },
+    "vergessen": {
+      "titel": "Flight not started",
+      "triebwerke": "The engines are running, but {{flug}} is not being recorded. Press “Start flight” now while you are still on the ground.",
+      "rollt": "You are taxiing, but {{flug}} is not being recorded. Press “Start flight” before takeoff, it cannot be started in the air.",
+      "flug_allgemein": "your booked flight",
+      "flug_name": "flight {{name}}",
+      "stumm": "Don't record this flight"
     },
     "open_flight_page": "Open flight page",
     "open_ofp": "Open OFP / briefing",

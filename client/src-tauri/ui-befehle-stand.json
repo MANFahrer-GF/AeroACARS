@@ -320,6 +320,16 @@
       "seit": "3.3.1",
       "ohne": "abfangen",
       "ort": "src/lib/vatsimGeteilt.ts"
+    },
+    "vergessen_waechter_status": {
+      "seit": "3.3.4",
+      "ohne": "abfangen",
+      "ort": "src/components/BidsList.tsx"
+    },
+    "vergessen_waechter_stumm": {
+      "seit": "3.3.4",
+      "ohne": "abfangen",
+      "ort": "src/components/BidsList.tsx"
     }
   }
 }

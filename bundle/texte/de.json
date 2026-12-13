@@ -2035,6 +2035,13 @@
     "age_stale": "veraltet"
   },
   "activity": {
+    "vergessen": {
+      "titel": "Flug nicht gestartet",
+      "triebwerke": "Die Triebwerke laufen, aber Flug {{flug}} wird nicht aufgezeichnet.",
+      "triebwerke_allgemein": "Die Triebwerke laufen, aber dein gebuchter Flug wird nicht aufgezeichnet.",
+      "rollt": "Das Flugzeug rollt, aber Flug {{flug}} wird nicht aufgezeichnet.",
+      "rollt_allgemein": "Das Flugzeug rollt, aber dein gebuchter Flug wird nicht aufgezeichnet."
+    },
     "refuel": {
       "line": "In der Luft nachgetankt: {{kg}} kg. Der Verbrauch dieses Fluges rechnet die Menge mit.",
       "before": "Tank davor {{kg}} kg",
@@ -3194,6 +3201,14 @@
       "retry_pending": "Der letzte Auto-Start ist gescheitert — neuer Versuch in Kürze. Den Grund zeigt das Aktivitätsprotokoll. Oder manuell „Flug starten\" nutzen.",
       "sim_not_ready": "Auto-Start wartet, bis der Simulator fertig geladen ist und 20 Sekunden ruhig läuft (nicht pausiert, keine Positionssprünge).",
       "start_running": "Auto-Start legt den Flug gerade an — einen Moment."
+    },
+    "vergessen": {
+      "titel": "Flug nicht gestartet",
+      "triebwerke": "Die Triebwerke laufen, aber {{flug}} wird nicht aufgezeichnet. Jetzt „Flug starten“ drücken, solange du am Boden bist.",
+      "rollt": "Du rollst, aber {{flug}} wird nicht aufgezeichnet. Vor dem Abheben „Flug starten“ drücken, in der Luft geht es nicht mehr.",
+      "flug_allgemein": "dein gebuchter Flug",
+      "flug_name": "Flug {{name}}",
+      "stumm": "Diesen Flug nicht aufzeichnen"
     },
     "open_flight_page": "Flugseite öffnen",
     "open_ofp": "OFP / Briefing öffnen",

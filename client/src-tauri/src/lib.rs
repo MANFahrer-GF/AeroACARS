@@ -356,6 +356,8 @@ include!("lib_sim_befehle.rs");
 
 include!("lib_auto_start.rs");
 
+include!("lib_vergessen_waechter.rs");
+
 include!("lib_tray.rs");
 
 /// Bundle-Identifier aus `tauri.conf.json`. Hier dupliziert, weil
@@ -783,6 +785,8 @@ pub(crate) fn nach_dem_stand(app: &AppHandle, daten: Option<&std::path::Path>) {
                 state.auto_file_enabled.store(true, Ordering::Relaxed);
             }
             spawn_auto_start_watcher(app.clone());
+            // Vergessen-Wächter: Flug gebucht, Sim wach, nichts aufgezeichnet.
+            spawn_vergessen_waechter(app.clone());
             // v1.8: Telemetrie-Monitor. Schreibt den Verlauf immer mit,
             // sendet nur bei offenem Monitor.
             spawn_telemetrie_takt(app.clone());
@@ -1180,6 +1184,8 @@ pub fn run() {
             flight_resume_after_disconnect,
             phpvms_get_aircraft,
             auto_start_skip_status,
+            vergessen_waechter_status,
+            vergessen_waechter_stumm,
             phpvms_refresh_profile,
             divert_nearest_airports,
             fetch_release_notes,

@@ -2035,6 +2035,13 @@
     "age_stale": "non aggiornato"
   },
   "activity": {
+    "vergessen": {
+      "titel": "Volo non avviato",
+      "triebwerke": "I motori sono accesi, ma il volo {{flug}} non viene registrato.",
+      "triebwerke_allgemein": "I motori sono accesi, ma il tuo volo prenotato non viene registrato.",
+      "rollt": "L'aereo sta rullando, ma il volo {{flug}} non viene registrato.",
+      "rollt_allgemein": "L'aereo sta rullando, ma il tuo volo prenotato non viene registrato."
+    },
     "refuel": {
       "line": "Rifornimento in volo: {{kg}} kg. Il consumo di questo volo tiene conto della quantità.",
       "before": "serbatoio prima {{kg}} kg",
@@ -3178,6 +3185,14 @@
       "retry_pending": "L'ultimo auto-start è fallito — nuovo tentativo a breve. Il motivo è nel registro attività. Oppure usa „Avvia volo\" manuale.",
       "sim_not_ready": "L'auto-start attende che il simulatore abbia finito di caricare e giri stabile da 20 secondi (non in pausa, senza salti di posizione).",
       "start_running": "L'auto-start sta creando il volo — un momento."
+    },
+    "vergessen": {
+      "titel": "Volo non avviato",
+      "triebwerke": "I motori sono accesi, ma {{flug}} non viene registrato. Premi ora “Avvia volo” finché sei a terra.",
+      "rollt": "Stai rullando, ma {{flug}} non viene registrato. Premi “Avvia volo” prima del decollo, in volo non è più possibile.",
+      "flug_allgemein": "il tuo volo prenotato",
+      "flug_name": "il volo {{name}}",
+      "stumm": "Non registrare questo volo"
     },
     "open_flight_page": "Apri pagina volo",
     "open_ofp": "Apri OFP / briefing",

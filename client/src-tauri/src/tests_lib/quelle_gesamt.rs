@@ -478,6 +478,10 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// `PhpvmsAbgleich` mit endgueltigen Absagen (404, storniert, geloescht); die Merkliste
 /// `nachreichen_nicht_eingereicht.json` haelt sie 30 Tage, `unbestaetigte_protokolle` fragt
 /// diese Fluege nicht mehr (Health-Report: geloeschte Fluege bei jedem Start erneut abgefragt).
+/// — plus Vergessen-Waechter 13.12.2026: `include!("lib_vergessen_waechter.rs")` nach
+/// `lib_auto_start.rs`, `spawn_vergessen_waechter` nach `spawn_auto_start_watcher`, Befehle
+/// `vergessen_waechter_status`/`vergessen_waechter_stumm` (Flug gebucht, Sim wach, nichts
+/// aufgezeichnet: Taskleiste, Mitteilung, Tonfolge).
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -488,4 +492,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "8c0bd1202c31ba5d7981ae2ccb4eacc0efd1f29285cd70b30c0ff35c7764cd0f";
+const HASH_VOR_DER_ZERLEGUNG: &str = "8f0e8bbf5d386c86078cd4c4f7abf80c1e49546900a60651f1571b260e178f60";
