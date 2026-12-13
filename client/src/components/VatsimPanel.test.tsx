@@ -872,6 +872,23 @@ describe("Verbundene Seite", () => {
     expect(screen.getByText("hallo")).toBeInTheDocument();
     expect(screen.getByText("noch da?")).toBeInTheDocument();
   });
+  it("neueste Nachricht steht oben, auch wenn eine neue dazukommt", async () => {
+    const jetzt = Date.now();
+    const msg = (nr: number, text: string) => ({ nr, zeit_ms: jetzt + nr, art: "funk" as const, von: "EDDF_TWR", partner: null, text, ausgehend: false, frequenzen_khz: [119900] });
+    let nachrichten = [msg(1, "erste"), msg(2, "zweite")];
+    antwortet(() => verbunden({ nachrichten }));
+    const ruf: { f?: () => void } = {};
+    ipc.listen.mockImplementation(((_n: string, f: () => void) => { ruf.f = f; return Promise.resolve(() => undefined); }) as never);
+    const { container } = render(<VatsimPanel />);
+    await screen.findByText("zweite");
+    const texte = () => [...container.querySelectorAll(".vt-chat__liste .vt-msg")].map((e) => e.textContent ?? "");
+    expect(texte()[0]).toContain("zweite");
+    expect(texte()[1]).toContain("erste");
+    nachrichten = [...nachrichten, msg(3, "dritte")];
+    act(() => ruf.f?.());
+    await screen.findByText("dritte");
+    expect(texte().map((t) => ["erste", "zweite", "dritte"].find((w) => t.includes(w)))).toEqual(["dritte", "zweite", "erste"]);
+  });
   it("geschlossener Reiter gilt nur in seiner Sitzung: nach Neustart von AeroACARS (Nummern ab 1) kommt die Nachricht", async () => {
     const jetzt = Date.now();
     const msg = (nr: number, text: string) => ({ nr, zeit_ms: jetzt, art: "privat" as const, von: "DLH12", partner: "DLH12", text, ausgehend: false, frequenzen_khz: [] });
@@ -1103,6 +1120,22 @@ describe("Pilot Ears", () => {
     expect(container.querySelector(".vt-verlauf__ein")!.getAttribute("d")).toMatch(/Z$/);
     expect(container.querySelectorAll(".vt-verlauf__duck").length).toBeGreaterThan(30);
     expect(screen.getByText(/letzte 5 s/)).toBeInTheDocument();
+  });
+  it("Ziel-Lautstärke reicht nur bis −12 dB, dort wird sie gesendet", async () => {
+    peAntwortet(peBasis);
+    render(<PilotEarsSeite />);
+    const regler = await screen.findByRole("slider", { name: /Ziel-Lautstärke/ });
+    expect([regler.getAttribute("min"), regler.getAttribute("max")]).toEqual(["-30", "-12"]);
+    expect(screen.getByText(/Lauter als −12 dB würde nur abgeschnitten/)).toBeInTheDocument();
+    fireEvent.change(regler, { target: { value: "-12" } });
+    await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("pilotears_befehl", { cmd: "setConfig", args: { normalizerTargetDb: -12 } }), { timeout: 2000 });
+  });
+  it("älter gespeicherte −6 dB (Pilot Ears vor 2.0.7): Anzeige und Regler stehen auf −12", async () => {
+    peMit(peBasis, (cmd) => (cmd === "getConfig" ? { normalizerTargetDb: -6, inputDeviceId: "q", outputDeviceId: "a" } : undefined));
+    render(<PilotEarsSeite />);
+    const regler = await screen.findByRole("slider", { name: /Ziel-Lautstärke/ });
+    await waitFor(() => expect(regler).toHaveValue("-12"));
+    expect(regler.closest("label")!.querySelector("b")!.textContent).toBe("-12 dB");
   });
   it("Profil antippen wendet es an, Testton fragt Pilot Ears", async () => {
     peAntwortet(peBasis);

@@ -1914,7 +1914,7 @@
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
     "neu_verstanden": "Verstanden",
-    "neu_text": "VATSIM-Seite: Gekoppelte Frequenzen werden erkannt. Betreut ein Lotse mehrere Frequenzen (in Frankfurt etwa alle Turm- oder alle An- und Abflugfrequenzen), stehen sie klein unter seiner Hauptfrequenz. Rastest du eine davon, steht er als AUF COM1 oben; auch „Contact me“ und der nächste Lotse rechnen damit. Bei gleichen Frequenzen an mehreren Plätzen zählt der Sender in Funkreichweite. Kabinenansagen: Auf kurzen Flügen endet der Service nicht mehr so früh. „Ende des Service“ kommt dort näher am Sinkflug (ein Fünftel der Zeit vom Start bis zum Sinkflug davor, mindestens 3 Minuten). Ab etwa 90 Minuten Flugzeit bleibt es bei 12 Minuten vor dem Sinkflug."
+    "neu_text": "VATSIM-Seite: Die neueste Nachricht steht jetzt oben, im Funk-Reiter wie in privaten Gesprächen. Bisher kamen neue Nachrichten unten an und blieben ungesehen, wenn die Liste länger war. Pilot Ears: Die Ziel-Lautstärke unter „Feineinstellung“ reicht jetzt von −30 bis −12 dB. Darüber fing der Limiter alles wieder ab, lauter wurde es kaum. Ist dir der Funk bei −12 dB noch zu leise, stell den Kopfhörer in Windows lauter. Pilot Ears 2.0.7 ist dazu erschienen und aktualisiert sich selbst."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",
@@ -6329,7 +6329,7 @@
       "vorgriff": "Vorgriff",
       "vorgriff_hilfe": "Fängt Spitzen ab, bevor sie zu hören sind",
       "ziel": "Ziel-Lautstärke",
-      "ziel_hilfe": "Wie laut jeder Lotse ankommen soll",
+      "ziel_hilfe": "Wie laut jeder Lotse ankommen soll. Lauter als −12 dB würde nur abgeschnitten: dann den Kopfhörer in Windows lauter stellen.",
       "zu_alt_titel": "Pilot Ears ist zu alt",
       "zu_alt": "Pilot Ears läuft, kann aber noch nicht ferngesteuert werden. Installiere die neueste Version, dann bedienst du es hier.",
       "profil_text": {

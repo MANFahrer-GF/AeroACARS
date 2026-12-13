@@ -1914,7 +1914,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "VATSIM page: cross-coupled frequencies are recognised. When a controller works several frequencies (in Frankfurt, for example, all tower or all approach/departure frequencies), they appear in small print under the primary frequency. Tune one of them and the controller shows as ON COM1 at the top; “contact me” and the next controller take it into account too. Where the same frequency is used at several airports, the transmitter within radio range counts. Cabin announcements: on short flights the service no longer ends so early. \"End of service\" now comes closer to the descent there (a fifth of the time from take-off to descent before it, at least 3 minutes). From about 90 minutes of flight time it stays at 12 minutes before the descent."
+    "neu_text": "VATSIM page: the newest message is now at the top, in the Radio tab and in private conversations. Until now new messages arrived at the bottom and went unseen when the list was longer. Pilot Ears: the target level under “Fine tuning” now goes from −30 to −12 dB. Above that the limiter caught everything again, so it hardly got louder. If the radio is still too quiet at −12 dB, turn up your headset in Windows. Pilot Ears 2.0.7 is out for this and updates itself."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",
@@ -6329,7 +6329,7 @@
       "vorgriff": "Lookahead",
       "vorgriff_hilfe": "Catches peaks before they can be heard",
       "ziel": "Target level",
-      "ziel_hilfe": "How loud every controller should arrive",
+      "ziel_hilfe": "How loud every controller should arrive. Louder than −12 dB would only be clipped: then turn up your headset in Windows.",
       "zu_alt_titel": "Pilot Ears is too old",
       "zu_alt": "Pilot Ears is running but cannot be remote controlled yet. Install the latest version to control it here.",
       "profil_text": {
