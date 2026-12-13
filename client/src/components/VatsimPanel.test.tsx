@@ -872,6 +872,23 @@ describe("Verbundene Seite", () => {
     expect(screen.getByText("hallo")).toBeInTheDocument();
     expect(screen.getByText("noch da?")).toBeInTheDocument();
   });
+  it("neueste Nachricht steht oben, auch wenn eine neue dazukommt", async () => {
+    const jetzt = Date.now();
+    const msg = (nr: number, text: string) => ({ nr, zeit_ms: jetzt + nr, art: "funk" as const, von: "EDDF_TWR", partner: null, text, ausgehend: false, frequenzen_khz: [119900] });
+    let nachrichten = [msg(1, "erste"), msg(2, "zweite")];
+    antwortet(() => verbunden({ nachrichten }));
+    const ruf: { f?: () => void } = {};
+    ipc.listen.mockImplementation(((_n: string, f: () => void) => { ruf.f = f; return Promise.resolve(() => undefined); }) as never);
+    const { container } = render(<VatsimPanel />);
+    await screen.findByText("zweite");
+    const texte = () => [...container.querySelectorAll(".vt-chat__liste .vt-msg")].map((e) => e.textContent ?? "");
+    expect(texte()[0]).toContain("zweite");
+    expect(texte()[1]).toContain("erste");
+    nachrichten = [...nachrichten, msg(3, "dritte")];
+    act(() => ruf.f?.());
+    await screen.findByText("dritte");
+    expect(texte().map((t) => ["erste", "zweite", "dritte"].find((w) => t.includes(w)))).toEqual(["dritte", "zweite", "erste"]);
+  });
   it("geschlossener Reiter gilt nur in seiner Sitzung: nach Neustart von AeroACARS (Nummern ab 1) kommt die Nachricht", async () => {
     const jetzt = Date.now();
     const msg = (nr: number, text: string) => ({ nr, zeit_ms: jetzt, art: "privat" as const, von: "DLH12", partner: "DLH12", text, ausgehend: false, frequenzen_khz: [] });

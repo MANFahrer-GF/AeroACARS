@@ -166,7 +166,8 @@ export function Nachrichten({ st, feed, busy, ausfuehren, funk, ziel, nurHoeren,
   }, [st.nachrichten, reiter, zu]);
 
   const istChat = reiter !== "wetter" && reiter !== "verkehr";
-  const sichtbar = istChat ? st.nachrichten.filter((n) => lese.imReiter(n, reiter)) : [];
+  // Neueste oben (Thomas 13.12.2026): die Liste scrollt nicht mit, unten kamen neue Nachrichten ungesehen an.
+  const sichtbar = istChat ? st.nachrichten.filter((n) => lese.imReiter(n, reiter)).sort((x, y) => y.nr - x.nr) : [];
   useEffect(() => {
     if (istChat) lese.lesen(reiter);
   });
