@@ -1915,7 +1915,7 @@
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
     "neu_verstanden": "Verstanden",
-    "neu_text": "Neu mit AeroACARS 3.3.5: Hast du einen Flug gebucht und laufen die Triebwerke, ohne dass der Flug aufgezeichnet wird, warnt AeroACARS. Die Taskleiste blinkt, eine Mitteilung nennt den Flug und eine kurze Tonfolge erklingt, auch wenn das Fenster hinter dem Simulator liegt. Im Reiter „Flug“ steht dazu der Knopf „Diesen Flug nicht aufzeichnen“. Bitte aktualisiere AeroACARS, wenn es dir angeboten wird."
+    "neu_text": "Neu: In der linken Leiste öffnet das Symbol „Webseite“ das Cockpit der GSG-Webseite, am PC und am Tablet im Browser. Mit AeroACARS 3.3.6 verbinden sich HUD und Stream Deck wieder zuverlässig, auch wenn Pilot Ears während eines Neustarts lief. Bitte aktualisiere AeroACARS, wenn es dir angeboten wird. Läuft Pilot Ears schon seit dem Update auf 3.3.5, beende es danach einmal: HUD und Stream Deck verbinden sich dann innerhalb von 10 Sekunden."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",
