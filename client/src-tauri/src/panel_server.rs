@@ -273,10 +273,10 @@ pub fn shutdown() {
 /// Spawn the panel server for the lifetime of the app. Call exactly once,
 /// at startup. Respects the persisted [`is_enabled`] setting.
 ///
-/// A bind failure (something else already holding the port) is logged and
-/// swallowed, not propagated — the MSFS panel simply won't connect this
-/// session, which is a strictly better failure mode than taking the whole
-/// app down over a feature most pilots will never open.
+/// A bind failure is logged and swallowed, not propagated — taking the whole
+/// app down over a feature most pilots will never open would be worse. A
+/// port held by another process is retried every [`BINDEN_WIEDERHOLUNG`]
+/// (see [`binden_bis_frei`]), so the panel connects once it is free.
 pub fn spawn(app: AppHandle) {
     if !is_enabled(&app) {
         // Die eine Zeile, die den A/B-Test dokumentiert: steht sie im Log
@@ -303,19 +303,58 @@ pub fn spawn(app: AppHandle) {
     }
 }
 
+/// Abstand der Bindeversuche, solange ein anderer Prozess den Port hält.
+pub(crate) const BINDEN_WIEDERHOLUNG: Duration = Duration::from_secs(10);
+
+/// Bindet `addr`; ist der Port belegt, wird alle `warte` neu versucht, bis
+/// er frei ist oder `stop_rx` das Ende meldet (dann `None`).
+///
+/// Anlass 14.12.2026: Ein Pilot Ears, das ein beendetes AeroACARS gestartet
+/// hatte, hielt dessen Lauscher geerbt offen (siehe `vatsim::abgekoppelt`).
+/// Bisher gab der Server beim ersten Fehlschlag auf, HUD und Stream Deck
+/// blieben bis zum nächsten App-Start tot, auch nachdem der Port frei war.
+/// Andere Fehler (z. B. kein IPv6) bleiben endgültig wie vorher.
+pub(crate) async fn binden_bis_frei(
+    addr: SocketAddr,
+    name: &str,
+    warte: Duration,
+    mut stop_rx: tokio::sync::watch::Receiver<bool>,
+) -> Option<tokio::net::TcpListener> {
+    let mut versuche = 0u32;
+    loop {
+        match tokio::net::TcpListener::bind(addr).await {
+            Ok(l) => {
+                if versuche > 0 {
+                    tracing::info!(%addr, versuche, "{name}: Port wieder frei, lausche");
+                }
+                return Some(l);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
+                if versuche == 0 {
+                    tracing::warn!(error = %e, %addr, "{name}: Port belegt, versuche es alle {} s erneut", warte.as_secs());
+                }
+                versuche += 1;
+            }
+            Err(e) => {
+                tracing::warn!(error = %e, %addr, "{name}: bind failed for this address");
+                return None;
+            }
+        }
+        if *stop_rx.borrow() {
+            return None;
+        }
+        tokio::select! {
+            _ = tokio::time::sleep(warte) => {}
+            _ = stop_rx.wait_for(|stopped| *stopped) => return None,
+        }
+    }
+}
+
 /// Ein Lauscher auf genau einer Adresse. Mehrfach aufgerufen von [`spawn`].
 fn spawn_listener(addr: SocketAddr, ctx: PanelCtx, stop_rx: tokio::sync::watch::Receiver<bool>) {
     tauri::async_runtime::spawn(async move {
-        let listener = match tokio::net::TcpListener::bind(addr).await {
-            Ok(l) => l,
-            Err(e) => {
-                tracing::warn!(
-                    error = %e,
-                    %addr,
-                    "panel_server: bind failed for this address — the in-sim panel can still use the other one"
-                );
-                return;
-            }
+        let Some(listener) = binden_bis_frei(addr, "panel_server", BINDEN_WIEDERHOLUNG, stop_rx.clone()).await else {
+            return;
         };
         // Positive Meldung, nicht nur eine bei Fehlschlag: ohne sie konnte
         // der beta.3-Log die naheliegendste Frage — „lauscht der Server
@@ -1477,6 +1516,45 @@ mod tests {
             "zweite Verbindung darf den Deckel nicht passieren"
         );
     }
+
+    /// Belegter Port (Pilot Ears mit geerbtem Lauscher, 14.12.2026): warten, nicht aufgeben.
+    #[tokio::test]
+    async fn binden_wartet_bis_der_port_frei_ist() {
+        let besetzer = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = besetzer.local_addr().unwrap();
+        let (_stop_tx, stop_rx) = tokio::sync::watch::channel(false);
+        let mut binden = tokio::spawn(binden_bis_frei(addr, "test", Duration::from_millis(50), stop_rx));
+        // Belegt: kein Aufgeben, sondern weiter warten.
+        assert!(tokio::time::timeout(Duration::from_millis(300), &mut binden).await.is_err(), "gab bei belegtem Port auf");
+        drop(besetzer);
+        let l = tokio::time::timeout(Duration::from_secs(2), binden).await.expect("nicht neu gebunden").unwrap();
+        assert_eq!(l.expect("Lauscher").local_addr().unwrap(), addr);
+    }
+
+    #[tokio::test]
+    async fn binden_endet_beim_herunterfahren() {
+        let besetzer = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = besetzer.local_addr().unwrap();
+        let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);
+        let binden = tokio::spawn(binden_bis_frei(addr, "test", Duration::from_secs(60), stop_rx));
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        stop_tx.send(true).unwrap();
+        let r = tokio::time::timeout(Duration::from_secs(2), binden).await.expect("hing nach Stopp").unwrap();
+        assert!(r.is_none());
+        drop(besetzer);
+    }
+
+    #[tokio::test]
+    async fn binden_gibt_bei_anderem_fehler_sofort_auf() {
+        // TEST-NET-1 gehört keiner Schnittstelle: AddrNotAvailable, kein Warten.
+        let addr: SocketAddr = "192.0.2.1:0".parse().unwrap();
+        let (_stop_tx, stop_rx) = tokio::sync::watch::channel(false);
+        let r = tokio::time::timeout(Duration::from_secs(2), binden_bis_frei(addr, "test", Duration::from_secs(60), stop_rx))
+            .await
+            .expect("wartete trotz endgültigem Fehler");
+        assert!(r.is_none());
+    }
+
 
     /// Die Ein/Aus-Einstellung: Standard ist AN (fehlende/kaputte Datei),
     /// und ein geschriebenes AUS kommt wieder heraus.

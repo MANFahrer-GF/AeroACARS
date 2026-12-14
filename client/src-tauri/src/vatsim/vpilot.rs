@@ -116,11 +116,8 @@ pub fn starten(gemeldet: Option<&str>) -> Result<(), Fehler> {
         return Ok(());
     }
     let exe = exe_finden(gemeldet).ok_or_else(|| Fehler::neu("vpilot_nicht_gefunden", "vPilot wurde nicht gefunden"))?;
-    let mut cmd = std::process::Command::new(&exe);
-    if let Some(d) = exe.parent() {
-        cmd.current_dir(d);
-    }
-    cmd.spawn().map(|_| ()).map_err(|e| Fehler::neu("vpilot_start_fehlgeschlagen", e.to_string()))
+    // Ohne geerbte Handles, siehe `abgekoppelt`.
+    super::abgekoppelt::starten(&exe, &[]).map(|_| ()).map_err(|e| Fehler::neu("vpilot_start_fehlgeschlagen", e.to_string()))
 }
 
 /// Copy the carried plugin into `vPilot\Plugins`. vPilot must be closed:

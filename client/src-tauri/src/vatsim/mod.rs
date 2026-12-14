@@ -8,6 +8,7 @@
 //! but report `unterstuetzt: false` / `nur_windows` elsewhere, and the page
 //! hides itself on such a host — also when viewed on a tablet via the bridge.
 
+mod abgekoppelt;
 pub mod pilotears;
 pub mod protokoll;
 mod vpilot;

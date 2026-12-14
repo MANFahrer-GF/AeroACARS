@@ -438,12 +438,9 @@ pub fn pilotears_starten(hub: tauri::State<'_, PilotEarsHub>) -> Result<(), UiEr
         return Ok(());
     }
     let exe = hub.exe().ok_or_else(|| UiError::new("pilotears_nicht_gefunden", "Pilot Ears wurde nicht gefunden"))?;
-    let mut cmd = std::process::Command::new(&exe);
-    cmd.arg("--headless");
-    if let Some(d) = exe.parent() {
-        cmd.current_dir(d);
-    }
-    cmd.spawn()
+    // Ohne geerbte Handles: sonst hielte Pilot Ears nach einem Neustart von
+    // AeroACARS die Ports von HUD/Stream Deck und Sim-Tablet (14.12.2026).
+    super::abgekoppelt::starten(&exe, &["--headless"])
         .map(|_| ())
         .map_err(|e| UiError::new("pilotears_start_fehlgeschlagen", e.to_string()))
 }

@@ -434,6 +434,7 @@
     "pilotears": "Pilot Ears"
   },
   "nav": {
+    "webseite": "Sito web",
     "news": "Notizie",
     "collapse": "Comprimi menu",
     "expand": "Espandi menu"
@@ -1914,7 +1915,7 @@
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
     "neu_verstanden": "Ho capito",
-    "neu_text": "Novità con AeroACARS 3.3.5: se hai prenotato un volo e i motori sono accesi ma il volo non viene registrato, AeroACARS ti avvisa. La barra delle applicazioni lampeggia, una notifica indica il volo e si sente una breve sequenza di toni, anche quando la finestra è dietro il simulatore. Nella scheda «Volo» compare anche il pulsante «Non registrare questo volo». Aggiorna AeroACARS quando ti viene proposto."
+    "neu_text": "Novità: nella barra a sinistra, l'icona «Sito web» apre il cockpit del sito GSG, nel browser sia sul PC sia sul tablet. Con AeroACARS 3.3.6, HUD e Stream Deck si ricollegano in modo affidabile, anche se Pilot Ears era in esecuzione durante un riavvio. Aggiorna AeroACARS quando ti viene proposto. Se Pilot Ears è in esecuzione dall'aggiornamento alla 3.3.5, chiudilo una volta dopo l'aggiornamento: HUD e Stream Deck si collegano entro 10 secondi."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",
