@@ -196,8 +196,8 @@ pub fn shutdown() {
 }
 
 /// Startet das Sim-Tablet für die Laufzeit der App. Einmal beim Start.
-/// Ein belegter Port wird protokolliert und geschluckt — das Tablet im Sim
-/// verbindet dann nicht, die App läuft weiter.
+/// Ein belegter Port wird protokolliert und alle 10 s neu versucht
+/// ([`crate::panel_server::binden_bis_frei`]); die App läuft weiter.
 pub fn spawn(app: AppHandle) {
     if !soll_starten(crate::panel_server::is_enabled(&app)) {
         tracing::info!("sim_tablet: aus (Panel-Server abgeschaltet oder kein Windows)");
@@ -227,12 +227,17 @@ pub fn spawn(app: AppHandle) {
     let spa_dir = router::resolve_spa_dir(&app);
     tauri::async_runtime::spawn(async move {
         let addr = SocketAddr::from(([127, 0, 0, 1], SIM_TABLET_PORT));
-        let listener = match tokio::net::TcpListener::bind(addr).await {
-            Ok(l) => l,
-            Err(e) => {
-                tracing::warn!(error = %e, %addr, "sim_tablet: Port belegt — Tablet im Sim bleibt aus");
-                return;
-            }
+        // Belegt (z. B. von einem Pilot Ears mit geerbtem Lauscher): weiter
+        // versuchen statt bis zum nächsten App-Start aus zu bleiben.
+        let Some(listener) = crate::panel_server::binden_bis_frei(
+            addr,
+            "sim_tablet",
+            crate::panel_server::BINDEN_WIEDERHOLUNG,
+            stop_rx.clone(),
+        )
+        .await
+        else {
+            return;
         };
         tracing::info!(%addr, "sim_tablet: listening");
         let limited = LimitedListener {
