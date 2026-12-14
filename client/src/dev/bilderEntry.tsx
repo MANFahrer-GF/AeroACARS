@@ -46,7 +46,7 @@ createRoot(document.getElementById("root")!).render(
       <Sidebar
         tab="bilder" setTab={() => undefined} collapsed={q.get("nav") === "icon"} onToggleCollapsed={() => undefined}
         cpdlcEnabled={false} cpdlcPendingCount={0} onCpdlcOpen={() => undefined} chatAn={true} chatUngelesen={0} onChatOpen={() => undefined}
-        kabineAn={true} bilderAn={true} unreadNews={0} hasActiveFlight={imFlug} phpvmsConnected={true} simConnected={true} simConnecting={false} simLabel="X-Plane 12"
+        kabineAn={true} bilderAn={true} unreadNews={0} webseiteUrl="https://german-sky-group.eu/dashboard" hasActiveFlight={imFlug} phpvmsConnected={true} simConnected={true} simConnecting={false} simLabel="X-Plane 12"
       />
       <main className="app">
         <BilderHintergrund />
