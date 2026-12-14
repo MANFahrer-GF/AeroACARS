@@ -121,7 +121,7 @@ import { Notice, Button } from "./components/ui";
 import { useHoppieAttention } from "./hooks/useHoppieAttention";
 import { useDiscordRpcPush } from "./hooks/useDiscordRpcPush";
 import { LiveRecordingIndicator } from "./components/LiveRecordingIndicator";
-import { Sidebar, erlaubterReiter, getInitialCollapsed, reiterAusSeite, type Tab } from "./components/Sidebar";
+import { Sidebar, erlaubterReiter, getInitialCollapsed, reiterAusSeite, webseiteCockpit, type Tab } from "./components/Sidebar";
 import { vatsimVerfuegbar } from "./lib/vatsimVerfuegbar";
 import { displayCallsign } from "./lib/callsign";
 import { useSimSession } from "./hooks/useSimSession";
@@ -1003,6 +1003,7 @@ function App() {
             setTab("chat");
           }}
           unreadNews={unreadNews}
+          webseiteUrl={status.kind === "loggedIn" ? webseiteCockpit(status.session.base_url) : undefined}
           hasActiveFlight={activeFlight !== null}
           phpvmsConnected={phpvmsConnected}
           simConnected={simConnected}
