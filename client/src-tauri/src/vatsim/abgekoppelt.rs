@@ -145,25 +145,31 @@ mod tests {
                 starten(cmd, &args).unwrap()
             };
             drop(lauscher);
-            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-            let frei = tokio::net::TcpListener::bind(addr).await.is_ok();
+            // Bis 3 s: ein anderer Test, der gerade kurz ein Programm startet,
+            // kann den Lauscher für Millisekunden mitnehmen. Ein echtes Erbe
+            // (PING lebt 8 s) hält ihn länger.
+            let mut frei = false;
+            for _ in 0..15 {
+                tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                if tokio::net::TcpListener::bind(addr).await.is_ok() {
+                    frei = true;
+                    break;
+                }
+            }
             let _ = std::process::Command::new("taskkill").args(["/F", "/PID", &pid.to_string()]).output();
             frei
         })
     }
 
+    /// Beide Fälle nacheinander in EINEM Test: parallel liefen sie im selben
+    /// Prozess, und der per `std::process::Command` gestartete Gegenprobe-
+    /// Prozess erbte auch den Lauscher des anderen Falls (CI 14.12.2026).
+    /// Gegenprobe: der alte Weg belegt den Port weiter. Wird sie je falsch,
+    /// erbt Windows/mio nicht mehr und der eigene Startweg ist entbehrlich.
     #[cfg(windows)]
     #[test]
     fn gestartetes_programm_haelt_keinen_port_von_aeroacars() {
         assert!(port_frei_nach_start(false), "Kindprozess hat den Lauscher geerbt");
-    }
-
-    /// Gegenprobe: der alte Weg über `std::process::Command` belegt den
-    /// Port weiter. Wird das je grün, erbt Windows/mio nicht mehr und der
-    /// eigene Startweg ist entbehrlich — dann bewusst entscheiden.
-    #[cfg(windows)]
-    #[test]
-    fn gegenprobe_std_command_vererbt_den_lauscher() {
-        assert!(!port_frei_nach_start(true), "std::process::Command vererbt den Lauscher nicht mehr");
+        assert!(!port_frei_nach_start(true), "Gegenprobe: std::process::Command vererbt den Lauscher nicht mehr");
     }
 }
