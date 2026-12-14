@@ -18,7 +18,7 @@
 
 import { type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { isTauri, istSimTablet } from "../lib/ipc";
+import { isTauri, istSimTablet, openExternal } from "../lib/ipc";
 
 /** Alle Hauptreiter — eine Liste, aus der auch der Typ entsteht, damit
  *  `reiterAusSeite` keinen neuen Reiter lautlos verwirft. */
@@ -30,6 +30,12 @@ const REITER = [
 export type Tab = (typeof REITER)[number];
 
 /** Reiter, der fehlt (Fähigkeit nicht gemeldet), fällt auf „Flug“ zurück statt eine leere Seite zu zeigen. */
+/** Cockpit der VA-Webseite (phpVMS `/dashboard`) aus der Adresse der Anmeldung. */
+export function webseiteCockpit(baseUrl: string | null | undefined): string | undefined {
+  const basis = (baseUrl ?? "").trim().replace(/\/+$/, "");
+  return /^https?:\/\//i.test(basis) ? `${basis}/dashboard` : undefined;
+}
+
 export function erlaubterReiter(tab: Tab, bilderAn: boolean, vatsimAn = false): Tab {
   if (tab === "bilder" && !bilderAn) return "flug";
   if ((tab === "vatsim" || tab === "pilotears") && !vatsimAn) return "flug";
@@ -135,6 +141,11 @@ const I = {
       <path d="M3 6h13v12H3z" /><path d="M16 10h3l2 3v5h-5M6 10h7M6 13.5h5" />
     </svg>
   ),
+  webseite: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z" />
+    </svg>
+  ),
   log: (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
       <path d="M4 4h16v16H4z" /><path d="M7.5 9h9M7.5 12h9M7.5 15h5" />
@@ -234,6 +245,7 @@ export function Sidebar({
   bilderAn,
   vatsimAn,
   unreadNews,
+  webseiteUrl,
   hasActiveFlight,
   phpvmsConnected,
   simConnected,
@@ -259,6 +271,8 @@ export function Sidebar({
   /** Fähigkeit `vatsim-1` und Windows-Host (vPilot): sonst kein Reiter „VATSIM“. */
   vatsimAn?: boolean;
   unreadNews: number;
+  /** Adresse der Webseite der VA (aus der Anmeldung); ohne Anmeldung kein Symbol. */
+  webseiteUrl?: string;
   hasActiveFlight: boolean;
   phpvmsConnected: boolean;
   simConnected: boolean;
@@ -359,6 +373,16 @@ export function Sidebar({
           badgeLabel={t("news.new_badge")}
           onClick={() => setTab("news")}
         />
+        {/* Thomas 14.12.2026: GSG-Webseite (Cockpit) aus AeroACARS öffnen.
+            PC: Standardbrowser; Tablet: Safari-Ansicht über AeroACARS. */}
+        {webseiteUrl && (
+          <Item
+            icon={I.webseite}
+            label={t("nav.webseite")}
+            active={false}
+            onClick={() => void openExternal(webseiteUrl).catch(() => {})}
+          />
+        )}
         <Item icon={I.log} label={t("tabs.log")} active={tab === "log"} onClick={() => setTab("log")} />
         <Item icon={I.settings} label={t("tabs.settings")} active={tab === "settings"} onClick={() => setTab("settings")} />
         {/* Beta 1 (Thomas): „Hilfe anfordern ist mir zu versteckt“ — eigene
