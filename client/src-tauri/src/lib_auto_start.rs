@@ -129,14 +129,13 @@ async fn try_resume_flight(app: &AppHandle, state: &tauri::State<'_, AppState>) 
     // die `aktuelle_session_atomar` eigentlich gibt. Jetzt werden Client
     // UND Identitaet gemeinsam, atomar und JETZT (nicht vom Aufrufer
     // ueberreicht) gelesen.
-    let Some((client, aktuelle_pilot_id, _epoche)) = aktuelle_session_atomar(state) else {
+    let Some((client, aktuelle_identitaet)) = aktuelle_session_mit_eigentuemer(state) else {
         tracing::warn!(
             pirep_id = %persisted.pirep_id,
             "try_resume_flight: keine authentifizierte Sitzung bekannt — Resume uebersprungen"
         );
         return;
     };
-    let aktuelle_identitaet = aktuelle_pilot_id.to_string();
     if !pirep_queue_eintrag_gehoert_aktuellem_piloten(
         persisted.owner_identity.as_deref(),
         &aktuelle_identitaet,
@@ -147,11 +146,14 @@ async fn try_resume_flight(app: &AppHandle, state: &tauri::State<'_, AppState>) 
         // gehoert (`GET /api/user/pireps?state=0`, serverseitig auf den
         // eingeloggten Piloten gefiltert — derselbe Reklamier-Weg wie bei
         // `pirep_queue`, NICHT die direkte Nachfrage per ID weiter unten).
-        let serverseitig_bestaetigt = client
-            .get_user_pireps_in_progress()
-            .await
-            .map(|liste| liste.iter().any(|p| p.id == persisted.pirep_id))
-            .unwrap_or(false);
+        // Mehr-Airline (Pruefung 19.12., B1): eine Ablage einer anderen
+        // Airline wird nie in diese Sitzung uebernommen.
+        let serverseitig_bestaetigt = eintrag_aus_aktueller_airline(persisted.owner_identity.as_deref())
+            && client
+                .get_user_pireps_in_progress()
+                .await
+                .map(|liste| liste.iter().any(|p| p.id == persisted.pirep_id))
+                .unwrap_or(false);
         if serverseitig_bestaetigt {
             tracing::info!(
                 pirep_id = %persisted.pirep_id,
@@ -682,7 +684,7 @@ fn auto_start_hinweis(b: &AutoStartBeobachtung) -> (&'static str, &'static str, 
     if let Some(flug) = &b.ohne_ofp {
         return (
             "ofp_missing",
-            "Kein Flugplan von der GSG-Seite",
+            "Kein Flugplan von der Airline",
             format!("Flug {flug} ohne Passagiere und Fracht. Auf der Flugseite erstellen."),
             akt("activity.auto_start.kein_plan", &[]).und("activity.auto_start.kein_plan_detail", &[("flug", flug)]),
         );
@@ -1390,7 +1392,7 @@ fn ofp_mitteilung_zeigen(app: &AppHandle, flug: &str) {
         .builder()
         .title("AeroACARS: Beladung fehlt")
         .body(format!(
-            "Flug {flug}: Ohne Flugplan von der GSG-Seite gibt es keine Passagiere und \
+            "Flug {flug}: Ohne Flugplan von der Webseite der Airline gibt es keine Passagiere und \
              keine Fracht. Jetzt auf der Flugseite erstellen, dann startet der Flug von selbst."
         ))
         .show();

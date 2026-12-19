@@ -8,7 +8,7 @@ fn bordbuch_pilot(app: &AppHandle) -> String {
         .authenticated_pilot_id
         .lock()
         .expect("authenticated_pilot_id lock")
-        .map(|id| id.to_string())
+        .map(eigentuemer)
         .unwrap_or_default()
 }
 

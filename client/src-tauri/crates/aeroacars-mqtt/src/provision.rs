@@ -17,6 +17,10 @@ pub fn default_provision_url() -> String {
 #[derive(Serialize)]
 struct ProvisionRequest<'a> {
     api_key: &'a str,
+    /// Kennung der Airline (Mehr-Airline). Der Server schlaegt die phpVMS-
+    /// Adresse selbst nach; ohne Feld gilt GSG (aeltere Clients).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    airline: Option<&'a str>,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -87,7 +91,7 @@ pub fn naechster_versuch(fehler: &anyhow::Error, versuch: u32) -> Option<Duratio
 
 /// Ruft den Provision-Endpoint mit dem phpVMS-API-Key auf.
 /// Kehrt mit MQTT-Credentials zurück oder Fehler (z.B. 401 wenn Key invalid).
-pub async fn provision(api_key: &str, endpoint: Option<&str>) -> Result<ProvisionResponse> {
+pub async fn provision(api_key: &str, airline: Option<&str>, endpoint: Option<&str>) -> Result<ProvisionResponse> {
     let standard = default_provision_url();
     let url = endpoint.unwrap_or(&standard);
     let client = reqwest::Client::builder()
@@ -97,7 +101,7 @@ pub async fn provision(api_key: &str, endpoint: Option<&str>) -> Result<Provisio
 
     let res = client
         .post(url)
-        .json(&ProvisionRequest { api_key })
+        .json(&ProvisionRequest { api_key, airline })
         .send()
         .await
         .context("provision request failed")?;

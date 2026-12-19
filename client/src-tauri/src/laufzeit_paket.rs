@@ -84,10 +84,14 @@ const PRUEFSCHLUESSEL: &[&str] = match option_env!("AEROACARS_OHNE_PAKETE") {
 /// `sc-landung-1` (Shared Cockpit B4): Befehl `sc_landung_gastgeber` holt
 /// beim Partner die Landung des Gastgebers von live. Nicht in `requires`:
 /// Ohne die Faehigkeit fragt die Oberflaeche nicht und zeigt alles wie bisher.
+/// `airlines-1` (Mehr-Airline): zugelassene Airlines aus
+/// `tabellen/airlines.json`; der phpVMS-Schluessel geht nur an deren Hosts.
+/// Nicht in `requires`: Ein Paket ohne die Datei gilt weiter, dann mit der
+/// eingebauten Liste (nie leer: GSG ist immer dabei).
 /// `vatsim-1` (vPilot-Bruecke): Befehle `vatsim_*` fuer die VATSIM-Seite. Nicht in
 /// `requires`: Die Oberflaeche zeigt die Seite nur mit der Faehigkeit UND wenn
 /// `vatsim_status.unterstuetzt` (Windows-Host) meldet.
-const FAEHIGKEITEN: &[&str] = &["ourairports-1", "grenzwerte-2", "xplane-profile-1", "cpdlc-1", "flotte-1", "texte-1", "spurweiten-1", "vref-1", "hoehengruppen-1", "klappen-1", "kabine-1", "endpunkte-1", "msfs-profile-1", "bewertung-1", "kabine-modul-1", "ui-befehle-3", "ui-befehle-4", "hilfe-formular-1", "kabine-lage-1", "zusatz-1", "bilder-1", "abgabe-ankunft-1", "modul-api-1", "sc-landung-1", "vatsim-1"];
+const FAEHIGKEITEN: &[&str] = &["ourairports-1", "grenzwerte-2", "xplane-profile-1", "cpdlc-1", "flotte-1", "texte-1", "spurweiten-1", "vref-1", "hoehengruppen-1", "klappen-1", "kabine-1", "endpunkte-1", "msfs-profile-1", "bewertung-1", "kabine-modul-1", "ui-befehle-3", "ui-befehle-4", "hilfe-formular-1", "kabine-lage-1", "zusatz-1", "bilder-1", "abgabe-ankunft-1", "modul-api-1", "sc-landung-1", "vatsim-1", "airlines-1"];
 
 const RUNWAYS: &str = "ourairports/runways.csv";
 const AIRPORTS: &str = "ourairports/airports.csv";
@@ -107,10 +111,13 @@ const HILFE_FORMULAR: &str = "tabellen/hilfe-formular.json";
 /// Erlaubte Pfade des Kernbefehls `modul_api` (`modul-api-1`). Optional wie
 /// [`HILFE_FORMULAR`]: Ein Paket ohne die Datei gilt weiter, nur ohne Pfade.
 const MODUL_API: &str = "tabellen/modul-api.json";
+/// Zugelassene Airlines (`airlines-1`). Optional: Fehlt sie im Paket, gilt
+/// die eingebaute Liste (nicht eine leere wie bei den anderen optionalen).
+const AIRLINES: &str = "tabellen/airlines.json";
 
 /// Fehlt diese Datei im Paket und darf sie fehlen?
 fn darf_fehlen(p: &Paket, pfad: &str) -> bool {
-    (pfad == HILFE_FORMULAR || pfad == MODUL_API) && p.manifest.datei(pfad).is_none()
+    (pfad == HILFE_FORMULAR || pfad == MODUL_API || pfad == AIRLINES) && p.manifest.datei(pfad).is_none()
 }
 const MSFS_PROFILE: &str = "profile/msfs.json";
 const BEWERTUNG: &str = "module/bewertung.wasm";
@@ -170,6 +177,8 @@ pub(crate) struct AktiverStand {
     pub hilfe_formular: crate::hilfe::HilfeFormular,
     /// Pfade, die `modul_api` an phpVMS durchreicht (leer = keine).
     pub modul_api: paket_endpunkte::ModulApi,
+    /// Zugelassene Airlines und ihre phpVMS-Hosts (`airlines-1`).
+    pub airlines: paket_endpunkte::Airlines,
     /// MSFS-Paketprofile fuer neue Add-ons (Etappe 2, P-3.52).
     pub msfs_profile: sim_core::msfs_paketprofil::Datei,
     /// Bewertungsmodul (WASM, P-4.31) dieses Stands.
@@ -284,6 +293,11 @@ fn stand_aus_paket(p: Paket) -> Result<AktiverStand, String> {
         } else {
             paket_endpunkte::modul_api_lesen(text(MODUL_API)?)?
         },
+        airlines: if darf_fehlen(&p, AIRLINES) {
+            paket_endpunkte::airlines_lesen(eingebauter_text(AIRLINES)?)?
+        } else {
+            paket_endpunkte::airlines_lesen(text(AIRLINES)?)?
+        },
         msfs_profile: sim_core::msfs_paketprofil::lesen(text(MSFS_PROFILE)?)?,
         bewertung: Box::leak(p.datei(BEWERTUNG).map_err(|e| e.to_string())?.into_boxed_slice()),
         kabine_modul: Box::leak(p.datei(KABINE_MODUL).map_err(|e| e.to_string())?.into_boxed_slice()),
@@ -312,6 +326,7 @@ fn eingebauter_stand() -> Result<AktiverStand, String> {
         endpunkte: paket_endpunkte::lesen(eingebauter_text(ENDPUNKTE)?)?,
         hilfe_formular: crate::hilfe::hilfe_formular_lesen(eingebauter_text(HILFE_FORMULAR)?)?,
         modul_api: paket_endpunkte::modul_api_lesen(eingebauter_text(MODUL_API)?)?,
+        airlines: paket_endpunkte::airlines_lesen(eingebauter_text(AIRLINES)?)?,
         msfs_profile: sim_core::msfs_paketprofil::lesen(eingebauter_text(MSFS_PROFILE)?)?,
         bewertung: eingebaute_datei(BEWERTUNG).ok_or(BEWERTUNG)?,
         kabine_modul: eingebaute_datei(KABINE_MODUL).ok_or(KABINE_MODUL)?,
@@ -530,6 +545,8 @@ pub(crate) async fn paket_info() -> serde_json::Value {
     let mut v = info_json(s, herkunft, pin, naechster.as_ref(), letzte().as_ref());
     // Fuer den Knopf „Jetzt neu starten“ (nur ohne offenen Flug).
     v["flug_offen"] = APP_DATEN.get().is_some_and(|d| flug_offen(d)).into();
+    // Einrichtungs-Assistent nur bei Neuinstallation (Pruefung 19.12., B4).
+    v["neuinstallation"] = crate::neuinstallation().into();
     v
 }
 
@@ -1401,6 +1418,7 @@ fn selbsttest(p: &Paket) -> Result<(), String> {
         (ENDPUNKTE, |t| paket_endpunkte::lesen(t).map(|_| ())),
         (HILFE_FORMULAR, |t| crate::hilfe::hilfe_formular_lesen(t).map(|_| ())),
         (MODUL_API, |t| paket_endpunkte::modul_api_lesen(t).map(|_| ())),
+        (AIRLINES, |t| paket_endpunkte::airlines_lesen(t).map(|_| ())),
         (MSFS_PROFILE, |t| sim_core::msfs_paketprofil::lesen(t).map(|_| ())),
     ] {
         if darf_fehlen(p, pfad) {
@@ -1821,6 +1839,24 @@ aEu/MqmKECj2KRoMCUN4vPp/tna5e5vMHgCJUby+H4hRcGGSg0YLQtsc+uMfQ5bBhOmKm/UsiuqF+IkK
         assert!(!stand_aus_paket(alt).unwrap().modul_api.erlaubt(briefing));
         let fehler = selbsttest(&eingebaut_mit(&[(MODUL_API, br#"{"format":1,"pfade":["/api/pireps"]}"#)]).paket().unwrap()).unwrap_err();
         assert!(fehler.contains("modul-api.json"), "{fehler}");
+    }
+
+    /// Mehr-Airline: Die Airline-Liste kommt aus dem Paket; ein Paket von vor
+    /// `airlines-1` nimmt die eingebaute Liste (nie leer), eine schlechte Liste
+    /// verwirft das Paket.
+    #[test]
+    fn airlines_kommen_aus_dem_paket_mit_eingebautem_rueckfall() {
+        assert!(stand().airlines.finde("chg").is_some(), "eingebauter Stand nennt Chartergroup");
+        let liste = br#"{"format":1,"airlines":[{"kennung":"gsg","name":"German Sky Group","phpvms_host":"german-sky-group.eu"},{"kennung":"neu","name":"Neu Air","phpvms_host":"va.neu-air.example"}]}"#;
+        let s = stand_aus_paket(eingebaut_mit(&[(AIRLINES, liste)]).paket().unwrap()).unwrap();
+        assert_eq!(s.airlines.finde("neu").unwrap().phpvms_host, "va.neu-air.example");
+        assert!(s.airlines.finde("chg").is_none(), "die Paketliste gilt allein");
+        // Paket von vor airlines-1: eingebaute Liste, nie leer.
+        let alt = eingebaut_mit_ohne(&[], &[AIRLINES]).paket().unwrap();
+        assert!(stand_aus_paket(alt).unwrap().airlines.finde("gsg").is_some());
+        // Schlechte Liste verwirft das Paket im Selbsttest.
+        let fehler = selbsttest(&eingebaut_mit(&[(AIRLINES, br#"{"format":1,"airlines":[{"kennung":"chg","name":"X","phpvms_host":"x.example"}]}"#)]).paket().unwrap()).unwrap_err();
+        assert!(fehler.contains("gsg fehlt"), "{fehler}");
     }
 
     /// P-2.30: Ein Paket von vor `hilfe-formular-1` (ohne die Datei, ohne

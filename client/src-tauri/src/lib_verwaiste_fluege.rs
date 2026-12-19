@@ -64,7 +64,7 @@ async fn flight_forget(app: AppHandle, state: tauri::State<'_, AppState>) -> Res
                 .authenticated_pilot_id
                 .lock()
                 .expect("authenticated_pilot_id lock")
-                .map(|id| id.to_string());
+                .map(eigentuemer);
             spawn_flight_log_upload(&app, flight.pirep_id.clone(), besitzer, false);
         }
         Some(flight.pirep_id.clone())

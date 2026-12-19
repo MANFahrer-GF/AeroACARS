@@ -10,10 +10,11 @@ import type {
 import { ActiveFlightPanel } from "./ActiveFlightPanel";
 import { StableApproachBanner } from "./StableApproachBanner";
 
-// v0.12.12-dev: GSG-Wetter-Briefing-Seite. Login-basiert — wenn der Pilot
-// in seinem Standard-Browser bei phpVMS eingeloggt ist, zieht die Seite
-// den aktiven Bid automatisch.
-const WEATHER_BRIEFING_URL = "https://german-sky-group.eu/weatherbriefing";
+// v0.12.12-dev: Wetter-Briefing-Seite der Airline (GSG-Modul). Login-basiert —
+// wenn der Pilot im Standard-Browser angemeldet ist, zieht die Seite den
+// aktiven Bid automatisch. Mehr-Airline: Adresse je Airline, fehlt sie, gibt
+// es keinen Knopf.
+import { useAirlineLinks } from "../lib/airlineLinks";
 // v0.3.0: LoadsheetMonitor wird jetzt direkt im ActiveFlightPanel
 // gerendert (zwischen InfoStrip und WeatherBriefing), damit das
 // Loadsheet visuell zum aktiven Flug gehört statt als getrennte
@@ -82,6 +83,7 @@ export function CockpitView({
   /** v0.12.12-dev: Wetter-Briefing-Lade-Hinweis. Erscheint beim Klick auf
    *  den 🌦-Button (5 s sichtbar) statt als permanenter Schild. */
   const [weatherLoadHint, setWeatherLoadHint] = useState(false);
+  const airlineLinks = useAirlineLinks();
   // Shared Cockpit (B4): Ist dieser Flug der eines Partners? Gefragt beim
   // Start und nach dem Aufsetzen; gemerkt über das Ende des Flugs hinaus
   // (auch über Reiterwechsel), denn die Abgabe-Meldung kommt erst, wenn
@@ -245,11 +247,14 @@ export function CockpitView({
   // matisch. Der Lade-Hinweis erscheint per Toast beim Klick (5 s sichtbar)
   // statt als permanenter Schild — der Pilot soll bemerken dass die Seite
   // ihre Daten live holt (METAR/TAF/NOTAMs/Runway), Ladezeit bis zu 30 s.
-  const handleOpenWeatherBriefing = () => {
-    setWeatherLoadHint(true);
-    window.setTimeout(() => setWeatherLoadHint(false), 5000);
-    void openUrl(WEATHER_BRIEFING_URL).catch(() => {});
-  };
+  const wetterUrl = airlineLinks?.weatherbriefing;
+  const handleOpenWeatherBriefing = wetterUrl
+    ? () => {
+        setWeatherLoadHint(true);
+        window.setTimeout(() => setWeatherLoadHint(false), 5000);
+        void openUrl(wetterUrl).catch(() => {});
+      }
+    : undefined;
 
   // Field feedback (2026-08-03): with an active flight, this button used to
   // float alone in its own row above everything else, top-right — visually
@@ -258,7 +263,7 @@ export function CockpitView({
   // row further down. It now renders INSIDE ActiveFlightPanel's own action
   // row, alongside those buttons. Kept here (as its own top row) only for
   // the no-active-flight empty state, which has no action row to join.
-  const quickActionRow = (
+  const quickActionRow = handleOpenWeatherBriefing && (
     <div className="cockpit-actions">
       <button
         type="button"

@@ -330,6 +330,9 @@
       "seit": "3.3.5",
       "ohne": "abfangen",
       "ort": "src/components/BidsList.tsx"
-    }
+    },
+    "airlines_liste": {"seit": "3.3.8", "ohne": "faehigkeit:airlines-1", "ort": "src/components/LoginPage.tsx"},
+    "profil_wechseln": {"seit": "3.3.8", "ohne": "faehigkeit:airlines-1", "ort": "src/components/AirlineWechsel.tsx"},
+    "airline_links": {"seit": "3.3.8", "ohne": "faehigkeit:airlines-1", "ort": "src/lib/airlineLinks.ts"}
   }
 }

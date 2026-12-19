@@ -268,7 +268,15 @@ pub enum Zustellung {
 pub struct Connection {
     base_url: Url,
     api_key: String,
+    /// Wurzel der Logbuch-Schnittstelle: GSG-Modul `GsgLogbook` oder das
+    /// Begleitmodul AeroACARS-Connect (gleiches Format), je Airline.
+    logbuch_pfad: &'static str,
 }
+
+/// Logbuch-Wurzel der Stamm-Airline (Modul GsgLogbook).
+pub const LOGBUCH_PFAD_GSG: &str = "/api/gsg/logbook";
+/// Logbuch-Wurzel des Begleitmoduls AeroACARS-Connect (Partner-Airlines).
+pub const LOGBUCH_PFAD_MODUL: &str = "/api/aeroacars/logbuch";
 
 impl Connection {
     pub fn new(base_url: &str, api_key: impl Into<String>) -> Result<Self, ApiError> {
@@ -303,11 +311,18 @@ impl Connection {
         Ok(Self {
             base_url: url,
             api_key: api_key.into(),
+            logbuch_pfad: LOGBUCH_PFAD_GSG,
         })
     }
 
     pub fn base_url(&self) -> &str {
         self.base_url.as_str()
+    }
+
+    /// Andere Logbuch-Wurzel (Mehr-Airline). Nur die festen Pfade oben.
+    pub fn mit_logbuch_pfad(mut self, pfad: &'static str) -> Self {
+        self.logbuch_pfad = pfad;
+        self
     }
 
     /// Unterscheidet Anmeldungen (etwa fuer einen Zwischenspeicher), ohne den Schluessel selbst herauszugeben.
@@ -1984,19 +1999,20 @@ impl Client {
         offset: u32,
     ) -> Result<serde_json::Value, ApiError> {
         self.get_logbook_json(&format!(
-            "/api/gsg/logbook/pireps?limit={limit}&offset={offset}"
+            "{}/pireps?limit={limit}&offset={offset}",
+            self.conn.logbuch_pfad
         ))
         .await
     }
 
     /// Logbuch-Summen (Flüge, Stunden, Distanz, Ø-Landung, Rang).
     pub async fn get_logbook_stats(&self) -> Result<serde_json::Value, ApiError> {
-        self.get_logbook_json("/api/gsg/logbook/stats").await
+        self.get_logbook_json(&format!("{}/stats", self.conn.logbuch_pfad)).await
     }
 
     /// Logbuch-Detail eines PIREP inkl. `route` (Track) + `log` (Fluglogbuch).
     pub async fn get_logbook_pirep(&self, id: &str) -> Result<serde_json::Value, ApiError> {
-        self.get_logbook_json(&format!("/api/gsg/logbook/pireps/{id}"))
+        self.get_logbook_json(&format!("{}/pireps/{id}", self.conn.logbuch_pfad))
             .await
     }
 
@@ -4365,6 +4381,28 @@ mod einreichen_tests {
         r#"{"title":"PIREP is read-only"}"#,
         SOFORT,
     );
+
+    /// Mehr-Airline: Die Logbuch-Wurzel haengt an der Verbindung — GSG
+    /// unveraendert `/api/gsg/logbook`, Partner das Begleitmodul.
+    #[test]
+    fn logbuch_wurzel_je_airline() {
+        let leer = ("200 OK", r#"{"items":[],"total":0}"#, SOFORT);
+        let (basis, gesehen) = server(vec![leer, leer, leer, leer]);
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let gsg = Client::new(Connection::new(&basis, "k").unwrap()).unwrap();
+        let chg = Client::new(Connection::new(&basis, "k").unwrap().mit_logbuch_pfad(LOGBUCH_PFAD_MODUL)).unwrap();
+        rt.block_on(async {
+            gsg.get_logbook_stats().await.unwrap();
+            chg.get_logbook_stats().await.unwrap();
+            chg.get_logbook_pireps(5, 10).await.unwrap();
+            chg.get_logbook_pirep("abc").await.unwrap();
+        });
+        let g = gesehen.lock().unwrap();
+        assert!(g[0].starts_with("GET /api/gsg/logbook/stats "), "{g:?}");
+        assert!(g[1].starts_with("GET /api/aeroacars/logbuch/stats "), "{g:?}");
+        assert!(g[2].starts_with("GET /api/aeroacars/logbuch/pireps?limit=5&offset=10 "), "{g:?}");
+        assert!(g[3].starts_with("GET /api/aeroacars/logbuch/pireps/abc "), "{g:?}");
+    }
 
     /// AVA281: abgelehnt, weil der erste Versuch schon angekommen war.
     #[test]

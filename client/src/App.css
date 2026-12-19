@@ -2878,6 +2878,134 @@ button:disabled {
   max-width: 60ch;
 }
 
+/* Mehr-Airline: Airline-Kacheln (Design-Canvas „AeroACARS Einrichtung“,
+   Schritt Airline). Logo oder Namensschild in Airline-Farbe. */
+.login__airlines {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--sp-4);
+  max-width: 840px;
+}
+
+.login__airline {
+  --airline-farbe: var(--accent);
+  min-height: 140px;
+  padding: var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+  font: inherit;
+  cursor: pointer;
+}
+
+.login__airline:hover:not(:disabled) {
+  border-color: var(--airline-farbe);
+}
+
+.login__airline--gewaehlt {
+  border: 2px solid var(--airline-farbe);
+  padding: calc(var(--sp-4) - 1px);
+}
+
+.login__airline:focus-visible {
+  outline: 2px solid var(--airline-farbe);
+  outline-offset: 2px;
+}
+
+.login__airline-logo {
+  width: 180px;
+  height: 46px;
+  object-fit: contain;
+}
+
+.login__airline-schild {
+  width: 180px;
+  min-height: 46px;
+  border-radius: var(--r-md);
+  background: var(--airline-farbe);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--sp-2);
+  box-sizing: border-box;
+  font-size: var(--fs-400);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.login__airline-name {
+  font-size: var(--fs-400);
+  font-weight: var(--fw-bold);
+}
+
+.login__airline-hinweis {
+  font-size: var(--fs-300);
+  color: var(--text-muted);
+}
+
+/* Mehr-Airline: Airline wechseln (Einstellungen → Benötigt). */
+.airline-wechsel__liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  max-width: 520px;
+}
+
+.airline-wechsel__eintrag {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 44px;
+  padding: 0 var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.airline-wechsel__eintrag:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.airline-wechsel__eintrag:disabled {
+  cursor: default;
+}
+
+.airline-wechsel__eintrag--aktiv {
+  border-color: var(--accent);
+}
+
+.airline-wechsel__punkt {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.airline-wechsel__name {
+  flex: 1;
+  font-size: var(--fs-400);
+  font-weight: var(--fw-bold);
+}
+
+.airline-wechsel__stand {
+  font-size: var(--fs-300);
+  color: var(--text-muted);
+}
+
 .login__form {
   display: flex;
   flex-direction: column;
@@ -10666,4 +10794,165 @@ input.datalink-block__input {
    Tastatur bedienbar (simTabletPopups.ts). */
 .sim-tablet input::-webkit-calendar-picker-indicator {
   display: none;
+}
+
+/* Einrichtungs-Assistent (Design-Canvas „AeroACARS Einrichtung“). */
+.einrichtung {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background: var(--bg);
+  overflow-y: auto;
+  display: flex;
+  justify-content: center;
+  padding: var(--sp-6) var(--sp-4);
+}
+
+.einrichtung__karte {
+  width: min(960px, 100%);
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  grid-template-rows: 1fr auto;
+  gap: var(--sp-6);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: var(--sp-6);
+  align-self: flex-start;
+}
+
+.einrichtung__schritte {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  grid-row: 1 / 3;
+  border-right: 1px solid var(--border);
+  padding-right: var(--sp-4);
+}
+
+.einrichtung__punkt {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.einrichtung__nr {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.einrichtung__punkt--aktiv {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.einrichtung__punkt--aktiv .einrichtung__nr {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-acc);
+}
+
+.einrichtung__punkt--erledigt .einrichtung__nr {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.einrichtung__inhalt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+.einrichtung__inhalt h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.einrichtung__text {
+  margin: 0;
+  color: var(--text-muted);
+  max-width: 60ch;
+}
+
+.einrichtung__wahl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--sp-3);
+}
+
+.einrichtung__option {
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.einrichtung__option:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.einrichtung__option--gewaehlt {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  font-weight: 600;
+}
+
+.einrichtung__zusammenfassung {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--sp-2) var(--sp-6);
+  margin: 0;
+}
+
+.einrichtung__zusammenfassung dt {
+  color: var(--text-muted);
+}
+
+.einrichtung__zusammenfassung dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.einrichtung__knoepfe {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  border-top: 1px solid var(--border);
+  padding-top: var(--sp-4);
+}
+
+.einrichtung__luecke {
+  flex: 1;
+}
+
+@media (max-width: 720px) {
+  .einrichtung__karte {
+    grid-template-columns: 1fr;
+  }
+  .einrichtung__schritte {
+    grid-row: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    border-right: none;
+    padding-right: 0;
+  }
+  .einrichtung__name {
+    display: none;
+  }
 }

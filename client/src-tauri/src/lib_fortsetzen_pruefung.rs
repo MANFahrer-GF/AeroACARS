@@ -769,8 +769,10 @@ fn unfall_aus_ablage_uebernehmen(
 /// Eigentuemer (Alt-Ablage) gilt sie als eigen (Folgepaket G2).
 fn ablage_gehoert_angemeldetem(a: &PersistedFlight, angemeldet: Option<i64>) -> bool {
     match a.owner_identity.as_deref() {
-        None => true,
-        Some(e) => angemeldet.is_some_and(|id| id.to_string() == e),
+        // Alt-Ablage ohne Eigentuemer stammt von vor der Mehr-Airline-Fassung,
+        // also immer von der GSG (Pruefung 19.12., B1).
+        None => secrets::profil() == secrets::PROFIL_STAMM,
+        Some(e) => angemeldet.is_some_and(|id| eigentuemer(id) == e),
     }
 }
 

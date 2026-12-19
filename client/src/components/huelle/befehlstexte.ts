@@ -43,9 +43,9 @@ export const BEFEHLSTEXTE: Record<string, Eintrag> = {
     it: { frage: "Svuotare il registro attività nell'app?", knopf: "Svuota" },
   },
   ascan_submit: {
-    de: { frage: "Das gewählte Flugzeugpaket packen und an den GSG-Live-Server senden?", knopf: "Senden" },
-    en: { frage: "Pack the selected aircraft package and send it to the GSG live server?", knopf: "Send" },
-    it: { frage: "Comprimere il pacchetto aereo scelto e inviarlo al server live GSG?", knopf: "Invia" },
+    de: { frage: "Das gewählte Flugzeugpaket packen und an den AeroACARS-Live-Server senden?", knopf: "Senden" },
+    en: { frage: "Pack the selected aircraft package and send it to the AeroACARS live server?", knopf: "Send" },
+    it: { frage: "Comprimere il pacchetto aereo scelto e inviarlo al server live AeroACARS?", knopf: "Invia" },
   },
   bild_export: {
     de: { frage: "Die gewählten Bilder als ZIP-Datei „{{dateiname}}“ an einem Ort speichern, den du gleich auswählst?", knopf: "Speichern" },
@@ -93,9 +93,9 @@ export const BEFEHLSTEXTE: Record<string, Eintrag> = {
     },
   },
   bild_senden: {
-    de: { frage: "{{anzahl}} Bild(er) jetzt an den Discord-Kanal der GSG senden? Ein gesendetes Bild lässt sich nicht zurückholen.", knopf: "Senden" },
-    en: { frage: "Send {{anzahl}} image(s) to the GSG Discord channel now? A sent image cannot be taken back.", knopf: "Send" },
-    it: { frage: "Inviare ora {{anzahl}} immagine/i al canale Discord del GSG? Un'immagine inviata non si può ritirare.", knopf: "Invia" },
+    de: { frage: "{{anzahl}} Bild(er) jetzt an den Discord-Kanal deiner Airline senden? Ein gesendetes Bild lässt sich nicht zurückholen.", knopf: "Senden" },
+    en: { frage: "Send {{anzahl}} image(s) to your airline's Discord channel now? A sent image cannot be taken back.", knopf: "Send" },
+    it: { frage: "Inviare ora {{anzahl}} immagine/i al canale Discord della tua compagnia? Un'immagine inviata non si può ritirare.", knopf: "Invia" },
   },
   flight_forget_remote: {
     de: { frage: "Den hängenden Flug {{pirepId}} nur auf diesem Rechner vergessen? phpVMS erfährt davon nichts.", knopf: "Vergessen" },
@@ -183,9 +183,9 @@ export const BEFEHLSTEXTE: Record<string, Eintrag> = {
     it: { frage: "Copiare il plugin AeroACARS nella cartella di vPilot?", knopf: "Configura" },
   },
   vermessung_senden: {
-    de: { frage: "Die Vermessung des Flugzeugs an den GSG-Live-Server senden?", knopf: "Senden" },
-    en: { frage: "Send the aircraft measurement to the GSG live server?", knopf: "Send" },
-    it: { frage: "Inviare la misurazione dell'aereo al server live GSG?", knopf: "Invia" },
+    de: { frage: "Die Vermessung des Flugzeugs an den AeroACARS-Live-Server senden?", knopf: "Senden" },
+    en: { frage: "Send the aircraft measurement to the AeroACARS live server?", knopf: "Send" },
+    it: { frage: "Inviare la misurazione dell'aereo al server live AeroACARS?", knopf: "Invia" },
   },
   xplane_install_plugin: {
     de: { frage: "Das AeroACARS-Plugin in X-Plane installieren?", knopf: "Installieren" },

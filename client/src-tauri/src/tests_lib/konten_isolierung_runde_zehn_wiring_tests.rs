@@ -54,7 +54,7 @@
         let login_koerper = funktionskoerper(SRC, "async fn phpvms_login(");
         assert!(
             login_koerper
-                .contains("setze_session_atomar(&state, client.clone(), profile.pilot_id)"),
+                .contains("setze_session_atomar(&state, client.clone(), profile.pilot_id, &kennung)"),
             "phpvms_login schreibt state.client/authenticated_pilot_id nicht mehr ueber \
              setze_session_atomar — zwei getrennte Schreibvorgaenge waeren keine echte \
              Atomaritaets-Garantie mehr"
@@ -62,7 +62,7 @@
         let load_session_koerper = funktionskoerper(SRC, "async fn phpvms_load_session(");
         assert!(
             load_session_koerper
-                .contains("setze_session_atomar(&state, client.clone(), profile.pilot_id)"),
+                .contains("setze_session_atomar(&state, client.clone(), profile.pilot_id, &kennung)"),
             "phpvms_load_session schreibt state.client/authenticated_pilot_id nicht mehr ueber \
              setze_session_atomar"
         );

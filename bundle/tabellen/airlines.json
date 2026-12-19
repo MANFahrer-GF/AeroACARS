@@ -1,0 +1,12 @@
+{
+ "format": 1,
+ "notiz": [
+  "Zugelassene Airlines (Faehigkeit airlines-1). Der phpVMS-Schluessel eines Piloten geht nur an einen Host aus dieser signierten Liste.",
+  "Je Eintrag: kennung (wie va_prefix bei AeroACARS Live, a-z0-9, 2-12 Zeichen), name, phpvms_host (nur Hostname, https), optional logo (data:image/png|webp|svg+xml;base64, hoechstens 96 KB) und farbe (#rrggbb).",
+  "gsg muss enthalten sein: bestehende Installationen gehoeren ihr (stille Uebernahme)."
+ ],
+ "airlines": [
+  {"kennung": "gsg", "name": "German Sky Group", "phpvms_host": "german-sky-group.eu"},
+  {"kennung": "chg", "name": "Chartergroup VA", "phpvms_host": "chartergroupva.dynns.com"}
+ ]
+}

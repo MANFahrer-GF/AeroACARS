@@ -41,7 +41,8 @@ interface Props {
    *  row. Owned by CockpitView (needed there too for the no-active-flight
    *  empty state); rendered here as a normal sibling of Route-Sync/OFP-
    *  Refresh instead. */
-  onOpenWeatherBriefing: () => void;
+  /** Fehlt, wenn die Airline kein Wetter-Briefing hat (Mehr-Airline). */
+  onOpenWeatherBriefing?: () => void;
   weatherLoadHint: boolean;
 }
 
@@ -840,14 +841,16 @@ export function ActiveFlightPanel({
               : t("active_flight.refresh_ofp")}
           </button>
         )}
-        <button
-          type="button"
-          className="cockpit-actions__weather"
-          onClick={onOpenWeatherBriefing}
-          title={t("cockpit.weather_briefing_hint")}
-        >
-          🌦 {t("cockpit.weather_briefing")}
-        </button>
+        {onOpenWeatherBriefing && (
+          <button
+            type="button"
+            className="cockpit-actions__weather"
+            onClick={onOpenWeatherBriefing}
+            title={t("cockpit.weather_briefing_hint")}
+          >
+            🌦 {t("cockpit.weather_briefing")}
+          </button>
+        )}
         <span className="actions__spacer" />
         {!unfallOffen && (
           <>

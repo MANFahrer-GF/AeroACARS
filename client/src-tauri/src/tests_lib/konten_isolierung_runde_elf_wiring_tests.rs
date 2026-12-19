@@ -120,9 +120,10 @@
         );
         let koerper = funktionskoerper(SRC, &nadel);
         assert!(
-            koerper.contains("aktuelle_session_atomar(state)"),
+            // Mehr-Airline (19.12.): dieselbe Sperre, dazu die Airline.
+            koerper.contains("aktuelle_session_mit_eigentuemer(state)"),
             "try_resume_flight liest Client und Identitaet nicht mehr gemeinsam \
-             ueber aktuelle_session_atomar"
+             ueber aktuelle_session_mit_eigentuemer"
         );
     }
 

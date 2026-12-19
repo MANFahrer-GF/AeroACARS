@@ -414,7 +414,7 @@ async fn flight_adopt(
         .authenticated_pilot_id
         .lock()
         .expect("authenticated_pilot_id lock")
-        .map(|id| id.to_string());
+        .map(eigentuemer);
     // Kabinenansagen (Beta): ohne passenden Bid bleiben beide Felder leer.
     if let Some(b) = matching_bid {
         kabinen_eckdaten_aus_bid(&mut flight.stats.lock().expect("flight stats lock"), &b.flight);
@@ -1278,7 +1278,7 @@ async fn flight_start_mit(
         .authenticated_pilot_id
         .lock()
         .expect("authenticated_pilot_id lock")
-        .map(|id| id.to_string());
+        .map(eigentuemer);
     // Kabinenansagen (Beta): Flugart und Airline-Name, auch ohne OFP.
     kabinen_eckdaten_aus_bid(&mut flight.stats.lock().expect("flight stats lock"), &bid.flight);
     // Uebernimmt der Start einen laufenden PIREP, wandert dessen Absturz aus
@@ -2169,7 +2169,7 @@ async fn flight_start_manual(
         .authenticated_pilot_id
         .lock()
         .expect("authenticated_pilot_id lock")
-        .map(|id| id.to_string());
+        .map(eigentuemer);
     // Kabinenansagen (Beta): Flugart und Airline-Name, auch ohne OFP.
     kabinen_eckdaten_aus_bid(&mut flight.stats.lock().expect("flight stats lock"), &bid.flight);
     // Uebernimmt der Start einen laufenden PIREP, wandert dessen Absturz aus

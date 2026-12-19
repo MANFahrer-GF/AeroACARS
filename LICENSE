@@ -15,9 +15,12 @@ DEUTSCH
 
 2. Nutzungsrecht
    Die Nutzung ist ausschließlich Piloten der German Sky Group
-   (german-sky-group.eu) mit gültigem Pilotenkonto gestattet, und nur
-   zusammen mit den Diensten der German Sky Group (german-sky-group.eu,
-   live.kant.ovh). Das Nutzungsrecht ist einfach, nicht übertragbar und
+   (german-sky-group.eu) und der von ihr zugelassenen Partner-Airlines
+   mit gültigem Pilotenkonto gestattet, und nur zusammen mit den Diensten
+   der German Sky Group (german-sky-group.eu, live.kant.ovh) und den
+   phpVMS-Installationen dieser Partner-Airlines. Zugelassen ist eine
+   Partner-Airline, wenn sie in der von der German Sky Group signierten
+   Airline-Liste des Clients steht. Das Nutzungsrecht ist einfach, nicht übertragbar und
    jederzeit widerruflich. Es endet automatisch mit dem Pilotenkonto.
 
 3. Nicht gestattet
@@ -26,7 +29,8 @@ DEUTSCH
    b) die Änderung, Übersetzung oder Bearbeitung sowie das Erstellen
       abgeleiteter Werke;
    c) die Nutzung mit anderen virtuellen Airlines, phpVMS-Installationen
-      oder Servern als denen der German Sky Group;
+      oder Servern als denen der German Sky Group und der zugelassenen
+      Partner-Airlines;
    d) das Umgehen, Entfernen oder Verändern von Zugangs- und
       Schutzmaßnahmen, insbesondere der Domainbindung, der Anmeldung und
       der Zugangstoken;
@@ -75,9 +79,12 @@ ENGLISH
 
 2. Right of use
    Use is permitted exclusively to pilots of German Sky Group
-   (german-sky-group.eu) holding a valid pilot account, and only together
-   with the services of German Sky Group (german-sky-group.eu,
-   live.kant.ovh). The right of use is non-exclusive, non-transferable
+   (german-sky-group.eu) and of the partner airlines it has approved,
+   holding a valid pilot account, and only together with the services of
+   German Sky Group (german-sky-group.eu, live.kant.ovh) and the phpVMS
+   installations of those partner airlines. A partner airline is approved
+   when it is listed in the airline list signed by German Sky Group and
+   shipped to the client. The right of use is non-exclusive, non-transferable
    and revocable at any time. It ends automatically with the pilot
    account.
 
@@ -87,7 +94,8 @@ ENGLISH
    b) modifying, translating or adapting it, or creating derivative
       works;
    c) using it with virtual airlines, phpVMS installations or servers
-      other than those of German Sky Group;
+      other than those of German Sky Group and the approved partner
+      airlines;
    d) circumventing, removing or altering access and protection
       measures, in particular the domain binding, the login and the
       access tokens;

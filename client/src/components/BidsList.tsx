@@ -22,6 +22,7 @@ import type {
 import { ManualFlightModal } from "./ManualFlightModal";
 import { CrewStoryFenster } from "./CrewStoryFenster";
 import { FlugBuchenMenue } from "./FlugBuchenMenue";
+import { useAirlineLinks } from "../lib/airlineLinks";
 import { PUENKTLICH_BIS_MIN } from "../lib/flugzeiten";
 
 /**
@@ -485,6 +486,16 @@ export function BidsList({
   const [crewStory, setCrewStory] = useState<{ flight: Flight; nurLesen: boolean; ohneKern: boolean } | null>(null);
   // Neuer Kern (Fähigkeit `modul-api-1`, Muster wie `bilder-1` in App.tsx).
   const [modulApiAn, setModulApiAn] = useState(false);
+  // Mehr-Airline: Wetter-Briefing und Buchungswege je Airline.
+  const airlineLinks = useAirlineLinks();
+  const wetterUrl = airlineLinks?.weatherbriefing;
+  const wetterOeffnen = wetterUrl
+    ? () => {
+        setWeatherLoadHint(true);
+        window.setTimeout(() => setWeatherLoadHint(false), 5000);
+        void openUrl(wetterUrl).catch(() => {});
+      }
+    : undefined;
   useEffect(() => {
     let weg = false;
     void Promise.resolve(invoke<{ faehigkeiten?: unknown }>("paket_info"))
@@ -1028,11 +1039,7 @@ export function BidsList({
             onOfp={() => void openOfp(laufenderBid.flight)}
             onFlightPage={() => void openFlightPage(laufenderBid.flight)}
             onCrewStory={() => openCrewStory(laufenderBid, true)}
-            onWeather={() => {
-              setWeatherLoadHint(true);
-              window.setTimeout(() => setWeatherLoadHint(false), 5000);
-              void openUrl("https://german-sky-group.eu/weatherbriefing").catch(() => {});
-            }}
+            onWeather={wetterOeffnen}
           />
         </div>
       )}
@@ -1052,7 +1059,7 @@ export function BidsList({
           )}
         </h2>
         <div className="bids__header-right">
-          <FlugBuchenMenue baseUrl={baseUrl} onOeffnen={(url) => void openUrl(url).catch(() => {})} />
+          <FlugBuchenMenue links={airlineLinks} onOeffnen={(url) => void openUrl(url).catch(() => {})} />
           {bidsLoadedAt !== null && (
             <span className="bids__stand">
               {t("bids.stand", { time: formatZuluHm(bidsLoadedAt) })}
@@ -1266,11 +1273,7 @@ export function BidsList({
                   onOfp={() => void openOfp(mainBid.flight)}
                   onFlightPage={() => void openFlightPage(mainBid.flight)}
                   onCrewStory={() => openCrewStory(mainBid, false)}
-                  onWeather={() => {
-                    setWeatherLoadHint(true);
-                    window.setTimeout(() => setWeatherLoadHint(false), 5000);
-                    void openUrl("https://german-sky-group.eu/weatherbriefing").catch(() => {});
-                  }}
+                  onWeather={wetterOeffnen}
                 />
               );
             })()}
@@ -1442,7 +1445,8 @@ interface MainBidCardProps {
   onAcknowledgeMismatch: () => void;
   onOfp: () => void;
   onFlightPage: () => void;
-  onWeather: () => void;
+  /** Fehlt, wenn die Airline kein Wetter-Briefing hat (Mehr-Airline). */
+  onWeather?: () => void;
   onCrewStory: () => void;
   /** Nur ansehen (Buchung des laufenden Flugs): keine IFR/VFR-Wahl, kein
    *  Start-Knopf — die Links (OFP, Flugseite, Wetter) bleiben. */
@@ -2014,14 +2018,16 @@ function MainBidCard({
           <button type="button" className="bid-card__link" onClick={onFlightPage}>
             {t("bids.open_flight_page")}
           </button>
-          <button
-            type="button"
-            className="bid-card__link"
-            onClick={onWeather}
-            title={t("bids.open_weather_briefing_hint")}
-          >
-            {t("bids.open_weather_briefing")}
-          </button>
+          {onWeather && (
+            <button
+              type="button"
+              className="bid-card__link"
+              onClick={onWeather}
+              title={t("bids.open_weather_briefing_hint")}
+            >
+              {t("bids.open_weather_briefing")}
+            </button>
+          )}
           <button type="button" className="bid-card__link" onClick={onCrewStory}>
             {t("bids.crew_story.titel")}
           </button>

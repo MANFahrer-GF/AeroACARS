@@ -123,6 +123,15 @@ fn read_store() -> Result<Store, SecretError> {
     Ok(store)
 }
 
+/// Haelt Lesen-Aendern-Schreiben zusammen: Ohne sie konnten zwei
+/// gleichzeitige Schreiber dieselbe Temp-Datei benutzen (`NotFound` beim
+/// Umbenennen) oder einer den Eintrag des anderen ueberschreiben.
+static SCHREIBEN: Mutex<()> = Mutex::new(());
+
+fn schreibsperre() -> std::sync::MutexGuard<'static, ()> {
+    SCHREIBEN.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 fn write_store(store: &Store) -> Result<(), SecretError> {
     let s = state()?;
     let bytes = serde_json::to_vec_pretty(store)?;
@@ -158,7 +167,80 @@ fn apply_owner_only_permissions(_path: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Profil, dessen Zugangsdaten gelten (Mehr-Airline, E4): die Kennung der
+/// Airline. Die Stamm-Airline `gsg` behaelt die bisherigen Kontonamen, so
+/// laufen bestehende Installationen ohne Umzug weiter (stille Uebernahme,
+/// E2). Jede andere Airline legt ihre Konten unter `<kennung>/<konto>` ab.
+static PROFIL: Mutex<Option<String>> = Mutex::new(None);
+/// Profil ohne Praefix.
+pub const PROFIL_STAMM: &str = "gsg";
+
+/// Gehoert das Konto zu einem Profil? Nur phpVMS-Schluessel und MQTT-
+/// Zugang; Hoppie-Code, Fernzugang usw. gelten fuer die ganze Installation.
+fn profil_konto(account: &str) -> bool {
+    account == "primary" || account.starts_with("mqtt-")
+}
+
+/// Setzt das geltende Profil (Kennung wie in `airlines.json`).
+pub fn profil_setzen(kennung: &str) {
+    *PROFIL.lock().unwrap_or_else(|e| e.into_inner()) = Some(kennung.to_string());
+}
+
+/// Das geltende Profil (ohne Setzen: die Stamm-Airline).
+pub fn profil() -> String {
+    PROFIL.lock().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_else(|| PROFIL_STAMM.to_string())
+}
+
+/// Der Name, unter dem ein Konto im gegebenen Profil liegt.
+pub fn konto_im_profil(kennung: &str, account: &str) -> String {
+    if kennung == PROFIL_STAMM || !profil_konto(account) {
+        account.to_string()
+    } else {
+        format!("{kennung}/{account}")
+    }
+}
+
+fn konto(account: &str) -> String {
+    konto_im_profil(&profil(), account)
+}
+
+/// Liest ein Konto eines bestimmten Profils, ohne das geltende zu wechseln
+/// (Profilliste: Welche Airline hat einen gespeicherten Schluessel?).
+pub fn load_api_key_im_profil(kennung: &str, account: &str) -> Result<Option<String>, SecretError> {
+    let store = read_store()?;
+    Ok(store.entries.get(&konto_im_profil(kennung, account)).cloned())
+}
+
+/// Speichert ein Konto in einem bestimmten Profil (Anmeldung bei einer
+/// anderen Airline: Das geltende Profil wechselt erst mit der Sitzung).
+pub fn store_api_key_im_profil(kennung: &str, account: &str, value: &str) -> Result<(), SecretError> {
+    let _sperre = schreibsperre();
+    let mut store = read_store()?;
+    store.entries.insert(konto_im_profil(kennung, account), value.to_string());
+    write_store(&store)
+}
+
+/// Loescht alle Konten eines Profils (Profil entfernen).
+pub fn profil_loeschen(kennung: &str) -> Result<(), SecretError> {
+    let _sperre = schreibsperre();
+    let mut store = read_store()?;
+    let vorher = store.entries.len();
+    store.entries.retain(|k, _| {
+        if kennung == PROFIL_STAMM {
+            !(profil_konto(k) && !k.contains('/'))
+        } else {
+            !k.starts_with(&format!("{kennung}/"))
+        }
+    });
+    if store.entries.len() != vorher {
+        write_store(&store)?;
+    }
+    Ok(())
+}
+
 pub fn store_api_key(account: &str, value: &str) -> Result<(), SecretError> {
+    let account = &konto(account);
+    let _sperre = schreibsperre();
     let mut store = read_store()?;
     store.entries.insert(account.to_string(), value.to_string());
     write_store(&store)?;
@@ -167,11 +249,14 @@ pub fn store_api_key(account: &str, value: &str) -> Result<(), SecretError> {
 }
 
 pub fn load_api_key(account: &str) -> Result<Option<String>, SecretError> {
+    let account = &konto(account);
     let store = read_store()?;
     Ok(store.entries.get(account).cloned())
 }
 
 pub fn delete_api_key(account: &str) -> Result<(), SecretError> {
+    let account = &konto(account);
+    let _sperre = schreibsperre();
     let mut store = read_store()?;
     if store.entries.remove(account).is_some() {
         write_store(&store)?;
@@ -210,6 +295,36 @@ mod tests {
         );
         delete_api_key("test-1").unwrap();
         assert!(load_api_key("test-1").unwrap().is_none());
+    }
+
+    #[test]
+    fn profile_trennen_schluessel_und_mqtt_gsg_ohne_praefix() {
+        setup();
+        assert_eq!(konto_im_profil("gsg", "primary"), "primary");
+        assert_eq!(konto_im_profil("chg", "primary"), "chg/primary");
+        assert_eq!(konto_im_profil("chg", "mqtt-password"), "chg/mqtt-password");
+        assert_eq!(konto_im_profil("chg", "hoppie_logon_code"), "hoppie_logon_code");
+        // Ablauf: GSG-Schluessel liegt wie vor der Mehr-Airline-Fassung.
+        profil_setzen("gsg");
+        store_api_key("primary", "gsg-key").unwrap();
+        store_api_key("hoppie_logon_code", "hop").unwrap();
+        profil_setzen("chg");
+        assert!(load_api_key("primary").unwrap().is_none(), "Chartergroup sieht den GSG-Schluessel nicht");
+        assert_eq!(load_api_key("hoppie_logon_code").unwrap().as_deref(), Some("hop"), "Hoppie gilt fuer alle");
+        store_api_key("primary", "chg-key").unwrap();
+        store_api_key("mqtt-password", "chg-pw").unwrap();
+        assert_eq!(load_api_key_im_profil("gsg", "primary").unwrap().as_deref(), Some("gsg-key"));
+        // Profil entfernen trifft nur dieses Profil.
+        profil_loeschen("chg").unwrap();
+        assert!(load_api_key("primary").unwrap().is_none());
+        assert!(load_api_key("mqtt-password").unwrap().is_none());
+        assert_eq!(load_api_key_im_profil("gsg", "primary").unwrap().as_deref(), Some("gsg-key"));
+        assert_eq!(load_api_key("hoppie_logon_code").unwrap().as_deref(), Some("hop"));
+        profil_setzen("gsg");
+        profil_loeschen("gsg").unwrap();
+        assert!(load_api_key("primary").unwrap().is_none());
+        assert_eq!(load_api_key("hoppie_logon_code").unwrap().as_deref(), Some("hop"), "Hoppie bleibt");
+        delete_api_key("hoppie_logon_code").unwrap();
     }
 
     #[test]

@@ -344,7 +344,7 @@ pub(crate) async fn kabinen_zustand(
     let client = state.client.lock().expect("client lock").clone();
     let pirep_id = state.active_flight.lock().expect("active_flight lock").as_ref().map(|f| f.pirep_id.clone());
     let status = match client {
-        Some(c) => c.kabinen_status(pirep_id.as_deref()).await.ok(),
+        Some(c) => ohne_modul_ist_aus(c.kabinen_status(pirep_id.as_deref()).await, &secrets::profil()).ok(),
         None => None,
     };
     Ok(Zustand {
@@ -1441,6 +1441,22 @@ fn status_auffrischen<E: std::fmt::Display>(stats: &mut FlightStats, ergebnis: R
 /// Antwort einer Statusabfrage in den Flug: die erste über
 /// [`status_uebernehmen`], jede spätere über [`status_auffrischen`].
 /// `Some(Verlauf geändert)` = der Haken im Loadsheet kam eben: abschalten.
+/// Mehr-Airline: Hat eine Partner-Airline kein Kabinenmodul (404), bietet sie
+/// keine Ansagen an — das ist „aus“, kein Netzfehler (sonst fragte der Client
+/// alle 5 min neu und zeigte „nicht erreichbar“). Bei GSG bleibt ein 404 ein
+/// Fehler: Dort gibt es das Modul, ein 404 ist voruebergehend (Deploy).
+fn ohne_modul_ist_aus(
+    ergebnis: Result<api_client::KabinenStatus, api_client::ApiError>,
+    profil: &str,
+) -> Result<api_client::KabinenStatus, api_client::ApiError> {
+    match ergebnis {
+        Err(api_client::ApiError::NotFound) if profil != secrets::PROFIL_STAMM => {
+            Ok(api_client::KabinenStatus { beta: false, bereit: false, flug_aus: false })
+        }
+        andere => andere,
+    }
+}
+
 fn status_antwort<E: std::fmt::Display>(stats: &mut FlightStats, erstmals: bool, ergebnis: Result<api_client::KabinenStatus, E>, jetzt: i64) -> Option<bool> {
     if erstmals {
         status_uebernehmen(&mut stats.kabinen_lauf, ergebnis, jetzt);
@@ -2274,7 +2290,7 @@ impl TaktAusgang for NetzAusgang<'_> {
         tauri::async_runtime::spawn(async move {
             // Die PIREP-Nummer steht mit dem Flug fest (alle Wege, die
             // einen `ActiveFlight` anlegen, nehmen sie vom Server).
-            let ergebnis = client.kabinen_status(Some(&flight.pirep_id)).await;
+            let ergebnis = ohne_modul_ist_aus(client.kabinen_status(Some(&flight.pirep_id)).await, &secrets::profil());
             let jetzt = Utc::now().timestamp();
             let mut stats = flight.stats.lock().expect("flight stats");
             let Some(geaendert) = status_antwort(&mut stats, erstmals, ergebnis, jetzt) else { return };
@@ -5232,8 +5248,21 @@ pub(crate) mod piper {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    #[test]
+    fn partner_ohne_kabinenmodul_ist_aus_gsg_404_bleibt_fehler() {
+        let aus = ohne_modul_ist_aus(Err(api_client::ApiError::NotFound), "chg").unwrap();
+        assert!(!aus.beta && !aus.bereit && !aus.flug_aus);
+        let mut lauf = Lauf::default();
+        status_uebernehmen(&mut lauf, Ok::<_, api_client::ApiError>(aus), 0);
+        assert!(lauf.beta == Beta::Nein && !lauf.beta_netzfehler);
+        assert!(matches!(ohne_modul_ist_aus(Err(api_client::ApiError::NotFound), "gsg"), Err(api_client::ApiError::NotFound)));
+        // Andere Fehler bleiben Fehler, auch bei Partnern.
+        let server = api_client::ApiError::Server { status: 503, body: String::new() };
+        assert!(matches!(ohne_modul_ist_aus(Err(server), "chg"), Err(api_client::ApiError::Server { status: 503, .. })));
+    }
 
     fn wav(byterate: u32, daten: usize) -> Vec<u8> {
         let mut v = b"RIFF\0\0\0\0WAVE".to_vec();
@@ -7000,7 +7029,8 @@ mod tests {
         }
     }
 
-    fn test_flug() -> ActiveFlight {
+    /// Auch fuer andere Tests, die einen laufenden Flug brauchen.
+    pub(crate) fn test_flug() -> ActiveFlight {
         use std::sync::atomic::{AtomicU64, AtomicU8};
         use std::sync::Mutex;
         ActiveFlight {

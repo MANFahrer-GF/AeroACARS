@@ -485,6 +485,14 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// — plus Schwelle 19.12.2026 (BTX 581, `lib_bahn_korrelation.rs`): `tch_actual_from_buffer`
 /// und `tch_interpoliert` messen ab der Lande-Schwelle (`versatz_m` =
 /// `displacement_not_in_geometry_ft`), nicht mehr ab dem Bahnanfang.
+/// — plus Mehr-Airline 19.12.2026 (Client 3.3.8): `mod airline_links`, `phpvms_zugang()` liefert
+/// Host und Schlüssel des aktiven Airline-Profils, `startprofil_setzen` nach `secrets::init`,
+/// Befehle `airlines_liste`/`profil_wechseln`/`airline_links::airline_links` im Handler.
+/// Texte ohne „GSG“ (Auto-Start-Hinweis, Mitteilung „Beladung fehlt“, Regelstand, Konto inaktiv).
+/// Nach der Client-Pruefung (B1–B4, H3, H5): Eigentuemer je Airline (`eigentuemer`,
+/// `eintrag_aus_aktueller_airline`), `profil_wechsel_vorpruefen`, Signal `airline-gewechselt`,
+/// `NEUINSTALLATION`, Dateikopf mit den zugelassenen Partner-Airlines; Eigentuemer atomar
+/// (`aktuelle_session_mit_eigentuemer`, `angemeldet_mit_eigentuemer`), Protokoll-Upload je Airline.
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -495,4 +503,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "564684324ea3924f8d3d99fd598cb67fa17bd2942a8234997c3d9edc0074c94c";
+const HASH_VOR_DER_ZERLEGUNG: &str = "9ef2c04a79dc9e1c36cf24de47f1e1d5596ebcb48c29ace59b3dda4148d9fbe6";

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { syncedSet, syncedRemove } from "../lib/syncedStorage";
 import { invoke, isTauri, formatIpcError, listen } from "../lib/ipc";
 import { useTranslation } from "react-i18next";
@@ -69,6 +69,8 @@ interface Props {
   /** Active flight, used to surface heartbeat / position-post timing
    *  in the debug panel. Null when no flight is in progress. */
   activeFlight: ActiveFlightInfo | null;
+  /** Mehr-Airline: Bereich „Airline“ oben im Reiter „Benötigt“. */
+  airlineBereich?: ReactNode;
 }
 
 export function SettingsPanel({
@@ -93,6 +95,7 @@ export function SettingsPanel({
   onThemeChange,
   simStatus,
   activeFlight,
+  airlineBereich,
 }: Props) {
   const { t, i18n } = useTranslation();
   const [kind, setKind] = useState<SimKind | null>(null);
@@ -393,6 +396,7 @@ export function SettingsPanel({
       */}
       {activeTab === "required" && (
         <>
+          {airlineBereich}
           {/* v0.7.8: SimBrief Integration — fuer Direct-OFP-Refresh
               ohne phpVMS-Bid-Pointer (W5-Workaround). */}
           <div className="settings__section">

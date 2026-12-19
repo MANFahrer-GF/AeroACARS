@@ -59,7 +59,8 @@
         let rest = &SRC[start..];
         let ende = rest[1..].find("\nfn ").map(|i| i + 1).unwrap_or(rest.len());
         let funktionskoerper = &rest[..ende];
-        let erfassung_pos = funktionskoerper.find("aktuelle_session_atomar(&state)");
+        // Mehr-Airline (19.12.): dieselbe Sperre, dazu die Airline.
+        let erfassung_pos = funktionskoerper.find("aktuelle_session_mit_eigentuemer(&state)");
         let await_pos = funktionskoerper
             .find("drain_pending_bid_cleanup(&app, &client, &aktuelle_identitaet).await");
         match (erfassung_pos, await_pos) {

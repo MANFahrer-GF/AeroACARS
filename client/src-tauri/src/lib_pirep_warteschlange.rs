@@ -203,10 +203,9 @@ fn spawn_pirep_queue_worker(app: AppHandle) {
             // Multi-Thread-Runtime erlaubt genau das). `aktuelle_session_
             // atomar` haelt BEIDE Locks gleichzeitig und schliesst diese
             // Luecke wirklich.
-            let Some((client, pilot_id, _epoche)) = aktuelle_session_atomar(&state) else {
+            let Some((client, aktuelle_identitaet)) = aktuelle_session_mit_eigentuemer(&state) else {
                 continue;
             };
-            let aktuelle_identitaet = pilot_id.to_string();
 
             // v0.7.19 GAF-707 (QS-R1 Finding 1): Pending-Bid-Cleanup-Queue
             // bei jedem Tick mit drainen — unabhaengig davon ob auch
@@ -254,9 +253,12 @@ fn spawn_pirep_queue_worker(app: AppHandle) {
                                 .unwrap_or_default(),
                         );
                     }
-                    let serverseitig_bestaetigt = server_pireps_in_progress
-                        .as_ref()
-                        .is_some_and(|ids| ids.iter().any(|id| id == &q.pirep_id));
+                    // Mehr-Airline (Pruefung 19.12., B1): nur Eintraege der
+                    // aktuellen Airline koennen ihr gehoeren.
+                    let serverseitig_bestaetigt = eintrag_aus_aktueller_airline(q.owner_identity.as_deref())
+                        && server_pireps_in_progress
+                            .as_ref()
+                            .is_some_and(|ids| ids.iter().any(|id| id == &q.pirep_id));
                     if serverseitig_bestaetigt {
                         tracing::info!(
                             pirep_id = %q.pirep_id,
@@ -345,7 +347,7 @@ fn spawn_pirep_queue_worker(app: AppHandle) {
                     .authenticated_pilot_id
                     .lock()
                     .expect("authenticated_pilot_id lock")
-                    .map(|id| id.to_string())
+                    .map(eigentuemer)
                     == Some(aktuelle_identitaet.clone());
                 if !identitaet_vor_landung && q.landung.is_some() {
                     // Laut sagen, wie der PIREP-Pfad weiter unten auch.
@@ -474,7 +476,7 @@ fn spawn_pirep_queue_worker(app: AppHandle) {
                             .authenticated_pilot_id
                             .lock()
                             .expect("authenticated_pilot_id lock")
-                            .map(|id| id.to_string())
+                            .map(eigentuemer)
                             == Some(aktuelle_identitaet.clone());
                         if !identitaet_noch_aktuell {
                             tracing::warn!(

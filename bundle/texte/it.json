@@ -141,11 +141,11 @@
       },
       "beta_pruefung": {
         "titel": "Verifica dell'accesso",
-        "text": "AeroACARS chiede al server GSG se gli annunci sono disponibili per il tuo account."
+        "text": "AeroACARS chiede al sito della tua compagnia se gli annunci sono disponibili per il tuo account."
       },
       "nicht_freigeschaltet": {
         "titel": "Bloccato",
-        "text": "Gli annunci di cabina sono bloccati per il tuo account. Contatta il team GSG."
+        "text": "Gli annunci di cabina sono bloccati per il tuo account o non disponibili presso la tua compagnia. Contatta la tua compagnia."
       },
       "flug_aus": {
         "titel": "Disattivati per questo volo",
@@ -157,7 +157,7 @@
       },
       "beta_nicht_erreichbar": {
         "titel": "Server non raggiungibile",
-        "text": "Il server GSG non risponde, quindi l'accesso è ancora da verificare. Nuovo tentativo alle {{zeit}}."
+        "text": "Il sito della tua compagnia non risponde, quindi l'accesso è ancora da verificare. Nuovo tentativo alle {{zeit}}."
       },
       "kontingent": {
         "titel": "Quota mensile esaurita",
@@ -298,7 +298,7 @@
       "text_fehlt": "testo mancante (il server non l’ha inviato)",
       "zu_spaet": "troppo tardi (fase sterile o altro annuncio)",
       "keine_stimme": "nessuna voce per queste lingue",
-      "kein_kurztext": "il server GSG non fornisce ancora la versione breve del comandante",
+      "kein_kurztext": "il server non fornisce ancora la versione breve del comandante",
       "flug_beendet": "il volo era già stato inviato",
       "ansagen_aus": "annunci disattivati",
       "sonst": "non più possibile",
@@ -1885,7 +1885,7 @@
     }
   },
   "about": {
-    "lizenz": "© {{jahr}} Thomas Kant · Software proprietario, solo per i piloti di German Sky Group. Ridistribuzione ed elusione delle restrizioni di accesso sono vietate.",
+    "lizenz": "© {{jahr}} Thomas Kant · Software proprietario, solo per i piloti di German Sky Group e delle compagnie da essa approvate. Ridistribuzione ed elusione delle restrizioni di accesso sono vietate.",
     "tagline": "ACARS moderno per phpVMS 7 — MSFS 2020/2024 + X-Plane 11/12",
     "purpose_title": "Cos'è AeroACARS?",
     "purpose_body": "Client ACARS moderno della German Sky Group — basato su Tauri, Rust + React, cross-platform. Cattura telemetria dal sim, analizza atterraggi con soglie industriali, correla touchdown con precisione di centerline runway e invia PIREP puliti a phpVMS.",
@@ -1959,7 +1959,7 @@
       "refresh_btn_hint": "Recupera l'OFP più recente da SimBrief e sovrascrive i valori del piano"
     },
     "weather_briefing": "Briefing meteo",
-    "weather_briefing_hint": "Apri la pagina meteo GSG (mostra il bid attivo)",
+    "weather_briefing_hint": "Apri il briefing meteo sul sito della tua compagnia (mostra il bid attivo)",
     "notifications": "Messaggi",
     "notifications_hint": "Apri la posta in arrivo phpVMS",
     "weather_briefing_load_hint": "Apertura nel browser — il caricamento della pagina briefing può richiedere fino a 30 s (METAR/TAF/NOTAM/dati pista in tempo reale).",
@@ -2074,7 +2074,7 @@
     "login": {
       "relogin": "Nuovo accesso — gli aggiornamenti di posizione continuano con le credenziali precedenti",
       "relogin_detail": "Il volo in corso continua a essere trasmesso a phpVMS con le credenziali di prima di questo accesso, fino alla sua conclusione. Se i problemi persistono, termina o annulla il volo e poi riavvialo.",
-      "account_inactive": "Sessione AeroACARS terminata — account GSG non attivo",
+      "account_inactive": "Sessione AeroACARS terminata — account pilota non attivo",
       "account_inactive_detail": "Controllo stato: {{reason}}. Effettua di nuovo l'accesso o contatta la direzione della VA.",
       "logged_out": "phpVMS ti ha disconnesso — account bloccato, inattivo o chiave API revocata",
       "logged_out_detail": "Contatta l'amministratore della VA. Dopo lo sblocco, accedi di nuovo."
@@ -2174,7 +2174,7 @@
       "start_laeuft_detail": "Il bid {{bid}} è in fase di avvio — il volo viene creato.",
       "typ_passt_nicht": "Auto-start: il velivolo non corrisponde",
       "typ_passt_nicht_detail": "Il bid {{flug}} prevede {{erwartet}}, nel sim è caricato {{sim}}. L'auto-start qui non parte — usa manualmente „Avvia comunque“ (wetlease) o carica il velivolo giusto. Suggerimento: il tipo in realtà corrisponde (solo un nome diverso)? Allora manca un alias del tipo di velivolo sul server.",
-      "kein_plan": "Nessun piano di volo dal sito GSG",
+      "kein_plan": "Nessun piano di volo dalla compagnia",
       "kein_plan_detail": "Volo {{flug}} senza passeggeri né merci. Crealo nella pagina del volo.",
       "neuer_versuch": "Auto-start: nuovo tentativo a breve",
       "neuer_versuch_detail": "L'ultimo avvio del bid {{bid}} non è riuscito ({{code}}). Nuovo tentativo tra {{rest}} s — oppure usa manualmente „Avvia volo“.",
@@ -2262,7 +2262,7 @@
       "flight_log_failed": "Caricamento del registro di volo non riuscito — verrà ritentato automaticamente",
       "flight_log_failed_detail": "{{fehler}} — registro salvato localmente in flight_logs/{{pirep}}.jsonl",
       "regeln_alt": "Regole di valutazione non verificate da {{tage}} giorni",
-      "regeln_alt_detail": "AeroACARS non è riuscito a interrogare il server live sulle regole di valutazione e continua con la versione presente. Controlla la connessione internet; se persiste, segnalalo al team GSG.",
+      "regeln_alt_detail": "AeroACARS non è riuscito a interrogare il server live sulle regole di valutazione e continua con la versione presente. Controlla la connessione internet; se persiste, segnalalo alla tua compagnia.",
       "diagnose": "Registro diagnostico inviato",
       "diagnose_detail": "{{kb}} KB — messaggi tecnici del client, nessuna credenziale"
     },
@@ -2417,7 +2417,15 @@
     "refresh_button_label": "Aggiorna statistiche di archiviazione",
     "refresh_button_title": "Aggiorna",
     "auto_start_label": "Avvio automatico registrazione",
-    "auto_start_hint": "Avvia un volo automaticamente non appena l'aeromobile si trova all'aeroporto di partenza di una delle tue prenotazioni (≤ 5 km, a terra, motori spenti). Controllo ogni 3 s."
+    "auto_start_hint": "Avvia un volo automaticamente non appena l'aeromobile si trova all'aeroporto di partenza di una delle tue prenotazioni (≤ 5 km, a terra, motori spenti). Controllo ogni 3 s.",
+    "airline": {
+      "title": "Compagnia",
+      "hint": "La compagnia per cui voli. Puoi cambiarla quando nessun volo è in corso; ogni compagnia mantiene il proprio accesso.",
+      "gesperrt": "Durante un volo non è possibile cambiare compagnia.",
+      "aktiv": "Attiva",
+      "wechseln": "Cambia",
+      "hinzufuegen": "Aggiungi"
+    }
   },
   "behaviour": {
     "section_title": "Comportamento",
@@ -2534,7 +2542,7 @@
     "upload_art_eingabe": "Dati di atterraggio",
     "upload_art_protokoll": "Registro di volo",
     "upload_konflikt_marke": "Conflitto di caricamento",
-    "upload_konflikt": "Conflitto: il server live ha già dati diversi per questo atterraggio. Questa versione resta salvata e non viene inviata di nuovo — segnalalo al team GSG.",
+    "upload_konflikt": "Conflitto: il server live ha già dati diversi per questo atterraggio. Questa versione resta salvata e non viene inviata di nuovo — segnalalo alla tua compagnia.",
     "table_flight": "Volo",
     "table_map": "Mappa",
     "kein_bordbuch": "nessun diario",
@@ -2641,7 +2649,7 @@
     "age_unknown": "—"
   },
   "status": {
-    "phpvms": "GSG",
+    "phpvms": "Compagnia",
     "phpvms_connected": "Connesso",
     "phpvms_disconnected": "Non connesso",
     "simulator": "Simulatore",
@@ -2722,6 +2730,12 @@
   },
   "login": {
     "title": "Connetti a German Sky Group",
+    "title_airline": "Accedi a {{airline}}",
+    "title_wahl": "Per quale compagnia voli?",
+    "description_wahl": "Scegli la tua compagnia e incolla la chiave API dal tuo profilo pilota. Potrai aggiungere altre compagnie più tardi nelle impostazioni e passare dall’una all’altra quando nessun volo è in corso.",
+    "airline_label": "Compagnia",
+    "airline_gespeichert": "Chiave salvata",
+    "mit_gespeichertem": "Accedi con la chiave salvata",
     "description": "Inserisci la tua API-Key phpVMS. La chiave viene salvata in modo sicuro nel credential store di Windows — non in chiaro sul disco.",
     "url_label": "Server",
     "url_placeholder": "https://mia-va.example.com",
@@ -2743,12 +2757,14 @@
       "config_read": "Impossibile leggere la configurazione salvata.",
       "config_write": "Impossibile salvare la configurazione.",
       "config_parse": "La configurazione salvata è corrotta.",
-      "pilot_pending": "Il tuo account GSG è ancora in attesa di approvazione dalla direzione VA. Potrai usare AeroACARS appena sarà attivo.",
-      "pilot_rejected": "Questo account GSG non è stato approvato. Contatta la direzione VA.",
-      "pilot_on_leave": "Il tuo account GSG è contrassegnato come „in ferie\". Rientra dal crew centre per volare di nuovo.",
-      "pilot_suspended": "Il tuo account GSG è sospeso. Contatta la direzione VA.",
-      "pilot_state_unknown": "Lo stato del tuo account GSG non è stato confermato. Riprova più tardi o contatta la direzione VA.",
-      "unknown": "Si è verificato un errore imprevisto."
+      "pilot_pending": "Il tuo account pilota è ancora in attesa di approvazione da parte della compagnia. Appena sarà attivo potrai usare AeroACARS.",
+      "pilot_rejected": "Questo account pilota non è stato approvato. Contatta la compagnia.",
+      "pilot_on_leave": "Il tuo account pilota è segnato come \"in ferie\". Riattivalo sul sito della compagnia per tornare a volare.",
+      "pilot_suspended": "Il tuo account pilota è sospeso. Contatta la compagnia.",
+      "pilot_state_unknown": "Non è stato possibile confermare lo stato del tuo account pilota. Riprova più tardi o contatta la compagnia.",
+      "unknown": "Si è verificato un errore imprevisto.",
+      "airline_unbekannt": "Questa compagnia non è (più) abilitata. Scegline un’altra o contatta la compagnia.",
+      "flight_active": "Un volo è ancora in corso. Potrai cambiare compagnia dopo averlo terminato o annullato."
     }
   },
   "sim": {
@@ -3182,7 +3198,7 @@
       "no_bid_match": "Nessun bid corrisponde alla posizione attuale. L'auto-start parte solo allo stand dell'aeroporto di partenza.",
       "aircraft_mismatch": "L'aereo caricato non corrisponde al bid. Carica l'aereo corretto — o aggiungi un alias aeromobile se è lo stesso tipo con un altro nome.",
       "bid_already_started": "Questo bid è già stato avviato automaticamente in questa sessione. Riavvia col toggle manuale o scegli un altro bid.",
-      "ofp_missing": "Nessun piano di volo dal sito GSG: questo volo non ha passeggeri né carico. Appena crei il piano di volo nella pagina del volo, il volo parte da solo.",
+      "ofp_missing": "Nessun piano di volo dal sito della compagnia: questo volo non ha passeggeri né carico. Appena crei il piano di volo nella pagina del volo, il volo parte da solo.",
       "retry_pending": "L'ultimo auto-start è fallito — nuovo tentativo a breve. Il motivo è nel registro attività. Oppure usa „Avvia volo\" manuale.",
       "sim_not_ready": "L'auto-start attende che il simulatore abbia finito di caricare e giri stabile da 20 secondi (non in pausa, senza salti di posizione).",
       "start_running": "L'auto-start sta creando il volo — un momento."
@@ -3225,7 +3241,7 @@
     "preview_loaded": "Valori SimBrief aggiornati ({{count}} bid · direttamente da simbrief.com)",
     "preview_failed_all": "Impossibile caricare i valori SimBrief — mostro snapshot phpVMS. Controlla Impostazioni → SimBrief.",
     "open_weather_briefing": "Apri briefing meteo",
-    "open_weather_briefing_hint": "Apri la pagina meteo GSG (mostra il bid attivo)",
+    "open_weather_briefing_hint": "Apri il briefing meteo sul sito della tua compagnia (mostra il bid attivo)",
     "open_notifications": "Messaggi",
     "open_notifications_hint": "Apri la posta in arrivo phpVMS",
     "weather_briefing_load_hint": "Apertura nel browser — il caricamento della pagina briefing può richiedere fino a 30 s (METAR/TAF/NOTAM/dati pista in tempo reale).",
@@ -3830,8 +3846,8 @@
     "header_context_flight": "{{dep}} → {{arr}} · {{phase}}",
     "header_idle_next": "Nessun volo attivo · prossimo {{ident}} alle {{std}}",
     "header_idle_none": "Nessun volo attivo",
-    "header_va_count_one": "{{count}} aereo GSG in volo",
-    "header_va_count_other": "{{count}} aerei GSG in volo",
+    "header_va_count_one": "{{count}} aereo della tua compagnia in volo",
+    "header_va_count_other": "{{count}} aerei della tua compagnia in volo",
     "resume_hint": "in attesa della posizione del simulatore",
     "group_view": "VISTA",
     "view_map": "Mappa",
@@ -3861,7 +3877,7 @@
     "events_title": "EVENTI · {{callsign}}",
     "events_empty": "Ancora nessun evento.",
     "idle_rubric": "NESSUN VOLO ATTIVO",
-    "idle_headline_none": "Al momento nessuno sta volando in GSG.",
+    "idle_headline_none": "Al momento nessuno sta volando per la tua compagnia.",
     "idle_detail_next": "Il tuo prossimo volo prenotato è {{ident}} · {{dep}} → {{arr}}, previsto dalle {{std}}. La mappa lo mostrerà appena il recorder sarà attivo.",
     "idle_detail_none": "Al momento nessun volo prenotato.",
     "idle_start_flight": "Avvia volo",
@@ -4767,7 +4783,7 @@
     "uebersprungen": "not on this aircraft",
     "werte": "{{anzahl}} values",
     "keine_werte": "nothing found",
-    "senden": "Invia a GSG",
+    "senden": "Invia ad AeroACARS",
     "sendet": "Sending …",
     "gesendet_titel": "Grazie – ricevuto!",
     "gesendet_text": "Your measurement has arrived. You'll find it on live.kant.ovh/aircraft under “My submissions”. Once the profile is ready it ships with an AeroACARS update.",
@@ -5505,7 +5521,7 @@
   "hilfe": {
     "knopf": "Richiedi aiuto",
     "titel": "Richiedi aiuto",
-    "einleitung": "La tua richiesta arriva all'HelpDesk GSG come ticket. Prima AeroACARS carica una diagnosi su live.kant.ovh; il ticket contiene solo il suo codice e un link che solo il team può aprire.",
+    "einleitung": "La tua richiesta arriva come ticket all'assistenza della tua compagnia. Prima AeroACARS carica una diagnosi su live.kant.ovh; il ticket contiene solo il suo codice e un link che solo il team può aprire.",
     "kategorie": "Categoria",
     "betreff": "Oggetto",
     "text": "Cosa è successo?",
@@ -5858,7 +5874,7 @@
     "senden": {
       "titel": "Invia immagini",
       "zu": "Chiudi",
-      "anzahl": "{{count}} immagini al canale Discord del GSG",
+      "anzahl": "{{count}} immagini al canale Discord della tua compagnia",
       "zu_viele": "Scegli al massimo {{max}} immagini.",
       "text": {
         "label": "Il tuo testo (facoltativo)",
@@ -5897,7 +5913,7 @@
       "kontingent_zu_wenig": "Quest’ora sono possibili solo {{rest}} immagini.",
       "titel_n": "Invia {{count}} immagini a Discord",
       "titel_eins": "Invia 1 immagine a Discord",
-      "kanal": "Canale “Immagini” della German Sky Group",
+      "kanal": "Canale “Immagini” della tua compagnia",
       "text_label_n": "Testo per tutte le {{count}} immagini",
       "text_label_eins": "Testo per l’immagine",
       "jetzt": "Invia ora"
@@ -5940,7 +5956,7 @@
     },
     "einschalten": {
       "titel": "Invia immagini a Discord",
-      "text": "Con l’invio compare nel canale Discord del GSG il tuo nome da pilota e, a seconda della tua scelta, il volo, l’aeromobile e la posizione dell’immagine. Nulla viene inviato automaticamente: scegli tu ogni immagine. Le immagini inviate non si possono ritirare; quelle sbagliate le elimina un moderatore in Discord. Sul server non restano dati delle immagini, solo l’ID del messaggio, così che il tuo messaggio possa essere rimosso anche in Discord se il tuo account viene eliminato.",
+      "text": "Con l’invio compare nel canale Discord della tua compagnia il tuo nome da pilota e, a seconda della tua scelta, il volo, l’aeromobile e la posizione dell’immagine. Nulla viene inviato automaticamente: scegli tu ogni immagine. Le immagini inviate non si possono ritirare; quelle sbagliate le elimina un moderatore in Discord. Sul server non restano dati delle immagini, solo l’ID del messaggio, così che il tuo messaggio possa essere rimosso anche in Discord se il tuo account viene eliminato.",
       "hinweis_privat": "Controlla ogni immagine prima dell’invio: altre finestre possono mostrare contenuti privati.",
       "einschalten": "Attiva l’invio",
       "spaeter": "Più tardi",
@@ -6009,7 +6025,7 @@
         "text": "AeroACARS archivia i tuoi screenshot per volo, con luogo, altitudine e aeromobile. Nulla lascia questo computer prima che tu lo selezioni.",
         "punkt1": "Le immagini restano qui e si possono spostare nel cestino in qualsiasi momento.",
         "punkt2": "Solo le immagini selezionate vanno a Discord, sempre con il tuo nome da pilota. Se il volo e i dati di posizione vanno visibili, nascosti o per niente lo decidi prima di ogni invio.",
-        "punkt3": "L’invio passa dal server GSG. I dati di accesso a Discord non sono sul tuo computer.",
+        "punkt3": "L’invio passa dal server AeroACARS. I dati di accesso a Discord non sono sul tuo computer.",
         "einschalten": "Attiva le immagini",
         "spaeter": "Più tardi"
       },
@@ -6542,5 +6558,44 @@
       "ctaf_tipp": "CTAF di {{platz}}: senza ATC vale qui al posto di 122.800.",
       "von_hand": "Imposta {{frequenz}} a mano nel simulatore."
     }
+  },
+  "einrichtung": {
+    "fortschritt": "Avanzamento della configurazione",
+    "schritt": {
+      "sprache": "Lingua",
+      "anmeldung": "Compagnia e accesso",
+      "simulator": "Simulatore",
+      "kabine": "Annunci di cabina",
+      "planung": "Pianificazione e rete",
+      "extras": "Extra",
+      "fertig": "Verifica e fine"
+    },
+    "titel": {
+      "sprache": "Benvenuto in AeroACARS",
+      "anmeldung": "Scegli la compagnia e accedi",
+      "simulator": "Quale simulatore usi?",
+      "kabine": "Annunci di cabina",
+      "planung": "Pianificazione del volo e rete",
+      "extras": "Extra",
+      "fertig": "Tutto pronto"
+    },
+    "text": {
+      "sprache": "Scegli la lingua di AeroACARS. Puoi cambiarla più tardi nelle impostazioni.",
+      "simulator": "“Automatico” riconosce da solo il simulatore in uso. Va bene quasi sempre.",
+      "kabine": "Comandante e cabina parlano durante il volo. Puoi cambiare tutto più tardi nelle impostazioni.",
+      "planung": "Il tuo nome SimBrief recupera il piano di volo. VATSIM e Hoppie servono solo se voli online.",
+      "extras": "Facoltativo: mostra il tuo volo nel profilo Discord.",
+      "fertig": "Puoi cambiare tutto più tardi nelle impostazioni. Buon volo!"
+    },
+    "angemeldet": "Accesso effettuato come {{name}} presso {{airline}}.",
+    "simbrief_label": "Nome utente SimBrief",
+    "airline": "Compagnia",
+    "pilot": "Pilota",
+    "weiter": "Avanti",
+    "abbrechen": "Annulla",
+    "zurueck": "Indietro",
+    "los": "Si parte",
+    "oeffnen": "Ripeti la configurazione",
+    "oeffnen_hint": "Apre l’assistente con lingua, simulatore, annunci di cabina e pianificazione."
   }
 }
