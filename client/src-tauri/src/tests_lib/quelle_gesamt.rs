@@ -492,7 +492,8 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// Nach der Client-Pruefung (B1–B4, H3, H5): Eigentuemer je Airline (`eigentuemer`,
 /// `eintrag_aus_aktueller_airline`), `profil_wechsel_vorpruefen`, Signal `airline-gewechselt`,
 /// `NEUINSTALLATION`, Dateikopf mit den zugelassenen Partner-Airlines; Eigentuemer atomar
-/// (`aktuelle_session_mit_eigentuemer`, `angemeldet_mit_eigentuemer`), Protokoll-Upload je Airline.
+/// (`aktuelle_session_mit_eigentuemer`, `angemeldet_mit_eigentuemer`), Protokoll-Upload je Airline;
+/// `leere_session_fuer_airline_wechsel` leert beim Airline-Wechsel auch die Pilotennummer.
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -503,4 +504,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "9ef2c04a79dc9e1c36cf24de47f1e1d5596ebcb48c29ace59b3dda4148d9fbe6";
+const HASH_VOR_DER_ZERLEGUNG: &str = "c53db73cded3d33b3143fc9254b939e7391fcf143e11d31b04fd86b4ac9c1ad4";

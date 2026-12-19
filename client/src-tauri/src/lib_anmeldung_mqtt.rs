@@ -362,6 +362,24 @@ fn leere_session_atomar(state: &tauri::State<'_, AppState>) -> u64 {
     *epoch_guard
 }
 
+/// Airline-Wechsel (Pruefung 19.12., H7): wie [`leere_session_atomar`],
+/// zusaetzlich die Pilotennummer — sie gehoert zur bisherigen Airline und
+/// ergaebe mit dem neuen Profil eine falsche Eigentuemer-Kennung. Beim
+/// Logout bleibt sie dagegen stehen (Feldkommentar `authenticated_pilot_id`).
+/// Sperr-Reihenfolge wie `setze_session_atomar`.
+fn leere_session_fuer_airline_wechsel(state: &AppState) -> u64 {
+    let mut client_guard = state.client.lock().expect("client mutex");
+    let mut pilot_guard = state
+        .authenticated_pilot_id
+        .lock()
+        .expect("authenticated_pilot_id lock");
+    let mut epoch_guard = state.session_epoch.lock().expect("session_epoch lock");
+    *client_guard = None;
+    *pilot_guard = None;
+    *epoch_guard += 1;
+    *epoch_guard
+}
+
 /// Liest `state.client` + `state.authenticated_pilot_id` + `state.
 /// session_epoch` als denselben atomaren Schnappschuss, den
 /// `setze_session_atomar` schreibt — siehe dort fuer die Begruendung der
@@ -1588,7 +1606,7 @@ async fn profil_wechseln(app: AppHandle, state: tauri::State<'_, AppState>, airl
     };
     // Erst die Epoche erhoehen (ein MQTT-Cache-Schreiber der alten Sitzung
     // scheitert danach), dann das Profil setzen.
-    leere_session_atomar(&state);
+    leere_session_fuer_airline_wechsel(&state);
     secrets::profil_setzen(&airline);
     write_site_config(&app, &SiteConfig { url: format!("https://{}", ziel.phpvms_host), airline: Some(airline.clone()) })?;
     drop(setup_guard);

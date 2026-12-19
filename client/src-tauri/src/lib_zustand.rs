@@ -743,6 +743,19 @@ mod profil_wechseln_tests {
         assert_eq!(*state.authenticated_pilot_id.lock().unwrap(), Some(5), "Sitzung bleibt");
         assert!(!state.flight_setup_in_progress.load(Ordering::SeqCst), "Riegel wieder frei");
     }
+
+    /// H7: Nach dem Leeren fuer den Airline-Wechsel gibt es keinen
+    /// angemeldeten Piloten mehr — keine Kennung „neue Airline + alte Nummer“.
+    #[test]
+    fn airline_wechsel_leert_auch_die_pilotennummer() {
+        let state = AppState::default();
+        *state.authenticated_pilot_id.lock().unwrap() = Some(5);
+        let vorher = *state.session_epoch.lock().unwrap();
+        let epoche = leere_session_fuer_airline_wechsel(&state);
+        assert_eq!(epoche, vorher + 1);
+        assert!(state.client.lock().unwrap().is_none());
+        assert!(angemeldet_mit_eigentuemer(&state).is_none());
+    }
 }
 
 #[cfg(test)]
