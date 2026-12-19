@@ -92,6 +92,8 @@ export interface Zustand {
   kontingent_erschoepft: boolean | null;
   /** Für den laufenden Flug im Loadsheet abgeschaltet; geht vor `beta`. */
   flug_aus: boolean | null;
+  /** Partner-Airline ohne freigeschaltete Kabinenansagen: Schalter gesperrt. */
+  nicht_freigeschaltet?: boolean;
 }
 
 export interface Speicher {

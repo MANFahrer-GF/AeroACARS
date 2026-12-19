@@ -335,6 +335,23 @@ pub(crate) struct Zustand {
     /// Für den laufenden Flug im Loadsheet abgeschaltet: geht vor `beta`
     /// (der Server sendet dann `beta: false`, das Konto ist aber frei).
     flug_aus: Option<bool>,
+    /// Partner-Airline ohne Kabinenansagen (Betreiber hat sie nicht
+    /// freigegeben oder die Airline hat sie im Begleitmodul aus): Der Schalter
+    /// ist dann gesperrt, statt „Für dein Konto gesperrt“ zu zeigen.
+    nicht_freigeschaltet: bool,
+}
+
+/// Mehr-Airline: Ein 404 beim Partnerprofil heisst „Modul nicht
+/// freigeschaltet“ (Live ohne Betreiber-Freigabe, Begleitmodul aus).
+fn zustand_aus(ergebnis: Result<api_client::KabinenStatus, api_client::ApiError>, profil: &str) -> Zustand {
+    let nicht_freigeschaltet = profil != secrets::PROFIL_STAMM && matches!(ergebnis, Err(api_client::ApiError::NotFound));
+    let status = ohne_modul_ist_aus(ergebnis, profil).ok();
+    Zustand {
+        beta: status.as_ref().map(|s| s.beta),
+        kontingent_erschoepft: status.as_ref().map(|s| s.beta && !s.bereit),
+        flug_aus: status.as_ref().map(|s| s.flug_aus),
+        nicht_freigeschaltet,
+    }
 }
 
 #[tauri::command]
@@ -343,14 +360,9 @@ pub(crate) async fn kabinen_zustand(
 ) -> Result<Zustand, UiError> {
     let client = state.client.lock().expect("client lock").clone();
     let pirep_id = state.active_flight.lock().expect("active_flight lock").as_ref().map(|f| f.pirep_id.clone());
-    let status = match client {
-        Some(c) => ohne_modul_ist_aus(c.kabinen_status(pirep_id.as_deref()).await, &secrets::profil()).ok(),
-        None => None,
-    };
-    Ok(Zustand {
-        beta: status.as_ref().map(|s| s.beta),
-        kontingent_erschoepft: status.as_ref().map(|s| s.beta && !s.bereit),
-        flug_aus: status.as_ref().map(|s| s.flug_aus),
+    Ok(match client {
+        Some(c) => zustand_aus(c.kabinen_status(pirep_id.as_deref()).await, &secrets::profil()),
+        None => Zustand { beta: None, kontingent_erschoepft: None, flug_aus: None, nicht_freigeschaltet: false },
     })
 }
 
@@ -5262,6 +5274,21 @@ pub(crate) mod tests {
         // Andere Fehler bleiben Fehler, auch bei Partnern.
         let server = api_client::ApiError::Server { status: 503, body: String::new() };
         assert!(matches!(ohne_modul_ist_aus(Err(server), "chg"), Err(api_client::ApiError::Server { status: 503, .. })));
+    }
+
+    #[test]
+    fn partner_404_heisst_nicht_freigeschaltet_gsg_nie() {
+        let z = zustand_aus(Err(api_client::ApiError::NotFound), "chg");
+        assert!(z.nicht_freigeschaltet && z.beta == Some(false));
+        // GSG: 404 bleibt Fehler, nie „nicht freigeschaltet“.
+        let z = zustand_aus(Err(api_client::ApiError::NotFound), secrets::PROFIL_STAMM);
+        assert!(!z.nicht_freigeschaltet && z.beta.is_none());
+        // Partner, gesperrter Pilot (200, beta false): kein Modul-Hinweis.
+        let gesperrt = api_client::KabinenStatus { beta: false, bereit: false, flug_aus: false };
+        assert!(!zustand_aus(Ok(gesperrt), "chg").nicht_freigeschaltet);
+        // Netzfehler beim Partner: auch kein Modul-Hinweis.
+        let server = api_client::ApiError::Server { status: 503, body: String::new() };
+        assert!(!zustand_aus(Err(server), "chg").nicht_freigeschaltet);
     }
 
     fn wav(byterate: u32, daten: usize) -> Vec<u8> {

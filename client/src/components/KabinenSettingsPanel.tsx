@@ -101,6 +101,24 @@ export function KabinenSettingsPanel({ onAnChange }: { onAnChange?: (an: boolean
         ? t("kabine.einstellungen.beta_nein")
         : t("kabine.einstellungen.beta_unbekannt");
 
+  // Partner-Airline ohne Freigabe: nichts anklickbar, nur der Hinweis.
+  if (z?.nicht_freigeschaltet) {
+    return (
+      <div className="settings__section">
+        <h3>{t("kabine.einstellungen.titel")}</h3>
+        <label className="settings__checkbox">
+          <input type="checkbox" checked={false} disabled aria-describedby="kabine-nicht-frei" />
+          <span>
+            <strong>{t("kabine.einstellungen.an_label")}</strong>
+            <span className="settings__row-hint" id="kabine-nicht-frei" data-testid="kabine-nicht-freigeschaltet">
+              {t("kabine.einstellungen.nicht_freigeschaltet")}
+            </span>
+          </span>
+        </label>
+      </div>
+    );
+  }
+
   return (
     <div className="settings__section">
       <h3>{t("kabine.einstellungen.titel")}</h3>

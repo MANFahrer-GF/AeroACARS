@@ -6,6 +6,7 @@
       "an_hint": "Annunci IA del comandante e dell'equipaggio nello stile della compagnia. I testi li scrive il server GSG.",
       "beta_ja": "Abilitato per il tuo account.",
       "beta_nein": "Bloccato per il tuo account.",
+      "nicht_freigeschaltet": "Non attivato per la tua compagnia: il modulo annunci di cabina non è stato acquistato. Rivolgiti alla tua compagnia.",
       "beta_flug_aus": "Disattivati per questo volo nel loadsheet.",
       "beta_unbekannt": "L'abilitazione viene verificata all'inizio del volo.",
       "zweite_sprache": "Lingue",

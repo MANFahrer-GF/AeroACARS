@@ -6,6 +6,7 @@
       "an_hint": "KI-Ansagen von Kapitän und Kabine im Stil der Airline. Die Texte schreibt der GSG-Server.",
       "beta_ja": "Freigeschaltet.",
       "beta_nein": "Für dein Konto gesperrt.",
+      "nicht_freigeschaltet": "Für deine Airline nicht freigeschaltet: Das Modul Kabinenansagen wurde nicht erworben. Bei Fragen wende dich an deine Airline.",
       "beta_flug_aus": "Für diesen Flug im Loadsheet abgeschaltet.",
       "beta_unbekannt": "Freischaltung wird beim Flugstart geprüft.",
       "zweite_sprache": "Sprachen",

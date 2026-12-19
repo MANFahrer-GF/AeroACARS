@@ -6,6 +6,7 @@
       "an_hint": "AI announcements by captain and cabin crew in the airline's style. The GSG server writes the texts.",
       "beta_ja": "Enabled for your account.",
       "beta_nein": "Blocked for your account.",
+      "nicht_freigeschaltet": "Not enabled for your airline: the cabin announcements module has not been purchased. Please ask your airline.",
       "beta_flug_aus": "Switched off for this flight on the loadsheet.",
       "beta_unbekannt": "Access is checked when the flight starts.",
       "zweite_sprache": "Languages",
