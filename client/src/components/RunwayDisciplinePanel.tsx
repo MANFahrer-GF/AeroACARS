@@ -163,7 +163,7 @@ export function RunwayDisciplinePanel({
           Draufsicht stehen jetzt in EINER Legende direkt unter ihr
           (RunwayDiagramV2) — hier stand eine zweite samt langem Fliesstext. */}
       {grund ? (
-        <Hinweis text={t(`runway_v2.discipline_skip.${grund}`, skipText(grund))} />
+        <Hinweis text={t(`runway_v2.discipline_skip.${grund}`, t("runway_v2.discipline_skip_unbekannt", skipText(grund)))} />
       ) : (
         <>
           {/* Das Abrollen im echten Massstab — die Queransicht darüber ist
@@ -195,7 +195,7 @@ export function RunwayDisciplinePanel({
             <KeinUrteilNotiz
               text={t(
                 `runway_v2.discipline_skip.${keinUrteilGrund}`,
-                skipText(keinUrteilGrund),
+                t("runway_v2.discipline_skip_unbekannt", skipText(keinUrteilGrund)),
               )}
             />
           )}

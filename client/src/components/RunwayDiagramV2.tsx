@@ -882,7 +882,7 @@ export function RunwayDiagramV2(props: RunwayDiagramV2Props) {
           // drücken kann — siehe die Regel in App.css.
           className="bahn-nur-bildschirm"
           onClick={() => setGlossaryOpen(true)}
-          aria-label="Begriffe erklärt — Glossar öffnen"
+          aria-label={t("runway_v2.glossary_open_aria", "Begriffe erklärt — Glossar öffnen")}
           style={{
             padding: "6px 12px",
             background: "rgba(255,255,255,0.06)",
@@ -945,7 +945,7 @@ export function RunwayDiagramV2(props: RunwayDiagramV2Props) {
             cursor: zoom.zieht ? "grabbing" : zoom.gezoomt ? "grab" : "default",
           }}
           role="img"
-          aria-label="Bahn-Geometrie mit Aufsetzpunkt"
+          aria-label={t("runway_v2.diagramm_aria", "Bahn-Geometrie mit Aufsetzpunkt")}
         >
           {/* PROTOTYP: Grünstreifen beidseits (nur Varianten). */}
           {mitVariante && (

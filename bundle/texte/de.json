@@ -3677,7 +3677,10 @@
     "lupe_erklaerung": "Ausschnitt um die Stelle, an der die Bahn verlassen wurde — längs und quer im selben Maßstab, also mit den echten Winkeln. So ist das Flugzeug abgerollt.",
     "lupe_ohne_rollweg": "Rollwege liegen für diesen Flug nicht vor (Client vor v1.7.40 oder keine Bodenkarte für den Platz).",
     "lupe_legend_spur": "Spur der Hauptfahrwerke, Punkte = Messungen",
-    "lupe_legend_raeum": "③ hier hat die Spur die Bahn verlassen"
+    "lupe_legend_raeum": "③ hier hat die Spur die Bahn verlassen",
+    "glossary_open_aria": "Begriffe erklärt — Glossar öffnen",
+    "diagramm_aria": "Bahn-Geometrie mit Aufsetzpunkt",
+    "discipline_skip_unbekannt": "Die Queransicht steht für diesen Flug nicht zur Verfügung."
   },
   "ascan": {
     "title": "🔬 Flugzeug zur Analyse einreichen (Aircraft-Scan)",
