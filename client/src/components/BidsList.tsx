@@ -21,6 +21,7 @@ import type {
 } from "../types";
 import { ManualFlightModal } from "./ManualFlightModal";
 import { CrewStoryFenster } from "./CrewStoryFenster";
+import { useKabineNichtGebucht } from "../lib/kabineNichtGebucht";
 import { FlugBuchenMenue } from "./FlugBuchenMenue";
 import { useAirlineLinks } from "../lib/airlineLinks";
 import { PUENKTLICH_BIS_MIN } from "../lib/flugzeiten";
@@ -354,6 +355,42 @@ function airlineMonogram(flight: Flight): string {
   );
 }
 
+/**
+ * Airline-Logo mit Ersatz (Mehr-Airline, Thomas 19.12.2026: bei Air Child
+ * zeigte die Karte ein kaputtes Bild). Das Logo aus phpVMS liegt auf der
+ * Webseite der Airline; laedt es nicht (fremder Host, toter Link), folgt das
+ * Logo aus dem signierten Airline-Profil, danach das Kuerzel.
+ */
+export function AirlineLogo({
+  flight,
+  ersatz,
+  klasse,
+  alt,
+}: {
+  flight: Flight;
+  ersatz: string | null;
+  klasse: string;
+  alt: string;
+}) {
+  const quellen = [flight.airline?.logo?.trim() || null, ersatz]
+    .filter((q): q is string => !!q)
+    .filter((q, i, a) => a.indexOf(q) === i);
+  // Fehlgeschlagene Adressen statt einer Stufe merken: Die Hauptkarte bleibt
+  // beim Flugwechsel dieselbe Komponente, eine Stufe galt dann fuer den
+  // naechsten Flug mit (Pruefer 19.12.2026).
+  const [kaputt, setKaputt] = useState<string[]>([]);
+  const quelle = quellen.find((q) => !kaputt.includes(q)) ?? null;
+  return (
+    <div className={`${klasse} ${quelle ? "" : `${klasse}--placeholder`}`}>
+      {quelle ? (
+        <img key={quelle} src={quelle} alt={alt} onError={() => setKaputt((k) => (k.includes(quelle) ? k : [...k, quelle]))} />
+      ) : (
+        <span>{flight.airline?.icao ?? airlineMonogram(flight)}</span>
+      )}
+    </div>
+  );
+}
+
 // v0.7.7 → v1.5.2 refactor: Error-Notice-Mapping wurde in den shared
 // Helper `formatRefreshError` ausgelagert (lib/refreshErrorFormatter.ts).
 // Das hier bleibt fuer den Success-Pfad (changed=false → "OFP unchanged"-
@@ -486,6 +523,28 @@ export function BidsList({
   const [crewStory, setCrewStory] = useState<{ flight: Flight; nurLesen: boolean; ohneKern: boolean } | null>(null);
   // Neuer Kern (Fähigkeit `modul-api-1`, Muster wie `bilder-1` in App.tsx).
   const [modulApiAn, setModulApiAn] = useState(false);
+  // Crew Story gehoert zur Kabine: ohne Kabinen-Buchung der Airline kein Link
+  // (Thomas 19.12.2026, Air Child). Je Airline neu gelesen (baseUrl).
+  const kabineNichtGebucht = useKabineNichtGebucht(baseUrl, true);
+  // Logo der angemeldeten Airline aus dem signierten Profil (Ersatz, wenn das
+  // phpVMS-Logo nicht laedt).
+  const [profilLogo, setProfilLogo] = useState<string | null>(null);
+  useEffect(() => {
+    let weg = false;
+    void Promise.resolve(invoke<{ faehigkeiten?: unknown }>("paket_info"))
+      .then(async (i) => {
+        if (!Array.isArray(i?.faehigkeiten) || !i.faehigkeiten.includes("airlines-1")) return;
+        const liste = await invoke<{ kennung?: string; aktiv?: boolean; logo?: string | null }[]>("airlines_liste");
+        const aktiv = Array.isArray(liste) ? liste.find((a) => a?.aktiv) : undefined;
+        // Nur Partner: GSG fliegt viele echte Airlines, dort waere das
+        // GSG-Logo fuer einen fremden Flug falsch; dann lieber das Kuerzel.
+        if (!weg) setProfilLogo(aktiv?.kennung === "gsg" ? null : aktiv?.logo?.trim() || null);
+      })
+      .catch(() => undefined);
+    return () => {
+      weg = true;
+    };
+  }, [baseUrl]);
   // Mehr-Airline: Wetter-Briefing und Buchungswege je Airline.
   const airlineLinks = useAirlineLinks();
   const wetterUrl = airlineLinks?.weatherbriefing;
@@ -890,9 +949,10 @@ export function BidsList({
 
   async function openOfp(flight: Flight) {
     if (!flight.simbrief?.id) return;
-    // paxstudio-theme convention; works on GSG and most paxstudio-based VAs.
-    // TODO: per-VA configurable URL pattern in Phase 4.
-    const url = `${baseUrl.replace(/\/$/, "")}/paxstudio/ofp/${flight.simbrief.id}`;
+    // phpVMS-Kernroute: gibt es bei jeder Airline; wer PaxStudio hat, wird
+    // dort auf /paxstudio/ofp/{id} weitergeleitet (gemessen GSG und Air Child,
+    // 19.12.2026). Fest /paxstudio/ofp lief bei Airlines ohne PaxStudio ins Leere.
+    const url = `${baseUrl.replace(/\/$/, "")}/simbrief/${flight.simbrief.id}`;
     try {
       await openUrl(url);
     } catch {
@@ -1038,7 +1098,8 @@ export function BidsList({
             onAcknowledgeMismatch={() => {}}
             onOfp={() => void openOfp(laufenderBid.flight)}
             onFlightPage={() => void openFlightPage(laufenderBid.flight)}
-            onCrewStory={() => openCrewStory(laufenderBid, true)}
+            onCrewStory={kabineNichtGebucht ? undefined : () => openCrewStory(laufenderBid, true)}
+            ersatzLogo={profilLogo}
             onWeather={wetterOeffnen}
           />
         </div>
@@ -1272,7 +1333,8 @@ export function BidsList({
                   onManualStart={() => setManualModalBid(mainBid)}
                   onOfp={() => void openOfp(mainBid.flight)}
                   onFlightPage={() => void openFlightPage(mainBid.flight)}
-                  onCrewStory={() => openCrewStory(mainBid, false)}
+                  onCrewStory={kabineNichtGebucht ? undefined : () => openCrewStory(mainBid, false)}
+                  ersatzLogo={profilLogo}
                   onWeather={wetterOeffnen}
                 />
               );
@@ -1286,8 +1348,6 @@ export function BidsList({
                   const dpt = f.dpt_airport?.icao ?? f.dpt_airport_id;
                   const arr = f.arr_airport?.icao ?? f.arr_airport_id;
                   const { icao: icaoCallsign } = splitCallsigns(f);
-                  const airlineLogo = f.airline?.logo?.trim() || null;
-                  const monogram = airlineMonogram(f);
                   const aircraftType = f.simbrief?.subfleet?.type_ ?? preview?.aircraft_icao ?? undefined;
                   // SimBrief zuerst, wie auf der Hauptkarte (`briefingZeiten`) —
                   // aber nur, wenn das OFP zu DIESER Buchung gehört (Start und
@@ -1313,15 +1373,12 @@ export function BidsList({
                           </span>
                         </div>
                         <div className="bid-more__mid">
-                          <div
-                            className={`bid-more__logo ${airlineLogo ? "" : "bid-more__logo--placeholder"}`}
-                          >
-                            {airlineLogo ? (
-                              <img src={airlineLogo} alt={f.airline?.name ?? icaoCallsign ?? ""} />
-                            ) : (
-                              <span>{f.airline?.icao ?? monogram}</span>
-                            )}
-                          </div>
+                          <AirlineLogo
+                            flight={f}
+                            ersatz={profilLogo}
+                            klasse="bid-more__logo"
+                            alt={f.airline?.name ?? icaoCallsign ?? ""}
+                          />
                           <span className="bid-more__callsign">{icaoCallsign}</span>
                           <span className="bid-more__meta">
                             {[aircraftType, formatDistanceNm(f.distance?.nmi ?? null, i18n.language), formatFlightTime(f.flight_time, i18n.language)]
@@ -1447,7 +1504,10 @@ interface MainBidCardProps {
   onFlightPage: () => void;
   /** Fehlt, wenn die Airline kein Wetter-Briefing hat (Mehr-Airline). */
   onWeather?: () => void;
-  onCrewStory: () => void;
+  /** Fehlt, wenn die Airline die Kabine nicht gebucht hat. */
+  onCrewStory?: () => void;
+  /** Logo aus dem Airline-Profil, wenn das phpVMS-Logo nicht laedt. */
+  ersatzLogo: string | null;
   /** Nur ansehen (Buchung des laufenden Flugs): keine IFR/VFR-Wahl, kein
    *  Start-Knopf — die Links (OFP, Flugseite, Wetter) bleiben. */
   nurAnsicht?: boolean;
@@ -1477,6 +1537,7 @@ function MainBidCard({
   onFlightPage,
   onWeather,
   onCrewStory,
+  ersatzLogo,
 }: MainBidCardProps) {
   const { t, i18n } = useTranslation();
   const flight = bid.flight;
@@ -1764,7 +1825,6 @@ function MainBidCard({
   const arrName = flight.arr_airport?.name ?? null;
   const { icao: icaoCallsign, iata: iataCallsign } = splitCallsigns(flight);
   const airlineName = flight.airline?.name ?? null;
-  const airlineLogo = flight.airline?.logo?.trim() || null;
   const cruiseLevel = formatLevel(flight.level);
   // Briefing-2a §8: STD/STA sind Pflichtfeld der Anzeige.
   //
@@ -1785,13 +1845,12 @@ function MainBidCard({
     <article className="bid-card bid-card--main">
       <div className="bid-card__head">
         <div className="bid-card__brand">
-          <div className={`bid-card__logo ${airlineLogo ? "" : "bid-card__logo--placeholder"}`}>
-            {airlineLogo ? (
-              <img src={airlineLogo} alt={airlineName ?? icaoCallsign ?? ""} />
-            ) : (
-              <span>{flight.airline?.icao ?? airlineMonogram(flight)}</span>
-            )}
-          </div>
+          <AirlineLogo
+            flight={flight}
+            ersatz={ersatzLogo}
+            klasse="bid-card__logo"
+            alt={airlineName ?? icaoCallsign ?? ""}
+          />
           <div className="bid-card__title">
             <div className="bid-card__title-row">
               {isNextFlight && (
@@ -2028,9 +2087,11 @@ function MainBidCard({
               {t("bids.open_weather_briefing")}
             </button>
           )}
-          <button type="button" className="bid-card__link" onClick={onCrewStory}>
-            {t("bids.crew_story.titel")}
-          </button>
+          {onCrewStory && (
+            <button type="button" className="bid-card__link" onClick={onCrewStory}>
+              {t("bids.crew_story.titel")}
+            </button>
+          )}
         </div>
         {!nurAnsicht && (
         <button
