@@ -3001,38 +3001,54 @@ button:disabled {
 }
 
 /* Mehr-Airline: Airline wechseln (Einstellungen → Benötigt). */
-.airline-wechsel__liste {
+.airline-wechsel__aktiv {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  max-width: 520px;
+  min-height: 52px;
+  padding: var(--sp-2) var(--sp-4);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.airline-wechsel__logo {
+  width: 72px;
+  height: 32px;
+  flex: none;
+  object-fit: contain;
+}
+
+.airline-wechsel__wahl {
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
   max-width: 520px;
+  margin-top: var(--sp-4);
 }
 
-.airline-wechsel__eintrag {
+.airline-wechsel__label {
+  font-size: var(--fs-300);
+  font-weight: var(--fw-bold);
+  color: var(--text-muted);
+}
+
+.airline-wechsel__zeile {
   display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  min-height: 44px;
-  padding: 0 var(--sp-4);
+  gap: var(--sp-2);
+}
+
+.airline-wechsel__select {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 var(--sp-3);
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.airline-wechsel__eintrag:hover:not(:disabled) {
-  border-color: var(--accent);
-}
-
-.airline-wechsel__eintrag:disabled {
-  cursor: default;
-}
-
-.airline-wechsel__eintrag--aktiv {
-  border-color: var(--accent);
 }
 
 .airline-wechsel__punkt {

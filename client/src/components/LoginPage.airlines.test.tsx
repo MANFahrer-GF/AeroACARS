@@ -129,14 +129,43 @@ describe("Anmeldung mit Airline-Liste", () => {
   });
 });
 
+const waehle = async (kennung: string) => {
+  const liste = (await screen.findByRole("combobox", { name: deCommon.settings.airline.andere })) as HTMLSelectElement;
+  fireEvent.change(liste, { target: { value: kennung } });
+  return liste;
+};
+
 describe("Airline wechseln", () => {
+  it("zeigt die aktive Airline oben, die anderen nur in der Klappliste", async () => {
+    lage.airlines = mitSchluessel();
+    render(<AirlineWechsel flugLaeuft={false} nachWechsel={vi.fn()} hinzufuegen={vi.fn()} />);
+    const liste = (await screen.findByRole("combobox", { name: deCommon.settings.airline.andere })) as HTMLSelectElement;
+    // Die aktive steht nicht in der Liste, sondern als Kasten darüber.
+    expect(Array.from(liste.options).map((o) => o.textContent)).not.toContain("German Sky Group");
+    expect(document.querySelector('[aria-current="true"]')!.textContent).toContain("German Sky Group");
+    // Keine Knopfzeile je Airline mehr.
+    expect(screen.queryByRole("button", { name: /Chartergroup VA/ })).toBeNull();
+  });
+
+  it("bleibt bei vielen Airlines eine einzige Liste", async () => {
+    lage.airlines = [
+      ...mitSchluessel(),
+      ...Array.from({ length: 10 }, (_, i) => ({ kennung: `va${i}`, name: `Airline ${i}`, angemeldet: false, aktiv: false })),
+    ];
+    render(<AirlineWechsel flugLaeuft={false} nachWechsel={vi.fn()} hinzufuegen={vi.fn()} />);
+    const liste = (await screen.findByRole("combobox", { name: deCommon.settings.airline.andere })) as HTMLSelectElement;
+    expect(liste.options.length).toBe(12); // „Airline wählen …“ + Chartergroup + 10
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+  });
+
   it("wechselt zur anderen Airline und lädt danach die Sitzung", async () => {
     lage.airlines = mitSchluessel();
     const nach = vi.fn();
     render(<AirlineWechsel flugLaeuft={false} nachWechsel={nach} hinzufuegen={vi.fn()} />);
-    const knopf = await screen.findByRole("button", { name: /Chartergroup VA/ });
-    expect(knopf.textContent).toContain(deCommon.settings.airline.wechseln);
-    expect((screen.getByRole("button", { name: /German Sky Group/ }) as HTMLButtonElement).disabled).toBe(true);
+    const knopf = (await screen.findByRole("button", { name: deCommon.settings.airline.wechseln })) as HTMLButtonElement;
+    expect(knopf.disabled).toBe(true); // erst wählen
+    await waehle("chg");
+    expect(knopf.disabled).toBe(false);
     fireEvent.click(knopf);
     await waitFor(() => expect(nach).toHaveBeenCalled());
     expect(invokeMock).toHaveBeenCalledWith("profil_wechseln", { airline: "chg" });
@@ -145,10 +174,10 @@ describe("Airline wechseln", () => {
   it("während eines Flugs gesperrt", async () => {
     const nach = vi.fn();
     render(<AirlineWechsel flugLaeuft nachWechsel={nach} hinzufuegen={vi.fn()} />);
-    const knopf = await screen.findByRole("button", { name: /Chartergroup VA/ });
-    expect((knopf as HTMLButtonElement).disabled).toBe(true);
+    const liste = (await screen.findByRole("combobox", { name: deCommon.settings.airline.andere })) as HTMLSelectElement;
+    expect(liste.disabled).toBe(true);
+    expect((screen.getByRole("button") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(deCommon.settings.airline.gesperrt)).toBeTruthy();
-    fireEvent.click(knopf);
     expect(invokeMock).not.toHaveBeenCalledWith("profil_wechseln", expect.anything());
   });
 
@@ -157,7 +186,8 @@ describe("Airline wechseln", () => {
     lage.airlines = mitSchluessel();
     const nach = vi.fn();
     render(<AirlineWechsel flugLaeuft={false} nachWechsel={nach} hinzufuegen={vi.fn()} />);
-    fireEvent.click(await screen.findByRole("button", { name: /Chartergroup VA/ }));
+    await waehle("chg");
+    fireEvent.click(screen.getByRole("button", { name: deCommon.settings.airline.wechseln }));
     expect((await screen.findByRole("alert")).textContent).toBe(deCommon.login.error.flight_active);
     expect(nach).not.toHaveBeenCalled();
   });

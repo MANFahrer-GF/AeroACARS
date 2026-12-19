@@ -2421,11 +2421,16 @@
     "auto_start_hint": "Startet einen Flug automatisch, sobald das Flugzeug am Departure-Airport eines deiner Bids steht (≤ 5 km, am Boden, Triebwerke aus). Prüfung alle 3 s.",
     "airline": {
       "title": "Airline",
-      "hint": "Für welche Airline du fliegst. Wechseln geht, solange kein Flug läuft; jede Airline behält ihre eigene Anmeldung.",
+      "hint": "Für welche Airline du gerade fliegst. Wechseln geht, solange kein Flug läuft; jede Airline behält ihre eigene Anmeldung.",
       "gesperrt": "Während eines Flugs lässt sich die Airline nicht wechseln.",
       "aktiv": "Aktiv",
       "wechseln": "Wechseln",
-      "hinzufuegen": "Hinzufügen"
+      "hinzufuegen": "Anmelden",
+      "andere": "Zu einer anderen Airline wechseln oder eine hinzufügen",
+      "auswaehlen": "Airline wählen …",
+      "gruppe_angemeldet": "Schon angemeldet",
+      "gruppe_neu": "Noch nicht angemeldet",
+      "neu_hinweis": "Bei dieser Airline bist du noch nicht angemeldet. Du meldest dich einmal mit deinem Schlüssel von ihrer Webseite an, danach wechselst du mit einem Klick."
     }
   },
   "behaviour": {

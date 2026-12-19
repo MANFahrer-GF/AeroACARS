@@ -330,7 +330,11 @@ describe("Airline hinzufügen (Prüfung B3)", () => {
     const hinzufuegen = vi.fn();
     const nachWechsel = vi.fn();
     render(<AirlineWechsel flugLaeuft={false} nachWechsel={nachWechsel} hinzufuegen={hinzufuegen} />);
-    fireEvent.click(await screen.findByRole("button", { name: /Chartergroup VA/ }));
+    const liste = await screen.findByRole("combobox", { name: deCommon.settings.airline.andere });
+    fireEvent.change(liste, { target: { value: "chg" } });
+    // Noch nicht angemeldet: Knopf heißt „Anmelden“ und erklärt, was passiert.
+    expect(screen.getByText(deCommon.settings.airline.neu_hinweis)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: deCommon.settings.airline.hinzufuegen }));
     // Ohne gespeicherten Schlüssel: nur der Assistent, kein Wechsel.
     expect(hinzufuegen).toHaveBeenCalledWith("chg");
     expect(invokeMock).not.toHaveBeenCalledWith("profil_wechseln", expect.anything());

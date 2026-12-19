@@ -2421,11 +2421,16 @@
     "auto_start_hint": "Avvia un volo automaticamente non appena l'aeromobile si trova all'aeroporto di partenza di una delle tue prenotazioni (≤ 5 km, a terra, motori spenti). Controllo ogni 3 s.",
     "airline": {
       "title": "Compagnia",
-      "hint": "La compagnia per cui voli. Puoi cambiarla quando nessun volo è in corso; ogni compagnia mantiene il proprio accesso.",
+      "hint": "La compagnia per cui stai volando ora. Puoi cambiarla finché non c’è un volo in corso; ogni compagnia mantiene il proprio accesso.",
       "gesperrt": "Durante un volo non è possibile cambiare compagnia.",
       "aktiv": "Attiva",
       "wechseln": "Cambia",
-      "hinzufuegen": "Aggiungi"
+      "hinzufuegen": "Accedi",
+      "andere": "Passa a un’altra compagnia o aggiungine una",
+      "auswaehlen": "Scegli compagnia …",
+      "gruppe_angemeldet": "Già connesso",
+      "gruppe_neu": "Non ancora connesso",
+      "neu_hinweis": "Non sei ancora connesso a questa compagnia. Accedi una volta con la chiave del suo sito; poi cambi con un clic."
     }
   },
   "behaviour": {

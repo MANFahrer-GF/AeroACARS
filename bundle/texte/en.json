@@ -2421,11 +2421,16 @@
     "auto_start_hint": "Starts a flight automatically as soon as the aircraft is at the departure airport of one of your bids (≤ 5 km, on ground, engines off). Checked every 3 s.",
     "airline": {
       "title": "Airline",
-      "hint": "The airline you fly for. You can switch while no flight is running; each airline keeps its own sign-in.",
+      "hint": "The airline you are currently flying for. You can switch while no flight is running; each airline keeps its own login.",
       "gesperrt": "The airline cannot be switched during a flight.",
       "aktiv": "Active",
       "wechseln": "Switch",
-      "hinzufuegen": "Add"
+      "hinzufuegen": "Sign in",
+      "andere": "Switch to another airline or add one",
+      "auswaehlen": "Choose airline …",
+      "gruppe_angemeldet": "Already signed in",
+      "gruppe_neu": "Not signed in yet",
+      "neu_hinweis": "You are not signed in with this airline yet. Sign in once with the key from its website; after that you switch with one click."
     }
   },
   "behaviour": {

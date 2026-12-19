@@ -15,7 +15,9 @@ interface Props {
 }
 
 /**
- * Mehr-Airline (E4): Airline wechseln oder hinzufügen. Nur mit der Fähigkeit
+ * Mehr-Airline (E4): Airline wechseln oder hinzufügen. Oben die aktive
+ * Airline mit Logo, darunter eine Klappliste für alle anderen (angemeldet /
+ * noch nicht angemeldet), damit die Fläche bei vielen Airlines nicht wächst. Nur mit der Fähigkeit
  * `airlines-1` und mindestens zwei Airlines in der signierten Liste; ein
  * älterer Kern zeigt nichts.
  */
@@ -24,6 +26,7 @@ export function AirlineWechsel({ flugLaeuft, nachWechsel, hinzufuegen }: Props) 
   const [airlines, setAirlines] = useState<AirlineEintrag[] | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
+  const [wahl, setWahl] = useState("");
 
   useEffect(() => {
     let weg = false;
@@ -58,27 +61,75 @@ export function AirlineWechsel({ flugLaeuft, nachWechsel, hinzufuegen }: Props) 
     await nachWechsel();
   }
 
+  const aktiv = airlines.find((a) => a.aktiv) ?? null;
+  const andere = airlines.filter((a) => !a.aktiv);
+  const angemeldete = andere.filter((a) => a.angemeldet);
+  const neue = andere.filter((a) => !a.angemeldet);
+  const gewaehlt = andere.find((a) => a.kennung === wahl) ?? null;
+  const gesperrt = laeuft || flugLaeuft;
+
   return (
     <div className="settings__section airline-wechsel">
       <h3>{t("settings.airline.title")}</h3>
       <p className="settings__row-hint">{flugLaeuft ? t("settings.airline.gesperrt") : t("settings.airline.hint")}</p>
-      <div className="airline-wechsel__liste">
-        {airlines.map((a) => (
-          <button
-            key={a.kennung}
-            type="button"
-            className={`airline-wechsel__eintrag${a.aktiv ? " airline-wechsel__eintrag--aktiv" : ""}`}
-            disabled={a.aktiv || laeuft || flugLaeuft}
-            aria-current={a.aktiv ? "true" : undefined}
-            onClick={() => (a.angemeldet ? void wechseln(a.kennung) : hinzufuegen(a.kennung))}
+      {aktiv && (
+        <div className="airline-wechsel__aktiv" aria-current="true">
+          {aktiv.logo ? (
+            <img className="airline-wechsel__logo" src={aktiv.logo} alt="" />
+          ) : (
+            <span className="airline-wechsel__punkt" style={aktiv.farbe ? { background: aktiv.farbe } : undefined} aria-hidden="true" />
+          )}
+          <span className="airline-wechsel__name">{aktiv.name}</span>
+          <span className="airline-wechsel__stand">{t("settings.airline.aktiv")}</span>
+        </div>
+      )}
+      {/* Eine Klappliste statt einer Zeile je Airline: bleibt bei zehn oder fünfzig Airlines gleich groß. */}
+      <div className="airline-wechsel__wahl">
+        <label className="airline-wechsel__label" htmlFor="airline-wechsel-wahl">
+          {t("settings.airline.andere")}
+        </label>
+        <div className="airline-wechsel__zeile">
+          <select
+            id="airline-wechsel-wahl"
+            className="airline-wechsel__select"
+            value={wahl}
+            disabled={gesperrt}
+            onChange={(e) => setWahl(e.target.value)}
           >
-            <span className="airline-wechsel__punkt" style={a.farbe ? { background: a.farbe } : undefined} aria-hidden="true" />
-            <span className="airline-wechsel__name">{a.name}</span>
-            <span className="airline-wechsel__stand">
-              {a.aktiv ? t("settings.airline.aktiv") : a.angemeldet ? t("settings.airline.wechseln") : t("settings.airline.hinzufuegen")}
-            </span>
+            <option value="">{t("settings.airline.auswaehlen")}</option>
+            {angemeldete.length > 0 && (
+              <optgroup label={t("settings.airline.gruppe_angemeldet")}>
+                {angemeldete.map((a) => (
+                  <option key={a.kennung} value={a.kennung}>
+                    {a.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {neue.length > 0 && (
+              <optgroup label={t("settings.airline.gruppe_neu")}>
+                {neue.map((a) => (
+                  <option key={a.kennung} value={a.kennung}>
+                    {a.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+          <button
+            type="button"
+            className="button button--primary"
+            disabled={!gewaehlt || gesperrt}
+            onClick={() => {
+              if (!gewaehlt) return;
+              if (gewaehlt.angemeldet) void wechseln(gewaehlt.kennung);
+              else hinzufuegen(gewaehlt.kennung);
+            }}
+          >
+            {gewaehlt && !gewaehlt.angemeldet ? t("settings.airline.hinzufuegen") : t("settings.airline.wechseln")}
           </button>
-        ))}
+        </div>
+        {gewaehlt && !gewaehlt.angemeldet && <p className="settings__row-hint">{t("settings.airline.neu_hinweis")}</p>}
       </div>
       {fehler && (
         <div className="login__error" role="alert">
