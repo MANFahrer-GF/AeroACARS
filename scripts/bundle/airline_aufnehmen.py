@@ -140,6 +140,16 @@ def hinweis_setzen(text: str, satz: str, anhaengen: bool) -> str:
     return neu
 
 
+def ohne_saetze_zu(text: str, namen, sprache: str) -> str:
+    """Wartende Saetze dieser Airline (auch unter altem Namen) entfernen: beim
+    zweiten Klick vor der Freigabe ersetzt der neue Satz den alten."""
+    for vorlage in (HINWEIS[sprache], HINWEIS_GEAENDERT[sprache]):
+        for name in namen:
+            muster = re.escape(vorlage).replace(re.escape("{name}"), re.escape(name)).replace(re.escape("{datum}"), r"[^)]*")
+            text = re.sub(r"\s*" + muster, "", text)
+    return text.strip()
+
+
 def text_bei(commit: str, pfad: str) -> str:
     try:
         return subprocess.run(["git", "show", f"{commit}:{pfad}"], check=True, capture_output=True, text=True).stdout
@@ -177,14 +187,27 @@ def main(argv=None, heute=None) -> int:
             print(f"Unveraendert: {e['kennung']} ({e['name']}) steht schon so in der Liste")
             return 0
         freigegeben = eintrag_in(text_bei(a.basis_commit, AIRLINES), e["kennung"]) is not None
-        datum = (heute or datetime.date.today()).strftime("%d.%m.%Y")
+        bisher_name = (eintrag_in(alt, e["kennung"]) or {}).get("name", e["name"])
+        tag = (heute or datetime.date.today()).strftime("%d.%m.%Y")
         vorlage = HINWEIS_GEAENDERT if freigegeben else HINWEIS
+        basen = {s: neu_text(text_bei(a.basis_commit, pfad)) for s, pfad in TEXTE.items()}
+        # Zweite Aenderung am Tag der Freigabe: gleicher Satz waere kein neuer
+        # Hinweis (Pruefer-Hinweis 1) → laufende Nummer am Datum.
+        n = 1
+        while any(vorlage[s].format(name=e["name"], datum=tag if n == 1 else f"{tag} #{n}") in basen[s] for s in TEXTE):
+            n += 1
+        datum = tag if n == 1 else f"{tag} #{n}"
         texte = {}
         for s, pfad in TEXTE.items():
             jetzt = open(pfad, encoding="utf-8").read()
-            basis = neu_text(text_bei(a.basis_commit, pfad))
-            # Wartet schon ein eigener Hinweis (anders als bei der Freigabe)? Dann anhaengen.
+            basis = basen[s]
+            # Wartet schon ein eigener Hinweis (anders als bei der Freigabe)? Dann
+            # anhaengen, aber ohne einen frueheren Satz zu dieser Airline.
             anhaengen = basis != neu_text(jetzt)
+            if anhaengen:
+                rest = ohne_saetze_zu(neu_text(jetzt), {bisher_name, e["name"]}, s)
+                jetzt = hinweis_setzen(jetzt, rest, False)
+                anhaengen = rest != ""
             texte[s] = hinweis_setzen(jetzt, vorlage[s].format(name=e["name"], datum=datum), anhaengen)
             if neu_text(texte[s]) == basis:
                 raise Fehler("Hinweistext unterscheidet sich nicht von der letzten Freigabe")

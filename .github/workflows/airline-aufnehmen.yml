@@ -105,7 +105,12 @@ jobs:
           print("```\n")
           print("Stimmt der Host nicht mit der Airline ueberein: **ablehnen** (Reject).")
           PY
-          git diff > "$RUNNER_TEMP/aenderung.diff"
+          # Nur Airline-Liste und Texte gehen zur Freigabe; hat ein Schritt
+          # davor (cargo test) noch etwas anderes veraendert, abbrechen statt
+          # es still mitzunehmen (Pruefer-Hinweis 3, 20.12.2026).
+          ANDERE=$(git status --porcelain --untracked-files=no | grep -v -E '^ M (bundle/tabellen/airlines\.json|bundle/texte/[a-z]+\.json)$' || true)
+          if [ -n "$ANDERE" ]; then echo "::error::Unerwartete Aenderungen: $ANDERE"; exit 1; fi
+          git diff -- bundle/tabellen/airlines.json bundle/texte/ > "$RUNNER_TEMP/aenderung.diff"
       - uses: actions/upload-artifact@v4
         if: steps.eintragen.outputs.geaendert == 'ja'
         with:

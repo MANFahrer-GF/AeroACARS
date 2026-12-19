@@ -148,6 +148,32 @@ class Ablauf(unittest.TestCase):
         self.assertEqual(self.hinweis(), "Alpha VA ist jetzt als Airline in AeroACARS wählbar.")
         self.assertIn("phpvms.alpha.org", open(aa.AIRLINES, encoding="utf-8").read())
 
+    def test_zweite_aenderung_am_tag_der_freigabe(self):
+        # Pruefer-Hinweis 1: gleicher Tag, gleicher Satz → frueher Abbruch „unterscheidet sich nicht“.
+        self.assertEqual(self.lauf(), 0)
+        self.freigeben()
+        self.assertEqual(self.lauf(name="Alpha Virtual"), 0)
+        self.freigeben()
+        self.assertEqual(self.lauf(host="phpvms2.alpha.org", name="Alpha Virtual"), 0)
+        self.assertEqual(self.hinweis(), "Angaben von Alpha Virtual in AeroACARS aktualisiert (20.12.2026 #2).")
+        vorher = self.hinweis("it")
+        self.freigeben()
+        self.assertEqual(self.lauf(host="phpvms3.alpha.org", name="Alpha Virtual"), 0)
+        self.assertNotEqual(self.hinweis("it"), vorher)   # hinweis.py verlangt nur: anders als die letzte Freigabe
+        self.assertIn("20.12.2026", self.hinweis("it"))
+
+    def test_name_zweimal_vor_freigabe_nur_ein_satz(self):
+        # Pruefer-Hinweis 2: kein „Alpha VA ist jetzt …“ neben „Alpha Virtual ist jetzt …“.
+        self.assertEqual(self.lauf(), 0)
+        self.assertEqual(self.lauf(name="Alpha Virtual"), 0)
+        self.assertEqual(self.hinweis(), "Alpha Virtual ist jetzt als Airline in AeroACARS wählbar.")
+
+    def test_fremder_wartender_hinweis_bleibt_beim_umbenennen(self):
+        self.schreiben(aa.TEXTE["de"], open(aa.TEXTE["de"], encoding="utf-8").read().replace("Alter Hinweis.", "Neue Karte."))
+        self.assertEqual(self.lauf(), 0)
+        self.assertEqual(self.lauf(name="Alpha Virtual"), 0)
+        self.assertEqual(self.hinweis(), "Neue Karte. Alpha Virtual ist jetzt als Airline in AeroACARS wählbar.")
+
     def test_unveraendert_fasst_nichts_an(self):
         self.assertEqual(self.lauf(), 0)
         self.freigeben()
