@@ -203,12 +203,17 @@ jobs:
         if: steps.gleich.outputs.gleich != 'ja'
         env:
           NUR_OA: ${{ inputs.nur_ourairports }}
+          GITHUB_TOKEN: ${{ github.token }}
         # Ohne Einzelfreigabe nur, wenn der Lauf vom Wochenlauf kommt UND sich
         # das Paket vom veroeffentlichten Stand auf live ausschliesslich in
-        # ourairports/ unterscheidet. Sonst immer Freigabe durch Thomas.
+        # ourairports/ unterscheidet UND laut GitHub seit der letzten
+        # Freigabe nur OurAirports-Dateien geaendert wurden (live allein darf
+        # das nicht entscheiden, Pruefung 20.12.2026). Sonst immer Freigabe
+        # durch Thomas.
         run: |
           UMGEBUNG=bundle-produktion
-          if [ "$NUR_OA" = "true" ] && python3 -I scripts/bundle/freigabeweg.py paket/manifest.json https://live.kant.ovh; then
+          if [ "$NUR_OA" = "true" ] && python3 -I scripts/bundle/oa_seit_freigabe.py \
+            && python3 -I scripts/bundle/freigabeweg.py paket/manifest.json https://live.kant.ovh; then
             UMGEBUNG=bundle-ourairports
           fi
           echo "umgebung=$UMGEBUNG" >> "$GITHUB_OUTPUT"

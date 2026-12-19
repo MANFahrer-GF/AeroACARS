@@ -11,7 +11,7 @@ import { Symbol } from "./Symbole";
 import { useBildUrl } from "./useBildUrl";
 
 export function DetailSpalte({
-  e, gewaehlt, flugBilder, aktivePirep, einzelAktionen, mitOrdner, onSenden, onOrdner, onLoeschen, onText, onFavorit, onFlugAendern, onKarteOeffnen, onMarke, onGross, onZu,
+  e, gewaehlt, flugBilder, aktivePirep, einzelAktionen, mitOrdner, sendenAus = false, onSenden, onOrdner, onLoeschen, onText, onFavorit, onFlugAendern, onKarteOeffnen, onMarke, onGross, onZu,
 }: {
   e: Eintrag | null;
   gewaehlt: boolean;
@@ -21,6 +21,8 @@ export function DetailSpalte({
   einzelAktionen: boolean;
   /** Den Dateimanager gibt es nur am Sim-PC. */
   mitOrdner: boolean;
+  /** Kein Bilder-Kanal bei der Airline: Senden ausgegraut. */
+  sendenAus?: boolean;
   onSenden: () => void;
   onOrdner: () => void;
   onLoeschen: () => void;
@@ -57,7 +59,7 @@ export function DetailSpalte({
         <span className="bt-detail__zusatz">{gewaehlt ? t("bilder.detail.ausgewaehlt") : t("bilder.detail.nicht_ausgewaehlt")}</span>
       </div>
       <div className="bt-detail__aktionen">
-        {einzelAktionen && <Button variant="primary" onClick={onSenden} iconLeft={Symbol.senden}>{t("bilder.detail.aktionen.senden")}</Button>}
+        {einzelAktionen && <Button variant="primary" onClick={onSenden} iconLeft={Symbol.senden} disabled={sendenAus} title={sendenAus ? t("bilder.leiste.kein_kanal") : undefined}>{t("bilder.detail.aktionen.senden")}</Button>}
         <div className="bt-detail__aktionen-reihe">
           {mitOrdner && <Button variant="quiet" onClick={onOrdner} iconLeft={Symbol.ordner}>{t("bilder.detail.aktionen.ordner")}</Button>}
           {einzelAktionen && <Button variant="danger" onClick={onLoeschen} iconLeft={Symbol.papierkorb}>{t("bilder.detail.aktionen.loeschen")}</Button>}

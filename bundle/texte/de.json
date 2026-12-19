@@ -1889,7 +1889,7 @@
     "lizenz": "© {{jahr}} Thomas Kant · Proprietär, nur für Piloten der German Sky Group und der von ihr zugelassenen Airlines. Weitergabe und Umgehung der Zugangsbeschränkung sind untersagt.",
     "tagline": "Modernes ACARS für phpVMS 7 — MSFS 2020/2024 + X-Plane 11/12",
     "purpose_title": "Was ist AeroACARS?",
-    "purpose_body": "Moderner ACARS-Client der German Sky Group — Tauri-basiert, Rust + React, Cross-Platform. Erfasst Telemetrie aus dem Sim, analysiert Landungen mit Industrie-Schwellen, korreliert Touchdowns auf Runway-Centerline-Genauigkeit und shipped saubere PIREPs an phpVMS.",
+    "purpose_body": "Moderner ACARS-Client der German Sky Group und der von ihr zugelassenen Airlines — Tauri-basiert, Rust + React, Cross-Platform. Erfasst Telemetrie aus dem Sim, analysiert Landungen mit Industrie-Schwellen, korreliert Touchdowns auf Runway-Centerline-Genauigkeit und shipped saubere PIREPs an phpVMS.",
     "acknowledgements_title": "Schultern, auf denen AeroACARS steht",
     "acknowledgements_intro": "Diese Projekte wurden ausgiebig studiert, vermessen oder als Referenz benutzt:",
     "thresholds_title": "Score-Schwellen — verifizierte Quellen",
@@ -2435,12 +2435,12 @@
   },
   "discord_rpc": {
     "section_title": "Discord Rich Presence",
-    "intro": "Zeigt deinen aktuellen Flugstatus live im Discord-Profil. Andere VA-Mitglieder sehen so z.B. 'Pilot X fliegt GSG3184 EDDB→KMRH CRUISE'. Opt-In, jederzeit abschaltbar — wenn Discord nicht läuft, passiert nichts.",
+    "intro": "Zeigt deinen aktuellen Flugstatus live im Discord-Profil. Andere VA-Mitglieder sehen so z.B. 'Pilot X fliegt ABC3184 EDDB→KMRH CRUISE'. Opt-In, jederzeit abschaltbar — wenn Discord nicht läuft, passiert nichts.",
     "loading": "Lade Discord-RPC-Status …",
     "enable_label": "Discord Rich Presence aktivieren",
     "enable_hint": "<strong>Was wird gezeigt?</strong> Callsign, Route (ICAO), Flugzeug, Phase, Altitude.<br/><strong>Was bleibt privat?</strong> Position, Pilot-Identität, IP — Discord erfährt nur was du selbst eintragen würdest.<br/>Default = aus. Wirkt sofort.",
     "anonymize_label": "Callsign anonymisieren",
-    "anonymize_hint": "Zeigt \"GSG-Flight\" statt \"GSG3184\". Route bleibt sichtbar.",
+    "anonymize_hint": "Zeigt \"ABC-Flight\" statt \"ABC3184\". Route bleibt sichtbar.",
     "profile_button_label": "\"Profil öffnen\"-Button anzeigen",
     "profile_button_hint": "Discord-Buddies können dein phpVMS-Profil direkt aus der Presence öffnen.",
     "test_button": "Test-Presence senden",
@@ -3702,7 +3702,7 @@
     "thread_received": "Empfangen",
     "pdc_form_sending": "Wird gesendet…",
     "callsign_label": "CALLSIGN",
-    "callsign_placeholder": "z. B. GSG123",
+    "callsign_placeholder": "z. B. ABC123",
     "composer_send": "Senden",
     "response_wilco": "WILCO",
     "response_unable": "UNABLE",
@@ -5623,6 +5623,7 @@
     }
   },
   "bilder": {
+    "kein_kanal_hinweis": "Deine Airline hat keinen Discord-Kanal für Bilder eingerichtet. Ansehen, sortieren und als ZIP exportieren geht weiter, nur das Senden ist aus.",
     "titel": "Bilder",
     "leer": {
       "titel": "Noch keine Bilder",
@@ -5925,6 +5926,7 @@
       "unbekannt": "Kontingent wird beim Senden angezeigt"
     },
     "leiste": {
+      "kein_kanal": "Kein Discord-Kanal",
       "ausgewaehlt": "{{count}} ausgewählt",
       "senden": "Senden",
       "aufheben": "Auswahl aufheben",

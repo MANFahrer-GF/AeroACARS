@@ -65,6 +65,8 @@ export function sendeAntwortLesen(roh: unknown): SendeAntwort {
     sendung_id: typeof r.sendung_id === "string" ? r.sendung_id : undefined,
     bilder: Array.isArray(r.bilder) ? (r.bilder as SendeAntwort["bilder"]) : [],
     kontingent: kontingentLesen(r.kontingent),
+    // Aeltere Server kennen das Feld nicht: dann wie bisher erst beim Senden.
+    kanal: r.kanal !== false,
   };
 }
 

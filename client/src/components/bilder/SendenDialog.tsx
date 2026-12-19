@@ -23,7 +23,7 @@ function Vorschaubild({ e }: { e: Eintrag }) {
 }
 
 function SendenInhalt({
-  offen, bilder, pilotName, startText, geoStufe, kontingent, serverAus, onGeo, onSenden, onZu,
+  offen, bilder, pilotName, startText, geoStufe, kontingent, serverAus, kanalAus = false, onGeo, onSenden, onZu,
 }: {
   offen: boolean;
   bilder: Eintrag[];
@@ -32,6 +32,8 @@ function SendenInhalt({
   geoStufe: GeoStufe;
   kontingent: Kontingent | null;
   serverAus: boolean;
+  /** Die Airline hat keinen Discord-Kanal fuer Bilder: Senden geht nicht. */
+  kanalAus?: boolean;
   onGeo: (s: GeoStufe) => void;
   onSenden: (text: string, stufe: GeoStufe) => void;
   onZu: () => void;
@@ -69,7 +71,7 @@ function SendenInhalt({
           )}
           <span style={{ marginLeft: "auto" }} />
           <Button variant="quiet" onClick={onZu}>{t("bilder.senden.abbrechen")}</Button>
-          <Button variant="primary" iconLeft={Symbol.senden} disabled={bilder.length === 0 || zuViele || !reicht || serverAus} onClick={() => onSenden(text.trim(), geoStufe)}>
+          <Button variant="primary" iconLeft={Symbol.senden} disabled={bilder.length === 0 || zuViele || !reicht || serverAus || kanalAus} onClick={() => onSenden(text.trim(), geoStufe)}>
             {t("bilder.senden.jetzt")}
           </Button>
         </div>
@@ -77,6 +79,7 @@ function SendenInhalt({
     >
       <div className="bt-senden">
         {serverAus && <div className="bt-notiz bt-notiz--fehler" role="status">{t("bilder.senden.server_offline")}</div>}
+        {kanalAus && <div className="bt-notiz" role="status" data-testid="senden-kein-kanal">{t("bilder.kein_kanal_hinweis")}</div>}
         {schonDa > 0 && (
           <div className="bt-notiz" role="status">
             {bilder.length === 1 ? t("bilder.senden.schon_gesendet_eins") : t("bilder.senden.schon_gesendet_n", { count: schonDa, gesamt: bilder.length })}

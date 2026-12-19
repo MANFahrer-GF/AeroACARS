@@ -1889,7 +1889,7 @@
     "lizenz": "© {{jahr}} Thomas Kant · Software proprietario, solo per i piloti di German Sky Group e delle compagnie da essa approvate. Ridistribuzione ed elusione delle restrizioni di accesso sono vietate.",
     "tagline": "ACARS moderno per phpVMS 7 — MSFS 2020/2024 + X-Plane 11/12",
     "purpose_title": "Cos'è AeroACARS?",
-    "purpose_body": "Client ACARS moderno della German Sky Group — basato su Tauri, Rust + React, cross-platform. Cattura telemetria dal sim, analizza atterraggi con soglie industriali, correla touchdown con precisione di centerline runway e invia PIREP puliti a phpVMS.",
+    "purpose_body": "Client ACARS moderno della German Sky Group e delle compagnie da essa ammesse — basato su Tauri, Rust + React, cross-platform. Cattura telemetria dal sim, analizza atterraggi con soglie industriali, correla touchdown con precisione di centerline runway e invia PIREP puliti a phpVMS.",
     "acknowledgements_title": "Sulle spalle di chi sta AeroACARS",
     "acknowledgements_intro": "Questi progetti sono stati studiati a fondo, misurati o usati come riferimento:",
     "thresholds_title": "Soglie di punteggio — fonti verificate",
@@ -2435,12 +2435,12 @@
   },
   "discord_rpc": {
     "section_title": "Discord Rich Presence",
-    "intro": "Mostra lo stato del tuo volo dal vivo nel profilo Discord. Gli altri membri della VA vedono ad es. \"Pilota X sta volando GSG3184 EDDB→KMRH CRUISE\". Opt-in, disattivabile in qualsiasi momento — se Discord non è in esecuzione, non succede nulla.",
+    "intro": "Mostra lo stato del tuo volo dal vivo nel profilo Discord. Gli altri membri della VA vedono ad es. \"Pilota X sta volando ABC3184 EDDB→KMRH CRUISE\". Opt-in, disattivabile in qualsiasi momento — se Discord non è in esecuzione, non succede nulla.",
     "loading": "Caricamento stato Discord-RPC …",
     "enable_label": "Attiva Discord Rich Presence",
     "enable_hint": "<strong>Cosa viene mostrato?</strong> Callsign, rotta (ICAO), velivolo, fase, quota.<br/><strong>Cosa resta privato?</strong> Posizione, identità del pilota, IP — Discord vede solo ciò che pubblicheresti tu stesso.<br/>Default = off. Effetto immediato.",
     "anonymize_label": "Anonimizza callsign",
-    "anonymize_hint": "Mostra \"GSG-Flight\" invece di \"GSG3184\". La rotta resta visibile.",
+    "anonymize_hint": "Mostra \"ABC-Flight\" invece di \"ABC3184\". La rotta resta visibile.",
     "profile_button_label": "Mostra pulsante \"Apri profilo\"",
     "profile_button_hint": "Gli amici Discord possono aprire il tuo profilo phpVMS direttamente dalla presence.",
     "test_button": "Invia presence di test",
@@ -3686,7 +3686,7 @@
     "thread_received": "Ricevuto",
     "pdc_form_sending": "Invio…",
     "callsign_label": "CALLSIGN",
-    "callsign_placeholder": "es. GSG123",
+    "callsign_placeholder": "es. ABC123",
     "composer_send": "Invia",
     "response_wilco": "WILCO",
     "response_unable": "UNABLE",
@@ -5623,6 +5623,7 @@
     }
   },
   "bilder": {
+    "kein_kanal_hinweis": "La tua compagnia non ha configurato un canale Discord per le immagini. Puoi ancora vederle, ordinarle ed esportarle come ZIP; solo l'invio è disattivato.",
     "titel": "Immagini",
     "leer": {
       "titel": "Ancora nessuna immagine",
@@ -5925,6 +5926,7 @@
       "unbekannt": "Il limite viene mostrato all’invio"
     },
     "leiste": {
+      "kein_kanal": "Nessun canale Discord",
       "ausgewaehlt": "{{count}} selezionate",
       "senden": "Invia",
       "aufheben": "Annulla selezione",

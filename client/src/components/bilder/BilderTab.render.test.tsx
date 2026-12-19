@@ -285,6 +285,47 @@ describe("Bilder-Tab", () => {
     expect(screen.getByText("Server nicht erreichbar")).toBeInTheDocument();
   });
 
+  it("ohne Discord-Kanal der Airline: Hinweis oben, Senden in Leiste und Detail gesperrt, Export bleibt", async () => {
+    vorbereiten();
+    h.status = () => ({ bilder: [], kontingent: { rest: 9, grenze: 12, retry_after: 0 }, kanal: false });
+    zeigen();
+    expect(await screen.findByTestId("bilder-kein-kanal")).toHaveTextContent(/keinen Discord-Kanal/);
+    await userEvent.click((await screen.findAllByRole("checkbox", { name: /Auswählen/ }))[0]);
+    expect(screen.getByRole("button", { name: "1 Bild senden" })).toBeDisabled();
+    expect(screen.getByText(/Kein Discord-Kanal/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Als ZIP speichern" })).toBeEnabled();
+    // Detailspalte: ohne Auswahl ein Bild oeffnen, ihr Knopf ist ebenfalls aus.
+    await userEvent.click(screen.getByRole("button", { name: "Auswahl aufheben" }));
+    if (!screen.queryByRole("button", { name: /An Discord senden/ })) {
+      await userEvent.click(screen.getAllByRole("button", { name: /Details:/ })[1]);
+    }
+    expect(await screen.findByRole("button", { name: /An Discord senden/ })).toBeDisabled();
+    expect(h.aufrufe.some((a) => a.cmd === "bild_senden")).toBe(false);
+  });
+
+  it("Kanal faellt erst beim Oeffnen des Dialogs weg: Dialog zeigt den Hinweis und sendet nicht", async () => {
+    vorbereiten();
+    let n = 0;
+    h.status = () => ({ bilder: [], kontingent: { rest: 9, grenze: 12, retry_after: 0 }, kanal: n++ === 0 });
+    zeigen();
+    await userEvent.click((await screen.findAllByRole("checkbox", { name: /Auswählen/ }))[0]);
+    await waitFor(() => expect(n).toBeGreaterThan(0));
+    await userEvent.click(screen.getByRole("button", { name: "1 Bild senden" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByTestId("senden-kein-kanal")).toHaveTextContent(/keinen Discord-Kanal/);
+    expect(within(dialog).getByRole("button", { name: "Jetzt senden" })).toBeDisabled();
+    expect(h.aufrufe.some((a) => a.cmd === "bild_senden")).toBe(false);
+  });
+
+  it("mit Kanal (Gegenprobe) und bei aelterem Server ohne Feld: kein Hinweis, Senden frei", async () => {
+    vorbereiten();
+    zeigen();
+    await userEvent.click((await screen.findAllByRole("checkbox", { name: /Auswählen/ }))[0]);
+    await waitFor(() => expect(h.aufrufe.some((a) => a.cmd === "bild_status")).toBe(true));
+    expect(screen.queryByTestId("bilder-kein-kanal")).toBeNull();
+    expect(screen.getByRole("button", { name: "1 Bild senden" })).toBeEnabled();
+  });
+
   it("Server aus: schon vor dem ersten Senden in Leiste und Dialog sichtbar, Senden gesperrt", async () => {
     vorbereiten();
     h.status = () => { throw { code: "live_nicht_erreichbar", message: "x" }; };
