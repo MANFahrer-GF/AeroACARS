@@ -1915,7 +1915,7 @@
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
     "neu_verstanden": "Ho capito",
-    "neu_text": "Novità: nella barra a sinistra, l'icona «Sito web» apre il cockpit del sito GSG, nel browser sia sul PC sia sul tablet. Con AeroACARS 3.3.6, HUD e Stream Deck si ricollegano in modo affidabile, anche se Pilot Ears era in esecuzione durante un riavvio. Aggiorna AeroACARS quando ti viene proposto. Se Pilot Ears è in esecuzione dall'aggiornamento alla 3.3.5, chiudilo una volta dopo l'aggiornamento: HUD e Stream Deck si collegano entro 10 secondi."
+    "neu_text": "Con AeroACARS 3.3.7 il punto di contatto sulle piste con soglia spostata è di nuovo corretto: lo spostamento non viene più sottratto due volte e, se il simulatore indica la soglia, vale quella. Gli atterraggi corretti ora mostrano correttamente anche la traccia nella vista della pista. Aggiorna AeroACARS quando ti viene proposto."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",
