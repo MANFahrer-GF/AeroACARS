@@ -595,7 +595,7 @@
     "loadsheet_section_title": "Loadsheet",
     "trip_burn": "Consumo viaggio",
     "zfw": "ZFW",
-    "no_plan_hint": "Nessun valore pianificato disponibile — per questo volo non è stato caricato alcun OFP SimBrief. Al prossimo volo controlla il log delle attività per la voce „SimBrief OFP caricato\" all'avvio; se manca, il bid non aveva un piano o il fetch è fallito.",
+    "no_plan_hint": "Nessun valore pianificato disponibile — per questo volo non è stato caricato alcun OFP SimBrief. Al prossimo volo controlla il log delle attività per la voce “SimBrief OFP caricato” all'avvio; se manca, il bid non aveva un piano o il fetch è fallito.",
     "score_breakdown": "Dettaglio punteggio",
     "coach_title": "Cosa migliorare al prossimo avvicinamento",
     "trend": "Trend",
@@ -650,7 +650,7 @@
       "g_force": "Carico G valutato al contatto. Sotto 1,20 g punteggio pieno, sotto 1,40 g 80, sotto 1,70 g 45, oltre 20 o 0. Da 1,75 g costa 25 punti del punteggio totale, da 2,6 g 50.",
       "bounces": "Quante volte l'aereo è risalito di oltre 5 ft dal suolo dopo il primo touchdown ed è tornato a toccare (atterraggi precedenti: da 15 ft). 0 = atterraggio pulito; ogni rimbalzo riduce il punteggio. Dalla versione 26 conta anche un rimbalzo leggero: almeno 1 s in aria e da 2 a meno di 5 ft dal suolo.",
       "stability": "Due cose: i punti di questa parte vengono dalla regolarità dell'avvicinamento (dispersione di rateo e inclinazione). Lo stable gate controlla sei punti da 1000 ft: sentiero (in media sotto 1 dot), velocità regolare, inclinazione regolare, rateo uniforme, nessuna discesa eccessiva per oltre 10 secondi, configurazione d'atterraggio all’ingresso nel gate. Solo in parte stabile limita questa parte a 80 e costa 5 punti del punteggio totale; instabile la limita a 45 e costa 15 punti. Dettagli e limiti nella scheda \"Stabilità dell'avvicinamento\".",
-      "rollout": "Quota della lunghezza pista utilizzabile (LDA) che la tua landata ha usato — misurata dalla soglia: prima la distanza fino al touchdown, poi il rollout fino a quando lasci la pista (~40 kt). Viene valutato quanta pista resta: sotto il 60 % è punteggio pieno, dal 90 % diventa stretto — rischioso su pista bagnata. Clicca „🛬 Come viene calcolato?“ per la spiegazione completa.",
+      "rollout": "Quota della lunghezza pista utilizzabile (LDA) che la tua landata ha usato — misurata dalla soglia: prima la distanza fino al touchdown, poi il rollout fino a quando lasci la pista (~40 kt). Viene valutato quanta pista resta: sotto il 60 % è punteggio pieno, dal 90 % diventa stretto — rischioso su pista bagnata. Clicca “🛬 Come viene calcolato?” per la spiegazione completa.",
       "fuel": "Aderenza al trip burn dell'OFP SimBrief. Confronta il consumo reale (takeoff fuel − landing fuel) con il trip burn pianificato. Il consumo eccessivo conta (cost-index, quota o vento non corretti); il consumo ridotto NON viene penalizzato. >15 % sotto piano segnala possibile errore OFP/misurazione/rotta.",
       "loadsheet": "Solo atterraggi più vecchi: presenza dei dati loadsheet (ZFW + TOW nel piano). Non fa più parte del punteggio dalla v1.7.12.",
       "score_section": "Otto parti da 0–100 punti: rateo di discesa, forza G, rimbalzi, stabilità dell’avvicinamento, disciplina di pista, allineamento, punto di contatto, richiamata. Il punteggio totale è la loro media ponderata meno le detrazioni. Dall’atterraggio conta solo la maggiore: una parte discreta −5, una scarsa −10, atterraggio duro da 1,75 g −25, un evento pericoloso (prima della soglia, overrun, fuori pista, due o più rimbalzi) −30, da 2,6 g −50. Inoltre l’avvicinamento: PARTIAL −5, UNSTABLE −15, senza misura dell’avvicinamento −3. Carburante e loadsheet sono solo indicativi e non contano.",
@@ -1003,7 +1003,7 @@
     "flare_not_detected": "Nessun flare · riduzione < 50 fpm",
     "sinkrate_forensik": {
       "title": "🎯 Forense del rateo di discesa",
-      "intro_header": "Qual è il valore „giusto“?",
+      "intro_header": "Qual è il valore “giusto”?",
       "intro_body": "A seconda della finestra di media ottieni valori diversi per lo stesso atterraggio. Volanta e il VSI di bordo mediano su 0,5–1,5 s e filtrano i picchi, così una raffica non segna ogni atterraggio come duro. AeroACARS valuta il valore esattamente al momento del contatto (standard ingegneristico secondo FAR 25.473 — misura il carico sulla struttura del carrello).\n\nDalla v1.6.3 quel valore proviene dall'andamento reale della quota, non più dal variometro del simulatore. Quest'ultimo è lento come uno strumento reale e in MSFS sbagliava fino a 90 fpm a seconda della richiamata. Le quattro medie qui sotto vengono ancora dallo strumento: se la velocità di discesa valutata differisce da esse non è un errore, ma la differenza fra una misura e uno strumento.",
       "tool_section_title": "Quello che mostra il cockpit / Volanta",
       "tool_section_subtitle": "Medie su finestre temporali diverse — picchi smussati. Confronta con il blocco del punteggio sotto.",
@@ -1155,7 +1155,7 @@
         "airac": {
           "abbr": "Ciclo AIRAC",
           "full": "",
-          "explanation": "I dati aeronautici ufficiali vengono aggiornati ogni 28 giorni. „Cycle 2604\" = 4° aggiornamento del 2026."
+          "explanation": "I dati aeronautici ufficiali vengono aggiornati ogni 28 giorni. “Cycle 2604” = 4° aggiornamento del 2026."
         },
         "vps_navdata": {
           "abbr": "VPS Navdata",
@@ -1199,11 +1199,11 @@
       "title": "Utilizzo pista — come nasce il punteggio",
       "close_label": "Chiudi ✕",
       "close_aria": "Chiudi aiuto Utilizzo pista",
-      "intro": "Il sub-score „Utilizzo pista“ misura quale percentuale della pista utilizzabile (LDA) la tua landata ha richiesto — misurata dalla soglia: prima la distanza fino al touchdown, poi il rollout fino a quando lasci la pista (~40 kt). Viene valutato quanta pista è rimasta. Equo tra tipi di aeromobile e lunghezze di pista.",
+      "intro": "Il sub-score “Utilizzo pista” misura quale percentuale della pista utilizzabile (LDA) la tua landata ha richiesto — misurata dalla soglia: prima la distanza fino al touchdown, poi il rollout fino a quando lasci la pista (~40 kt). Viene valutato quanta pista è rimasta. Equo tra tipi di aeromobile e lunghezze di pista.",
       "formula_heading": "La formula",
       "formula": "Utilizzo % = (distanza fino al touchdown + rollout) ÷ LDA × 100\nLo stesso numero è sulla card — da v1.6.7 visualizzazione e punti vengono da UNA sola grandezza.",
       "float_tolerance_heading": "Perché il punto di contatto conta e basta",
-      "float_tolerance_body": "Fino a v1.6.6 il primo 20 % della LDA era una „tolleranza di float“: il punto di contatto veniva scomputato fino a quel limite. Aveva due spigoli. Una landata del tutto normale perdeva punti appena superava la tolleranza di pochi metri. E un avvicinamento che si fermava con 80 m di pista rimasta prendeva comunque „sportivo“, perché la tolleranza nascondeva l'utilizzo reale. Ora la distanza fino al touchdown conta semplicemente: toccare tardi consuma pista, quindi compare nel numero — in modo graduale, senza scalino. La motivazione „Frenata top — ma contatto lungo“ resta; ora spiega invece di calcolare.",
+      "float_tolerance_body": "Fino a v1.6.6 il primo 20 % della LDA era una “tolleranza di float”: il punto di contatto veniva scomputato fino a quel limite. Aveva due spigoli. Una landata del tutto normale perdeva punti appena superava la tolleranza di pochi metri. E un avvicinamento che si fermava con 80 m di pista rimasta prendeva comunque “sportivo”, perché la tolleranza nascondeva l'utilizzo reale. Ora la distanza fino al touchdown conta semplicemente: toccare tardi consuma pista, quindi compare nel numero — in modo graduale, senza scalino. La motivazione “Frenata top — ma contatto lungo” resta; ora spiega invece di calcolare.",
       "terms_heading": "Cosa significano i termini",
       "terms": {
         "td_distance": "Distanza fino al touchdown — quanti metri DOPO la soglia le ruote toccano l'asfalto (float dopo il passaggio della soglia).",
@@ -1254,11 +1254,11 @@
       "heavy_heading": "Bonus heavy (5 punti percentuali)",
       "heavy_body": "I wide-body hanno bisogno di più pista — è previsto. Per i tipi heavy (wide-body, B747, MD11, IL96, Antonov) la quota usata viene ridotta di 5 punti percentuali prima delle fasce. Light/Medium non ricevono nulla. Importante: il controllo overrun (> 100 %) usa il valore PRIMA del bonus — il bonus heavy non ti salva oltre il fine pista.",
       "pre_displaced_heading": "Caso speciale: touchdown prima della displaced threshold",
-      "pre_displaced_body": "Se il recorder rileva che hai toccato PRIMA della soglia utilizzabile (illegale — violazione scia turbolenta/anti-rumore), il punteggio viene limitato a massimo 55 PTS, la motivazione cambia in „Frenata ok, ma touchdown troppo presto\" e appare una pill warning „⚠ Touchdown prima della displaced threshold — rivedere profilo approach\". Quindi il punteggio non mostra deliberatamente „molto margine\" a 55 PTS — sarebbe disonesto.",
+      "pre_displaced_body": "Se il recorder rileva che hai toccato PRIMA della soglia utilizzabile (illegale — violazione scia turbolenta/anti-rumore), il punteggio viene limitato a massimo 55 PTS, la motivazione cambia in “Frenata ok, ma touchdown troppo presto” e appare una pill warning “⚠ Touchdown prima della displaced threshold — rivedere profilo approach”. Quindi il punteggio non mostra deliberatamente “molto margine” a 55 PTS — sarebbe disonesto.",
       "long_float_heading": "Caso speciale: touchdown lungo, ma frenata ottima",
-      "long_float_body": "Se hai toccato oltre la zona di contatto (i primi 900 m della pista, il primo terzo su piste corte) ma il solo rollout avrebbe dato punteggio pieno (sotto il 60 % della LDA), la motivazione passa a „Frenata top — ma contatto lungo“. Il messaggio: non è stata la frenata — allena un punto di contatto più preciso e anticipato, non una frenata più dura. In caso di overrun l'avviso resta: una spiegazione non deve nasconderlo.",
+      "long_float_body": "Se hai toccato oltre la zona di contatto (i primi 900 m della pista, il primo terzo su piste corte) ma il solo rollout avrebbe dato punteggio pieno (sotto il 60 % della LDA), la motivazione passa a “Frenata top — ma contatto lungo”. Il messaggio: non è stata la frenata — allena un punto di contatto più preciso e anticipato, non una frenata più dura. In caso di overrun l'avviso resta: una spiegazione non deve nasconderlo.",
       "skip_heading": "Quando NON viene valutato?",
-      "skip_intro": "Sette motivi di skip. La card mostra „non valutato“ + motivo. Nessun fallback, nessun metro stimato — meglio nessun punteggio che uno fuorviante.",
+      "skip_intro": "Sette motivi di skip. La card mostra “non valutato” + motivo. Nessun fallback, nessun metro stimato — meglio nessun punteggio che uno fuorviante.",
       "skip_items": {
         "missing_td": "Distanza TD mancante — il recorder non ha catturato la distanza dalla soglia.",
         "missing_rollout": "Distanza rollout mancante.",
@@ -1269,7 +1269,7 @@
         "invalid_geometry": "Valore inutilizzabile (NaN/infinito) — meglio nessun punteggio che uno inventato."
       },
       "card_heading": "Cosa mostra la scheda",
-      "card_body": "La riga valore „55 % della pista · 1839 m di 3345 m LDA“ mostra la pista usata — il punto di contatto conta per intero, e i punti vengono esattamente da questo numero. Sotto la motivazione („Frenata top — ma contatto lungo“ ecc.) e piccole righe info: punto di contatto dopo la soglia, rollout dal contatto e le info pista (es. „Pista: EDDS 25 · LDA 3345 m“)."
+      "card_body": "La riga valore “55 % della pista · 1839 m di 3345 m LDA” mostra la pista usata — il punto di contatto conta per intero, e i punti vengono esattamente da questo numero. Sotto la motivazione (“Frenata top — ma contatto lungo” ecc.) e piccole righe info: punto di contatto dopo la soglia, rollout dal contatto e le info pista (es. “Pista: EDDS 25 · LDA 3345 m”)."
     },
     "rollout_extra": {
       "value_label": "{{pct}} % della pista · {{used}} m di {{lda}} m LDA",
@@ -1916,7 +1916,7 @@
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
     "neu_verstanden": "Ho capito",
-    "neu_text": "Con AeroACARS 3.3.8, AeroACARS è aperto alle compagnie partner: Chartergroup VA e Air Child sono ora selezionabili come compagnia. All'accesso scegli la tua compagnia da un elenco; un nuovo assistente ti guida passo dopo passo nella configurazione e può verificare il tuo nome SimBrief. In Impostazioni → VATSIM scegli se il plugin vPilot e Pilot Ears compaiono nella barra dei menu. Per i piloti della German Sky Group non cambia nulla. Aggiorna AeroACARS quando ti viene proposto."
+    "neu_text": "Piccoli miglioramenti: i testi in inglese e in italiano usano ora le virgolette corrette e il grafico della pista nella valutazione dell'atterraggio è etichettato in tutte le lingue."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",
@@ -2056,7 +2056,7 @@
       "rx_stopped": "Hoppie: ricezione interrotta",
       "callsign_old": "Hoppie: il nominativo {{alt}} apparteneva a un volo precedente — ora vale {{neu}}",
       "callsign_change": "Hoppie: il nominativo {{alt}} diventa {{neu}}, ricezione in riavvio",
-      "reconnect_failed": "Hoppie: riavvio con il nuovo nominativo non riuscito — premi „Avvia ricezione“",
+      "reconnect_failed": "Hoppie: riavvio con il nuovo nominativo non riuscito — premi “Avvia ricezione”",
       "poll_rejected": "Hoppie: interrogazione rifiutata",
       "poll_failed": "Hoppie: interrogazione non riuscita"
     },
@@ -2088,7 +2088,7 @@
       "gone": "Il volo salvato non esiste più",
       "gone_detail": "phpVMS ha rimosso il PIREP (probabilmente per inattività). Riavvia il volo o invialo come PIREP manuale.",
       "gate_unklar": "Piazzola di partenza: invio incerto dopo il riavvio",
-      "gate_unklar_detail": "Prima del riavvio un valore „Departure Gate“ non aggiornato potrebbe essere già stato inviato a phpVMS — dopo il riavvio non è più possibile stabilire se è arrivato. Se la piazzola di partenza nel PIREP {{pirep}} non è corretta, controllala manualmente o segnalalo al team della VA.",
+      "gate_unklar_detail": "Prima del riavvio un valore “Departure Gate” non aggiornato potrebbe essere già stato inviato a phpVMS — dopo il riavvio non è più possibile stabilire se è arrivato. Se la piazzola di partenza nel PIREP {{pirep}} non è corretta, controllala manualmente o segnalalo al team della VA.",
       "queued": "Volo messo in coda per un nuovo tentativo invece di annullarlo — PIREP {{pirep}}",
       "queued_detail": "Errore temporaneo durante l'invio. Il PIREP verrà inviato in background appena la connessione torna disponibile.",
       "filed": "Volo inviato regolarmente invece di annullarlo — PIREP {{pirep}}",
@@ -2110,7 +2110,7 @@
       "folge_weiter": "Il volo prosegue, ma l'app non lo invia più da sola — decidi tu alla fine.",
       "simwechsel": "Invio dopo un cambio di sim",
       "simwechsel_detail": "Il volo era atterrato e parcheggiato; nel sim ora è caricato altro (posizione a {{nm}} nm). Vengono inviati i valori dell'arrivo, il cambio è annotato.",
-      "autofile_failed": "Invio automatico non riuscito — clicca manualmente „Termina volo“",
+      "autofile_failed": "Invio automatico non riuscito — clicca manualmente “Termina volo”",
       "auto": "Volo ripreso automaticamente",
       "sim_pause": "Pausa del sim terminata — volo ripreso",
       "manuell": "Volo ripreso",
@@ -2133,7 +2133,7 @@
       "sim_zurueck": "Il sim è di nuovo disponibile — la situazione non corrisponde al volo, registrazione in pausa",
       "letzte_pos": "Ultima posizione: LAT {{lat}}° · LON {{lon}}°",
       "jetzt_sim": "Ora nel sim: LAT {{lat}}° · LON {{lon}}° · ALT {{alt}} ft",
-      "banner_waehlen": "Conferma nel banner: torna all'ultima posizione e „Verifica posizione“, continua comunque (verrà annotato) o annulla il volo."
+      "banner_waehlen": "Conferma nel banner: torna all'ultima posizione e “Verifica posizione”, continua comunque (verrà annotato) o annulla il volo."
     },
     "sim": {
       "warten": "In attesa del sim",
@@ -2145,7 +2145,7 @@
       "ruhig_zaehlstand": "Il sim è stabile solo da {{s}} s — il controllo avviene dopo {{n}} s.",
       "paused": "Il sim è in pausa — AeroACARS sospende la registrazione.",
       "letzte_pos": "Ultima posizione nota: LAT {{lat}}° · LON {{lon}}° · ALT {{alt}} ft",
-      "getrennt": "Sim disconnesso — volo in pausa. Clicca „Riprendi volo“ dopo esserti riposizionato.",
+      "getrennt": "Sim disconnesso — volo in pausa. Clicca “Riprendi volo” dopo esserti riposizionato.",
       "getrennt_pos": "Ultima posizione nota: LAT {{lat}}° · LON {{lon}}° · HDG {{hdg}}° · ALT {{alt}} ft · carburante {{fuel}} kg · ZFW {{zfw}}",
       "prozess_weg": "Processo del sim: NON PIÙ trovato (probabilmente chiuso/andato in crash).",
       "prozess_laeuft": "Il processo del sim è ancora attivo — manca solo la connessione dati.",
@@ -2174,11 +2174,11 @@
       "start_laeuft": "Auto-start: avvio in corso",
       "start_laeuft_detail": "Il bid {{bid}} è in fase di avvio — il volo viene creato.",
       "typ_passt_nicht": "Auto-start: il velivolo non corrisponde",
-      "typ_passt_nicht_detail": "Il bid {{flug}} prevede {{erwartet}}, nel sim è caricato {{sim}}. L'auto-start qui non parte — usa manualmente „Avvia comunque“ (wetlease) o carica il velivolo giusto. Suggerimento: il tipo in realtà corrisponde (solo un nome diverso)? Allora manca un alias del tipo di velivolo sul server.",
+      "typ_passt_nicht_detail": "Il bid {{flug}} prevede {{erwartet}}, nel sim è caricato {{sim}}. L'auto-start qui non parte — usa manualmente “Avvia comunque” (wetlease) o carica il velivolo giusto. Suggerimento: il tipo in realtà corrisponde (solo un nome diverso)? Allora manca un alias del tipo di velivolo sul server.",
       "kein_plan": "Nessun piano di volo dalla compagnia",
       "kein_plan_detail": "Volo {{flug}} senza passeggeri né merci. Crealo nella pagina del volo.",
       "neuer_versuch": "Auto-start: nuovo tentativo a breve",
-      "neuer_versuch_detail": "L'ultimo avvio del bid {{bid}} non è riuscito ({{code}}). Nuovo tentativo tra {{rest}} s — oppure usa manualmente „Avvia volo“.",
+      "neuer_versuch_detail": "L'ultimo avvio del bid {{bid}} non è riuscito ({{code}}). Nuovo tentativo tra {{rest}} s — oppure usa manualmente “Avvia volo”.",
       "kein_match": "Auto-start: nessuna corrispondenza",
       "schon_gestartet_detail": "Il bid {{bid}} è già stato avviato automaticamente in questa sessione. Riavvia con l'interruttore manuale o con un altro bid.",
       "kein_match_nm": "Nessun bid corrisponde alla posizione attuale ({{nm}} nm dall'aeroporto di partenza più vicino). L'auto-start parte solo da una piazzola dell'aeroporto di partenza.",
@@ -2315,7 +2315,7 @@
     },
     "loadsheet": {
       "ueber_tankt": "💡 Troppo carburante — molto carburante a bordo ({{kg}} kg oltre piano + riserva), consumo più alto da prevedere in rotta.",
-      "stream_gestoppt": "Stream di posizione interrotto — il velivolo vola di nuovo, ma il PIREP era segnato come „arrivato“. Termina manualmente il vecchio volo (dettaglio PIREP) o scartalo con „Annulla volo“, poi avvia un nuovo volo."
+      "stream_gestoppt": "Stream di posizione interrotto — il velivolo vola di nuovo, ma il PIREP era segnato come “arrivato”. Termina manualmente il vecchio volo (dettaglio PIREP) o scartalo con “Annulla volo”, poi avvia un nuovo volo."
     }
   },
   "activity_log": {
@@ -2390,7 +2390,7 @@
     },
     "filing_section": "Invio PIREP",
     "auto_file_label": "Invia PIREP automaticamente",
-    "auto_file_hint": "Invia il PIREP automaticamente quando il volo raggiunge la fase „Arrivato\" (al gate, motori spenti, freno di parcheggio inserito). Se la validazione fallisce il pulsante „Termina volo\" rimane disponibile.",
+    "auto_file_hint": "Invia il PIREP automaticamente quando il volo raggiunge la fase “Arrivato” (al gate, motori spenti, freno di parcheggio inserito). Se la validazione fallisce il pulsante “Termina volo” rimane disponibile.",
     "developer_section": "Opzioni sviluppatore",
     "debug_mode_label": "Modalità debug",
     "debug_mode_hint": "Mostra nel dashboard la telemetria completa (posizione, quota, velocità, assetto, carico G). Non necessario nell'uso normale.",
@@ -2436,7 +2436,7 @@
   "behaviour": {
     "section_title": "Comportamento",
     "minimize_to_tray_label": "Riduci a icona nella system tray alla chiusura",
-    "minimize_to_tray_hint": "Invece di terminare, AeroACARS viene minimizzato nella system tray (Mac: nella barra dei menu). Click sull'icona riapre la finestra. Tramite il menu tray → „Esci\" l'app viene effettivamente chiusa.<br/><br/>Consigliato durante voli attivi: AeroACARS continua in background e invia heartbeat + posizioni a phpVMS."
+    "minimize_to_tray_hint": "Invece di terminare, AeroACARS viene minimizzato nella system tray (Mac: nella barra dei menu). Click sull'icona riapre la finestra. Tramite il menu tray → “Esci” l'app viene effettivamente chiusa.<br/><br/>Consigliato durante voli attivi: AeroACARS continua in background e invia heartbeat + posizioni a phpVMS."
   },
   "discord_rpc": {
     "section_title": "Discord Rich Presence",
@@ -2694,7 +2694,7 @@
     "inactive_hint_xp_not_running": "Diventa attivo non appena X-Plane gira con il plugin AeroACARS installato. La cattura RREF standard funziona anche senza plugin.",
     "packets_label": "Pacchetti ricevuti",
     "bind_error_title": "Listener plugin non avviato",
-    "bind_error_explanation": "La porta 52000 è occupata da un'altra applicazione — probabilmente gira una seconda istanza AeroACARS. Chiudila e clicca „Verifica sim di nuovo\".",
+    "bind_error_explanation": "La porta 52000 è occupata da un'altra applicazione — probabilmente gira una seconda istanza AeroACARS. Chiudila e clicca “Verifica sim di nuovo”.",
     "install_path_label": "Cartella principale X-Plane",
     "install_path_placeholder": "es. C:\\X-Plane 12  (oppure /Applications/X-Plane 12)",
     "detect_button": "Rilevamento automatico",
@@ -2702,7 +2702,7 @@
     "detect_failed": "Impossibile trovare X-Plane automaticamente — usa \"Scegli cartella…\" per selezionare la cartella principale di X-Plane o inserisci il percorso.",
     "install_button": "Installa plugin",
     "installing": "Installazione…",
-    "install_success": "Plugin installato in {{path}} ({{files}} file). Riavvia X-Plane, poi appare lo stato „live\".",
+    "install_success": "Plugin installato in {{path}} ({{files}} file). Riavvia X-Plane, poi appare lo stato “live”.",
     "protocol_label": "Connessione",
     "protocol_2": "Protocollo 2 — tutti i valori dal plugin",
     "protocol_1": "Protocollo 1 — solo misura del touchdown",
@@ -2989,7 +2989,7 @@
     "nicht_jetzt": "Non ora",
     "adopting": "Ripresa…",
     "cancel_flight": "Annulla volo",
-    "confirm_cancel": "Annullare il volo attivo? Il PIREP verrà marcato come „cancellato\" su phpVMS — rimane visibile nella lista PIREP. Eliminazione completa solo dal sito phpVMS.",
+    "confirm_cancel": "Annullare il volo attivo? Il PIREP verrà marcato come “cancellato” su phpVMS — rimane visibile nella lista PIREP. Eliminazione completa solo dal sito phpVMS.",
     "adopt_failed": "Ripristino fallito",
     "confirm_failed": "Conferma fallita",
     "cancel_failed": "Impossibile annullare il volo",
@@ -3060,7 +3060,7 @@
     "filing": "Invio…",
     "cancel": "Annulla volo",
     "cancelling": "Annullamento…",
-    "confirm_cancel": "Annullare davvero il volo? Il PIREP verrà marcato come „cancellato\" su phpVMS — rimane visibile nella lista PIREP. Eliminazione completa solo dal sito phpVMS.",
+    "confirm_cancel": "Annullare davvero il volo? Il PIREP verrà marcato come “cancellato” su phpVMS — rimane visibile nella lista PIREP. Eliminazione completa solo dal sito phpVMS.",
     "confirm_cancel_finalizable_title": "Il volo è quasi finito — davvero scartare?",
     "confirm_cancel_finalizable_body": "Sei in fase LANDING/TaxiIn/Arrived con un touchdown valido. Scartare ora perde il PIREP anche se sarebbe inviabile. AeroACARS dovrebbe provare a inviare il volo invece?",
     "confirm_cancel_finalizable_file": "Prova a inviare",
@@ -3088,7 +3088,7 @@
     "forget": "Dimentica localmente",
     "forgetting": "Dimenticando…",
     "forget_hint": "Scarta lo stato locale del volo senza contattare phpVMS — es. quando il PIREP lato server è già sparito.",
-    "confirm_forget": "Scartare lo stato locale del volo? phpVMS NON viene contattato. Usare solo se „Annulla volo\" fallisce.",
+    "confirm_forget": "Scartare lo stato locale del volo? phpVMS NON viene contattato. Usare solo se “Annulla volo” fallisce.",
     "refresh_ofp": "Aggiorna OFP",
     "refresh_ofp_busy": "Aggiornamento…",
     "refresh_ofp_hint": "Scarica di nuovo l'OFP SimBrief per il volo in corso — utile se hai generato un nuovo OFP su simbrief.com dopo l'avvio.",
@@ -3096,7 +3096,7 @@
     "paused": {
       "title": "Sim disconnesso — volo in pausa",
       "since": "dalle {{time}}",
-      "instructions": "Il simulatore non invia dati da oltre 30 secondi. Riavvia il sim, carica il velivolo nella posizione mostrata sotto (o un'altra a tua scelta), e ripristina carburante + ZFW. Poi clicca „Riprendi volo\". Fino allora nessun aggiornamento di posizione viene inviato a phpVMS; il PIREP rimane però attivo.",
+      "instructions": "Il simulatore non invia dati da oltre 30 secondi. Riavvia il sim, carica il velivolo nella posizione mostrata sotto (o un'altra a tua scelta), e ripristina carburante + ZFW. Poi clicca “Riprendi volo”. Fino allora nessun aggiornamento di posizione viene inviato a phpVMS; il PIREP rimane però attivo.",
       "position": "Posizione",
       "heading_alt": "Heading e Altitude",
       "fuel": "Carburante",
@@ -3114,16 +3114,16 @@
         "fuel": "Dati carburante mancanti (block o residuo non rilevato)",
         "not_arrived": "Velivolo non parcheggiato a destinazione — nessuna sequenza motori/freno parcheggio rilevata",
         "no_bid": "Nessuna prenotazione collegata — senza bid il PIREP non può essere inviato come puro report ACARS",
-        "not_at_arrival": "Non sei all'aeroporto di arrivo — in caso di divert invia tramite „Invio manuale\" con motivazione"
+        "not_at_arrival": "Non sei all'aeroporto di arrivo — in caso di divert invia tramite “Invio manuale” con motivazione"
       },
       "options_title": "Come procedere?",
       "option_manual": "Invia manualmente",
-      "option_manual_hint": "Invia il PIREP con sorgente „manuale\" — l'admin lo revisiona. Puoi indicare motivo e airport di divert.",
+      "option_manual_hint": "Invia il PIREP con sorgente “manuale” — l'admin lo revisiona. Puoi indicare motivo e airport di divert.",
       "option_cancel": "Annulla volo",
       "option_cancel_hint": "Scarta completamente il PIREP su phpVMS.",
       "option_back": "Indietro (non fare nulla)",
       "manual_form_title": "PIREP manuale",
-      "manual_form_intro": "Il PIREP viene inviato come report manuale con marcatura „AeroACARS (manual)\" e revisionato dall'admin VA.",
+      "manual_form_intro": "Il PIREP viene inviato come report manuale con marcatura “AeroACARS (manual)” e revisionato dall'admin VA.",
       "divert_label": "Aeroporto divert (ICAO, opzionale)",
       "divert_hint": "Se sei atterrato a un aeroporto diverso da quello pianificato ({{planned}}).",
       "reason_label": "Motivo / nota (obbligatorio per divert)",
@@ -3198,8 +3198,8 @@
       "title": "Auto-start attivo, ma al momento non possibile",
       "title_running": "Auto-start in corso",
       "generic": "L'auto-start non può partire ora.",
-      "engines_on": "Motori accesi — l'auto-start parte solo a freddo/aereo fermo. Usa „Avvia volo\" manuale.",
-      "moving": "L'aereo sta già rullando — l'auto-start parte solo da fermo. Usa „Avvia volo\" manuale.",
+      "engines_on": "Motori accesi — l'auto-start parte solo a freddo/aereo fermo. Usa “Avvia volo” manuale.",
+      "moving": "L'aereo sta già rullando — l'auto-start parte solo da fermo. Usa “Avvia volo” manuale.",
       "airborne": "Sei in volo — l'auto-start funziona solo a terra.",
       "title_missing": "L'auto-start attende i dati del sim: nome aereo mancante. Il sim è ancora in avvio o l'aereo non è del tutto caricato.",
       "title_missing_xplane": "L'auto-start attende i dati del sim: nome aereo mancante. Attiva X-Plane Settings → Network → Web API così AeroACARS può leggere il nome dell'aereo.",
@@ -3209,7 +3209,7 @@
       "aircraft_mismatch": "L'aereo caricato non corrisponde al bid. Carica l'aereo corretto — o aggiungi un alias aeromobile se è lo stesso tipo con un altro nome.",
       "bid_already_started": "Questo bid è già stato avviato automaticamente in questa sessione. Riavvia col toggle manuale o scegli un altro bid.",
       "ofp_missing": "Nessun piano di volo dal sito della compagnia: questo volo non ha passeggeri né carico. Appena crei il piano di volo nella pagina del volo, il volo parte da solo.",
-      "retry_pending": "L'ultimo auto-start è fallito — nuovo tentativo a breve. Il motivo è nel registro attività. Oppure usa „Avvia volo\" manuale.",
+      "retry_pending": "L'ultimo auto-start è fallito — nuovo tentativo a breve. Il motivo è nel registro attività. Oppure usa “Avvia volo” manuale.",
       "sim_not_ready": "L'auto-start attende che il simulatore abbia finito di caricare e giri stabile da 20 secondi (non in pausa, senza salti di posizione).",
       "start_running": "L'auto-start sta creando il volo — un momento."
     },
@@ -3229,7 +3229,7 @@
     "start_disabled_active_flight": "Un altro volo è già attivo",
     "start_disabled_not_on_ground": "Devi essere a terra per avviare il volo",
     "start_disabled_no_position": "In attesa della posizione sim… (può richiedere un attimo dopo il reload)",
-    "sim_position_warning": "Posizione sim non ancora ricevuta — attendi un momento, se la distanza sotto sembra sbagliata clicca „Aggiorna\" in alto a destra.",
+    "sim_position_warning": "Posizione sim non ancora ricevuta — attendi un momento, se la distanza sotto sembra sbagliata clicca “Aggiorna” in alto a destra.",
     "start_disabled_too_far": "Sei a {{distance}} nm da {{airport}} — avvia il volo all'aeroporto di partenza",
     "distance_to_departure": "Distanza dall'aeroporto di partenza",
     "from_airport": "da {{airport}}",
@@ -3267,7 +3267,7 @@
       "error_text": "SimBrief non raggiungibile — riprova"
     },
     "empty_title": "Nessun volo prenotato",
-    "empty_hint": "Prenota un volo su german-sky-group.eu e clicca qui su „Aggiorna\" — apparirà qui.",
+    "empty_hint": "Prenota un volo su german-sky-group.eu e clicca qui su “Aggiorna” — apparirà qui.",
     "empty_action": "Prenota un volo",
     "laufender_flug": "Volo in corso",
     "buchen": "Prenota un volo",
@@ -3322,7 +3322,7 @@
       "missing_aircraft": "Nessun velivolo per questo volo — crea prima un OFP SimBrief.",
       "flight_already_active": "Un altro volo è già attivo.",
       "bid_not_found": "Bid non trovato — aggiorna.",
-      "aircraft_not_available": "Velivolo non disponibile — vedi dettagli sotto. Cause comuni: il velivolo è parcheggiato in un altro aeroporto, è „in uso\" da un PIREP aperto, o il tuo grado non ha accesso. Pulizia tramite admin phpVMS (annulla PIREP orfani + verifica posizione velivolo).",
+      "aircraft_not_available": "Velivolo non disponibile — vedi dettagli sotto. Cause comuni: il velivolo è parcheggiato in un altro aeroporto, è “in uso” da un PIREP aperto, o il tuo grado non ha accesso. Pulizia tramite admin phpVMS (annulla PIREP orfani + verifica posizione velivolo).",
       "aircraft_in_use": "Questo velivolo è attualmente impegnato in un volo aperto di un altro pilota, partito prima di te. In PaxStudio clicca «Replan» nell'hub, scegli un velivolo libero, rigenera l'OFP e poi riavvia.",
       "aircraft_in_use_own": "Un tuo PIREP ancora aperto occupa questo velivolo. Chiudilo in PaxStudio nell'hub con «Clean up now» e poi riavvia.",
       "aircraft_mismatch": "Tipo di velivolo non corrispondente — sei nel velivolo sbagliato per questo bid. Carica il tipo corretto nel simulatore o scegli un altro bid.",
@@ -3389,7 +3389,7 @@
     "empty_fleet": "Nessun velivolo disponibile — sono tutti in uso, in volo o in manutenzione. Riprova più tardi o contatta l'admin VA.",
     "list_total": "{{count}} velivoli totali · I velivoli a {{airport}} sono in cima alla lista.",
     "search_placeholder": "🔍 Cerca per ICAO / immatricolazione / nome…",
-    "no_match": "Nessun velivolo corrisponde a „{{search}}\".",
+    "no_match": "Nessun velivolo corrisponde a “{{search}}”.",
     "submitting": "Avvio…",
     "warning_title": "⚠ Attenzione",
     "start_anyway": "Avvia comunque",
@@ -3653,7 +3653,7 @@
       "leg_ausroll_ende": "Fine della corsa di decelerazione",
       "leg_raeum": "Pista liberata, direzione dell'uscita",
       "satz": "Molto allungata in larghezza, così che già uno o due metri siano visibili. Gli angoli reali li mostra la lente qui sotto.",
-      "mehr": "Altro in „Glossario“.",
+      "mehr": "Altro in “Glossario”.",
       "lupe_rollweg_szenerie": "Raccordo dallo scenario (larghezza assunta 23 m), marcato: quello preso",
       "lupe_rollweg_osm": "Raccordo da OpenStreetMap (larghezza assunta 23 m), marcato: quello preso",
       "lupe_rollweg": "Raccordo (fonte non salvata, larghezza assunta 23 m), marcato: quello preso"
@@ -3661,7 +3661,10 @@
     "lupe_erklaerung": "Dettaglio attorno al punto in cui si è lasciata la pista — stessa scala in lunghezza e larghezza, quindi angoli reali. Così l'aereo ha lasciato la pista.",
     "lupe_ohne_rollweg": "Nessun dato sulle vie di rullaggio per questo volo (client precedente a v1.7.40 o nessuna mappa a terra per l'aeroporto).",
     "lupe_legend_spur": "Traccia dei carrelli principali, punti = misure",
-    "lupe_legend_raeum": "③ qui la traccia ha lasciato la pista"
+    "lupe_legend_raeum": "③ qui la traccia ha lasciato la pista",
+    "glossary_open_aria": "Termini spiegati — apri il glossario",
+    "diagramm_aria": "Geometria della pista con punto di contatto",
+    "discipline_skip_unbekannt": "La vista trasversale non è disponibile per questo volo."
   },
   "ascan": {
     "title": "🔬 Invia aereo per l'analisi (Aircraft Scan)",
@@ -5098,7 +5101,7 @@
     "profil_geprueft_hilfe": "Profilo integrato e confermato da una misurazione sull'aereo.",
     "profil_boden_geprueft": "Terra verificato",
     "profil_luft_geprueft": "Volo verificato",
-    "profil_teil_hilfe": "Una parte è confermata da una misurazione, manca ancora {{fehlt}}. „Verificato“ vale solo quando terra e volo sono entrambi confermati.",
+    "profil_teil_hilfe": "Una parte è confermata da una misurazione, manca ancora {{fehlt}}. “Verificato” vale solo quando terra e volo sono entrambi confermati.",
     "profil_eigen": "profilo proprio",
     "profil_eigen_hilfe": "AeroACARS ha un profilo proprio per questo aereo ({{name}}) – non ancora verificato con una misurazione.",
     "profil_standard": "solo standard",
