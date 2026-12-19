@@ -1915,7 +1915,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "New: in the left bar, the “Website” icon opens the cockpit of the GSG website, in the browser on both PC and tablet. With AeroACARS 3.3.6, the HUD and Stream Deck connect reliably again, even if Pilot Ears was running during a restart. Please update AeroACARS when it is offered to you. If Pilot Ears has been running since the update to 3.3.5, close it once afterwards: the HUD and Stream Deck then connect within 10 seconds."
+    "neu_text": "With AeroACARS 3.3.7, the touchdown point on runways with a displaced threshold is correct again: the displacement is no longer subtracted a second time, and if the simulator reports the threshold itself, that one counts. Corrected landings now also show the track correctly in the runway view. Please update AeroACARS when it is offered to you."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",

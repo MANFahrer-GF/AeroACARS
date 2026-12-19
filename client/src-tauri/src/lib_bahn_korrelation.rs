@@ -993,9 +993,18 @@ fn korreliere_bahn(
     // Erst der 50-Hz-Puffer (genau, aber nur 5 s — reicht bei Aufsetzern kurz
     // hinter der Schwelle), sonst die langsame Schwellenspur (Inventur B1).
     let tch_vorher = stats.runway_tch_actual_ft;
+    // Gemessen wird an der LANDE-Schwelle: liegt der Geometriepunkt am
+    // Bahnanfang (X-Plane, MSFS-Szenerie-Enden, Navdaten ohne versetzten
+    // Punkt), liegt sie um den abzuziehenden Versatz dahinter. Vorher wurde
+    // am Belaganfang gemessen — bei LEMD 32L 928 m vor der Schwelle.
+    let versatz_m = stats
+        .runway_match
+        .as_ref()
+        .map(|m| displacement_not_in_geometry_ft(m) as f64 * 0.3048)
+        .unwrap_or(0.0);
     stats.runway_tch_actual_ft = stats.runway_nav_geometry.as_ref().and_then(|geom| {
-        tch_actual_from_buffer(geom, &stats.snapshot_buffer)
-            .or_else(|| tch_interpoliert(geom, &stats.schwellen_spur))
+        tch_actual_from_buffer(geom, &stats.snapshot_buffer, versatz_m)
+            .or_else(|| tch_interpoliert(geom, &stats.schwellen_spur, versatz_m))
     });
     // Das Nachholen der Bahn (spaete Szenerie) rechnet oft MINUTEN nach dem
     // Aufsetzen — die 60-s-Spur ist dann leer. Ein beim Aufsetzen gemessener
@@ -1095,6 +1104,8 @@ fn tch_nach_korrelation(
 fn tch_interpoliert(
     geom: &aeroacars_mqtt::navdata::NavRunway,
     buffer: &std::collections::VecDeque<TelemetrySample>,
+    // Abstand Geometriepunkt → Lande-Schwelle, wie bei `tch_actual_from_buffer`.
+    versatz_m: f64,
 ) -> Option<f32> {
     let mut vorher: Option<(f64, f32)> = None;
     let mut letzter: Option<f32> = None;
@@ -1106,7 +1117,7 @@ fn tch_interpoliert(
             geom.far_end.lon,
             s.lat,
             s.lon,
-        );
+        ) - versatz_m;
         if along < 0.0 {
             vorher = Some((along, s.agl_ft));
             // Wieder vor der Schwelle: ein frueherer Uebergang gilt nicht mehr.
@@ -1148,6 +1159,8 @@ fn tch_interpoliert(
 fn tch_actual_from_buffer(
     geom: &aeroacars_mqtt::navdata::NavRunway,
     buffer: &std::collections::VecDeque<TelemetrySample>,
+    // Abstand Geometriepunkt → Lande-Schwelle (`displacement_not_in_geometry_ft`).
+    versatz_m: f64,
 ) -> Option<f32> {
     let thr_lat = geom.threshold.lat;
     let thr_lon = geom.threshold.lon;
@@ -1155,7 +1168,7 @@ fn tch_actual_from_buffer(
     let end_lon = geom.far_end.lon;
     let mut saw_pre_threshold = false;
     for s in buffer.iter() {
-        let along = runway::along_track_m_signed(thr_lat, thr_lon, end_lat, end_lon, s.lat, s.lon);
+        let along = runway::along_track_m_signed(thr_lat, thr_lon, end_lat, end_lon, s.lat, s.lon) - versatz_m;
         if along < 0.0 {
             saw_pre_threshold = true;
             continue;

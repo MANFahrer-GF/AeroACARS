@@ -1326,6 +1326,7 @@
             geometry_implied_displaced_threshold_ft: 0,
         };
         let nav = |elev: Option<i32>| aeroacars_mqtt::navdata::NavRunway {
+            schwellenpunkt: None,
             designator: "26L".to_string(),
             magnetic_course: 260.0,
             true_course: 262.0,

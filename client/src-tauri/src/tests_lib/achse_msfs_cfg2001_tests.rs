@@ -57,6 +57,7 @@
     fn fqnp_navigraph() -> aeroacars_mqtt::navdata::NavAirport {
         let bahn = |d: &str, mag: f64, wahr: f64, t: (f64, f64, i32), e: (f64, f64, i32)| {
             aeroacars_mqtt::navdata::NavRunway {
+                schwellenpunkt: None,
                 designator: d.into(),
                 magnetic_course: mag,
                 true_course: wahr,
