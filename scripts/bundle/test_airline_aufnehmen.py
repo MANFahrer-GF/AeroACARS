@@ -174,6 +174,13 @@ class Ablauf(unittest.TestCase):
         self.assertEqual(self.lauf(name="Alpha Virtual"), 0)
         self.assertEqual(self.hinweis(), "Neue Karte. Alpha Virtual ist jetzt als Airline in AeroACARS wählbar.")
 
+    def test_satz_einer_anderen_airline_bleibt_ganz(self):
+        # Pruefer-Randfall: Name „VA“ ist das Ende von „Alpha VA“ → nichts verstümmeln.
+        satz = "Alpha VA ist jetzt als Airline in AeroACARS wählbar."
+        self.assertEqual(aa.ohne_saetze_zu(satz, {"VA"}, "de"), satz)
+        self.assertEqual(aa.ohne_saetze_zu("Neu. " + satz, {"VA"}, "de"), "Neu. " + satz)
+        self.assertEqual(aa.ohne_saetze_zu("Neu. VA ist jetzt als Airline in AeroACARS wählbar.", {"VA"}, "de"), "Neu.")
+
     def test_unveraendert_fasst_nichts_an(self):
         self.assertEqual(self.lauf(), 0)
         self.freigeben()

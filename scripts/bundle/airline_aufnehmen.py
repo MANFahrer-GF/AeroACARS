@@ -146,7 +146,9 @@ def ohne_saetze_zu(text: str, namen, sprache: str) -> str:
     for vorlage in (HINWEIS[sprache], HINWEIS_GEAENDERT[sprache]):
         for name in namen:
             muster = re.escape(vorlage).replace(re.escape("{name}"), re.escape(name)).replace(re.escape("{datum}"), r"[^)]*")
-            text = re.sub(r"\s*" + muster, "", text)
+            # Nur ganze Saetze: am Textanfang oder nach einem Satzende, sonst
+            # traefe „VA …“ auch das Ende von „Alpha VA …“ (Pruefer-Randfall).
+            text = re.sub(r"(?:^|(?<=[.!?]))\s*" + muster, "", text)
     return text.strip()
 
 
