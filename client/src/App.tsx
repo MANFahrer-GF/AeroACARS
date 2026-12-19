@@ -24,6 +24,7 @@ import { TelemetrieView } from "./components/telemetrie/TelemetrieView";
 import { Notizblock } from "./components/notizblock/Notizblock";
 import { KabinenSeite } from "./components/kabine/KabinenSeite";
 import { einstellungenLesen as kabinenEinstellungenLesen, wiedergabeStarten as kabinenWiedergabeStarten } from "./lib/kabinenansagen";
+import { useKabineNichtGebucht } from "./lib/kabineNichtGebucht";
 import { ResumeFlightBanner } from "./components/ResumeFlightBanner";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { ActivityLogPanel } from "./components/ActivityLogPanel";
@@ -957,6 +958,13 @@ function App() {
     return () => { void p.then((ab) => ab()); };
   }, [status.kind, chatAn, chatTonAn]);
 
+  // Kabine bei der Airline nicht gebucht (Partner ohne Freigabe): Reiter weg,
+  // der Kern spielt dann auch keine Musik und keine Reaktionen (19.12.2026).
+  const kabineNichtGebucht = useKabineNichtGebucht(status.kind === "loggedIn" ? status.session : null, isTauri);
+  useEffect(() => {
+    if (kabineNichtGebucht) setTab((a) => (a === "kabine" ? "flug" : a));
+  }, [kabineNichtGebucht]);
+
   const pilotIdForChat =
     status.kind === "loggedIn" ? String(status.session.profile.id) : null;
   useEffect(() => { eigenePilotIdRef.current = pilotIdForChat; }, [pilotIdForChat]);
@@ -1086,7 +1094,7 @@ function App() {
             setTab("cpdlc");
           }}
           chatAn={chatAn}
-          kabineAn={kabineAn}
+          kabineAn={kabineAn && !kabineNichtGebucht}
           bilderAn={bilderAn}
           vatsimAn={vatsimReiter}
           pilotearsAn={pilotearsReiter}

@@ -341,9 +341,46 @@ pub(crate) struct Zustand {
     nicht_freigeschaltet: bool,
 }
 
+/// Profil, fuer das der Kabinen-Server zuletzt geantwortet hat (= die Airline
+/// hat die Kabine gebucht). Thomas 19.12.2026: Ohne Buchung ist alles aus,
+/// auch Boarding-Musik und Passagier-Reaktionen, die lokal spielen.
+static KABINE_GEBUCHT_FUER: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// GSG hat das Modul immer. Eine Partner-Airline gilt erst als gebucht, wenn
+/// ihr Kabinen-Server geantwortet hat; ein 404 heisst „nicht gebucht“.
+fn gebucht(profil: &str, bestaetigt: Option<&str>) -> bool {
+    profil == secrets::PROFIL_STAMM || bestaetigt == Some(profil)
+}
+
+/// Neuer Buchungsstand nach einer Status-Antwort: Antwort = gebucht, 404 =
+/// nicht gebucht, Netz-/Serverfehler aendern nichts.
+fn bestaetigung_nach(
+    alt: Option<String>,
+    ergebnis: &Result<api_client::KabinenStatus, api_client::ApiError>,
+    profil: &str,
+) -> Option<String> {
+    match ergebnis {
+        Ok(_) => Some(profil.to_string()),
+        Err(api_client::ApiError::NotFound) => None,
+        Err(_) => alt,
+    }
+}
+
+fn buchung_merken(ergebnis: &Result<api_client::KabinenStatus, api_client::ApiError>, profil: &str) {
+    let mut g = KABINE_GEBUCHT_FUER.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    *g = bestaetigung_nach(g.take(), ergebnis, profil);
+}
+
+/// Hat die Airline des aktiven Profils die Kabine gebucht?
+pub(crate) fn kabine_gebucht() -> bool {
+    let g = KABINE_GEBUCHT_FUER.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    gebucht(&secrets::profil(), g.as_deref())
+}
+
 /// Mehr-Airline: Ein 404 beim Partnerprofil heisst „Modul nicht
 /// freigeschaltet“ (Live ohne Betreiber-Freigabe, Begleitmodul aus).
 fn zustand_aus(ergebnis: Result<api_client::KabinenStatus, api_client::ApiError>, profil: &str) -> Zustand {
+    buchung_merken(&ergebnis, profil);
     let nicht_freigeschaltet = profil != secrets::PROFIL_STAMM && matches!(ergebnis, Err(api_client::ApiError::NotFound));
     let status = ohne_modul_ist_aus(ergebnis, profil).ok();
     Zustand {
@@ -360,8 +397,11 @@ pub(crate) async fn kabinen_zustand(
 ) -> Result<Zustand, UiError> {
     let client = state.client.lock().expect("client lock").clone();
     let pirep_id = state.active_flight.lock().expect("active_flight lock").as_ref().map(|f| f.pirep_id.clone());
+    // Profil vor dem Warten festhalten: ein Airline-Wechsel waehrend der
+    // Anfrage darf die Antwort nicht der neuen Airline zuschreiben.
+    let profil = secrets::profil();
     Ok(match client {
-        Some(c) => zustand_aus(c.kabinen_status(pirep_id.as_deref()).await, &secrets::profil()),
+        Some(c) => zustand_aus(c.kabinen_status(pirep_id.as_deref()).await, &profil),
         None => Zustand { beta: None, kontingent_erschoepft: None, flug_aus: None, nicht_freigeschaltet: false },
     })
 }
@@ -1827,8 +1867,9 @@ fn musik_schritt(stats: &mut FlightStats, snap: &SimSnapshot, muster: &str, eige
 
 fn musik_takt(app: &AppHandle, flight: &Arc<ActiveFlight>, snap: &SimSnapshot, now: DateTime<Utc>) {
     let einst = einstellungen(app);
-    // Ansagen aus, Schalter aus oder Stumm: sofort still (Pflichtenheft G1).
-    if !einst.an || !einst.boarding_musik || STUMM.load(Ordering::SeqCst) {
+    // Ansagen aus, Schalter aus, Stumm oder Kabine bei der Airline nicht
+    // gebucht: sofort still (Pflichtenheft G1, Thomas 19.12.2026).
+    if !einst.an || !einst.boarding_musik || STUMM.load(Ordering::SeqCst) || !kabine_gebucht() {
         if crate::kabinen_musik::flug_aktiv() {
             crate::kabinen_musik::aus();
         }
@@ -1890,7 +1931,9 @@ static REAKTION_ZULETZT: std::sync::Mutex<Vec<(cabin_announcements::reaktion::Ar
 /// Landung“ und damit auch keine Kabine, die klatscht.
 fn reaktion_takt(app: &AppHandle, flight: &Arc<ActiveFlight>, now: DateTime<Utc>) {
     let einst = einstellungen(app);
-    let an = einst.an && einst.reaktionen && !STUMM.load(Ordering::SeqCst);
+    // Ohne gebuchte Kabine keine Passagier-Reaktionen (Thomas 19.12.2026).
+    let gebucht = kabine_gebucht();
+    let an = einst.an && einst.reaktionen && !STUMM.load(Ordering::SeqCst) && gebucht;
     let ordner = app.path().resource_dir().ok().map(|d| d.join(crate::kabinen_reaktion::ORDNER));
     let aufnahmen = |art: cabin_announcements::reaktion::Art| ordner.as_deref().map(|o| crate::kabinen_reaktion::aufnahmen(o, art.name())).unwrap_or_default();
     let jetzt_ms = now.timestamp_millis();
@@ -1901,7 +1944,7 @@ fn reaktion_takt(app: &AppHandle, flight: &Arc<ActiveFlight>, now: DateTime<Utc>
             &mut stats,
             ReaktionEingang {
                 an,
-                kabine_an: einst.an,
+                kabine_an: einst.an && gebucht,
                 airline: &flight.airline_icao,
                 ziel_geplant: &flight.arr_airport,
                 muster: &flight.aircraft_icao,
@@ -2302,7 +2345,10 @@ impl TaktAusgang for NetzAusgang<'_> {
         tauri::async_runtime::spawn(async move {
             // Die PIREP-Nummer steht mit dem Flug fest (alle Wege, die
             // einen `ActiveFlight` anlegen, nehmen sie vom Server).
-            let ergebnis = ohne_modul_ist_aus(client.kabinen_status(Some(&flight.pirep_id)).await, &secrets::profil());
+            let profil = secrets::profil();
+            let roh = client.kabinen_status(Some(&flight.pirep_id)).await;
+            buchung_merken(&roh, &profil);
+            let ergebnis = ohne_modul_ist_aus(roh, &profil);
             let jetzt = Utc::now().timestamp();
             let mut stats = flight.stats.lock().expect("flight stats");
             let Some(geaendert) = status_antwort(&mut stats, erstmals, ergebnis, jetzt) else { return };
@@ -5274,6 +5320,26 @@ pub(crate) mod tests {
         // Andere Fehler bleiben Fehler, auch bei Partnern.
         let server = api_client::ApiError::Server { status: 503, body: String::new() };
         assert!(matches!(ohne_modul_ist_aus(Err(server), "chg"), Err(api_client::ApiError::Server { status: 503, .. })));
+    }
+
+    /// Thomas 19.12.2026: Ohne gebuchte Kabine ist alles aus (auch Musik und
+    /// Reaktionen). GSG gilt immer als gebucht; eine Partner-Airline erst nach
+    /// einer Antwort ihres Kabinen-Servers, ein 404 nimmt es zurueck, ein
+    /// Netzfehler aendert nichts, ein Profilwechsel faengt bei „nicht gebucht“ an.
+    #[test]
+    fn kabine_gilt_nur_mit_buchung_als_gebucht() {
+        let ok = || Ok::<_, api_client::ApiError>(api_client::KabinenStatus { beta: true, bereit: true, flug_aus: false });
+        assert!(gebucht("gsg", None));
+        assert!(!gebucht("chg", None), "Partner vor der ersten Antwort: aus");
+        let b = bestaetigung_nach(None, &ok(), "chg");
+        assert!(gebucht("chg", b.as_deref()));
+        assert!(!gebucht("ach", b.as_deref()), "Profilwechsel: andere Airline nicht gebucht");
+        let netz = Err(api_client::ApiError::Server { status: 503, body: String::new() });
+        let b = bestaetigung_nach(b, &netz, "chg");
+        assert!(gebucht("chg", b.as_deref()), "Netzfehler aendert nichts");
+        let b = bestaetigung_nach(b, &Err(api_client::ApiError::NotFound), "chg");
+        assert!(!gebucht("chg", b.as_deref()), "404 = nicht gebucht");
+        assert!(gebucht("gsg", b.as_deref()));
     }
 
     #[test]
