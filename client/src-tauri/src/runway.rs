@@ -15,6 +15,7 @@
 //! the field name says `_ft`; bearings are degrees true (0..360).
 
 use std::sync::OnceLock;
+use aeroacars_mqtt::navdata::Schwellenpunkt;
 
 /// Embedded snapshot of the ourairports runways table. Refreshed manually
 /// when the upstream CSV gets significant updates (new airports, closed
@@ -1779,14 +1780,26 @@ pub fn lookup_runway_in_nav(
             touchdown_distance_from_threshold_ft: along_ft,
             side: side.to_string(),
             displaced_threshold_ft: rwy.displaced_threshold_ft,
-            geometry_implied_displaced_threshold_ft: geometry_implied_displacement_ft(
-                threshold_lat,
-                threshold_lon,
-                end_lat,
-                end_lon,
-                length_ft,
-                gegenschwelle_versatz_ft,
-            ),
+            // Steht an der Bahn, was ihr Schwellenpunkt ist (Szenerie-
+            // Übernahme, aus derselben Quelle wie die Koordinate), gilt
+            // das — die Selbstprobe unten wäre dann ein Gemisch aus
+            // Szenerie-Länge und Navdaten-Koordinaten (BTX 581, EETN 08).
+            // Ausgedrückt in der Sprache dieses Feldes: 0 = „nichts in der
+            // Geometrie" (voller Abzug), = gemeldeter Versatz = „bestätigt
+            // schon im Punkt" (kein Abzug), siehe
+            // `displacement_not_in_geometry_ft`.
+            geometry_implied_displaced_threshold_ft: match rwy.schwellenpunkt {
+                Some(Schwellenpunkt::Bahnanfang | Schwellenpunkt::Unklar) => 0,
+                Some(Schwellenpunkt::Landeschwelle) => rwy.displaced_threshold_ft.max(0),
+                None => geometry_implied_displacement_ft(
+                    threshold_lat,
+                    threshold_lon,
+                    end_lat,
+                    end_lon,
+                    length_ft,
+                    gegenschwelle_versatz_ft,
+                ),
+            },
         };
 
         let score = xtd_m.abs();
@@ -2598,6 +2611,7 @@ mod tests {
     /// allen 85.058 Zeilen leer.
     fn eddl_nav_ohne_belag() -> NavAirport {
         let rwy = |des: &str, tc: f64, t: (f64, f64), e: (f64, f64)| NavRunway {
+            schwellenpunkt: None,
             designator: des.to_string(),
             magnetic_course: 0.0,
             true_course: tc,
@@ -2680,6 +2694,7 @@ mod tests {
 
     fn eftp_nav_fixture() -> NavAirport {
         let rwy = |des: &str, tc: f64, length_ft: i32, t: (f64, f64), e: (f64, f64)| NavRunway {
+            schwellenpunkt: None,
             designator: des.to_string(),
             magnetic_course: 0.0,
             true_course: tc,
@@ -2787,6 +2802,7 @@ mod tests {
         // exist in OurAirports for the same airport (real secondary
         // strip, not a phantom) — dedupe must not remove either.
         let rwy = |des: &str, tc: f64, t: (f64, f64), e: (f64, f64)| NavRunway {
+            schwellenpunkt: None,
             designator: des.to_string(),
             magnetic_course: 0.0,
             true_course: tc,
@@ -2837,6 +2853,7 @@ mod tests {
         // field) — dedupe can't tell duplicate from real secondary strip,
         // so it must default to leaving the list unchanged.
         let rwy = |des: &str, t: (f64, f64), e: (f64, f64)| NavRunway {
+            schwellenpunkt: None,
             designator: des.to_string(),
             magnetic_course: 0.0,
             true_course: 90.0,
@@ -2897,6 +2914,7 @@ mod tests {
             elevation_ft: Some(85),
             runways: vec![
                 NavRunway {
+                    schwellenpunkt: None,
                     designator: "17".to_string(),
                     magnetic_course: 172.0,
                     // Computed bearing 33.838364,35.486978 → 33.809288,35.488861.
@@ -2925,6 +2943,7 @@ mod tests {
                     ils_anlagen: Vec::new(),
                 },
                 NavRunway {
+                    schwellenpunkt: None,
                     designator: "35".to_string(),
                     magnetic_course: 352.0,
                     true_course: 356.94,
@@ -3030,6 +3049,7 @@ mod tests {
             elevation_ft: Some(1998),
             runways: vec![
                 NavRunway {
+                    schwellenpunkt: None,
                     designator: "32L".to_string(),
                     magnetic_course: 320.5,
                     true_course: 322.32,
@@ -3053,6 +3073,7 @@ mod tests {
                     ils_anlagen: Vec::new(),
                 },
                 NavRunway {
+                    schwellenpunkt: None,
                     designator: "14R".to_string(),
                     magnetic_course: 140.3,
                     true_course: 142.305,
@@ -3156,6 +3177,7 @@ mod tests {
             destination(thr_07r_lat, thr_07r_lon, landing_bearing, length_m);
 
         let make_rwy = |des: &str, t_lat, t_lon, e_lat, e_lon| NavRunway {
+            schwellenpunkt: None,
             designator: des.to_string(),
             magnetic_course: 70.0,
             true_course: 70.0,
@@ -3278,6 +3300,7 @@ mod tests {
             )
         };
         NavRunway {
+            schwellenpunkt: None,
             designator: designator.to_string(),
             magnetic_course: course,
             true_course: course,

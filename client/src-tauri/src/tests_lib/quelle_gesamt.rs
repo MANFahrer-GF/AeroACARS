@@ -482,6 +482,9 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// `lib_auto_start.rs`, `spawn_vergessen_waechter` nach `spawn_auto_start_watcher`, Befehle
 /// `vergessen_waechter_status`/`vergessen_waechter_stumm` (Flug gebucht, Sim wach, nichts
 /// aufgezeichnet: Taskleiste, Mitteilung, Tonfolge).
+/// — plus Schwelle 19.12.2026 (BTX 581, `lib_bahn_korrelation.rs`): `tch_actual_from_buffer`
+/// und `tch_interpoliert` messen ab der Lande-Schwelle (`versatz_m` =
+/// `displacement_not_in_geometry_ft`), nicht mehr ab dem Bahnanfang.
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -492,4 +495,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "8f0e8bbf5d386c86078cd4c4f7abf80c1e49546900a60651f1571b260e178f60";
+const HASH_VOR_DER_ZERLEGUNG: &str = "564684324ea3924f8d3d99fd598cb67fa17bd2942a8234997c3d9edc0074c94c";

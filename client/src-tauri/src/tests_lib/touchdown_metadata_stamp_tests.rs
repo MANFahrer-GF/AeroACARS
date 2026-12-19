@@ -3521,6 +3521,7 @@
             elevation_ft: Some(465),
             runways: vec![
                 NavRunway {
+                    schwellenpunkt: None,
                     designator: "26R".to_string(),
                     magnetic_course: 265.7,
                     true_course: 265.7,
@@ -3544,6 +3545,7 @@
                     ils_anlagen: Vec::new(),
                 },
                 NavRunway {
+                    schwellenpunkt: None,
                     designator: "08L".to_string(),
                     magnetic_course: 85.7,
                     true_course: 85.7,
@@ -3615,7 +3617,7 @@
         let (lat2, lon2) = point_along(thr, end, 0.01);
         buffer.push_back(tch_sample(lat2, lon2, 20.0));
 
-        assert_eq!(tch_actual_from_buffer(&rw, &buffer), None);
+        assert_eq!(tch_actual_from_buffer(&rw, &buffer, 0.0), None);
     }
 
     /// Genuine bracket: at least one pre-threshold sample, then the first
@@ -3633,7 +3635,32 @@
         let (lat2, lon2) = point_along(thr, end, 0.01);
         buffer.push_back(tch_sample(lat2, lon2, 20.0)); // later — must NOT win
 
-        assert_eq!(tch_actual_from_buffer(&rw, &buffer), Some(48.0));
+        assert_eq!(tch_actual_from_buffer(&rw, &buffer, 0.0), Some(48.0));
+    }
+
+    /// Liegt der Geometriepunkt am Bahnanfang, gilt die Höhe an der LANDE-
+    /// Schwelle (Versatz dahinter), nicht am Belaganfang. Vorher maß X-Plane
+    /// am Belaganfang; seit die MSFS-Szenerie-Enden ebenfalls der Bahnanfang
+    /// sind (BTX 581), hätte es auch dort gegriffen.
+    #[test]
+    fn tch_gilt_an_der_landeschwelle_nicht_am_bahnanfang() {
+        let rw = eddp_26r_runway();
+        let thr = (rw.threshold.lat, rw.threshold.lon);
+        let end = (rw.far_end.lat, rw.far_end.lon);
+        let laenge_m = crate::runway::along_track_m_signed(thr.0, thr.1, end.0, end.1, end.0, end.1);
+        let bei = |m: f64| point_along(thr, end, m / laenge_m);
+        let versatz_m = 300.0;
+        let mut buffer = std::collections::VecDeque::new();
+        for (m, agl) in [(-60.0, 75.0), (20.0, 70.0), (280.0, 55.0), (320.0, 50.0), (600.0, 30.0)] {
+            let (a, o) = bei(m);
+            buffer.push_back(tch_sample(a, o, agl));
+        }
+        // Am Belaganfang (alt): 70 ft. An der Lande-Schwelle: 50 ft (Puffer)
+        // bzw. 52,5 ft (zwischen 280 m und 320 m interpoliert).
+        assert_eq!(tch_actual_from_buffer(&rw, &buffer, 0.0), Some(70.0));
+        assert_eq!(tch_actual_from_buffer(&rw, &buffer, versatz_m), Some(50.0));
+        let tch = tch_interpoliert(&rw, &buffer, versatz_m).expect("Landeschwelle ueberflogen");
+        assert!((tch - 52.5).abs() < 0.3, "TCH {tch}");
     }
 
     /// Inventur B1: Die Hoehe an der Schwelle wird zwischen der Probe davor und
@@ -3649,15 +3676,15 @@
         let (a1, o1) = point_along(thr, end, 0.002);
         buffer.push_back(tch_sample(a1, o1, 48.0));
         // Anteil 0,01 / 0,012 = 5/6 des Weges von 62 nach 48 ft.
-        let tch = tch_interpoliert(&rw, &buffer).expect("Schwelle ueberflogen");
+        let tch = tch_interpoliert(&rw, &buffer, 0.0).expect("Schwelle ueberflogen");
         assert!((tch - (62.0 - 14.0 * 5.0 / 6.0)).abs() < 0.2, "TCH {tch}");
         // Gegenprobe P-3.55: Obergrenze aus dem Paket unter den Wert -> unplausibel.
         crate::grenzwerte::mit_ersatz(|g| g.ausrollen.tch_plausibel_max_ft.wert = 50.0, || {
-            assert_eq!(tch_interpoliert(&rw, &buffer), None);
+            assert_eq!(tch_interpoliert(&rw, &buffer, 0.0), None);
         });
         // Der 5-s-Puffer-Weg liefert hier den Rohwert der ersten Probe dahinter —
         // die Interpolation ist genauer und darf davon abweichen.
-        assert_eq!(tch_actual_from_buffer(&rw, &buffer), Some(48.0));
+        assert_eq!(tch_actual_from_buffer(&rw, &buffer, 0.0), Some(48.0));
     }
 
     /// QS-Review: Nach einem Tiefanflug/Durchstart reicht die 60-s-Spur ueber
@@ -3679,7 +3706,7 @@
             let (a, o) = point_along(thr, end, frac);
             buffer.push_back(tch_sample(a, o, agl));
         }
-        let tch = tch_interpoliert(&rw, &buffer).expect("zweiter Ueberflug");
+        let tch = tch_interpoliert(&rw, &buffer, 0.0).expect("zweiter Ueberflug");
         assert!(
             tch > 50.0 && tch < 70.0,
             "es zaehlt der letzte Uebergang, war {tch}"
@@ -3699,7 +3726,7 @@
         luecke.push_back(tch_sample(a0, o0, 60.0));
         luecke.push_back(tch_sample(a1, o1, 50.0));
         assert_eq!(
-            tch_interpoliert(&rw, &luecke),
+            tch_interpoliert(&rw, &luecke, 0.0),
             None,
             "Luecke ueber ~hunderte Meter"
         );
@@ -3709,7 +3736,7 @@
         hoch.push_back(tch_sample(b0, p0, 900.0));
         hoch.push_back(tch_sample(b1, p1, 880.0));
         assert_eq!(
-            tch_interpoliert(&rw, &hoch),
+            tch_interpoliert(&rw, &hoch, 0.0),
             None,
             "900 ft ist keine Ueberflughoehe"
         );
@@ -3799,7 +3826,7 @@
         let mut buffer = std::collections::VecDeque::new();
         buffer.push_back(tch_sample(a0, o0, 1.0));
         buffer.push_back(tch_sample(a1, o1, -2.0));
-        let tch = tch_interpoliert(&rw, &buffer).expect("-0,5 ft ist plausibel");
+        let tch = tch_interpoliert(&rw, &buffer, 0.0).expect("-0,5 ft ist plausibel");
         assert!(tch < 0.0 && tch > -5.0, "{tch}");
     }
 
@@ -3812,14 +3839,14 @@
         let mut buffer = std::collections::VecDeque::new();
         let (a, o) = point_along(thr, end, 0.005);
         buffer.push_back(tch_sample(a, o, 40.0));
-        assert_eq!(tch_interpoliert(&rw, &buffer), None);
+        assert_eq!(tch_interpoliert(&rw, &buffer, 0.0), None);
         // Schwelle nie erreicht.
         let mut buffer = std::collections::VecDeque::new();
         let (a, o) = point_along(thr, end, -0.02);
         buffer.push_back(tch_sample(a, o, 90.0));
-        assert_eq!(tch_interpoliert(&rw, &buffer), None);
+        assert_eq!(tch_interpoliert(&rw, &buffer, 0.0), None);
         assert_eq!(
-            tch_interpoliert(&rw, &std::collections::VecDeque::new()),
+            tch_interpoliert(&rw, &std::collections::VecDeque::new(), 0.0),
             None
         );
     }
@@ -3851,7 +3878,7 @@
     fn tch_actual_from_buffer_none_for_empty_buffer() {
         let rw = eddp_26r_runway();
         assert_eq!(
-            tch_actual_from_buffer(&rw, &std::collections::VecDeque::new()),
+            tch_actual_from_buffer(&rw, &std::collections::VecDeque::new(), 0.0),
             None
         );
     }
@@ -3867,7 +3894,7 @@
         let (lat2, lon2) = point_along(thr, end, -0.01);
         buffer.push_back(tch_sample(lat2, lon2, 65.0));
 
-        assert_eq!(tch_actual_from_buffer(&rw, &buffer), None);
+        assert_eq!(tch_actual_from_buffer(&rw, &buffer, 0.0), None);
     }
 
     /// Build the stats + snap for a touchdown at EDDP/26R, ready for

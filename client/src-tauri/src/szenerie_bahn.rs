@@ -36,7 +36,7 @@
 //! die LAGE der Schwelle. Der Kurs darf das nicht mitentscheiden — siehe
 //! die Notiz zum entfernten Kurs-Riegel weiter unten.
 
-use aeroacars_mqtt::navdata::{NavAirport, NavRunway};
+use aeroacars_mqtt::navdata::{NavAirport, NavRunway, Schwellenpunkt};
 use sim_xplane::szenerie::{SzenerieBahn, SzenerieFlughafen};
 
 // Wie weit die Szenerie-Bahn QUER zur Navdaten-Achse liegen darf,
@@ -590,6 +590,33 @@ struct NeueAchse {
     kurs_grad: Option<f64>,
 }
 
+/// Was der Navdaten-Punkt einer Bahn ist — allein aus den UNVERÄNDERTEN
+/// Navdaten (Koordinaten, Länge, beide Versätze aus einer Quelle), mit
+/// derselben Regel wie die Zuordnung ohne Szenerie
+/// (`versatz_nicht_in_geometrie_ft`).
+///
+/// Gilt, solange die Koordinate aus den Navdaten bleibt. Meldet die
+/// Szenerie selbst einen Versatz, ersetzt `schwellen_aus_szenerie` den
+/// Punkt (dann `Bahnanfang`). Meldet sie keinen, bleibt der Navdaten-Punkt
+/// maßgeblich: MSFS-Facilities verschweigen echte versetzte Schwellen oft
+/// (LSGG 04, EDDB 06L, TAPA 25, EHBK 03 — OSM-Schwelle ±4 m am
+/// Navigraph-Punkt, Facility 0); den Punkt dann an den Facility-
+/// Belaganfang zu legen, machte diese Landungen ~300 m zu lang.
+fn navdaten_schwellenpunkt(nav: &NavAirport, orig: &NavRunway) -> Schwellenpunkt {
+    let (gemeldet_ft, geometrie_ft) = crate::runway::navigraph_versatz_ft(nav, orig);
+    if gemeldet_ft <= 0 {
+        // Kein Versatz in den Navdaten: der Punkt ist der Bahnanfang.
+        Schwellenpunkt::Bahnanfang
+    } else if crate::versatz_nicht_in_geometrie_ft(gemeldet_ft, geometrie_ft) == 0 {
+        Schwellenpunkt::Landeschwelle
+    } else if geometrie_ft <= 0 {
+        // Gemeldeter Versatz, die Geometrie zeigt keinen: Punkt am Anfang.
+        Schwellenpunkt::Bahnanfang
+    } else {
+        Schwellenpunkt::Unklar
+    }
+}
+
 /// P-4.14 (a): Die Navdaten-Achse bei MSFS durch die Facility-Mitte legen.
 ///
 /// # Warum die Mitte
@@ -748,6 +775,9 @@ pub fn uebernimm_szenerie(
     let mut aus = nav.clone();
     let mut b = UebernahmeBericht::default();
     let mut ueber_lage_vergeben: Vec<usize> = Vec::new();
+    // MSFS: Enden, deren Lande-Schwelle die Szenerie selbst festlegt
+    // (Facility-Mitte, Facility-Länge) — siehe `schwellen_aus_szenerie`.
+    let mut belaganfang: Vec<Option<((f64, f64), f64)>> = vec![None; aus.runways.len()];
 
     for (i, bahn) in aus.runways.iter_mut().enumerate() {
         // Die UNVERAENDERTE Navdaten-Bahn — Bezug fuer Mitte und Versatz.
@@ -770,6 +800,15 @@ pub fn uebernimm_szenerie(
             b.verworfene_kandidaten.extend(naechste_kandidaten(orig, sz));
             continue;
         };
+
+        // Was der Schwellenpunkt ist, BEVOR Länge und Versatz aus der
+        // Szenerie kommen — aus derselben Quelle wie die Koordinate.
+        // Bleibt sie Navdaten (MSFS: längs immer), entscheidet die
+        // Selbstprobe der UNVERÄNDERTEN Navdaten; die Zuordnung rechnet sie
+        // sonst mit der Szenerie-Länge gegen Navdaten-Koordinaten (BTX 581,
+        // EETN 08: Versatz zweimal abgezogen, −54 statt 185 m). Ersetzt
+        // X-Plane die Koordinate unten, ist sie der Bahnanfang.
+        bahn.schwellenpunkt = Some(navdaten_schwellenpunkt(nav, orig));
 
         let kurs_ab = winkelabstand(bahn.true_course, s.kurs_grad);
         if kurs_ab > b.groesste_kursabweichung_grad {
@@ -812,6 +851,9 @@ pub fn uebernimm_szenerie(
             if let Some((lat, lon)) = schwelle {
                 bahn.threshold.lat = lat;
                 bahn.threshold.lon = lon;
+                // `apt.dat` Zeile 100: Koordinate des Bahnendes, der Versatz
+                // steht getrennt daneben.
+                bahn.schwellenpunkt = Some(Schwellenpunkt::Bahnanfang);
             }
             if let Some((lat, lon)) = gegenende {
                 bahn.far_end.lat = lat;
@@ -843,6 +885,16 @@ pub fn uebernimm_szenerie(
             b.achsen.push(a);
         } else {
             let (a, neu) = msfs_achse(nav, orig, s);
+            if let (Some(_), Some(mitte), Some(l), Some(v)) = (
+                &neu,
+                a.szenerie_mitte,
+                plausibel::strecke_m(s.laenge_m),
+                plausibel::versatz_m(s.versetzte_schwelle_m),
+            ) {
+                if v > 0.0 {
+                    belaganfang[i] = Some((mitte, l));
+                }
+            }
             if let Some(neu) = neu {
                 bahn.threshold.lat = neu.schwelle.0;
                 bahn.threshold.lon = neu.schwelle.1;
@@ -967,9 +1019,67 @@ pub fn uebernimm_szenerie(
                 (vorgabe_kurs + 180.0).rem_euclid(360.0)
             };
         }
+        schwellen_aus_szenerie(&mut aus, &mut b, &belaganfang);
     }
 
     (aus, b)
+}
+
+/// MSFS: Meldet die Szenerie an einem Ende eine versetzte Schwelle, liegt
+/// die Lande-Schwelle dort, wo die SZENERIE sie hat: Belaganfang (Facility-
+/// Mitte − halbe Facility-Länge, auf der übernommenen Achse) plus der
+/// gemeldete Versatz. Der Punkt wandert an den Belaganfang, der Versatz
+/// wird voll abgezogen — dieselbe Regel wie bei X-Plane (`apt.dat`).
+///
+/// # Warum nur bei gemeldetem Versatz
+///
+/// Gemessen am 19.12.2026 über 428 MSFS-Landungen gegen die Schwellen-
+/// Knoten aus OpenStreetMap:
+/// - Meldet die Facility einen Versatz, trifft „Belaganfang + Versatz“ die
+///   echte Schwelle auf ~10 m (EBBR 25R, ENZV 36, LEPA 24L, LEMG 12,
+///   LMML 31, EDDP 26L, LEMD 32R, SPJC 16R) — auch dort, wo Navigraph sich
+///   selbst widerspricht (LMML 31: Punkt mitten im Versatz; LEMG 12:
+///   Navigraph ohne Versatz, Punkt 160 m hinter dem Belaganfang).
+/// - Meldet sie KEINEN, ist das oft nur Schweigen: LSGG 04, EDDB 06L,
+///   TAPA 25, EHBK 03 haben echte versetzte Schwellen genau am Navigraph-
+///   Punkt. Dort bleibt der Navigraph-Punkt die Schwelle.
+///
+/// BTX 581 (EETN 08): Die Zuordnung rechnete die Szenerie-Länge gegen
+/// Navigraph-Koordinaten, hielt den Versatz für „nicht im Punkt“ und zog
+/// ihn ein zweites Mal ab — −54 m statt ~190 m hinter der Schwelle.
+///
+/// Gesetzt wird der Punkt an BEIDEN Stellen (Schwelle dieser Richtung,
+/// Gegenende der Gegenrichtung) — die Zuordnung paart bit-gleich.
+fn schwellen_aus_szenerie(
+    aus: &mut NavAirport,
+    b: &mut UebernahmeBericht,
+    belaganfang: &[Option<((f64, f64), f64)>],
+) {
+    for (i, eintrag) in belaganfang.iter().enumerate() {
+        let Some((mitte, laenge_m)) = *eintrag else { continue };
+        let Some(r) = Rahmen::aus(&aus.runways[i]) else { continue };
+        let (mx, my) = r.eben(mitte);
+        let halb = laenge_m / 2.0;
+        let punkt = r.zurueck((mx - halb * r.achse.0, my - halb * r.achse.1));
+        let (alt_lat, alt_lon) = (aus.runways[i].threshold.lat, aus.runways[i].threshold.lon);
+        // Gegenrichtung: deren Gegenende ist bit-gleich diese Schwelle.
+        for j in 0..aus.runways.len() {
+            if j != i && aus.runways[j].far_end.lat == alt_lat && aus.runways[j].far_end.lon == alt_lon {
+                (aus.runways[j].far_end.lat, aus.runways[j].far_end.lon) = punkt;
+            }
+        }
+        let bahn = &mut aus.runways[i];
+        (bahn.threshold.lat, bahn.threshold.lon) = punkt;
+        bahn.schwellenpunkt = Some(Schwellenpunkt::Bahnanfang);
+        let verschoben_m = r.lage(punkt).0 - r.lage((alt_lat, alt_lon)).0;
+        if let Some(a) = b.achsen.iter_mut().find(|a| a.bahn == bahn.designator) {
+            let zusatz = format!("schwelle_aus_szenerie(belaganfang_m={verschoben_m:.1})");
+            a.grund = Some(match a.grund.take() {
+                Some(g) => format!("{g}, {zusatz}"),
+                None => zusatz,
+            });
+        }
+    }
 }
 
 #[cfg(test)]
@@ -996,6 +1106,7 @@ pub(crate) mod tests {
             longitude: 9.7042,
             elevation_ft: Some(21),
             runways: vec![NavRunway {
+                schwellenpunkt: None,
                 designator: "09".into(),
                 magnetic_course: 87.0,
                 true_course: 89.9957383300858,
@@ -1405,6 +1516,182 @@ pub(crate) mod tests {
         assert!((laengs - 30.0).abs() < 0.05 && quer.abs() < 0.05, "{laengs} {quer}");
     }
 
+    /// EETN 08/26 wie in AIRAC 2612 (`ng_runways`): die Schwelle 08 ist
+    /// schon um 787 ft versetzt (3.480 m Belag, 3.228 m Punkt zu Punkt).
+    fn eetn_nav() -> NavAirport {
+        let bahn = |d: &str, tc: f64, t: (f64, f64), e: (f64, f64), versatz: i32| NavRunway {
+            schwellenpunkt: None,
+            designator: d.into(),
+            magnetic_course: 0.0,
+            true_course: tc,
+            length_ft: 11417,
+            width_ft: Some(148),
+            surface: Some("ASP".into()),
+            threshold: punkt(t.0, t.1),
+            far_end: punkt(e.0, e.1),
+            displaced_threshold_ft: versatz,
+            ils: None,
+            glideslope_angle: 3.0,
+            tch_ft: 54,
+            ils_anlagen: Vec::new(),
+        };
+        let p08 = (59.413325, 24.81015278);
+        let p26 = (59.41317222, 24.86720833);
+        NavAirport {
+            cycle: "2612".into(),
+            valid_to: String::new(),
+            icao: "EETN".into(),
+            name: "Tallinn".into(),
+            latitude: 59.4133,
+            longitude: 24.8328,
+            elevation_ft: Some(131),
+            runways: vec![bahn("08", 90.277, p08, p26, 787), bahn("26", 270.326, p26, p08, 0)],
+        }
+    }
+
+    /// MSFS-Facility für EETN aus dem Flug BTX 581 (18.12.2026, Eingabe-
+    /// Dokument): Mitte, Länge 3.489,96 m, Versatz 08 = 784 ft.
+    fn eetn_msfs() -> SzenerieFlughafen {
+        let [a, b] = sim_msfs::facility::bahn_paar(
+            (59.41324146095728, 24.836608543674537),
+            90.25267127354766,
+            3489.96,
+            45.4152,
+            1,
+            (8, 0, 784.0 * 0.3048),
+            (26, 0, 0.0),
+        );
+        SzenerieFlughafen {
+            icao: "EETN".into(),
+            quelle: "Test".into(),
+            bahnen: vec![a, b],
+            ..Default::default()
+        }
+    }
+
+    /// Aufsetzpunkt BTX 581 (Flugprotokoll, `touchdown_complete`).
+    const BTX581_TD: (f64, f64, f32) = (59.413269271432945, 24.81342490803264, 90.97433);
+
+    fn td_ab_landeschwelle_m(nav: &NavAirport) -> (f64, Option<Schwellenpunkt>) {
+        let rm = crate::runway::lookup_runway_in_nav(BTX581_TD.0, BTX581_TD.1, BTX581_TD.2, nav)
+            .expect("EETN 08 zugeordnet");
+        assert_eq!(rm.runway_ident, "08");
+        let punkt = nav.runways.iter().find(|r| r.designator == "08").unwrap().schwellenpunkt;
+        (crate::bahnmasse(&rm).td_m, punkt)
+    }
+
+    /// BTX 581: Der Client zeigte −54 m („vor der Schwelle“, 30 Punkte
+    /// Abzug), weil die Selbstprobe die Szenerie-Länge (3.490 m) gegen die
+    /// Navigraph-Koordinaten rechnete. Der Navigraph-Punkt IST die Lande-
+    /// Schwelle (OSM: 3 m daneben) — 185 m dahinter.
+    #[test]
+    fn btx581_eetn08_aufsetzpunkt_hinter_der_schwelle() {
+        let (aus, b) = uebernimm_szenerie(&eetn_nav(), &eetn_msfs(), Quelle::MsfsFacility);
+        let a = b.achsen.iter().find(|a| a.bahn == "08").unwrap();
+        assert!(a.grund.as_deref().unwrap_or("").contains("schwelle_aus_szenerie"), "{a:?}");
+        let bahn = aus.runways.iter().find(|r| r.designator == "08").unwrap();
+        assert_eq!(bahn.length_ft, (3489.96_f64 / 0.3048).round() as i32, "Länge aus der Szenerie");
+        assert_eq!(bahn.displaced_threshold_ft, 784, "Versatz aus der Szenerie");
+        // Gegenrichtung bit-gleich mitgezogen.
+        let r26 = aus.runways.iter().find(|r| r.designator == "26").unwrap();
+        assert_eq!((r26.far_end.lat, r26.far_end.lon), (bahn.threshold.lat, bahn.threshold.lon));
+        let (td, punkt) = td_ab_landeschwelle_m(&aus);
+        assert_eq!(punkt, Some(Schwellenpunkt::Bahnanfang));
+        // Szenerie-Schwelle = Belaganfang + 239 m; OSM-Schwelle liegt 7 m
+        // daneben (185 m ab Navigraph-Punkt).
+        assert!((td - 192.5).abs() < 1.5, "BTX 581: {td}");
+    }
+
+    /// LEMG 12 / LMML 31: Navigraph widerspricht sich (kein Versatz bzw.
+    /// Punkt mitten im Versatz), die Szenerie meldet Belag und Versatz.
+    /// Gemessen wird ab Belaganfang + Szenerie-Versatz, unabhängig davon,
+    /// wo der Navigraph-Punkt liegt.
+    #[test]
+    fn szenerie_versatz_gilt_auch_wenn_navigraph_keinen_kennt() {
+        let mut nav = eetn_nav();
+        nav.runways[0].displaced_threshold_ft = 0;
+        let mut sz = eetn_msfs();
+        // 150 m statt 239 m: die Schwelle liegt 89 m VOR dem Navigraph-Punkt.
+        sz.bahnen[0].versetzte_schwelle_m = 150.0;
+        let (aus, _) = uebernimm_szenerie(&nav, &sz, Quelle::MsfsFacility);
+        let (td, punkt) = td_ab_landeschwelle_m(&aus);
+        assert_eq!(punkt, Some(Schwellenpunkt::Bahnanfang));
+        assert!((td - (192.5 + 89.0)).abs() < 2.0, "{td}");
+    }
+
+    /// Nur Navdaten, keine Szenerie: dieselbe Antwort.
+    #[test]
+    fn btx581_eetn08_nur_navdaten() {
+        let (td, punkt) = td_ab_landeschwelle_m(&eetn_nav());
+        assert_eq!(punkt, None);
+        assert!((td - 185.2).abs() < 1.0, "{td}");
+    }
+
+    /// Szenerie meldet KEINEN Versatz (LSGG 04, EDDB 06L, TAPA 25 …), die
+    /// Navdaten-Schwelle ist versetzt: gemessen wird ab dem Navdaten-Punkt
+    /// (= echte Schwelle), nichts abgezogen; die nutzbare Länge folgt dem
+    /// Szenerie-Wert 0 (Regel TJPS 12).
+    #[test]
+    fn szenerie_ohne_versatz_misst_ab_der_navdaten_landeschwelle() {
+        let mut sz = eetn_msfs();
+        for b in &mut sz.bahnen {
+            b.versetzte_schwelle_m = 0.0;
+        }
+        let (aus, _) = uebernimm_szenerie(&eetn_nav(), &sz, Quelle::MsfsFacility);
+        let (td, punkt) = td_ab_landeschwelle_m(&aus);
+        assert_eq!(punkt, Some(Schwellenpunkt::Landeschwelle));
+        assert!((td - 185.2).abs() < 1.0, "{td}");
+        assert_eq!(aus.runways[0].displaced_threshold_ft, 0);
+    }
+
+    /// Einordnung nur aus den Navdaten: versetzt im Punkt → Landeschwelle;
+    /// kein Versatz → Bahnanfang; Punkt am Belaganfang (Geometrie zeigt
+    /// keinen Versatz) → Bahnanfang; Geometrie passt zu keinem von beiden
+    /// → Unklar (gerechnet wie Bahnanfang, voller Abzug).
+    #[test]
+    fn navdaten_schwellenpunkt_ordnet_aus_einer_quelle_ein() {
+        let nav = eetn_nav();
+        assert_eq!(navdaten_schwellenpunkt(&nav, &nav.runways[0]), Schwellenpunkt::Landeschwelle);
+        assert_eq!(navdaten_schwellenpunkt(&nav, &nav.runways[1]), Schwellenpunkt::Bahnanfang);
+        let cos_b = 59.4133_f64.to_radians().cos();
+        let zurueck = |m: f64| {
+            let mut n = eetn_nav();
+            n.runways[0].threshold.lon -= m / (111_320.0 * cos_b);
+            n.runways[1].far_end = n.runways[0].threshold.clone();
+            n
+        };
+        // 240 m zurück an den Belaganfang.
+        let n = zurueck(240.0);
+        assert_eq!(navdaten_schwellenpunkt(&n, &n.runways[0]), Schwellenpunkt::Bahnanfang);
+        // 120 m zurück: weder Anfang noch Schwelle.
+        let n = zurueck(120.0);
+        assert_eq!(navdaten_schwellenpunkt(&n, &n.runways[0]), Schwellenpunkt::Unklar);
+        let rm = crate::runway::lookup_runway_in_nav(BTX581_TD.0, BTX581_TD.1, BTX581_TD.2, &{
+            let mut m = n.clone();
+            m.runways[0].schwellenpunkt = Some(Schwellenpunkt::Unklar);
+            m
+        })
+        .unwrap();
+        assert_eq!(crate::displacement_not_in_geometry_ft(&rm), 787, "Unklar: voller Abzug");
+    }
+
+    /// X-Plane: die `apt.dat`-Koordinate ist das Bahnende → Bahnanfang,
+    /// der Versatz wird voll abgezogen.
+    #[test]
+    fn xplane_ende_ist_der_bahnanfang() {
+        let mut sz = eetn_msfs();
+        let cos_b = 59.4133_f64.to_radians().cos();
+        // Szenerie-Enden: 08 am Belaganfang (240 m vor dem Navigraph-Punkt).
+        sz.bahnen[0].schwelle = (59.413325, 24.81015278 - 240.0 / (111_320.0 * cos_b));
+        sz.bahnen[0].gegenende = (59.41317222, 24.86720833);
+        sz.bahnen[1].schwelle = sz.bahnen[0].gegenende;
+        sz.bahnen[1].gegenende = sz.bahnen[0].schwelle;
+        let (aus, _) = uebernimm_szenerie(&eetn_nav(), &sz, Quelle::XPlaneDatei);
+        let (td, punkt) = td_ab_landeschwelle_m(&aus);
+        assert_eq!(punkt, Some(Schwellenpunkt::Bahnanfang));
+        assert!((td - 185.2).abs() < 2.0, "{td}");
+    }
+
     /// Plausibilitaet: Mitte weiter als die halbe Navdaten-Bahnlaenge von
     /// der Navdaten-Mitte → Navdaten-Achse, Grund im Bericht. Die Breite
     /// kommt trotzdem — und genau dann darf die Achse NICHT als aus der
@@ -1435,6 +1722,7 @@ pub(crate) mod tests {
     /// UUDD, Navigraph 2610 (`nav_runways` auf live, lesend; 2611 gleich).
     fn uudd_navigraph() -> NavAirport {
         let z = |d: &str, k: f64, l: i32, w: i32, t: (f64, f64), e: (f64, f64)| NavRunway {
+            schwellenpunkt: None,
             designator: d.into(),
             magnetic_course: k - 11.7,
             true_course: k,
@@ -1673,6 +1961,7 @@ pub fn test_navairport(icao: &str, zeilen: &[Vec<String>]) -> NavAirport {
         runways: zeilen
             .iter()
             .map(|t| NavRunway {
+                schwellenpunkt: None,
                 designator: t[1].clone(),
                 magnetic_course: z(&t[3]),
                 true_course: z(&t[2]),

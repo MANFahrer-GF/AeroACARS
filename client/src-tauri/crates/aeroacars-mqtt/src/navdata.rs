@@ -99,6 +99,34 @@ pub struct NavRunway {
     /// (auch bei älteren Servern und Zwischenspeichern).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ils_anlagen: Vec<NavIlsAnlage>,
+    /// Was der Punkt `threshold` ist: der physische Bahnanfang oder schon
+    /// die versetzte Lande-Schwelle. Festgelegt EINMAL dort, wo die
+    /// Koordinate gesetzt wird (Szenerie-Übernahme), aus derselben Quelle
+    /// wie die Koordinate. `None` = unveränderte Navdaten; dann prüft die
+    /// Zuordnung selbst, mit Länge und Versätzen derselben Navdaten
+    /// (`runway::geometry_implied_displacement_ft`).
+    ///
+    /// Grund (BTX 581, EETN 08, 18.12.2026): Die Selbstprobe lief mit der
+    /// Szenerie-Länge gegen Navigraph-Koordinaten, sah den schon versetzten
+    /// Navigraph-Punkt als Bahnanfang und zog den Versatz zweimal ab.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schwellenpunkt: Option<Schwellenpunkt>,
+}
+
+/// Siehe `NavRunway::schwellenpunkt`.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Schwellenpunkt {
+    /// Physischer Bahnanfang: der volle Versatz liegt noch vor der
+    /// Lande-Schwelle und wird von der gemessenen Distanz abgezogen.
+    Bahnanfang,
+    /// Schon die Lande-Schwelle: nichts abziehen.
+    Landeschwelle,
+    /// Die Selbstprobe der Navdaten bestätigt weder das eine noch das
+    /// andere (Versatz gemeldet, Geometrie passt nicht dazu). Gerechnet
+    /// wird vorsichtig wie `Bahnanfang` (voller Abzug, die Sperrzonen-
+    /// Prüfung bleibt an); der Zustand bleibt als solcher sichtbar.
+    Unklar,
 }
 
 impl NavRunway {
