@@ -802,6 +802,9 @@ describe("Verbundene Seite", () => {
     expect(within(zeile).getByText("Please contact me on 124.725")).toBeInTheDocument();
     expect(within(zeile).getByText("124.725")).toBeInTheDocument();
   });
+  // Unter Volllast (cargo parallel) brauchte der Abruf länger als die
+  // Standard-Sekunde von findBy — einmal so gerissen (19.12.2026).
+  const LAST = { timeout: 5000 };
   it("Ausweichziel: neues Ziel im VATSIM-Plan nach dem Abheben wird erst nach Bestätigung übernommen", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const ich = netz.daten.pilots[0];
@@ -810,10 +813,10 @@ describe("Verbundene Seite", () => {
       ich.flight_plan.arrival = "LOWS";
       antwortet(() => verbunden({ abgehoben: true }));
       render(<VatsimPanel />);
-      await screen.findAllByText(/EDDF → LOWS/);
+      await screen.findAllByText(/EDDF → LOWS/, {}, LAST);
       ich.flight_plan.arrival = "LOWI";
       await act(async () => { vi.advanceTimersByTime(15_000); });
-      expect(await screen.findByText(/neues Ziel: LOWI \(geplant LOWS\)/)).toBeInTheDocument();
+      expect(await screen.findByText(/neues Ziel: LOWI \(geplant LOWS\)/, {}, LAST)).toBeInTheDocument();
       // Verwerfen: Ziel bleibt, Hinweis weg.
       fireEvent.click(screen.getByRole("button", { name: "Verwerfen" }));
       expect(screen.queryByRole("alert")).toBeNull();
@@ -821,8 +824,8 @@ describe("Verbundene Seite", () => {
       // Erneute Änderung: Übernehmen stellt Kopf und Wetter um.
       ich.flight_plan.arrival = "LOWG";
       await act(async () => { vi.advanceTimersByTime(15_000); });
-      fireEvent.click(await screen.findByRole("button", { name: "Übernehmen" }));
-      expect(await screen.findByText(/Ausweichziel LOWG \(geplant LOWS\)/)).toBeInTheDocument();
+      fireEvent.click(await screen.findByRole("button", { name: "Übernehmen" }, LAST));
+      expect(await screen.findByText(/Ausweichziel LOWG \(geplant LOWS\)/, {}, LAST)).toBeInTheDocument();
       expect(document.querySelector(".vt-kopf")).toHaveTextContent("EDDF → LOWG");
       expect(ipc.invoke).toHaveBeenCalledWith("vatsim_metar_anfordern", { station: "LOWG" });
     } finally {
