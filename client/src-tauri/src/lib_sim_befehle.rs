@@ -33,6 +33,17 @@ static SIM_WAHL_SPERRE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// `secrets.json` und `activity_log.json` ueberstehen das Abmelden.
 ///
 /// Laeuft als ERSTES im Setup, bevor irgendetwas davon geschrieben wird.
+/// Beim Start festgestellt, bevor etwas geschrieben wird: Neuinstallation?
+/// Der Einrichtungs-Assistent erscheint nur dann (Mehr-Airline E2, Pruefung
+/// 19.12., B4) — ein abgemeldeter Bestandspilot sieht ihn nicht.
+static NEUINSTALLATION: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+
+/// `None`: unbekannt (Pfade nicht lesbar) — die Oberflaeche entscheidet dann
+/// wie bisher an ihrem eigenen Merker.
+pub(crate) fn neuinstallation() -> Option<bool> {
+    NEUINSTALLATION.get().copied()
+}
+
 fn sim_config_bei_neuinstallation(app: &AppHandle) {
     let (Ok(sim), Ok(site)) = (sim_config_path(app), site_config_path(app)) else {
         return;
@@ -54,7 +65,9 @@ fn sim_config_bei_neuinstallation(app: &AppHandle) {
                 .map(|d| d.join(ACTIVITY_LOG_FILE)),
         ),
     ];
-    if !sim_auto::ist_neuinstallation(&spuren) {
+    let neu = sim_auto::ist_neuinstallation(&spuren);
+    let _ = NEUINSTALLATION.set(neu);
+    if !neu {
         return;
     }
     let _sperre = SIM_WAHL_SPERRE.lock().unwrap_or_else(|e| e.into_inner());

@@ -1037,8 +1037,10 @@ fn der_worker_leert_die_ablage_vor_dem_client_riegel() {
     // gegenueber Thread-Nebenlaeufigkeit, nicht nur gegenueber Awaits) —
     // das ist derselbe Riegel, nur andere Formulierung. Seit Runde 13
     // liefert `aktuelle_session_atomar` zusaetzlich die Sitzungs-Epoche.
+    // Mehr-Airline (19.12.): `aktuelle_session_mit_eigentuemer` — dieselben
+    // Sperren, liefert die Eigentuemer-Kennung der Airline mit.
     let riegel = worker
-        .find("let Some((client, pilot_id, _epoche)) = aktuelle_session_atomar(&state) else")
+        .find("let Some((client, aktuelle_identitaet)) = aktuelle_session_mit_eigentuemer(&state) else")
         .expect("Client-Riegel nicht gefunden — wurde er umgebaut?");
     assert!(
         drain < riegel,

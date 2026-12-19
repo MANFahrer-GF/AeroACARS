@@ -36,9 +36,10 @@ export function webseiteCockpit(baseUrl: string | null | undefined): string | un
   return /^https?:\/\//i.test(basis) ? `${basis}/dashboard` : undefined;
 }
 
-export function erlaubterReiter(tab: Tab, bilderAn: boolean, vatsimAn = false): Tab {
+export function erlaubterReiter(tab: Tab, bilderAn: boolean, vatsimAn = false, pilotearsAn = vatsimAn): Tab {
   if (tab === "bilder" && !bilderAn) return "flug";
-  if ((tab === "vatsim" || tab === "pilotears") && !vatsimAn) return "flug";
+  if (tab === "vatsim" && !vatsimAn) return "flug";
+  if (tab === "pilotears" && !pilotearsAn) return "flug";
   return tab;
 }
 
@@ -244,6 +245,7 @@ export function Sidebar({
   kabineAn,
   bilderAn,
   vatsimAn,
+  pilotearsAn = vatsimAn,
   unreadNews,
   webseiteUrl,
   hasActiveFlight,
@@ -270,6 +272,8 @@ export function Sidebar({
   bilderAn?: boolean;
   /** Fähigkeit `vatsim-1` und Windows-Host (vPilot): sonst kein Reiter „VATSIM“. */
   vatsimAn?: boolean;
+  /** Wie `vatsimAn`, aber für den Reiter „Pilot Ears“ (je Programm ausblendbar). */
+  pilotearsAn?: boolean;
   unreadNews: number;
   /** Adresse der Webseite der VA (aus der Anmeldung); ohne Anmeldung kein Symbol. */
   webseiteUrl?: string;
@@ -324,7 +328,7 @@ export function Sidebar({
         {vatsimAn && (
           <Item icon={I.vatsim} label={t("tabs.vatsim")} active={tab === "vatsim"} onClick={() => setTab("vatsim")} />
         )}
-        {vatsimAn && (
+        {pilotearsAn && (
           <Item icon={I.pilotears} label={t("tabs.pilotears")} active={tab === "pilotears"} onClick={() => setTab("pilotears")} />
         )}
         {chatAn && (

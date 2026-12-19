@@ -178,7 +178,7 @@ export function BilderTab({ pilotId, pilotName, aktiverFlug, simKind, onKarteOef
   }
 
   function sendenMit(ziel: string[]) {
-    if (ziel.length === 0) return;
+    if (ziel.length === 0 || !z.kanal) return;
     setAuswahl(new Set(ziel));
     if (z.eingeschaltet !== true) { setEinschaltenOffen(true); return; }
     void bilderStore.kontingentHolen();
@@ -189,6 +189,7 @@ export function BilderTab({ pilotId, pilotName, aktiverFlug, simKind, onKarteOef
     const s = z.sendestand[id];
     const gleiche = s ? Object.entries(z.sendestand).filter(([, x]) => x.phase === "fehlgeschlagen" && x.sendungId === s.sendungId).map(([k]) => k) : [id];
     setAuswahl(new Set(gleiche.length ? gleiche : [id]));
+    if (!z.kanal) return;
     if (z.eingeschaltet !== true) { setEinschaltenOffen(true); return; }
     void bilderStore.kontingentHolen();
     setSendenOffen(true);
@@ -302,6 +303,11 @@ export function BilderTab({ pilotId, pilotName, aktiverFlug, simKind, onKarteOef
         </div>
       </header>
 
+      {!z.kanal && (
+        <div className="bt-meldungen" data-testid="bilder-kein-kanal">
+          <Notice tone="info" detail={t("bilder.kein_kanal_hinweis")} />
+        </div>
+      )}
       {meldung && (
         <div className="bt-meldungen">
           <Notice tone={meldung.art === "ok" ? "success" : "error"} detail={t(meldung.schluessel, { ...meldung.werte, ...(meldung.werte?.grundText ? { grund: t(String(meldung.werte.grundText)) } : {}) })} actions={<Button size="sm" variant="quiet" onClick={() => bilderStore.meldungLoeschen()} aria-label={t("bilder.meldung.schliessen")}>{Symbol.zu}</Button>} />
@@ -413,6 +419,7 @@ export function BilderTab({ pilotId, pilotName, aktiverFlug, simKind, onKarteOef
             aktivePirep={aktiverFlug?.pirep_id ?? null}
             einzelAktionen={auswahl.size === 0}
             onSenden={sendenDetail}
+            sendenAus={!z.kanal}
             mitOrdner={isTauri}
             onOrdner={() => void ordnerZeigen()}
             onLoeschen={() => offen && void loeschen([offen.id])}
@@ -436,7 +443,7 @@ export function BilderTab({ pilotId, pilotName, aktiverFlug, simKind, onKarteOef
           <span className="bt-leiste__info">
             {t("bilder.leiste.info", { groesse: bytesText(gewaehlteBilder.reduce((s, e) => s + e.groesse, 0), sprache), max: GRENZEN.max_je_sendung })}
             {" · "}
-            {z.kontingent ? (z.kontingent.rest > 0 ? t("bilder.kontingent.rest", { rest: z.kontingent.rest, grenze: z.kontingent.grenze }) : t("bilder.kontingent.leer", { minuten: Math.max(1, Math.ceil(z.kontingent.retry_after / 60)) })) : t("bilder.kontingent.unbekannt")}
+            {!z.kanal ? t("bilder.leiste.kein_kanal") : z.kontingent ? (z.kontingent.rest > 0 ? t("bilder.kontingent.rest", { rest: z.kontingent.rest, grenze: z.kontingent.grenze }) : t("bilder.kontingent.leer", { minuten: Math.max(1, Math.ceil(z.kontingent.retry_after / 60)) })) : t("bilder.kontingent.unbekannt")}
           </span>
           {auswahl.size > GRENZEN.max_je_sendung && <span className="bt-leiste__warn">{t("bilder.senden.zu_viele", { max: GRENZEN.max_je_sendung })}</span>}
           {z.serverErreichbar === true && <span className="bt-leiste__server">{t("bilder.leiste.server_ok")}</span>}
@@ -448,7 +455,8 @@ export function BilderTab({ pilotId, pilotName, aktiverFlug, simKind, onKarteOef
             <Button variant="quiet" onClick={() => setAuswahl(new Set())}>{t("bilder.leiste.aufheben")}</Button>
             {isTauri && <Button iconLeft={Symbol.herunter} onClick={() => void bilderStore.exportieren([...auswahl])}>{t("bilder.leiste.exportieren")}</Button>}
             <Button variant="danger" iconLeft={Symbol.papierkorb} onClick={() => void loeschen([...auswahl])}>{t("bilder.leiste.papierkorb")}</Button>
-            <Button variant="primary" iconLeft={Symbol.senden} disabled={auswahl.size > GRENZEN.max_je_sendung || !reichtKontingent(auswahl.size, z.kontingent)} onClick={() => sendenMit([...auswahl])}>
+            <Button variant="primary" iconLeft={Symbol.senden} disabled={!z.kanal || auswahl.size > GRENZEN.max_je_sendung || !reichtKontingent(auswahl.size, z.kontingent)}
+              title={z.kanal ? undefined : t("bilder.leiste.kein_kanal")} onClick={() => sendenMit([...auswahl])}>
               {auswahl.size === 1 ? t("bilder.leiste.senden_eins") : t("bilder.leiste.senden_n", { count: auswahl.size })}
             </Button>
           </div>
@@ -465,6 +473,7 @@ export function BilderTab({ pilotId, pilotName, aktiverFlug, simKind, onKarteOef
         geoStufe={z.geoStufe}
         kontingent={z.kontingent}
         serverAus={serverAus}
+        kanalAus={!z.kanal}
         onGeo={(s) => void bilderStore.geoStufeSetzen(s)}
         onSenden={(text, stufe) => void senden_ausfuehren(text, stufe)}
         onZu={sendenAbbrechen}

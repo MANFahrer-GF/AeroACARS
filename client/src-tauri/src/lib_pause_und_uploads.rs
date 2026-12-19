@@ -435,7 +435,7 @@ fn upload_konto(app: &AppHandle) -> Option<String> {
         .authenticated_pilot_id
         .lock()
         .expect("authenticated_pilot_id lock")
-        .map(|id| landungs_eingabe::konto(&id.to_string()))
+        .map(|id| landungs_eingabe::konto(&eigentuemer(id)))
 }
 
 /// Stoesst den Arbeiter der Upload-Warteschlange an (sofortiger Durchlauf).
@@ -497,11 +497,10 @@ async fn flugprotokolle_senden(app: &AppHandle, daten: &std::path::Path) {
     }
     let state = app.state::<AppState>();
     let epoche = aktuelle_epoche(&state);
-    let angemeldet = *state
-        .authenticated_pilot_id
-        .lock()
-        .expect("authenticated_pilot_id lock");
-    let angemeldet_text = angemeldet.map(|id| id.to_string());
+    // Eigentuemer je Airline (Pruefung 19.12., B1): wie beim Einreihen.
+    let angemeldet_mit = angemeldet_mit_eigentuemer(&state);
+    let angemeldet = angemeldet_mit.as_ref().map(|(id, _)| *id);
+    let angemeldet_text = angemeldet_mit.map(|(_, ich)| ich);
     let aktiv = state
         .active_flight
         .lock()
@@ -510,7 +509,7 @@ async fn flugprotokolle_senden(app: &AppHandle, daten: &std::path::Path) {
         .map(|f| f.pirep_id.clone());
     let pireps_offen: std::collections::HashSet<String> =
         pirep_queue::list_all(app).into_iter().map(|q| q.pirep_id).collect();
-    let konto = angemeldet.map(|id| landungs_eingabe::konto(&id.to_string()));
+    let konto = angemeldet_text.as_deref().map(landungs_eingabe::konto);
     let eingaben_offen = uw::eingaben_offen(daten, konto.as_deref());
     // Nur mit Zugangsdaten DIESES Kontos (siehe `MQTT_KEYRING_PHPVMS_PILOT`).
     let zugang = angemeldet.and_then(|id| {
@@ -634,7 +633,7 @@ fn paket_pruefung_hinweis(app: &AppHandle) -> impl FnOnce(i64) + Send + 'static 
             Some(
                 "AeroACARS konnte den Stand der Bewertungsregeln nicht beim Live-Server abfragen und \
                  rechnet mit dem vorhandenen Stand weiter. Bitte Internetverbindung prüfen; \
-                 hält das an, beim GSG-Team melden."
+                 hält das an, bei deiner Airline melden."
                     .to_string(),
             ),
         );
@@ -652,7 +651,7 @@ fn uploads_ausstehend(app: AppHandle) -> Vec<upload_warteschlange::Ausstehend> {
         .authenticated_pilot_id
         .lock()
         .expect("authenticated_pilot_id lock")
-        .map(|id| id.to_string());
+        .map(eigentuemer);
     let konto = besitzer.as_deref().map(landungs_eingabe::konto);
     upload_warteschlange::ausstehend(&daten, konto.as_deref(), besitzer.as_deref())
 }
@@ -678,7 +677,7 @@ fn spawn_flight_log_upload(
                 .authenticated_pilot_id
                 .lock()
                 .expect("authenticated_pilot_id lock")
-                .map(|id| id.to_string())
+                .map(eigentuemer)
         });
         match (app.path().app_data_dir(), besitzer) {
             (Ok(daten), Some(besitzer)) if flugprotokoll_pfad(&daten, &pirep_id).exists() => {
@@ -707,7 +706,7 @@ fn spawn_flight_log_upload(
                 .authenticated_pilot_id
                 .lock()
                 .expect("authenticated_pilot_id lock")
-                .map(|id| id.to_string());
+                .map(eigentuemer);
             if aktuell.as_deref() != Some(erwartet) {
                 tracing::warn!(
                     pirep_id = %pirep_id,

@@ -3,7 +3,7 @@
 //! Nur der Kern kennt den phpVMS-Schluessel des Piloten. Damit ein Fenster aus
 //! dem Laufzeit-Paket ein phpVMS-Modul ansprechen kann, ohne dass jedes neue
 //! Feld einen Client braucht, reicht dieser Befehl Methode, Pfad, Abfrage und
-//! JSON durch. Der Host bleibt fest `ALLOWED_PHPVMS_HOST`, der Pfad muss auf
+//! JSON durch. Der Host ist der des geltenden Profils (signierte Airline-Liste), der Pfad muss auf
 //! der Paketliste stehen (`tabellen/modul-api.json`) und die feste Pruefung in
 //! `paket-endpunkte` bestehen, die phpVMS-Kernpfade und jede
 //! Drehbuch-Bestellung ausschliesst.
@@ -100,10 +100,10 @@ pub(crate) async fn modul_api(
     let Some(pilot) = angemeldet(&app) else {
         return Err(UiError::new("modul_api_anmeldung", "no active session"));
     };
-    let Some(schluessel) = crate::secrets_load_phpvms_key() else {
+    let Some((host, schluessel)) = crate::phpvms_zugang() else {
         return Err(UiError::new("modul_api_anmeldung", "no active session"));
     };
-    let url = format!("https://{}{}", crate::ALLOWED_PHPVMS_HOST, pfad);
+    let url = format!("https://{host}{pfad}");
     let antwort = async {
         let c = reqwest::Client::builder()
             .timeout(Duration::from_secs(TIMEOUT_S))

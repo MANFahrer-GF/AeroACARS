@@ -460,7 +460,7 @@ async fn flight_end_manual(
                 .authenticated_pilot_id
                 .lock()
                 .expect("authenticated_pilot_id lock")
-                .map(|id| id.to_string());
+                .map(eigentuemer);
             // v0.12.5 (Bug B): Forensik-Upload auch beim manuellen File.
             // Codex-Folgefund (adversarial, 05.09.2026, zehnte Runde): die
             // Identitaet geht jetzt mit — `spawn_flight_log_upload` prueft
@@ -913,7 +913,7 @@ async fn flight_cancel(
         .authenticated_pilot_id
         .lock()
         .expect("authenticated_pilot_id lock")
-        .map(|id| id.to_string());
+        .map(eigentuemer);
     spawn_flight_log_upload(&app, flight.pirep_id.clone(), besitzer, true);
     result?;
     log_activity(

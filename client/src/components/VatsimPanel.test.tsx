@@ -53,7 +53,8 @@ import {
   PilotEarsSeite, driftText, pttTastenText, pilotEarsStufe, pilotEarsVeraltet, pilotEarsZustand, profilAnhaengen, programmName, schwelleDb, schwelleLinear, type PilotEarsStatus,
 } from "./PilotEarsSeite";
 import { glattePfad, laufende } from "./vatsim/PegelVerlauf";
-import { VatsimEinstellungen } from "./vatsim/VatsimEinstellungen";
+import { ANLEITUNG_ZUSATZPROGRAMME, VatsimEinstellungen } from "./vatsim/VatsimEinstellungen";
+import { MENUE_KEY, menueLesen } from "../lib/menueProgramme";
 
 // Zuerst aushängen, dann zurücksetzen: Vitest führt afterEach-Hooks rückwärts
 // aus, das automatische cleanup() von Testing Library lief also erst NACH dem
@@ -802,6 +803,9 @@ describe("Verbundene Seite", () => {
     expect(within(zeile).getByText("Please contact me on 124.725")).toBeInTheDocument();
     expect(within(zeile).getByText("124.725")).toBeInTheDocument();
   });
+  // Unter Volllast (cargo parallel) brauchte der Abruf länger als die
+  // Standard-Sekunde von findBy — einmal so gerissen (19.12.2026).
+  const LAST = { timeout: 5000 };
   it("Ausweichziel: neues Ziel im VATSIM-Plan nach dem Abheben wird erst nach Bestätigung übernommen", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const ich = netz.daten.pilots[0];
@@ -810,10 +814,10 @@ describe("Verbundene Seite", () => {
       ich.flight_plan.arrival = "LOWS";
       antwortet(() => verbunden({ abgehoben: true }));
       render(<VatsimPanel />);
-      await screen.findAllByText(/EDDF → LOWS/);
+      await screen.findAllByText(/EDDF → LOWS/, {}, LAST);
       ich.flight_plan.arrival = "LOWI";
       await act(async () => { vi.advanceTimersByTime(15_000); });
-      expect(await screen.findByText(/neues Ziel: LOWI \(geplant LOWS\)/)).toBeInTheDocument();
+      expect(await screen.findByText(/neues Ziel: LOWI \(geplant LOWS\)/, {}, LAST)).toBeInTheDocument();
       // Verwerfen: Ziel bleibt, Hinweis weg.
       fireEvent.click(screen.getByRole("button", { name: "Verwerfen" }));
       expect(screen.queryByRole("alert")).toBeNull();
@@ -821,8 +825,8 @@ describe("Verbundene Seite", () => {
       // Erneute Änderung: Übernehmen stellt Kopf und Wetter um.
       ich.flight_plan.arrival = "LOWG";
       await act(async () => { vi.advanceTimersByTime(15_000); });
-      fireEvent.click(await screen.findByRole("button", { name: "Übernehmen" }));
-      expect(await screen.findByText(/Ausweichziel LOWG \(geplant LOWS\)/)).toBeInTheDocument();
+      fireEvent.click(await screen.findByRole("button", { name: "Übernehmen" }, LAST));
+      expect(await screen.findByText(/Ausweichziel LOWG \(geplant LOWS\)/, {}, LAST)).toBeInTheDocument();
       expect(document.querySelector(".vt-kopf")).toHaveTextContent("EDDF → LOWG");
       expect(ipc.invoke).toHaveBeenCalledWith("vatsim_metar_anfordern", { station: "LOWG" });
     } finally {
@@ -1341,6 +1345,19 @@ describe("Pilot Ears", () => {
 });
 
 describe("Einstellungen › VATSIM und Pilot Ears", () => {
+  it("Laden scheitert: Hinweis statt leerer Fläche", async () => {
+    ipc.invoke.mockReset();
+    let statusAufrufe = 0;
+    ipc.invoke.mockImplementation((b: string) => {
+      if (b === "paket_info") return Promise.resolve({ faehigkeiten: ["vatsim-1"] });
+      // Erste Abfrage (Verfügbarkeit) gelingt, das eigentliche Laden scheitert.
+      if (b === "vatsim_status") return ++statusAufrufe === 1 ? Promise.resolve(status()) : Promise.reject(new Error("weg"));
+      return Promise.resolve(null);
+    });
+    render(<VatsimEinstellungen teil="menue" />);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/ließen sich gerade nicht laden/);
+  });
+
   it("nur mit Fähigkeit vatsim-1: Autostart-Schalter rufen den Client", async () => {
     ipc.invoke.mockReset();
     ipc.invoke.mockImplementation((b: string, a?: { cmd?: string }) => {
@@ -1484,5 +1501,85 @@ describe("Advisory/CTAF-Knöpfe (Thomas 11.12.2026)", () => {
     expect(knoepfe).toHaveLength(2);
     for (const k of knoepfe) expect(k).toBeDisabled();
     expect(knoepfe[0]).toHaveAttribute("title", "Frequenz 122.800 bitte im Simulator von Hand einstellen.");
+  });
+});
+
+describe("Zusatzprogramme in der Menüleiste", () => {
+  const basis = {
+    tab: "flug" as const, setTab: () => undefined, collapsed: false, onToggleCollapsed: () => undefined, cpdlcEnabled: false, cpdlcPendingCount: 0,
+    onCpdlcOpen: () => undefined, chatAn: false, chatUngelesen: 0, onChatOpen: () => undefined, unreadNews: 0, hasActiveFlight: false,
+    phpvmsConnected: true, simConnected: true, simConnecting: false, simLabel: "MSFS 2024",
+  };
+  function einstellungenMit(st: Partial<VatsimStatus> = {}) {
+    ipc.invoke.mockReset();
+    ipc.invoke.mockImplementation((b: string) => {
+      if (b === "paket_info") return Promise.resolve({ faehigkeiten: ["vatsim-1"] });
+      if (b === "vatsim_status") return Promise.resolve(status(st));
+      if (b === "pilotears_status") return Promise.resolve(peBasis);
+      return Promise.resolve(null);
+    });
+  }
+
+  it("ohne Eintrag sind beide sichtbar (bisheriges Verhalten), kaputter Eintrag ebenso", () => {
+    expect(menueLesen()).toEqual({ vatsim: true, pilotears: true });
+    localStorage.setItem(MENUE_KEY, "{kaputt");
+    expect(menueLesen()).toEqual({ vatsim: true, pilotears: true });
+    localStorage.setItem(MENUE_KEY, JSON.stringify({ pilotears: false }));
+    expect(menueLesen()).toEqual({ vatsim: true, pilotears: false });
+  });
+
+  it("Reiter einzeln: Pilot Ears aus, VATSIM bleibt; offener Reiter fällt auf Flug", () => {
+    render(<Sidebar {...basis} vatsimAn={true} pilotearsAn={false} />);
+    expect(screen.getByRole("button", { name: "VATSIM" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pilot Ears" })).toBeNull();
+    expect(erlaubterReiter("pilotears", false, true, false)).toBe("flug");
+    expect(erlaubterReiter("vatsim", false, true, false)).toBe("vatsim");
+    expect(erlaubterReiter("vatsim", false, false, true)).toBe("flug");
+    expect(erlaubterReiter("pilotears", false, false, true)).toBe("pilotears");
+  });
+
+  it("Einstellungen: Ausblenden speichert je Gerät, nimmt den Autostart zurück und blendet den Abschnitt aus", async () => {
+    einstellungenMit({ vpilot_autostart: true, pilotears_autostart: true });
+    render(<VatsimEinstellungen />);
+    const vatsim = await screen.findByRole("checkbox", { name: /VATSIM \(vPilot-Plugin\) im Menü zeigen/ });
+    expect(vatsim).toBeChecked();
+    expect(screen.getByRole("heading", { name: "Pilot Ears" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Pilot Ears im Menü zeigen/ }));
+    expect(JSON.parse(localStorage.getItem(MENUE_KEY) ?? "{}")).toEqual({ vatsim: true, pilotears: false });
+    await waitFor(() => expect(ipc.invoke).toHaveBeenCalledWith("vatsim_autostart_setzen", { programm: "pilotears", an: false }));
+    expect(ipc.invoke).not.toHaveBeenCalledWith("vatsim_autostart_setzen", { programm: "vpilot", an: false });
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Pilot Ears" })).toBeNull());
+    expect(screen.getByRole("heading", { name: "VATSIM" })).toBeInTheDocument();
+  });
+
+  it("Einblenden startet nichts von selbst", async () => {
+    localStorage.setItem(MENUE_KEY, JSON.stringify({ vatsim: false, pilotears: true }));
+    einstellungenMit({ vpilot_autostart: false });
+    render(<VatsimEinstellungen />);
+    const vatsim = await screen.findByRole("checkbox", { name: /VATSIM \(vPilot-Plugin\) im Menü zeigen/ });
+    expect(vatsim).not.toBeChecked();
+    expect(screen.queryByRole("heading", { name: "VATSIM" })).toBeNull();
+    fireEvent.click(vatsim);
+    expect(await screen.findByRole("heading", { name: "VATSIM" })).toBeInTheDocument();
+    expect(ipc.invoke).not.toHaveBeenCalledWith("vatsim_autostart_setzen", expect.anything());
+  });
+
+  it("Assistent-Teile: „menue“ nur die Schalter, „programme“ ohne sie", async () => {
+    einstellungenMit();
+    const { unmount } = render(<VatsimEinstellungen teil="menue" />);
+    expect(await screen.findByTestId("menue-programme")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "VATSIM" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Pilot Ears" })).toBeNull();
+    unmount();
+    render(<VatsimEinstellungen teil="programme" />);
+    expect(await screen.findByRole("heading", { name: "VATSIM" })).toBeInTheDocument();
+    expect(screen.queryByTestId("menue-programme")).toBeNull();
+  });
+
+  it("Anleitung öffnet die Seite zu den Zusatzprogrammen", async () => {
+    einstellungenMit();
+    render(<VatsimEinstellungen teil="menue" />);
+    fireEvent.click(await screen.findByRole("button", { name: /Was machen die Programme/ }));
+    expect(ipc.openExternal).toHaveBeenCalledWith(ANLEITUNG_ZUSATZPROGRAMME);
   });
 });

@@ -6,6 +6,7 @@
       "an_hint": "KI-Ansagen von Kapitän und Kabine im Stil der Airline. Die Texte schreibt der GSG-Server.",
       "beta_ja": "Freigeschaltet.",
       "beta_nein": "Für dein Konto gesperrt.",
+      "nicht_freigeschaltet": "Für deine Airline nicht freigeschaltet: Das Modul Kabinenansagen wurde nicht erworben. Bei Fragen wende dich an deine Airline.",
       "beta_flug_aus": "Für diesen Flug im Loadsheet abgeschaltet.",
       "beta_unbekannt": "Freischaltung wird beim Flugstart geprüft.",
       "zweite_sprache": "Sprachen",
@@ -141,11 +142,11 @@
       },
       "beta_pruefung": {
         "titel": "Freischaltung wird geprüft",
-        "text": "AeroACARS fragt den GSG-Server, ob die Ansagen für dein Konto frei sind."
+        "text": "AeroACARS fragt die Webseite deiner Airline, ob die Ansagen für dein Konto frei sind."
       },
       "nicht_freigeschaltet": {
         "titel": "Gesperrt",
-        "text": "Die Kabinenansagen sind für dein Konto gesperrt. Wende dich an das GSG-Team."
+        "text": "Die Kabinenansagen sind für dein Konto gesperrt oder bei deiner Airline nicht verfügbar. Wende dich an deine Airline."
       },
       "flug_aus": {
         "titel": "Für diesen Flug aus",
@@ -157,7 +158,7 @@
       },
       "beta_nicht_erreichbar": {
         "titel": "Server nicht erreichbar",
-        "text": "Der GSG-Server antwortet nicht, deshalb ist die Freischaltung noch offen. Nächster Versuch um {{zeit}}."
+        "text": "Die Webseite deiner Airline antwortet nicht, deshalb ist die Freischaltung noch offen. Nächster Versuch um {{zeit}}."
       },
       "kontingent": {
         "titel": "Monatskontingent erschöpft",
@@ -298,7 +299,7 @@
       "text_fehlt": "Text fehlte (Server lieferte keinen)",
       "zu_spaet": "zu spät dran (Ruhephase oder andere Ansage)",
       "keine_stimme": "keine Stimme für diese Sprachen",
-      "kein_kurztext": "GSG-Server liefert noch keine Kurzfassung des Kapitäns",
+      "kein_kurztext": "Der Server liefert noch keine Kurzfassung des Kapitäns",
       "flug_beendet": "Flug war schon eingereicht",
       "ansagen_aus": "Ansagen wurden ausgeschaltet",
       "sonst": "nicht mehr möglich",
@@ -1885,10 +1886,10 @@
     }
   },
   "about": {
-    "lizenz": "© {{jahr}} Thomas Kant · Proprietär, nur für Piloten der German Sky Group. Weitergabe und Umgehung der Zugangsbeschränkung sind untersagt.",
+    "lizenz": "© {{jahr}} Thomas Kant · Proprietär, nur für Piloten der German Sky Group und der von ihr zugelassenen Airlines. Weitergabe und Umgehung der Zugangsbeschränkung sind untersagt.",
     "tagline": "Modernes ACARS für phpVMS 7 — MSFS 2020/2024 + X-Plane 11/12",
     "purpose_title": "Was ist AeroACARS?",
-    "purpose_body": "Moderner ACARS-Client der German Sky Group — Tauri-basiert, Rust + React, Cross-Platform. Erfasst Telemetrie aus dem Sim, analysiert Landungen mit Industrie-Schwellen, korreliert Touchdowns auf Runway-Centerline-Genauigkeit und shipped saubere PIREPs an phpVMS.",
+    "purpose_body": "Moderner ACARS-Client der German Sky Group und der von ihr zugelassenen Airlines — Tauri-basiert, Rust + React, Cross-Platform. Erfasst Telemetrie aus dem Sim, analysiert Landungen mit Industrie-Schwellen, korreliert Touchdowns auf Runway-Centerline-Genauigkeit und shipped saubere PIREPs an phpVMS.",
     "acknowledgements_title": "Schultern, auf denen AeroACARS steht",
     "acknowledgements_intro": "Diese Projekte wurden ausgiebig studiert, vermessen oder als Referenz benutzt:",
     "thresholds_title": "Score-Schwellen — verifizierte Quellen",
@@ -1915,7 +1916,7 @@
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
     "neu_verstanden": "Verstanden",
-    "neu_text": "Mit AeroACARS 3.3.7 stimmt der Aufsetzpunkt auf Bahnen mit versetzter Schwelle wieder: Der Versatz wird nicht mehr ein zweites Mal abgezogen, und meldet der Simulator die Schwelle selbst, gilt sie. Berichtigte Landungen zeigen jetzt auch die Spur in der Bahnansicht richtig. Bitte aktualisiere AeroACARS, wenn es dir angeboten wird."
+    "neu_text": "Mit AeroACARS 3.3.8 steht AeroACARS auch Partner-Airlines offen: Chartergroup VA und Air Child sind jetzt als Airline wählbar. Bei der Anmeldung wählst du deine Airline aus einer Liste, ein neuer Assistent führt Schritt für Schritt durch die Einrichtung und prüft auf Wunsch deinen SimBrief-Namen. Ob vPilot-Plugin und Pilot Ears in der Menüleiste erscheinen, legst du unter Einstellungen → VATSIM fest. Für Piloten der German Sky Group ändert sich nichts. Bitte aktualisiere AeroACARS, wenn es dir angeboten wird."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",
@@ -1959,7 +1960,7 @@
       "refresh_btn_hint": "Zieht den frischesten OFP von SimBrief und überschreibt die Plan-Werte"
     },
     "weather_briefing": "Wetter-Briefing",
-    "weather_briefing_hint": "Wetter-Briefing auf der GSG-Seite öffnen (zeigt den aktiven Bid)",
+    "weather_briefing_hint": "Wetter-Briefing auf der Webseite deiner Airline öffnen (zeigt den aktiven Bid)",
     "notifications": "Nachrichten",
     "notifications_hint": "phpVMS-Posteingang öffnen",
     "weather_briefing_load_hint": "Wird im Browser geöffnet — das Laden der Briefing-Seite kann bis zu 30 s dauern (METAR/TAF/NOTAMs/Bahn-Daten werden live geholt).",
@@ -2074,7 +2075,7 @@
     "login": {
       "relogin": "Erneut angemeldet — Positions-Updates laufen mit dem alten Zugang weiter",
       "relogin_detail": "Der laufende Flug wird weiterhin mit den Zugangsdaten von vor diesem Login an phpVMS gemeldet, bis er endet. Bei anhaltenden Problemen den Flug beenden oder abbrechen und danach neu starten.",
-      "account_inactive": "AeroACARS-Sitzung beendet — GSG-Account nicht aktiv",
+      "account_inactive": "AeroACARS-Sitzung beendet — Pilotenkonto nicht aktiv",
       "account_inactive_detail": "Status-Gate: {{reason}}. Bitte neu einloggen oder die VA-Leitung kontaktieren.",
       "logged_out": "phpVMS hat dich abgemeldet — Account gesperrt, inaktiv oder API-Key revoked",
       "logged_out_detail": "Bitte VA-Admin kontaktieren. Nach Freigabe einfach neu einloggen."
@@ -2174,7 +2175,7 @@
       "start_laeuft_detail": "Bid {{bid}} wird gerade gestartet — der Flug wird angelegt.",
       "typ_passt_nicht": "Auto-Start: Flugzeug passt nicht",
       "typ_passt_nicht_detail": "Bid {{flug}} erwartet {{erwartet}}, im Sim ist {{sim}} geladen. Auto-Start greift hier nicht — bitte manuell „Trotzdem starten“ (Wetlease) oder das passende Flugzeug laden. Tipp: passt der Typ eigentlich (nur anderer Name)? Dann fehlt ein Aircraft-Type-Alias auf dem Server.",
-      "kein_plan": "Kein Flugplan von der GSG-Seite",
+      "kein_plan": "Kein Flugplan von der Airline",
       "kein_plan_detail": "Flug {{flug}} ohne Passagiere und Fracht. Auf der Flugseite erstellen.",
       "neuer_versuch": "Auto-Start: neuer Versuch gleich",
       "neuer_versuch_detail": "Der letzte Start von Bid {{bid}} scheiterte ({{code}}). Neuer Versuch in {{rest}} s — oder manuell „Flug starten“.",
@@ -2262,7 +2263,7 @@
       "flight_log_failed": "Upload des Flugprotokolls fehlgeschlagen — wird automatisch wiederholt",
       "flight_log_failed_detail": "{{fehler}} — Protokoll liegt lokal in flight_logs/{{pirep}}.jsonl",
       "regeln_alt": "Bewertungsregeln seit {{tage}} Tagen nicht geprüft",
-      "regeln_alt_detail": "AeroACARS konnte den Stand der Bewertungsregeln nicht beim Live-Server abfragen und rechnet mit dem vorhandenen Stand weiter. Bitte Internetverbindung prüfen; hält das an, beim GSG-Team melden.",
+      "regeln_alt_detail": "AeroACARS konnte den Stand der Bewertungsregeln nicht beim Live-Server abfragen und rechnet mit dem vorhandenen Stand weiter. Bitte Internetverbindung prüfen; hält das an, bei deiner Airline melden.",
       "diagnose": "Diagnose-Protokoll mitgeschickt",
       "diagnose_detail": "{{kb}} KB — technische Meldungen des Clients, keine Zugangsdaten"
     },
@@ -2417,7 +2418,20 @@
     "refresh_button_label": "Speicher-Statistiken aktualisieren",
     "refresh_button_title": "Aktualisieren",
     "auto_start_label": "Auto-Start aufzeichnen",
-    "auto_start_hint": "Startet einen Flug automatisch, sobald das Flugzeug am Departure-Airport eines deiner Bids steht (≤ 5 km, am Boden, Triebwerke aus). Prüfung alle 3 s."
+    "auto_start_hint": "Startet einen Flug automatisch, sobald das Flugzeug am Departure-Airport eines deiner Bids steht (≤ 5 km, am Boden, Triebwerke aus). Prüfung alle 3 s.",
+    "airline": {
+      "title": "Airline",
+      "hint": "Für welche Airline du gerade fliegst. Wechseln geht, solange kein Flug läuft; jede Airline behält ihre eigene Anmeldung.",
+      "gesperrt": "Während eines Flugs lässt sich die Airline nicht wechseln.",
+      "aktiv": "Aktiv",
+      "wechseln": "Wechseln",
+      "hinzufuegen": "Anmelden",
+      "andere": "Zu einer anderen Airline wechseln oder eine hinzufügen",
+      "auswaehlen": "Airline wählen …",
+      "gruppe_angemeldet": "Schon angemeldet",
+      "gruppe_neu": "Noch nicht angemeldet",
+      "neu_hinweis": "Bei dieser Airline bist du noch nicht angemeldet. Du meldest dich einmal mit deinem Schlüssel von ihrer Webseite an, danach wechselst du mit einem Klick."
+    }
   },
   "behaviour": {
     "section_title": "Verhalten",
@@ -2426,12 +2440,12 @@
   },
   "discord_rpc": {
     "section_title": "Discord Rich Presence",
-    "intro": "Zeigt deinen aktuellen Flugstatus live im Discord-Profil. Andere VA-Mitglieder sehen so z.B. 'Pilot X fliegt GSG3184 EDDB→KMRH CRUISE'. Opt-In, jederzeit abschaltbar — wenn Discord nicht läuft, passiert nichts.",
+    "intro": "Zeigt deinen aktuellen Flugstatus live im Discord-Profil. Andere VA-Mitglieder sehen so z.B. 'Pilot X fliegt ABC3184 EDDB→KMRH CRUISE'. Opt-In, jederzeit abschaltbar — wenn Discord nicht läuft, passiert nichts.",
     "loading": "Lade Discord-RPC-Status …",
     "enable_label": "Discord Rich Presence aktivieren",
     "enable_hint": "<strong>Was wird gezeigt?</strong> Callsign, Route (ICAO), Flugzeug, Phase, Altitude.<br/><strong>Was bleibt privat?</strong> Position, Pilot-Identität, IP — Discord erfährt nur was du selbst eintragen würdest.<br/>Default = aus. Wirkt sofort.",
     "anonymize_label": "Callsign anonymisieren",
-    "anonymize_hint": "Zeigt \"GSG-Flight\" statt \"GSG3184\". Route bleibt sichtbar.",
+    "anonymize_hint": "Zeigt \"ABC-Flight\" statt \"ABC3184\". Route bleibt sichtbar.",
     "profile_button_label": "\"Profil öffnen\"-Button anzeigen",
     "profile_button_hint": "Discord-Buddies können dein phpVMS-Profil direkt aus der Presence öffnen.",
     "test_button": "Test-Presence senden",
@@ -2457,11 +2471,11 @@
       "badPin": "Falsche PIN. Bitte prüfe die PIN am Sim-PC und versuche es erneut.",
       "network": "Verbindung fehlgeschlagen. Bist du im selben WLAN wie der Sim-PC?",
       "rateLimited": "Zu viele Versuche. Bitte warte kurz, bevor du es erneut probierst — das ist kein Netzwerkproblem.",
-      "hint": "Wer diese PIN kennt, kann den laufenden Flug steuern. Gib sie nur an Geräte weiter, denen du vertraust."
+      "hint": "Wer diese PIN kennt, kann AeroACARS bedienen. Gib sie nur an Geräte weiter, denen du vertraust."
     },
     "server": {
       "section_title": "LAN-Fernbedienung",
-      "intro": "Steuere den laufenden Flug von einem Tablet oder zweiten PC im selben WLAN. AeroACARS startet dazu auf diesem PC einen lokalen Server und zeigt dir eine Pairing-PIN + einen QR-Code.",
+      "intro": "Bediene AeroACARS von einem Tablet oder zweiten PC im selben WLAN aus. AeroACARS startet dazu auf diesem PC einen lokalen Server und zeigt dir eine Pairing-PIN und einen QR-Code.",
       "toggle_label": "LAN-Fernbedienung aktivieren",
       "toggle_hint": "Startet einen lokalen Web-Server auf diesem PC. Standardmäßig aus — niemals automatisch.",
       "port_label": "Port",
@@ -2478,13 +2492,15 @@
       "copy_url": "URL kopieren",
       "copied": "Kopiert ✓",
       "firewall_note": "Hinweis: Beim ersten Start fragt Windows bzw. macOS eventuell nach einer Firewall-Freigabe. Bitte für das lokale (private) Netzwerk erlauben.",
-      "security_warning": "⚠ Achtung: Jede Person in diesem Netzwerk, die die PIN kennt, kann deinen laufenden Flug vollständig steuern (starten, beenden, PIREP einreichen). Aktiviere die Fernbedienung nur in einem vertrauenswürdigen Netzwerk. Pairing und Login (z. B. deine phpVMS-API-Key-Eingabe) sollten nur in einem vertrauenswürdigen Netzwerk erfolgen — die Verbindung läuft unverschlüsselt (HTTP) über das LAN.",
+      "security_warning": "⚠ Achtung: Jede Person in diesem Netzwerk, die die PIN kennt, kann AeroACARS vollständig bedienen (Flug starten und beenden, PIREP einreichen). Aktiviere die Fernbedienung nur in einem vertrauenswürdigen Netzwerk. Pairing und Login (z. B. die Eingabe deines phpVMS-API-Keys) nur in einem vertrauenswürdigen Netzwerk: Die Verbindung läuft unverschlüsselt (HTTP) über das LAN.",
       "revoke_label": "Alle gekoppelten Geräte trennen",
       "revoke_hint": "Erzeugt einen neuen Zugangs-Code. Bisher gekoppelte Tablets/PCs verlieren sofort den Zugriff und müssen sich mit der aktuellen PIN neu koppeln.",
       "revoke_button": "Geräte trennen",
       "revoke_confirm_title": "Alle gekoppelten Geräte trennen?",
       "revoke_confirm_message": "Jedes bisher gekoppelte Tablet/PC verliert sofort den Zugriff und muss sich mit der aktuell angezeigten PIN neu koppeln.",
-      "revoke_done": "Geräte getrennt ✓"
+      "revoke_done": "Geräte getrennt ✓",
+      "security_warning_kurz": "⚠ Wer im selben Netzwerk die PIN kennt, kann AeroACARS bedienen. Nur im eigenen, vertrauenswürdigen WLAN einschalten; die Verbindung ist unverschlüsselt.",
+      "mehr_einstellungen": "Port, Adressen und „Alle Geräte abmelden“ findest du unter Einstellungen → Cockpit."
     },
     "simTablet": {
       "title": "AeroACARS im Tablet",
@@ -2550,7 +2566,7 @@
     "upload_art_eingabe": "Landungsdaten",
     "upload_art_protokoll": "Flugprotokoll",
     "upload_konflikt_marke": "Upload-Konflikt",
-    "upload_konflikt": "Konflikt: Der Live-Server hat für diese Landung schon andere Daten. Die Fassung bleibt gespeichert und wird nicht erneut gesendet — bitte beim GSG-Team melden.",
+    "upload_konflikt": "Konflikt: Der Live-Server hat für diese Landung schon andere Daten. Die Fassung bleibt gespeichert und wird nicht erneut gesendet — bitte bei deiner Airline melden.",
     "table_flight": "Flug",
     "table_map": "Karte",
     "kein_bordbuch": "kein Bordbuch",
@@ -2657,7 +2673,7 @@
     "age_unknown": "—"
   },
   "status": {
-    "phpvms": "GSG",
+    "phpvms": "Airline",
     "phpvms_connected": "Verbunden",
     "phpvms_disconnected": "Nicht verbunden",
     "simulator": "Simulator",
@@ -2738,6 +2754,12 @@
   },
   "login": {
     "title": "Mit German Sky Group verbinden",
+    "title_airline": "Bei {{airline}} anmelden",
+    "title_wahl": "Für welche Airline fliegst du?",
+    "description_wahl": "Wähle deine Airline und füge deinen API-Schlüssel aus dem Pilotenprofil ein. Weitere Airlines kannst du später in den Einstellungen hinzufügen und dort umschalten, solange kein Flug läuft.",
+    "airline_label": "Airline",
+    "airline_gespeichert": "Schlüssel gespeichert",
+    "mit_gespeichertem": "Mit gespeichertem Schlüssel anmelden",
     "description": "Gib deinen phpVMS-API-Key ein. Der Schlüssel wird sicher im Anmeldeinformationsspeicher von Windows hinterlegt — nicht im Klartext auf der Festplatte.",
     "url_label": "Server",
     "url_placeholder": "https://meine-va.example.com",
@@ -2759,13 +2781,17 @@
       "config_read": "Gespeicherte Konfiguration konnte nicht gelesen werden.",
       "config_write": "Konfiguration konnte nicht gespeichert werden.",
       "config_parse": "Die gespeicherte Konfiguration ist beschädigt.",
-      "pilot_pending": "Dein GSG-Account wartet noch auf Freigabe durch die VA-Leitung. Sobald er aktiv ist, kannst du AeroACARS nutzen.",
-      "pilot_rejected": "Dieser GSG-Account wurde nicht freigegeben. Bitte wende dich an die VA-Leitung.",
-      "pilot_on_leave": "Dein GSG-Account ist als „im Urlaub\" markiert. Melde dich im Crew-Center zurück, um wieder zu fliegen.",
-      "pilot_suspended": "Dein GSG-Account ist gesperrt. Bitte wende dich an die VA-Leitung.",
-      "pilot_state_unknown": "Dein GSG-Account-Status konnte nicht bestätigt werden. Bitte versuche es später erneut oder wende dich an die VA-Leitung.",
-      "unknown": "Ein unerwarteter Fehler ist aufgetreten."
-    }
+      "pilot_pending": "Dein Pilotenkonto wartet noch auf Freigabe durch die Airline. Sobald es aktiv ist, kannst du AeroACARS nutzen.",
+      "pilot_rejected": "Dieses Pilotenkonto wurde nicht freigegeben. Bitte wende dich an die Airline.",
+      "pilot_on_leave": "Dein Pilotenkonto ist als „im Urlaub“ markiert. Melde dich auf der Webseite der Airline zurück, um wieder zu fliegen.",
+      "pilot_suspended": "Dein Pilotenkonto ist gesperrt. Bitte wende dich an die Airline.",
+      "pilot_state_unknown": "Der Status deines Pilotenkontos konnte nicht bestätigt werden. Bitte versuche es später erneut oder wende dich an die Airline.",
+      "unknown": "Ein unerwarteter Fehler ist aufgetreten.",
+      "airline_unbekannt": "Diese Airline ist nicht (mehr) freigegeben. Bitte wähle eine andere oder wende dich an die Airline.",
+      "flight_active": "Ein Flug läuft noch. Die Airline lässt sich erst nach dem Beenden oder Abbrechen wechseln."
+    },
+    "airline_suche": "Airline suchen",
+    "airline_keine": "Keine Airline gefunden."
   },
   "sim": {
     "title": "Simulator",
@@ -3198,7 +3224,7 @@
       "no_bid_match": "Kein Bid passt zur aktuellen Position. Auto-Start greift nur am Stand des Abflughafens.",
       "aircraft_mismatch": "Das geladene Flugzeug passt nicht zum Bid. Lade das passende Flugzeug — oder pflege einen Aircraft-Alias, falls es derselbe Typ mit anderem Namen ist.",
       "bid_already_started": "Dieser Bid wurde diese Session schon automatisch gestartet. Über Manuell-Umschalten oder ein anderes Bid neu starten.",
-      "ofp_missing": "Kein Flugplan von der GSG-Seite: So hat dieser Flug keine Passagiere und keine Fracht. Sobald du den Flugplan auf der Flugseite erstellt hast, startet der Flug von selbst.",
+      "ofp_missing": "Kein Flugplan von der Webseite der Airline: So hat dieser Flug keine Passagiere und keine Fracht. Sobald du den Flugplan auf der Flugseite erstellt hast, startet der Flug von selbst.",
       "retry_pending": "Der letzte Auto-Start ist gescheitert — neuer Versuch in Kürze. Den Grund zeigt das Aktivitätsprotokoll. Oder manuell „Flug starten\" nutzen.",
       "sim_not_ready": "Auto-Start wartet, bis der Simulator fertig geladen ist und 20 Sekunden ruhig läuft (nicht pausiert, keine Positionssprünge).",
       "start_running": "Auto-Start legt den Flug gerade an — einen Moment."
@@ -3241,7 +3267,7 @@
     "preview_loaded": "Frische SimBrief-Werte geladen ({{count}} Bid · direkt von simbrief.com)",
     "preview_failed_all": "SimBrief-Werte konnten nicht geladen werden — phpVMS-Snapshot wird gezeigt. Settings → SimBrief prüfen.",
     "open_weather_briefing": "Wetter-Briefing öffnen",
-    "open_weather_briefing_hint": "GSG-Wetter-Briefing-Seite öffnen (zeigt den aktiven Bid)",
+    "open_weather_briefing_hint": "Wetter-Briefing auf der Webseite deiner Airline öffnen (zeigt den aktiven Bid)",
     "open_notifications": "Nachrichten",
     "open_notifications_hint": "phpVMS-Posteingang öffnen",
     "weather_briefing_load_hint": "Wird im Browser geöffnet — das Laden der Briefing-Seite kann bis zu 30 s dauern (METAR/TAF/NOTAMs/Bahn-Daten werden live geholt).",
@@ -3685,7 +3711,7 @@
     "thread_received": "Empfangen",
     "pdc_form_sending": "Wird gesendet…",
     "callsign_label": "CALLSIGN",
-    "callsign_placeholder": "z. B. GSG123",
+    "callsign_placeholder": "z. B. ABC123",
     "composer_send": "Senden",
     "response_wilco": "WILCO",
     "response_unable": "UNABLE",
@@ -3846,8 +3872,8 @@
     "header_context_flight": "{{dep}} → {{arr}} · {{phase}}",
     "header_idle_next": "Kein aktiver Flug · nächster {{ident}} ab {{std}}",
     "header_idle_none": "Kein aktiver Flug",
-    "header_va_count_one": "{{count}} GSG-Maschine ist in der Luft",
-    "header_va_count_other": "{{count}} GSG-Maschinen sind in der Luft",
+    "header_va_count_one": "{{count}} Maschine deiner Airline ist in der Luft",
+    "header_va_count_other": "{{count}} Maschinen deiner Airline sind in der Luft",
     "resume_hint": "warte auf Sim-Position",
     "group_view": "ANSICHT",
     "view_map": "Karte",
@@ -3877,7 +3903,7 @@
     "events_title": "EREIGNISSE · {{callsign}}",
     "events_empty": "Noch keine Ereignisse.",
     "idle_rubric": "KEIN AKTIVER FLUG",
-    "idle_headline_none": "Gerade fliegt niemand in der GSG.",
+    "idle_headline_none": "Gerade fliegt niemand bei deiner Airline.",
     "idle_detail_next": "Dein nächster gebuchter Flug ist {{ident}} · {{dep}} → {{arr}}, planmäßig ab {{std}}. Die Karte zeigt ihn, sobald der Recorder läuft.",
     "idle_detail_none": "Aktuell ist kein Flug gebucht.",
     "idle_start_flight": "Flug starten",
@@ -4767,7 +4793,7 @@
     "uebersprungen": "hat das Flugzeug nicht",
     "werte": "{{anzahl}} Werte",
     "keine_werte": "nichts gefunden",
-    "senden": "An GSG senden",
+    "senden": "An AeroACARS senden",
     "sendet": "Sende …",
     "gesendet_titel": "Danke – angekommen!",
     "gesendet_text": "Deine Messung ist bei uns. Du findest sie auf live.kant.ovh/aircraft unter „Meine Einreichungen“. Sobald das Profil fertig ist, kommt es mit einem AeroACARS-Update.",
@@ -5505,7 +5531,7 @@
   "hilfe": {
     "knopf": "Hilfe anfordern",
     "titel": "Hilfe anfordern",
-    "einleitung": "Deine Anfrage geht als Ticket an das GSG-HelpDesk. Vorher lädt AeroACARS eine Diagnose auf live.kant.ovh; das Ticket enthält nur deren Kennung und einen Link, den nur das Team öffnen kann.",
+    "einleitung": "Deine Anfrage geht als Ticket an den Support deiner Airline. Vorher lädt AeroACARS eine Diagnose auf live.kant.ovh; das Ticket enthält nur deren Kennung und einen Link, den nur das Team öffnen kann.",
     "kategorie": "Kategorie",
     "betreff": "Betreff",
     "text": "Was ist passiert?",
@@ -5606,6 +5632,7 @@
     }
   },
   "bilder": {
+    "kein_kanal_hinweis": "Deine Airline hat keinen Discord-Kanal für Bilder eingerichtet. Ansehen, sortieren und als ZIP exportieren geht weiter, nur das Senden ist aus.",
     "titel": "Bilder",
     "leer": {
       "titel": "Noch keine Bilder",
@@ -5858,7 +5885,7 @@
     "senden": {
       "titel": "Bilder senden",
       "zu": "Schließen",
-      "anzahl": "{{count}} Bilder an den Discord-Kanal der GSG",
+      "anzahl": "{{count}} Bilder an den Discord-Kanal deiner Airline",
       "zu_viele": "Wähle höchstens {{max}} Bilder.",
       "text": {
         "label": "Dein Text (optional)",
@@ -5897,7 +5924,7 @@
       "kontingent_zu_wenig": "Diese Stunde sind nur noch {{rest}} Bilder möglich.",
       "titel_n": "{{count}} Bilder an Discord senden",
       "titel_eins": "1 Bild an Discord senden",
-      "kanal": "Kanal „Bilder“ der German Sky Group",
+      "kanal": "Kanal „Bilder“ deiner Airline",
       "text_label_n": "Text für alle {{count}} Bilder",
       "text_label_eins": "Text für das Bild",
       "jetzt": "Jetzt senden"
@@ -5908,6 +5935,7 @@
       "unbekannt": "Kontingent wird beim Senden angezeigt"
     },
     "leiste": {
+      "kein_kanal": "Kein Discord-Kanal",
       "ausgewaehlt": "{{count}} ausgewählt",
       "senden": "Senden",
       "aufheben": "Auswahl aufheben",
@@ -5940,7 +5968,7 @@
     },
     "einschalten": {
       "titel": "Bilder an Discord senden",
-      "text": "Mit dem Senden erscheint im Discord-Kanal der GSG dein Pilotenname und, je nach deiner Wahl, Flug, Flugzeug und die Position des Bildes. Nichts wird automatisch gesendet: Du wählst jedes Bild selbst aus. Gesendete Bilder kannst du nicht zurückholen; falsche Bilder löscht ein Moderator in Discord. Auf dem Server bleiben keine Bilddaten, nur die Nachrichten-ID, damit deine Nachricht bei einer Löschung deines Kontos auch in Discord entfernt werden kann.",
+      "text": "Mit dem Senden erscheint im Discord-Kanal deiner Airline dein Pilotenname und, je nach deiner Wahl, Flug, Flugzeug und die Position des Bildes. Nichts wird automatisch gesendet: Du wählst jedes Bild selbst aus. Gesendete Bilder kannst du nicht zurückholen; falsche Bilder löscht ein Moderator in Discord. Auf dem Server bleiben keine Bilddaten, nur die Nachrichten-ID, damit deine Nachricht bei einer Löschung deines Kontos auch in Discord entfernt werden kann.",
       "hinweis_privat": "Prüfe jedes Bild vor dem Senden: Fremde Fenster können private Inhalte zeigen.",
       "einschalten": "Senden einschalten",
       "spaeter": "Später",
@@ -6009,7 +6037,7 @@
         "text": "AeroACARS legt deine Screenshots je Flug ab, mit Ort, Höhe und Flugzeug im Bild. Nichts verlässt diesen Rechner, bevor du es auswählst.",
         "punkt1": "Bilder bleiben hier und lassen sich jederzeit in den Papierkorb legen.",
         "punkt2": "Nur ausgewählte Bilder gehen nach Discord, immer mit deinem Pilotennamen. Ob Flug und Positionsdaten sichtbar, verdeckt oder gar nicht mitgehen, entscheidest du vor jedem Senden.",
-        "punkt3": "Der Versand läuft über den GSG-Server. Zugangsdaten für Discord liegen nicht auf deinem Rechner.",
+        "punkt3": "Der Versand läuft über den AeroACARS-Server. Zugangsdaten für Discord liegen nicht auf deinem Rechner.",
         "einschalten": "Bilder einschalten",
         "spaeter": "Später"
       },
@@ -6479,7 +6507,8 @@
       "pe_programme_hinweis": "Pilot Ears schaltet auch bei diesen Programmen ein. vPilot, xPilot, swift und die Lotsen-Programme kennt es schon.",
       "pe_programm_platzhalter": "Name der .exe",
       "pe_programm_dazu": "Hinzufügen",
-      "pe_programm_weg": "{{name}} entfernen"
+      "pe_programm_weg": "{{name}} entfernen",
+      "lade_fehler": "Die Einstellungen für vPilot-Plugin und Pilot Ears ließen sich gerade nicht laden. Du findest sie später unter Einstellungen → Plugins."
     },
     "kopf": {
       "flug": "Flug {{flug}} · {{abflug}} → {{ziel}}",
@@ -6541,6 +6570,105 @@
       "advisory_tipp": "VATSIM-Advisory 122.800: gilt überall, wo kein Lotse ist und es kein CTAF gibt.",
       "ctaf_tipp": "CTAF von {{platz}}: gilt hier ohne Lotsen statt 122.800.",
       "von_hand": "Frequenz {{frequenz}} bitte im Simulator von Hand einstellen."
+    },
+    "menue": {
+      "titel": "Zusatzprogramme in der Menüleiste",
+      "text": "AeroACARS arbeitet unter Windows mit zwei freiwilligen Programmen zusammen. Nutzt du eines nicht, blende seinen Reiter aus, dann bleibt die Menüleiste kurz. Du kannst es jederzeit wieder einblenden.",
+      "vatsim": "VATSIM (vPilot-Plugin) im Menü zeigen",
+      "vatsim_hinweis": "Für Flüge im VATSIM-Netz mit vPilot: Lotsen in der Nähe, Frequenz und Squawk mit einem Klick, Nachrichten, METAR und ATIS.",
+      "pilotears": "Pilot Ears im Menü zeigen",
+      "pilotears_hinweis": "Eigenes Ton-Programm: gleicht die Lautstärke der Lotsen an und stellt Discord leiser, solange gefunkt wird.",
+      "anleitung": "Was machen die Programme? (Anleitung)"
     }
+  },
+  "einrichtung": {
+    "fortschritt": "Fortschritt der Einrichtung",
+    "schritt": {
+      "sprache": "Sprache",
+      "anmeldung": "Airline & Anmeldung",
+      "simulator": "Simulator",
+      "flug": "Flug & PIREP",
+      "simbrief": "SimBrief",
+      "hoppie": "Hoppie",
+      "zusatz": "Zusatzprogramme",
+      "kabine": "Kabinenansagen",
+      "hud_msfs": "HUD in MSFS",
+      "hud_xplane": "HUD in X-Plane",
+      "lan": "LAN-Fernbedienung",
+      "komfort": "Chat & Fenster",
+      "fehlerberichte": "Fehlerberichte",
+      "discord": "Discord",
+      "bordbuch": "Bordbuch",
+      "fertig": "Prüfen & fertig"
+    },
+    "titel": {
+      "sprache": "Willkommen bei AeroACARS",
+      "anmeldung": "Airline wählen und anmelden",
+      "simulator": "Welchen Simulator nutzt du?",
+      "flug": "Flugaufzeichnung und PIREP",
+      "simbrief": "Dein SimBrief-Konto",
+      "hoppie": "Hoppie ACARS",
+      "zusatz": "Zusatzprogramme in der Menüleiste",
+      "kabine": "Kabinenansagen",
+      "hud_msfs": "Anzeige im Simulator: MSFS",
+      "hud_xplane": "Anzeige im Simulator: X-Plane",
+      "lan": "AeroACARS vom Tablet aus bedienen",
+      "komfort": "Pilotenchat und Fenster",
+      "fehlerberichte": "Anonyme Fehlerberichte",
+      "discord": "Discord",
+      "bordbuch": "Das Bordbuch",
+      "fertig": "Alles bereit"
+    },
+    "text": {
+      "sprache": "Wähle die Sprache für AeroACARS. Du kannst sie später in den Einstellungen ändern.",
+      "simulator": "„Automatisch“ erkennt den laufenden Simulator selbst. Das passt fast immer.",
+      "flug": "So arbeitet AeroACARS während des Flugs. Die Vorgaben passen für die meisten Piloten.",
+      "simbrief": "AeroACARS holt deinen Flugplan direkt von SimBrief. Trag deinen SimBrief-Benutzernamen ein; wir prüfen sofort, ob er funktioniert.",
+      "hoppie": "Hoppie ist ein kostenloses ACARS-Netz für PDC-Freigaben und CPDLC. Du brauchst es nur, wenn du online fliegst. Aus lassen ist in Ordnung.",
+      "zusatz": "AeroACARS kann das vPilot-Plugin und Pilot Ears mitbedienen. Wähle, ob die beiden in der Menüleiste erscheinen.",
+      "kabine": "Kapitän und Kabine sprechen während des Flugs Ansagen im Stil deiner Airline.",
+      "hud_msfs": "Ein schmaler Streifen im Simulator zeigt, was AeroACARS gerade tut: Verbindung, Flugphase, Route und die letzte ACARS-Meldung. Du brauchst nur einen dieser Wege.",
+      "hud_xplane": "Ein schmales Band am Bildrand zeigt, was AeroACARS gerade tut: Verbindung, Flugphase, Route und die letzte ACARS-Meldung.",
+      "lan": "Mit der Fernbedienung bedienst du AeroACARS von einem Tablet oder zweiten PC im selben WLAN: einschalten, den QR-Code mit dem Tablet scannen, fertig.",
+      "komfort": "Zwei kurze Fragen zum Alltag mit AeroACARS.",
+      "fehlerberichte": "Darf AeroACARS nach einem Absturz einen anonymen Bericht an unseren eigenen Server senden? Ohne Position, Login oder IP. Das hilft uns, Fehler zu finden, bevor sie viele Piloten treffen. Du kannst das jederzeit in den Einstellungen ändern.",
+      "discord": "Zeig deinen Flugstatus in deinem Discord-Profil. Ganz freiwillig.",
+      "bordbuch": "Das Bordbuch hakt während des Flugs ab, was du an den typischen Stellen erledigt hast, zum Beispiel Lichter, Transponder, Klappen und Rolltempo. Es hat keinen Einfluss auf Landebewertung oder Flugbericht.",
+      "fertig": "Du kannst alles später in den Einstellungen ändern. Guten Flug!"
+    },
+    "angemeldet": "Angemeldet als {{name}} bei {{airline}}.",
+    "simbrief_label": "SimBrief-Benutzername",
+    "airline": "Airline",
+    "pilot": "Pilot",
+    "weiter": "Weiter",
+    "abbrechen": "Abbrechen",
+    "zurueck": "Zurück",
+    "los": "Los geht’s",
+    "oeffnen": "Einrichtung erneut durchlaufen",
+    "oeffnen_hint": "Öffnet den Assistenten mit Sprache, Simulator, Kabinenansagen und Flugplanung.",
+    "simbrief_prueft": "SimBrief wird gefragt …",
+    "fehlerberichte_titel": "Anonyme Fehlerberichte",
+    "fehlerberichte_pflicht": "Bitte wähle eins von beiden, dann geht es weiter.",
+    "fehlerberichte_an": "werden gesendet",
+    "fehlerberichte_aus": "werden nicht gesendet",
+    "hud": {
+      "msfs_panel": "<strong>Toolbar-Fenster</strong> (kostenlos): Paket „AeroACARS-MSFS-Panel“ in den Community-Ordner kopieren, MSFS starten und das Fenster über die Toolbar öffnen.",
+      "msfs_flow": "<strong>Flow-Pro-Widget</strong>: für Piloten mit Flow Pro von parallel42 (kostenpflichtig). Paket „AeroACARS-MSFS-Flow-Widget“ in den Community-Ordner kopieren und das Widget im Flow-Rad einschalten. Frei verschiebbar.",
+      "msfs_tablet": "<strong>Tablet in MSFS 2024</strong>: Paket „AeroACARS-MSFS-Tablet“ in den Community-Ordner kopieren. Die App erscheint im Tablet des Simulators.",
+      "msfs_browser": "<strong>Browser</strong> (ohne Paket): Solange AeroACARS läuft, zeigt <code>http://127.0.0.1:47847/hud</code> denselben Streifen, zum Beispiel auf dem zweiten Monitor.",
+      "pakete": "Pakete herunterladen",
+      "xplane": "So bekommst du es: Nach der Einrichtung unter <strong>Einstellungen → Plugins</strong> auf „Plugin installieren“ klicken und X-Plane neu starten. Das Band ist dann automatisch an; ausschalten kannst du es unter Einstellungen → Cockpit."
+    },
+    "bordbuch": {
+      "wo_logbuch": "<strong>Im Logbuch</strong> siehst du es bei jedem Flug.",
+      "wo_band": "<strong>Im Flug</strong> erscheint es als schmales Band.",
+      "wo_einstellungen": "<strong>Einstellungen → Bordbuch</strong>: Dort wählst du, was abgehakt wird."
+    },
+    "simbrief_weiter": "Prüfen und weiter",
+    "simbrief_nicht_gefunden": "SimBrief kennt diesen Namen nicht, oder es gibt dort noch keinen Flugplan. Prüf die Schreibweise (simbrief.com → Account) oder erstelle einmal einen Flugplan und prüfe erneut.",
+    "kabine_mehr": "Stimme, Lautstärke, Hörprobe und einzelne Ansagen findest du später unter Einstellungen → Cockpit.",
+    "kabine_fehler": "Das ließ sich nicht speichern. Bitte noch einmal versuchen.",
+    "tray_hinweis": "Beim Schließen läuft AeroACARS im System-Tray (Mac: in der Menüleiste) weiter und meldet weiter deine Position. Ganz beenden über das Symbol → „Beenden“.",
+    "fehlerberichte_fehler": "Die Antwort ließ sich nicht speichern. Bitte noch einmal wählen."
   }
 }

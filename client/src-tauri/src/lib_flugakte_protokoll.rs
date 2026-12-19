@@ -134,7 +134,7 @@ fn unfall_warteschlange_offen_aus(
     let Some(angemeldet) = angemeldet else {
         return Vec::new();
     };
-    let ich = angemeldet.to_string();
+    let ich = eigentuemer(angemeldet);
     eintraege
         .iter()
         .filter(|q| q.unfall_meldung.is_some())

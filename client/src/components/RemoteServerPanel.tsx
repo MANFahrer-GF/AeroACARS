@@ -37,7 +37,12 @@ const MAX_PORT = 65535;
 // aircraft choice.
 const STATUS_POLL_MS = 5000;
 
-export function RemoteServerPanel() {
+/**
+ * `kompakt` (Einrichtungsassistent): nur Schalter, PIN + QR und eine kurze
+ * Warnung, damit die Seite ohne Scrollen passt. Port, Adressen und
+ * „Alle Geräte abmelden“ bleiben den Einstellungen.
+ */
+export function RemoteServerPanel({ kompakt = false }: { kompakt?: boolean } = {}) {
   const { t } = useTranslation();
   const [status, setStatus] = useState<RemoteServerStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -107,7 +112,7 @@ export function RemoteServerPanel() {
       );
       applyStatus(s);
     } catch (e) {
-      setError(errText(e));
+      if (!vomPilotenAbgebrochen(e)) setError(errText(e));
     } finally {
       setBusy(false);
     }
@@ -151,7 +156,7 @@ export function RemoteServerPanel() {
         applyStatus(s);
       }
     } catch (e) {
-      setError(errText(e));
+      if (!vomPilotenAbgebrochen(e)) setError(errText(e));
       setPortInput(String(status?.port ?? DEFAULT_PORT));
     } finally {
       setBusy(false);
@@ -196,7 +201,7 @@ export function RemoteServerPanel() {
       if (revokedTimer.current) clearTimeout(revokedTimer.current);
       revokedTimer.current = setTimeout(() => setRevoked(false), 1800);
     } catch (e) {
-      setError(errText(e));
+      if (!vomPilotenAbgebrochen(e)) setError(errText(e));
     } finally {
       setBusy(false);
     }
@@ -209,8 +214,8 @@ export function RemoteServerPanel() {
 
   return (
     <div className="settings__section remote-panel">
-      <h3>{t("remote.server.section_title")}</h3>
-      <p className="settings__row-hint">{t("remote.server.intro")}</p>
+      {!kompakt && <h3>{t("remote.server.section_title")}</h3>}
+      {!kompakt && <p className="settings__row-hint">{t("remote.server.intro")}</p>}
 
       <label className="settings__checkbox">
         <input
@@ -221,12 +226,15 @@ export function RemoteServerPanel() {
         />
         <span>
           <strong>{t("remote.server.toggle_label")}</strong>
-          <span className="settings__row-hint">
-            {t("remote.server.toggle_hint")}
-          </span>
+          {!kompakt && (
+            <span className="settings__row-hint">
+              {t("remote.server.toggle_hint")}
+            </span>
+          )}
         </span>
       </label>
 
+      {!kompakt && (
       <label className="settings__field">
         <span className="settings__field-label">
           {t("remote.server.port_label")}
@@ -243,9 +251,10 @@ export function RemoteServerPanel() {
           className="remote-panel__port-input"
         />
         <small className="settings__row-hint">
-          {t("remote.server.port_hint")}
+          {t("remote.server.port_hint", { min: MIN_PORT, max: MAX_PORT })}
         </small>
       </label>
+      )}
 
       {error && (
         <p className="remote-panel__error" role="alert">
@@ -254,7 +263,7 @@ export function RemoteServerPanel() {
       )}
 
       {running && status && (
-        <div className="remote-panel__live">
+        <div className={`remote-panel__live${kompakt ? " remote-panel__live--kompakt" : ""}`}>
           {/* PIN — shown large; this is the primary thing a pilot reads off
               to a tablet. */}
           <div className="remote-panel__pin-block">
@@ -295,6 +304,7 @@ export function RemoteServerPanel() {
           )}
 
           {/* Candidate LAN URLs. */}
+          {!kompakt && (
           <div className="remote-panel__urls-block">
             <span className="settings__field-label">
               {t("remote.server.url_label")}
@@ -325,8 +335,11 @@ export function RemoteServerPanel() {
             )}
           </div>
 
+          )}
+
           {/* Revoke pairing — mints a fresh token, cutting off every
               previously paired device immediately. */}
+          {!kompakt && (
           <div className="remote-panel__revoke-block">
             <span className="settings__field-label">
               {t("remote.server.revoke_label")}
@@ -343,17 +356,20 @@ export function RemoteServerPanel() {
               {revoked ? t("remote.server.revoke_done") : t("remote.server.revoke_button")}
             </button>
           </div>
+          )}
         </div>
       )}
 
       {confirmDialog}
 
       {/* Firewall note — applies on first start regardless of running state. */}
-      <p className="remote-panel__note">{t("remote.server.firewall_note")}</p>
+      {/* Kompakt: Nach dem Start ist die Firewall-Frage schon vorbei; der Platz gehört PIN und QR. */}
+      {!(kompakt && running) && <p className="remote-panel__note">{t("remote.server.firewall_note")}</p>}
       {/* Security warning — loud, always visible. */}
       <p className="remote-panel__warning" role="note">
-        {t("remote.server.security_warning")}
+        {t(kompakt ? "remote.server.security_warning_kurz" : "remote.server.security_warning")}
       </p>
+      {kompakt && <p className="settings__row-hint">{t("remote.server.mehr_einstellungen")}</p>}
     </div>
   );
 }
@@ -363,6 +379,11 @@ export const RESERVIERTE_PORTS = [47847, 47848];
 
 /** Extract a human string from a thrown UiError ({code,message}) or any other
  *  error shape. */
+/** „Abbrechen“ in der Bestätigung ist kein Fehler und bekommt keine rote Meldung. */
+function vomPilotenAbgebrochen(e: unknown): boolean {
+  return typeof e === "object" && e !== null && (e as { code?: unknown }).code === "huelle_abgelehnt";
+}
+
 function errText(e: unknown): string {
   if (typeof e === "object" && e !== null && "message" in e) {
     return String((e as { message: unknown }).message);

@@ -243,34 +243,34 @@ describe("Zaehler im Kopf (D7)", () => {
 
   it("nennt die Zahl der Kollegen in der Luft, im Plural", async () => {
     await mitKollegen(3);
-    await waitFor(() => expect(zaehler()).toBe("3 GSG-Maschinen sind in der Luft"));
+    await waitFor(() => expect(zaehler()).toBe("3 Maschinen deiner Airline sind in der Luft"));
   });
 
   it("nennt einen einzelnen Kollegen im Singular", async () => {
     await mitKollegen(1);
-    await waitFor(() => expect(zaehler()).toBe("1 GSG-Maschine ist in der Luft"));
+    await waitFor(() => expect(zaehler()).toBe("1 Maschine deiner Airline ist in der Luft"));
   });
 
   it("zaehlt ohne Kollegen null", async () => {
     await mitKollegen(0);
     await waitFor(() => expect(h.rufe).toContain("va_live_flights"));
-    expect(zaehler()).toBe("0 GSG-Maschinen sind in der Luft");
+    expect(zaehler()).toBe("0 Maschinen deiner Airline sind in der Luft");
   });
 
   it("zaehlt den eigenen Flug nicht mit, auch wenn er in der Liste steht", async () => {
     h.va = [kollege("P1", "400"), kollege("K2", "101")];
     render(ansicht());
     laden();
-    await waitFor(() => expect(zaehler()).toBe("1 GSG-Maschine ist in der Luft"));
+    await waitFor(() => expect(zaehler()).toBe("1 Maschine deiner Airline ist in der Luft"));
   });
 
   it("geht auf null, wenn der Schalter VA-Verkehr ausgeschaltet wird, und kommt zurueck", async () => {
     await mitKollegen(2);
-    await waitFor(() => expect(zaehler()).toBe("2 GSG-Maschinen sind in der Luft"));
+    await waitFor(() => expect(zaehler()).toBe("2 Maschinen deiner Airline sind in der Luft"));
     fireEvent.click(screen.getByRole("button", { name: "VA-Verkehr" }));
-    await waitFor(() => expect(zaehler()).toBe("0 GSG-Maschinen sind in der Luft"));
+    await waitFor(() => expect(zaehler()).toBe("0 Maschinen deiner Airline sind in der Luft"));
     fireEvent.click(screen.getByRole("button", { name: "VA-Verkehr" }));
-    await waitFor(() => expect(zaehler()).toBe("2 GSG-Maschinen sind in der Luft"));
+    await waitFor(() => expect(zaehler()).toBe("2 Maschinen deiner Airline sind in der Luft"));
   });
 });
 

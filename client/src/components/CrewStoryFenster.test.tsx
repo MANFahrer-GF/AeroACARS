@@ -16,6 +16,7 @@ vi.mock("../lib/ipc", () => ({
 
 import { CrewStoryFenster } from "./CrewStoryFenster";
 import { FlugBuchenMenue } from "./FlugBuchenMenue";
+import { GSG_LINKS } from "../lib/airlineLinks";
 
 const FLUG = { id: "F1", flight_number: "123", callsign: null, dpt_airport_id: "EDDF", arr_airport_id: "LSZH" } as unknown as Flight;
 const HASH_A = "a".repeat(40);
@@ -173,9 +174,9 @@ describe("Crew-Story-Fenster", () => {
 });
 
 describe("Flug buchen", () => {
-  it("öffnet genau die vier Buchungswege auf der Webseite", () => {
+  it("öffnet genau die vier Buchungswege auf der Webseite (GSG)", () => {
     const oeffnen = vi.fn();
-    render(<FlugBuchenMenue baseUrl="https://gsg.example/" onOeffnen={oeffnen} />);
+    render(<FlugBuchenMenue links={GSG_LINKS} onOeffnen={oeffnen} />);
     expect(screen.queryByRole("menu")).toBeNull();
     const knopf = screen.getByRole("button", { name: deCommon.bids.buchen });
     for (const [name, pfad] of [
@@ -186,9 +187,23 @@ describe("Flug buchen", () => {
     ] as const) {
       fireEvent.click(knopf);
       fireEvent.click(screen.getByRole("menuitem", { name }));
-      expect(oeffnen).toHaveBeenLastCalledWith(`https://gsg.example${pfad}`);
+      expect(oeffnen).toHaveBeenLastCalledWith(`https://german-sky-group.eu${pfad}`);
       expect(screen.queryByRole("menu")).toBeNull();
     }
     expect(oeffnen).toHaveBeenCalledTimes(4);
+  });
+
+  it("Mehr-Airline: nur die Wege, die die Airline hat; ohne Wege kein Knopf", () => {
+    const oeffnen = vi.fn();
+    const { unmount } = render(
+      <FlugBuchenMenue links={{ flights: "https://va.example/flights", freeflight: "https://va.example/dfreeflight" }} onOeffnen={oeffnen} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: deCommon.bids.buchen }));
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([deCommon.bids.buchen_flugplan, deCommon.bids.buchen_freiflug]);
+    fireEvent.click(screen.getByRole("menuitem", { name: deCommon.bids.buchen_freiflug }));
+    expect(oeffnen).toHaveBeenLastCalledWith("https://va.example/dfreeflight");
+    unmount();
+    render(<FlugBuchenMenue links={{}} onOeffnen={oeffnen} />);
+    expect(screen.queryByRole("button", { name: deCommon.bids.buchen })).toBeNull();
   });
 });

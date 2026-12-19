@@ -335,6 +335,23 @@ pub(crate) struct Zustand {
     /// Für den laufenden Flug im Loadsheet abgeschaltet: geht vor `beta`
     /// (der Server sendet dann `beta: false`, das Konto ist aber frei).
     flug_aus: Option<bool>,
+    /// Partner-Airline ohne Kabinenansagen (Betreiber hat sie nicht
+    /// freigegeben oder die Airline hat sie im Begleitmodul aus): Der Schalter
+    /// ist dann gesperrt, statt „Für dein Konto gesperrt“ zu zeigen.
+    nicht_freigeschaltet: bool,
+}
+
+/// Mehr-Airline: Ein 404 beim Partnerprofil heisst „Modul nicht
+/// freigeschaltet“ (Live ohne Betreiber-Freigabe, Begleitmodul aus).
+fn zustand_aus(ergebnis: Result<api_client::KabinenStatus, api_client::ApiError>, profil: &str) -> Zustand {
+    let nicht_freigeschaltet = profil != secrets::PROFIL_STAMM && matches!(ergebnis, Err(api_client::ApiError::NotFound));
+    let status = ohne_modul_ist_aus(ergebnis, profil).ok();
+    Zustand {
+        beta: status.as_ref().map(|s| s.beta),
+        kontingent_erschoepft: status.as_ref().map(|s| s.beta && !s.bereit),
+        flug_aus: status.as_ref().map(|s| s.flug_aus),
+        nicht_freigeschaltet,
+    }
 }
 
 #[tauri::command]
@@ -343,14 +360,9 @@ pub(crate) async fn kabinen_zustand(
 ) -> Result<Zustand, UiError> {
     let client = state.client.lock().expect("client lock").clone();
     let pirep_id = state.active_flight.lock().expect("active_flight lock").as_ref().map(|f| f.pirep_id.clone());
-    let status = match client {
-        Some(c) => c.kabinen_status(pirep_id.as_deref()).await.ok(),
-        None => None,
-    };
-    Ok(Zustand {
-        beta: status.as_ref().map(|s| s.beta),
-        kontingent_erschoepft: status.as_ref().map(|s| s.beta && !s.bereit),
-        flug_aus: status.as_ref().map(|s| s.flug_aus),
+    Ok(match client {
+        Some(c) => zustand_aus(c.kabinen_status(pirep_id.as_deref()).await, &secrets::profil()),
+        None => Zustand { beta: None, kontingent_erschoepft: None, flug_aus: None, nicht_freigeschaltet: false },
     })
 }
 
@@ -1441,6 +1453,22 @@ fn status_auffrischen<E: std::fmt::Display>(stats: &mut FlightStats, ergebnis: R
 /// Antwort einer Statusabfrage in den Flug: die erste über
 /// [`status_uebernehmen`], jede spätere über [`status_auffrischen`].
 /// `Some(Verlauf geändert)` = der Haken im Loadsheet kam eben: abschalten.
+/// Mehr-Airline: Hat eine Partner-Airline kein Kabinenmodul (404), bietet sie
+/// keine Ansagen an — das ist „aus“, kein Netzfehler (sonst fragte der Client
+/// alle 5 min neu und zeigte „nicht erreichbar“). Bei GSG bleibt ein 404 ein
+/// Fehler: Dort gibt es das Modul, ein 404 ist voruebergehend (Deploy).
+fn ohne_modul_ist_aus(
+    ergebnis: Result<api_client::KabinenStatus, api_client::ApiError>,
+    profil: &str,
+) -> Result<api_client::KabinenStatus, api_client::ApiError> {
+    match ergebnis {
+        Err(api_client::ApiError::NotFound) if profil != secrets::PROFIL_STAMM => {
+            Ok(api_client::KabinenStatus { beta: false, bereit: false, flug_aus: false })
+        }
+        andere => andere,
+    }
+}
+
 fn status_antwort<E: std::fmt::Display>(stats: &mut FlightStats, erstmals: bool, ergebnis: Result<api_client::KabinenStatus, E>, jetzt: i64) -> Option<bool> {
     if erstmals {
         status_uebernehmen(&mut stats.kabinen_lauf, ergebnis, jetzt);
@@ -2274,7 +2302,7 @@ impl TaktAusgang for NetzAusgang<'_> {
         tauri::async_runtime::spawn(async move {
             // Die PIREP-Nummer steht mit dem Flug fest (alle Wege, die
             // einen `ActiveFlight` anlegen, nehmen sie vom Server).
-            let ergebnis = client.kabinen_status(Some(&flight.pirep_id)).await;
+            let ergebnis = ohne_modul_ist_aus(client.kabinen_status(Some(&flight.pirep_id)).await, &secrets::profil());
             let jetzt = Utc::now().timestamp();
             let mut stats = flight.stats.lock().expect("flight stats");
             let Some(geaendert) = status_antwort(&mut stats, erstmals, ergebnis, jetzt) else { return };
@@ -5232,8 +5260,36 @@ pub(crate) mod piper {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    #[test]
+    fn partner_ohne_kabinenmodul_ist_aus_gsg_404_bleibt_fehler() {
+        let aus = ohne_modul_ist_aus(Err(api_client::ApiError::NotFound), "chg").unwrap();
+        assert!(!aus.beta && !aus.bereit && !aus.flug_aus);
+        let mut lauf = Lauf::default();
+        status_uebernehmen(&mut lauf, Ok::<_, api_client::ApiError>(aus), 0);
+        assert!(lauf.beta == Beta::Nein && !lauf.beta_netzfehler);
+        assert!(matches!(ohne_modul_ist_aus(Err(api_client::ApiError::NotFound), "gsg"), Err(api_client::ApiError::NotFound)));
+        // Andere Fehler bleiben Fehler, auch bei Partnern.
+        let server = api_client::ApiError::Server { status: 503, body: String::new() };
+        assert!(matches!(ohne_modul_ist_aus(Err(server), "chg"), Err(api_client::ApiError::Server { status: 503, .. })));
+    }
+
+    #[test]
+    fn partner_404_heisst_nicht_freigeschaltet_gsg_nie() {
+        let z = zustand_aus(Err(api_client::ApiError::NotFound), "chg");
+        assert!(z.nicht_freigeschaltet && z.beta == Some(false));
+        // GSG: 404 bleibt Fehler, nie „nicht freigeschaltet“.
+        let z = zustand_aus(Err(api_client::ApiError::NotFound), secrets::PROFIL_STAMM);
+        assert!(!z.nicht_freigeschaltet && z.beta.is_none());
+        // Partner, gesperrter Pilot (200, beta false): kein Modul-Hinweis.
+        let gesperrt = api_client::KabinenStatus { beta: false, bereit: false, flug_aus: false };
+        assert!(!zustand_aus(Ok(gesperrt), "chg").nicht_freigeschaltet);
+        // Netzfehler beim Partner: auch kein Modul-Hinweis.
+        let server = api_client::ApiError::Server { status: 503, body: String::new() };
+        assert!(!zustand_aus(Err(server), "chg").nicht_freigeschaltet);
+    }
 
     fn wav(byterate: u32, daten: usize) -> Vec<u8> {
         let mut v = b"RIFF\0\0\0\0WAVE".to_vec();
@@ -7000,7 +7056,8 @@ mod tests {
         }
     }
 
-    fn test_flug() -> ActiveFlight {
+    /// Auch fuer andere Tests, die einen laufenden Flug brauchen.
+    pub(crate) fn test_flug() -> ActiveFlight {
         use std::sync::atomic::{AtomicU64, AtomicU8};
         use std::sync::Mutex;
         ActiveFlight {

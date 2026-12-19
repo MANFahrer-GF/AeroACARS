@@ -3277,6 +3277,16 @@ pub struct ActiveFlightInfo {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct SiteConfig {
     url: String,
+    /// Kennung der Airline (Profil). Fehlt sie (Installation von vor der
+    /// Mehr-Airline-Fassung), gilt die Stamm-Airline (stille Uebernahme, E2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    airline: Option<String>,
+}
+
+impl SiteConfig {
+    fn kennung(&self) -> String {
+        self.airline.clone().unwrap_or_else(|| secrets::PROFIL_STAMM.to_string())
+    }
 }
 
 #[derive(Serialize)]

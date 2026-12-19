@@ -490,7 +490,7 @@ describe("Flugzeug vermessen", () => {
     }
     expect(await screen.findByText("Geschafft!")).toBeTruthy();
     expect(screen.getByText("4 Werte")).toBeTruthy();
-    await klick("An GSG senden");
+    await klick("An AeroACARS senden");
     expect(await screen.findByText("Danke – angekommen!")).toBeTruthy();
 
     const cmds = h.aufrufe.map((a) => a.cmd).filter((c) => c !== "sim_status" && c !== "vermessung_liste");

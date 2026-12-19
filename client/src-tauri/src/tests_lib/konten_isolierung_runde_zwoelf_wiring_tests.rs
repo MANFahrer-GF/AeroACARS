@@ -23,7 +23,7 @@
         const SRC: &str = crate::quelle_gesamt::PRODUKTION;
         let koerper = funktionskoerper(SRC, "async fn phpvms_login(");
         let commit_pos =
-            koerper.find("setze_session_atomar(&state, client.clone(), profile.pilot_id)");
+            koerper.find("setze_session_atomar(&state, client.clone(), profile.pilot_id, &kennung)");
         let spawn_pos = koerper.find("init_mqtt_publisher_via_provisioning(app_for_mqtt).await");
         match (commit_pos, spawn_pos) {
             (Some(c), Some(s)) => assert!(

@@ -55,6 +55,8 @@ export interface BilderZustand {
   altbestandErgebnis: Zaehlung | null;
   /** Antwortet der Server fuers Senden? null = noch nicht gefragt. */
   serverErreichbar: boolean | null;
+  /** false: kein Bilder-Kanal bei der Airline, Senden aus (Ansehen, Exportieren bleiben). */
+  kanal: boolean;
   /** Spaet abgelehnte Bilder, die wieder in die Auswahl gehoeren (die Auswahl liegt in `BilderTab`). */
   wiederAuswaehlen: string[];
   /** Die Yoke-Taste wird gerade gelernt (Hinweis „Jetzt den Knopf druecken“). */
@@ -77,7 +79,7 @@ export interface StoreAbhaengig {
 const ANFANG: BilderZustand = {
   geladen: false, liste: null, fehler: null, sendestand: {}, kontingent: null, uebernahme: leereZaehlung(), arbeitet: false,
   eingeschaltet: null, geoStufe: TABELLE.geoVorgabe, vorschlaege: null, altbestandGeladen: false, altbestandErgebnis: null,
-  serverErreichbar: null, wiederAuswaehlen: [], yokeLernt: false, meldung: null,
+  serverErreichbar: null, kanal: true, wiederAuswaehlen: [], yokeLernt: false, meldung: null,
 };
 
 export function erzeugeStore(dep: StoreAbhaengig) {
@@ -339,7 +341,7 @@ export function erzeugeStore(dep: StoreAbhaengig) {
   async function kontingentHolen(): Promise<void> {
     try {
       const a = await api.status();
-      setzen({ kontingent: a.kontingent ?? z.kontingent, serverErreichbar: true });
+      setzen({ kontingent: a.kontingent ?? z.kontingent, serverErreichbar: true, kanal: a.kanal });
     } catch (e) { /* ohne Verbindung bleibt das Kontingent unbekannt */
       setzen({ serverErreichbar: erreichbarNach(fehlerCode(e), z.serverErreichbar) });
     }

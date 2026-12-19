@@ -627,6 +627,21 @@ export function uebersetzterFehler(e: unknown): unknown {
  */
 const SESSION_ENDING = new Set<string>(["phpvms_logout"]);
 
+/**
+ * Mehr-Airline (Prüfung 19.12., H3): Befehle, mit denen DIESES Fenster die
+ * Airline wechseln kann. Das Signal `airline-gewechselt` des Kerns gilt dem
+ * jeweils anderen Fenster (Sim-PC ↔ Tablet); das auslösende lädt selbst.
+ */
+const AIRLINE_WECHSEL = new Set<string>(["profil_wechseln", "phpvms_login"]);
+const EIGENER_WECHSEL_NACHLAUF_MS = 3000;
+let eigeneWechselOffen = 0;
+let eigenerWechselEnde = Number.NEGATIVE_INFINITY;
+
+/** Läuft hier gerade ein Wechsel oder endete er eben erst? */
+export function eigenerAirlineWechselKuerzlich(jetzt: number = Date.now()): boolean {
+  return eigeneWechselOffen > 0 || jetzt - eigenerWechselEnde < EIGENER_WECHSEL_NACHLAUF_MS;
+}
+
 export async function invoke<T = unknown>(
   cmd: string,
   args?: Record<string, unknown>,
@@ -638,6 +653,15 @@ export async function invoke<T = unknown>(
       // Auch wenn das Abmelden serverseitig scheitert: die lokale
       // Sitzung ist beendet, die Daten dürfen nicht liegen bleiben.
       clearIpcCache();
+    }
+  }
+  if (AIRLINE_WECHSEL.has(cmd)) {
+    eigeneWechselOffen += 1;
+    try {
+      return await rawInvoke<T>(cmd, args);
+    } finally {
+      eigeneWechselOffen -= 1;
+      eigenerWechselEnde = Date.now();
     }
   }
   if (!CACHEABLE.has(cmd)) return rawInvoke<T>(cmd, args);

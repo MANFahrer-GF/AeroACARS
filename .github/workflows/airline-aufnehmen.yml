@@ -1,0 +1,165 @@
+# Airline in die signierte Liste aufnehmen (Thomas 20.12.2026: „ein Klick im
+# Admin-Panel, keine KI“).
+#
+# Ausloeser: AeroACARS Live, Knopf „In AeroACARS aufnehmen“ (Betreiber), ueber
+# einen GitHub-Token, der nur Ablaeufe starten darf (Actions: write).
+#
+# Zwei Stufen (Pruefung 20.12.2026, B1): Ein uebernommener Live-Server darf
+# keinen Host freischalten. Deshalb liegt Thomas' Freigabe VOR Commit und
+# Signatur, nicht erst bei der Auslieferung:
+#   1. pruefen: Angaben von live holen, mit scripts/bundle/airline_aufnehmen.py
+#      eintragen, mit den Regeln des Clients pruefen (cargo test
+#      paket-endpunkte) und Kennung, Name und Host fuer Thomas anzeigen. Nichts
+#      wird gepusht.
+#   2. eintragen: wartet auf Thomas (Environment bundle-produktion), nimmt
+#      genau die in Stufe 1 gepruefte Aenderung (nicht neu von live),
+#      committet auf v3 und startet den normalen Generationslauf. Dessen
+#      Freigabe bleibt zusaetzlich bestehen.
+
+name: Airline aufnehmen
+
+on:
+  workflow_dispatch:
+    inputs:
+      kennung:
+        description: 'Kennung der Airline (wie va_prefix bei AeroACARS Live)'
+        required: true
+        type: string
+
+concurrency:
+  group: airline-aufnehmen
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  pruefen:
+    name: Angaben pruefen
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      geaendert: ${{ steps.eintragen.outputs.geaendert }}
+      sha: ${{ steps.eintragen.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v3
+          fetch-depth: 0
+      - name: Angaben von live holen
+        env:
+          KENNUNG: ${{ inputs.kennung }}
+        run: |
+          if ! [[ "$KENNUNG" =~ ^[a-z][a-z0-9]{1,11}$ ]]; then echo "::error::Kennung ungueltig"; exit 1; fi
+          curl -fsS --max-time 30 --retry 3 -o "$RUNNER_TEMP/angaben.json" \
+            "https://live.kant.ovh/api/airline-aufnahme/$KENNUNG"
+      - name: Eintragen (nur im Arbeitsbaum)
+        id: eintragen
+        env:
+          KENNUNG: ${{ inputs.kennung }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          BASIS=$(python3 -I -c 'import sys; sys.path.insert(0, "scripts/bundle"); import notiz; b = notiz.basis_von_github(); print(b[1] if b else "")')
+          ZEILE=$(python3 -I scripts/bundle/airline_aufnehmen.py --kennung "$KENNUNG" \
+            --angaben "$RUNNER_TEMP/angaben.json" --basis-commit "$BASIS")
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if git diff --quiet; then
+            echo "geaendert=nein" >> "$GITHUB_OUTPUT"
+            {
+              echo "## Keine Aenderung"
+              echo
+              echo "Die Airline steht schon genau so in der Liste. Es entsteht keine neue Generation."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "geaendert=ja" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$ZEILE" > "$RUNNER_TEMP/aufnahme-zeile.txt"
+          python3 -I -m unittest discover -s scripts/bundle
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.eintragen.outputs.geaendert == 'ja'
+      - name: Mit den Regeln des Clients pruefen
+        if: steps.eintragen.outputs.geaendert == 'ja'
+        working-directory: client/src-tauri
+        # airlines_eingebaut_* liest bundle/tabellen/airlines.json mit
+        # airlines_lesen, genau wie jeder Client die signierte Liste.
+        run: cargo test -p paket-endpunkte
+      - name: Anzeige fuer die Freigabe
+        if: steps.eintragen.outputs.geaendert == 'ja'
+        env:
+          KENNUNG: ${{ inputs.kennung }}
+        run: |
+          python3 -I - "$KENNUNG" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json, sys
+          k = sys.argv[1]
+          e = next(a for a in json.load(open("bundle/tabellen/airlines.json"))["airlines"] if a["kennung"] == k)
+          print("## Airline in AeroACARS aufnehmen: bitte pruefen\n")
+          print("Nach deiner Freigabe gehen die phpVMS-Schluessel der Piloten dieser Airline **nur an diesen Host**.\n")
+          print("```text")
+          print("Kennung:     " + e["kennung"])
+          print("Name:        " + json.dumps(e["name"], ensure_ascii=True))
+          print("phpVMS-Host: " + e["phpvms_host"])
+          print("Farbe:       " + e.get("farbe", "-"))
+          print("Logo:        " + (str(len(e["logo"])) + " Zeichen" if e.get("logo") else "-"))
+          print("```\n")
+          print("Stimmt der Host nicht mit der Airline ueberein: **ablehnen** (Reject).")
+          PY
+          # Nur Airline-Liste und Texte gehen zur Freigabe; hat ein Schritt
+          # davor (cargo test) noch etwas anderes veraendert, abbrechen statt
+          # es still mitzunehmen (Pruefer-Hinweis 3, 20.12.2026).
+          ANDERE=$(git status --porcelain --untracked-files=no | grep -v -E '^ M (bundle/tabellen/airlines\.json|bundle/texte/[a-z]+\.json)$' || true)
+          if [ -n "$ANDERE" ]; then echo "::error::Unerwartete Aenderungen: $ANDERE"; exit 1; fi
+          git diff -- bundle/tabellen/airlines.json bundle/texte/ > "$RUNNER_TEMP/aenderung.diff"
+      - uses: actions/upload-artifact@v4
+        if: steps.eintragen.outputs.geaendert == 'ja'
+        with:
+          name: airline-aufnahme
+          path: |
+            ${{ runner.temp }}/aenderung.diff
+            ${{ runner.temp }}/aufnahme-zeile.txt
+          retention-days: 7
+
+  eintragen:
+    name: Nach Freigabe eintragen und Generation starten
+    needs: pruefen
+    if: needs.pruefen.outputs.geaendert == 'ja'
+    runs-on: ubuntu-latest
+    environment: bundle-produktion
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v3
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: airline-aufnahme
+          path: ${{ runner.temp }}/aufnahme
+      - name: Gepruefte Aenderung anwenden, committen, Generation starten
+        env:
+          GEPRUEFT: ${{ needs.pruefen.outputs.sha }}
+          LAUF: ${{ github.run_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Genau der gepruefte Stand: hat sich v3 seitdem bewegt, neu klicken.
+          if [ "$(git rev-parse HEAD)" != "$GEPRUEFT" ]; then
+            echo "::error::v3 hat sich seit der Pruefung geaendert. Bitte in AeroACARS Live erneut auf den Knopf klicken."
+            exit 1
+          fi
+          git apply --index "$RUNNER_TEMP/aufnahme/aenderung.diff"
+          ZEILE=$(head -n 1 "$RUNNER_TEMP/aufnahme/aufnahme-zeile.txt")
+          git config user.name "AeroACARS Live"
+          git config user.email "aeroacars-live@users.noreply.github.com"
+          git commit -q -m "$ZEILE" -m "Ausgeloest im Admin von AeroACARS Live (Lauf $LAUF), freigegeben im Environment bundle-produktion."
+          git push origin HEAD:v3
+          # Ein Push mit dem Ablauf-Token startet keine anderen Ablaeufe; den
+          # Generationslauf deshalb ausdruecklich starten.
+          gh workflow run bundle.yml --ref v3 -f kernaufgabe="$ZEILE"
+          {
+            echo "## Eingetragen"
+            echo
+            echo "Die Generation wartet jetzt im Lauf **Laufzeit-Paket** auf die Freigabe fuer alle."
+          } >> "$GITHUB_STEP_SUMMARY"

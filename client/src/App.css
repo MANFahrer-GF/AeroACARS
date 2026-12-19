@@ -2878,6 +2878,198 @@ button:disabled {
   max-width: 60ch;
 }
 
+/* Mehr-Airline: Airline-Kacheln (Design-Canvas „AeroACARS Einrichtung“,
+   Schritt Airline). Logo oder Namensschild in Airline-Farbe. */
+.login__airlines {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--sp-4);
+  max-width: 840px;
+}
+
+.login__airline {
+  --airline-farbe: var(--accent);
+  min-height: 140px;
+  padding: var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+  font: inherit;
+  cursor: pointer;
+}
+
+.login__airline:hover:not(:disabled) {
+  border-color: var(--airline-farbe);
+}
+
+.login__airline--gewaehlt {
+  border: 2px solid var(--airline-farbe);
+  padding: calc(var(--sp-4) - 1px);
+}
+
+.login__airline:focus-visible {
+  outline: 2px solid var(--airline-farbe);
+  outline-offset: 2px;
+}
+
+/* Logos auf heller Platte: Airline-Logos sind für helle Flächen gemacht
+   (GSG-Wortmarke navy), im dunklen Thema blieben sie sonst unsichtbar. */
+.login__airline-logo {
+  width: 180px;
+  height: 46px;
+  object-fit: contain;
+  box-sizing: content-box;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  background: #ffffff;
+}
+
+/* Viele Airlines: Suche + kompakte, scrollbare Liste statt Logo-Leiste. */
+.login__airline-suche {
+  width: 100%;
+  max-width: 520px;
+  margin-bottom: var(--sp-3);
+}
+
+.login__airlines--liste {
+  grid-template-columns: 1fr;
+  gap: var(--sp-2);
+  max-width: 520px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.login__airlines--liste .login__airline {
+  min-height: 0;
+  flex-direction: row;
+  justify-content: flex-start;
+  padding: var(--sp-2) var(--sp-3);
+  text-align: left;
+}
+
+.login__airlines--liste .login__airline--gewaehlt {
+  padding: calc(var(--sp-2) - 1px) calc(var(--sp-3) - 1px);
+}
+
+.login__airlines--liste .login__airline-logo,
+.login__airlines--liste .login__airline-schild {
+  width: 96px;
+  height: 26px;
+  min-height: 26px;
+  flex: none;
+  padding: var(--sp-1) var(--sp-2);
+  font-size: var(--fs-200);
+}
+
+.login__airlines--liste .login__airline-hinweis {
+  margin-left: auto;
+}
+
+.login__airline-schild {
+  width: 180px;
+  min-height: 46px;
+  border-radius: var(--r-md);
+  background: var(--airline-farbe);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--sp-2);
+  box-sizing: border-box;
+  font-size: var(--fs-400);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.login__airline-name {
+  font-size: var(--fs-400);
+  font-weight: var(--fw-bold);
+}
+
+.login__airline-hinweis {
+  font-size: var(--fs-300);
+  color: var(--text-muted);
+}
+
+/* Mehr-Airline: Airline wechseln (Einstellungen → Benötigt). */
+.airline-wechsel__aktiv {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  max-width: 520px;
+  min-height: 52px;
+  padding: var(--sp-2) var(--sp-4);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.airline-wechsel__logo {
+  width: 72px;
+  height: 32px;
+  flex: none;
+  object-fit: contain;
+}
+
+.airline-wechsel__wahl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  max-width: 520px;
+  margin-top: var(--sp-4);
+}
+
+.airline-wechsel__label {
+  font-size: var(--fs-300);
+  font-weight: var(--fw-bold);
+  color: var(--text-muted);
+}
+
+.airline-wechsel__zeile {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.airline-wechsel__select {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.airline-wechsel__punkt {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.airline-wechsel__name {
+  flex: 1;
+  font-size: var(--fs-400);
+  font-weight: var(--fw-bold);
+}
+
+.airline-wechsel__stand {
+  font-size: var(--fs-300);
+  color: var(--text-muted);
+}
+
 .login__form {
   display: flex;
   flex-direction: column;
@@ -8900,6 +9092,27 @@ button.aa-livemap-events__row:hover {
   border-radius: 12px;
 }
 
+/* Assistent: PIN und QR nebeneinander, damit die Seite nicht scrollt. */
+.remote-panel__live--kompakt {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--sp-5);
+}
+
+.remote-panel__live--kompakt .remote-panel__pin-block {
+  flex: 1 1 auto;
+}
+
+/* Der lange QR-Hinweis darf den Block nicht auf volle Breite ziehen. */
+.remote-panel__live--kompakt .remote-panel__qr-block {
+  flex: 0 1 240px;
+}
+
+.remote-panel__live--kompakt .remote-panel__qr {
+  width: 120px;
+  height: 120px;
+}
+
 .remote-panel__pin-block,
 .remote-panel__qr-block,
 .remote-panel__urls-block,
@@ -10666,4 +10879,233 @@ input.datalink-block__input {
    Tastatur bedienbar (simTabletPopups.ts). */
 .sim-tablet input::-webkit-calendar-picker-indicator {
   display: none;
+}
+
+/* Einrichtungs-Assistent (Design-Canvas „AeroACARS Einrichtung“). */
+.einrichtung {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background: var(--bg);
+  overflow-y: auto;
+  display: flex;
+  justify-content: center;
+  padding: var(--sp-6) var(--sp-4);
+}
+
+.einrichtung__karte {
+  width: min(960px, 100%);
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--sp-6);
+  /* Lange Schritte (Cockpit) scrollen innen: Schrittliste und Knöpfe bleiben sichtbar. */
+  max-height: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: var(--sp-6);
+  align-self: flex-start;
+}
+
+.einrichtung__schritte {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  grid-row: 1 / 3;
+  border-right: 1px solid var(--border);
+  padding-right: var(--sp-4);
+}
+
+.einrichtung__punkt {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.einrichtung__nr {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.einrichtung__punkt--aktiv {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.einrichtung__punkt--aktiv .einrichtung__nr {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-acc);
+}
+
+.einrichtung__punkt--erledigt .einrichtung__nr {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.einrichtung__inhalt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: var(--sp-2);
+}
+
+.einrichtung__inhalt h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.einrichtung__eingerueckt {
+  margin: 0 0 var(--sp-3) 28px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.einrichtung__wege {
+  margin: 0 0 var(--sp-3);
+  padding-left: var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  font-size: var(--fs-300);
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.einrichtung__wege strong {
+  color: var(--text);
+}
+
+.einrichtung__wege code {
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+  overflow-wrap: anywhere;
+}
+
+.einrichtung__pruefen {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  margin: var(--sp-2) 0 var(--sp-4);
+}
+
+.einrichtung__ergebnis {
+  font-size: var(--fs-300);
+  color: var(--text-muted);
+}
+
+.einrichtung__ergebnis--ok {
+  color: var(--success);
+}
+
+.einrichtung__ergebnis--fehler {
+  color: var(--danger);
+}
+
+.einrichtung__text {
+  margin: 0;
+  color: var(--text-muted);
+  max-width: 60ch;
+}
+
+.einrichtung__wahl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--sp-3);
+}
+
+.einrichtung__option {
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.einrichtung__flagge {
+  width: 24px;
+  height: 16px;
+  flex: none;
+  margin-right: var(--sp-2);
+  vertical-align: -3px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.einrichtung__option:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.einrichtung__option--gewaehlt {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  font-weight: 600;
+}
+
+.einrichtung__zusammenfassung {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--sp-2) var(--sp-6);
+  margin: 0;
+}
+
+.einrichtung__zusammenfassung dt {
+  color: var(--text-muted);
+}
+
+.einrichtung__zusammenfassung dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.einrichtung__knoepfe {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  border-top: 1px solid var(--border);
+  padding-top: var(--sp-4);
+}
+
+.einrichtung__luecke {
+  flex: 1;
+}
+
+@media (max-width: 720px) {
+  .einrichtung__karte {
+    grid-template-columns: 1fr;
+    max-height: none;
+  }
+  .einrichtung__inhalt {
+    overflow-y: visible;
+  }
+  .einrichtung__schritte {
+    grid-row: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    border-right: none;
+    padding-right: 0;
+  }
+  .einrichtung__name {
+    display: none;
+  }
 }

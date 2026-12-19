@@ -217,6 +217,135 @@ pub fn modul_api_lesen(json: &str) -> Result<ModulApi, String> {
     Ok(ModulApi { pfade: d.pfade })
 }
 
+/// Kennung der Airline, die es immer gibt: Bestehende Installationen von
+/// vor der Mehr-Airline-Fassung gehoeren ihr (stille Uebernahme, E2).
+pub const AIRLINE_STAMM: &str = "gsg";
+/// Hoechstens so viele Airlines in `tabellen/airlines.json`.
+pub const AIRLINES_MAX: usize = 64;
+/// Groesstes Logo (als data:-Adresse) je Airline.
+pub const AIRLINE_LOGO_MAX: usize = 96 * 1024;
+
+/// Eine zugelassene Airline: Kennung (wie `va_prefix` beim Live-Server),
+/// Anzeigename und der phpVMS-Host, an den der Schluessel des Piloten geht.
+#[derive(Debug, Clone, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Airline {
+    pub kennung: String,
+    pub name: String,
+    pub phpvms_host: String,
+    /// `data:image/(png|webp|svg+xml);base64,…` oder fehlt (dann zeigt die
+    /// Oberflaeche den Namen).
+    #[serde(default)]
+    pub logo: Option<String>,
+    /// Akzentfarbe `#rrggbb` oder fehlt.
+    #[serde(default)]
+    pub farbe: Option<String>,
+}
+
+/// Die Airline-Liste aus `tabellen/airlines.json` (Faehigkeit `airlines-1`).
+/// Sie ersetzt den einen festen phpVMS-Host: Der Schluessel eines Piloten
+/// geht nur an einen Host aus dieser **signierten** Liste. Neue Airlines
+/// kommen so ohne neuen Client (Mehr-Airline-Konzept §4); die Signatur des
+/// Pakets verhindert, dass ein Fork einen eigenen Host unterschiebt.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Airlines {
+    liste: Vec<Airline>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AirlinesDatei {
+    format: u32,
+    #[serde(default)]
+    #[allow(dead_code)]
+    notiz: Vec<String>,
+    airlines: Vec<Airline>,
+}
+
+impl Airlines {
+    pub fn alle(&self) -> &[Airline] {
+        &self.liste
+    }
+    pub fn finde(&self, kennung: &str) -> Option<&Airline> {
+        self.liste.iter().find(|a| a.kennung == kennung)
+    }
+    /// Die Airline zu einem phpVMS-Host (gespeicherte Anmeldung).
+    pub fn zu_host(&self, host: &str) -> Option<&Airline> {
+        let host = host.to_ascii_lowercase();
+        self.liste.iter().find(|a| a.phpvms_host == host)
+    }
+}
+
+/// Eingebauter Stand der Airline-Liste (Rueckfall, wenn das Paket sie nicht traegt).
+pub const AIRLINES_EINGEBAUT: &str = include_str!("../../../../../bundle/tabellen/airlines.json");
+
+fn kennung_ok(k: &str) -> bool {
+    let b = k.as_bytes();
+    (2..=12).contains(&b.len()) && b[0].is_ascii_lowercase() && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+}
+
+/// Ein reiner Hostname: Kleinbuchstaben, Ziffern, `-` und `.`, mit Punkt,
+/// ohne Port, Pfad oder Zugangsdaten; keiner der festen Gegenstellen-Hosts.
+fn host_ok(h: &str) -> bool {
+    h.len() <= 253
+        && h.contains('.')
+        && h.split('.').all(|t| {
+            !t.is_empty() && !t.starts_with('-') && !t.ends_with('-') && t.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+        })
+        && !HOSTS.iter().any(|(_, fest)| *fest == h)
+}
+
+fn logo_ok(l: &str) -> bool {
+    let rest = ["data:image/png;base64,", "data:image/webp;base64,", "data:image/svg+xml;base64,"]
+        .iter()
+        .find_map(|p| l.strip_prefix(p));
+    l.len() <= AIRLINE_LOGO_MAX
+        && rest.is_some_and(|r| !r.is_empty() && r.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'+' | b'/' | b'=')))
+}
+
+fn farbe_ok(f: &str) -> bool {
+    f.len() == 7 && f.starts_with('#') && f[1..].bytes().all(|c| c.is_ascii_hexdigit())
+}
+
+/// Liest `tabellen/airlines.json` (fail-closed: ein schlechter Eintrag
+/// verwirft das Paket im Selbsttest). Die Stamm-Airline [`AIRLINE_STAMM`]
+/// muss enthalten sein, Kennungen und Hosts sind eindeutig.
+pub fn airlines_lesen(json: &str) -> Result<Airlines, String> {
+    let d: AirlinesDatei = serde_json::from_str(json).map_err(|x| format!("airlines.json: {x}"))?;
+    if d.format != 1 {
+        return Err(format!("airlines.json: Format {} unbekannt", d.format));
+    }
+    if d.airlines.is_empty() || d.airlines.len() > AIRLINES_MAX {
+        return Err("airlines.json: Anzahl ungueltig".into());
+    }
+    for (i, a) in d.airlines.iter().enumerate() {
+        let wo = format!("airlines.json: {}", a.kennung);
+        if !kennung_ok(&a.kennung) {
+            return Err(format!("{wo}: Kennung ungueltig"));
+        }
+        let name = a.name.trim();
+        if name.is_empty() || name.chars().count() > 60 || a.name.chars().any(char::is_control) {
+            return Err(format!("{wo}: Name ungueltig"));
+        }
+        if !host_ok(&a.phpvms_host) {
+            return Err(format!("{wo}: phpvms_host ungueltig"));
+        }
+        if a.logo.as_deref().is_some_and(|l| !logo_ok(l)) {
+            return Err(format!("{wo}: logo ungueltig"));
+        }
+        if a.farbe.as_deref().is_some_and(|f| !farbe_ok(f)) {
+            return Err(format!("{wo}: farbe ungueltig"));
+        }
+        if d.airlines[..i].iter().any(|b| b.kennung == a.kennung || b.phpvms_host == a.phpvms_host) {
+            return Err(format!("{wo}: doppelt"));
+        }
+    }
+    if !d.airlines.iter().any(|a| a.kennung == AIRLINE_STAMM) {
+        return Err(format!("airlines.json: {AIRLINE_STAMM} fehlt"));
+    }
+    Ok(Airlines { liste: d.airlines })
+}
+
 fn pruefe_url(url: &str, erlaubt: &str) -> Result<(), String> {
     let rest = url.strip_prefix("https://").ok_or("nur https")?;
     let host = rest.split('/').next().unwrap_or("");
@@ -232,6 +361,54 @@ fn pruefe_url(url: &str, erlaubt: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn airlines_eingebaut_mit_gsg_und_chartergroup() {
+        let a = airlines_lesen(AIRLINES_EINGEBAUT).unwrap();
+        assert_eq!(a.finde("gsg").unwrap().phpvms_host, "german-sky-group.eu");
+        assert_eq!(a.finde("chg").unwrap().phpvms_host, "chartergroupva.dynns.com");
+        assert_eq!(a.zu_host("German-Sky-Group.eu").unwrap().kennung, "gsg");
+        assert!(a.finde("abc").is_none());
+    }
+
+    #[test]
+    fn airlines_lesen_ist_fail_closed() {
+        let eintrag = |k: &str, h: &str| serde_json::json!({"kennung": k, "name": "X Air", "phpvms_host": h});
+        let datei = |liste: Vec<serde_json::Value>| serde_json::json!({"format": 1, "airlines": liste}).to_string();
+        let gsg = eintrag("gsg", "german-sky-group.eu");
+        assert!(airlines_lesen(&datei(vec![gsg.clone(), eintrag("chg", "va.example.org")])).is_ok());
+        // Stamm-Airline fehlt
+        assert!(airlines_lesen(&datei(vec![eintrag("chg", "va.example.org")])).unwrap_err().contains("gsg fehlt"));
+        // Hosts: Port, Pfad, Zugangsdaten, Grossbuchstaben, IP ohne Punkt, feste Gegenstelle
+        for h in ["va.example.org:8443", "va.example.org/x", "user@va.example.org", "VA.example.org", "localhost", "live.kant.ovh", "-a.example.org", "a..org"] {
+            assert!(airlines_lesen(&datei(vec![gsg.clone(), eintrag("chg", h)])).is_err(), "{h}");
+        }
+        // Kennungen
+        for k in ["c", "CHG", "1ab", "abcdefghijklm", "ch-g"] {
+            assert!(airlines_lesen(&datei(vec![gsg.clone(), eintrag(k, "va.example.org")])).is_err(), "{k}");
+        }
+        // doppelt (Kennung oder Host)
+        assert!(airlines_lesen(&datei(vec![gsg.clone(), eintrag("gsg", "va.example.org")])).is_err());
+        assert!(airlines_lesen(&datei(vec![gsg.clone(), eintrag("chg", "german-sky-group.eu")])).is_err());
+        // Logo und Farbe
+        let mut mit = eintrag("chg", "va.example.org");
+        mit["logo"] = "data:image/png;base64,iVBORw0KGgo=".into();
+        mit["farbe"] = "#1a2B3c".into();
+        assert!(airlines_lesen(&datei(vec![gsg.clone(), mit.clone()])).is_ok());
+        for logo in ["https://va.example.org/logo.png", "data:image/png;base64,<script>", "data:text/html;base64,AAAA"] {
+            let mut x = mit.clone();
+            x["logo"] = logo.into();
+            assert!(airlines_lesen(&datei(vec![gsg.clone(), x])).is_err(), "{logo}");
+        }
+        let mut x = mit.clone();
+        x["farbe"] = "rot".into();
+        assert!(airlines_lesen(&datei(vec![gsg.clone(), x])).is_err());
+        // unbekanntes Feld, falsches Format
+        let mut x = mit.clone();
+        x["admin_key"] = "geheim".into();
+        assert!(airlines_lesen(&datei(vec![gsg.clone(), x])).is_err());
+        assert!(airlines_lesen(r#"{"format":2,"airlines":[]}"#).is_err());
+    }
 
     #[test]
     fn eingebaute_adressen_wie_2_1_24() {

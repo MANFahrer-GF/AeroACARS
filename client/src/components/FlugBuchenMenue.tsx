@@ -1,21 +1,24 @@
 // „Flug buchen“ in der Kopfzeile der Buchungsliste: Buchen bleibt auf der Webseite
-// (Entscheidung vom 21.06.2026), das Menü führt nur auf die vier Buchungswege.
+// (Entscheidung vom 21.06.2026), das Menü führt nur auf die Buchungswege, die
+// die Airline hat (Mehr-Airline: `airline_links`; GSG alle vier).
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { AirlineLinks } from "../lib/airlineLinks";
 
 const WEGE = [
-  { pfad: "/flights", schluessel: "bids.buchen_flugplan" },
-  { pfad: "/live-schedules", schluessel: "bids.buchen_live" },
-  { pfad: "/dfreeflight", schluessel: "bids.buchen_freiflug" },
-  { pfad: "/adventures", schluessel: "bids.buchen_adventures" },
+  { link: "flights", schluessel: "bids.buchen_flugplan" },
+  { link: "live_schedules", schluessel: "bids.buchen_live" },
+  { link: "freeflight", schluessel: "bids.buchen_freiflug" },
+  { link: "adventures", schluessel: "bids.buchen_adventures" },
 ] as const;
 
 interface Props {
-  baseUrl: string;
+  /** `null`, solange die Links laden: dann kein Menü. */
+  links: AirlineLinks | null;
   onOeffnen: (url: string) => void;
 }
 
-export function FlugBuchenMenue({ baseUrl, onOeffnen }: Props) {
+export function FlugBuchenMenue({ links, onOeffnen }: Props) {
   const { t } = useTranslation();
   const [offen, setOffen] = useState(false);
   const wurzel = useRef<HTMLDivElement>(null);
@@ -36,6 +39,12 @@ export function FlugBuchenMenue({ baseUrl, onOeffnen }: Props) {
     };
   }, [offen]);
 
+  const wege = WEGE.flatMap((w) => {
+    const url = links?.[w.link];
+    return url ? [{ ...w, url }] : [];
+  });
+  if (wege.length === 0) return null;
+
   return (
     <div className="bids__buchen" ref={wurzel}>
       <button type="button" className="bids__refresh" aria-haspopup="menu" aria-expanded={offen} onClick={() => setOffen((o) => !o)}>
@@ -43,14 +52,14 @@ export function FlugBuchenMenue({ baseUrl, onOeffnen }: Props) {
       </button>
       {offen && (
         <div className="bids__buchen-menue" role="menu">
-          {WEGE.map((w) => (
+          {wege.map((w) => (
             <button
-              key={w.pfad}
+              key={w.link}
               type="button"
               role="menuitem"
               onClick={() => {
                 setOffen(false);
-                onOeffnen(`${baseUrl.replace(/\/$/, "")}${w.pfad}`);
+                onOeffnen(w.url);
               }}
             >
               {t(w.schluessel)}

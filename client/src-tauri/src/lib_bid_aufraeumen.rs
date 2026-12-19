@@ -569,7 +569,10 @@ async fn drain_pending_bid_cleanup(app: &AppHandle, client: &Client, aktuelle_id
             // bleibt weiterhin ein gueltiger FALLBACK fuer den eigentlichen
             // `delete_bid`-Aufruf selbst (dort serverseitig ohnehin auf den
             // aufrufenden Account beschraenkt) — nur nicht als Beweis HIER.
-            let gehoert_doch_dem_aktuellen_account = e.bid_id.is_some_and(|bid_id| {
+            // Mehr-Airline (Pruefung 19.12., B1): Bid-Nummern zaehlen je
+            // phpVMS — ein Treffer beweist Eigentum nur in derselben Airline.
+            let gehoert_doch_dem_aktuellen_account = eintrag_aus_aktueller_airline(e.owner_identity.as_deref())
+                && e.bid_id.is_some_and(|bid_id| {
                 eigene_bids
                     .as_ref()
                     .and_then(|abruf| abruf.as_ref())

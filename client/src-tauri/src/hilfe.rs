@@ -7,12 +7,12 @@
 //!    Flugdatei) geht an live: `POST /api/diagnose/ticket`, Anmeldung wie
 //!    beim Flugprotokoll (Basic mit den MQTT-Zugangsdaten), Kopf
 //!    `x-diagnose-meta`. live antwortet mit der Kennung `D-<12 hex>`.
-//! 2. Das **Ticket** geht an das HelpDesk-Modul auf german-sky-group.eu:
+//! 2. Das **Ticket** geht an die Hilfe der Airline des Profils (GSG: HelpDesk-Modul):
 //!    `POST /api/helpdesk/tickets` mit dem phpVMS-Schluessel des Piloten,
 //!    Felder `subject`, `body`, `diagnose`. Grosse Dateien landen so nie in
 //!    phpVMS; das Ticket traegt nur die Kennung. Den **Pfad** darf das
 //!    Laufzeit-Paket aendern (`endpunkte.json` → `helpdesk_pfad`, geprueft in
-//!    `paket-endpunkte`), der Host bleibt fest `ALLOWED_PHPVMS_HOST`.
+//!    `paket-endpunkte`), der Host ist der des Profils (signierte Airline-Liste).
 //!
 //! **Zusatzfelder** (Faehigkeit `hilfe-formular-1`): Welche weiteren
 //! Textfelder das Formular hat (Flugnummer, Simulator …), beschreibt das
@@ -274,11 +274,25 @@ pub(crate) fn zusatz_feldname(name: &str) -> String {
     format!("custom_fields[{name}]")
 }
 
-/// Adresse der Ticket-Schnittstelle: Host fest, Pfad aus dem Paket (in
-/// `paket-endpunkte` geprueft).
-pub(crate) fn ticket_url(pfad: &str) -> String {
-    format!("https://{}{}", crate::ALLOWED_PHPVMS_HOST, pfad)
+/// Adresse der Ticket-Schnittstelle: Host des Profils (signierte Airline-
+/// Liste), Pfad aus dem Paket (in `paket-endpunkte` geprueft).
+pub(crate) fn ticket_url(host: &str, pfad: &str) -> String {
+    format!("https://{host}{pfad}")
 }
+
+/// Pfad der Ticket-Schnittstelle je Profil: GSG hat das HelpDesk-Modul (Pfad
+/// aus dem Paket), jede andere Airline die Hilfe des Begleitmoduls
+/// AeroACARS-Connect (gleiches Format).
+pub(crate) fn ticket_pfad(kennung: &str) -> &'static str {
+    if kennung == secrets::PROFIL_STAMM {
+        paket_endpunkte::endpunkte().helpdesk_pfad()
+    } else {
+        HILFE_PFAD_MODUL
+    }
+}
+
+/// Ticket-Schnittstelle des Begleitmoduls (Partner-Airlines).
+pub(crate) const HILFE_PFAD_MODUL: &str = "/api/aeroacars/hilfe/tickets";
 
 /// Textfelder des multipart-Koerpers: feste Felder, dann die Zusatzfelder
 /// als `custom_fields[<name>]`.
@@ -437,7 +451,7 @@ pub(crate) fn diagnose_antwort(status: u16, body: &str) -> Result<(String, Optio
 
 /// Antwort des HelpDesk → Ticket oder Fehlerschluessel. 404 = Route fehlt
 /// (Modul noch nicht veroeffentlicht); der Koerper kann dann HTML sein.
-pub(crate) fn ticket_antwort(status: u16, body: &str) -> Result<Ticket, &'static str> {
+pub(crate) fn ticket_antwort(host: &str, status: u16, body: &str) -> Result<Ticket, &'static str> {
     let json = || serde_json::from_str::<serde_json::Value>(body).ok();
     match status {
         200 | 201 => {
@@ -448,7 +462,7 @@ pub(crate) fn ticket_antwort(status: u16, body: &str) -> Result<Ticket, &'static
                 url: v
                     .get("url")
                     .and_then(|x| x.as_str())
-                    .filter(|u| u.starts_with(&format!("https://{}/", crate::ALLOWED_PHPVMS_HOST)))
+                    .filter(|u| u.starts_with(&format!("https://{host}/")))
                     .map(str::to_string),
                 anhaenge: v.get("anhaenge").and_then(|x| x.as_u64()),
             })
@@ -509,7 +523,7 @@ const TICKET_LISTE_MAX: usize = 100;
 /// Modul kennt die Liste noch nicht (vor HelpDesk 1.9.0: nur POST). Felder
 /// werden einzeln gelesen und gekuerzt; ein Link zaehlt nur auf dem festen
 /// phpVMS-Host.
-pub(crate) fn ticket_liste_antwort(status: u16, body: &str) -> Result<Vec<TicketEintrag>, &'static str> {
+pub(crate) fn ticket_liste_antwort(host: &str, status: u16, body: &str) -> Result<Vec<TicketEintrag>, &'static str> {
     match status {
         200 => {}
         401 => return Err("ticket_anmeldung"),
@@ -521,7 +535,7 @@ pub(crate) fn ticket_liste_antwort(status: u16, body: &str) -> Result<Vec<Ticket
     let liste = v.get("tickets").and_then(|t| t.as_array()).ok_or("ticket_antwort")?;
     let text = |x: &serde_json::Value, k: &str, max: usize| x.get(k).and_then(|s| s.as_str()).map(|s| s.chars().take(max).collect::<String>());
     let ja = |x: &serde_json::Value, k: &str| x.get(k).and_then(|b| b.as_bool()).unwrap_or(false);
-    let host = format!("https://{}/", crate::ALLOWED_PHPVMS_HOST);
+    let host = format!("https://{host}/");
     Ok(liste
         .iter()
         .take(TICKET_LISTE_MAX)
@@ -592,8 +606,8 @@ fn angemeldet(app: &AppHandle) -> Option<i64> {
 }
 
 /// Diagnose hochladen, dann Ticket anlegen. Stufe „fachlich“: Netz nur zu
-/// festen Hosts (live aus dem Paket, Host gebunden; phpVMS fest
-/// `ALLOWED_PHPVMS_HOST`), mit dem Schluessel des angemeldeten Piloten;
+/// festen Hosts (live aus dem Paket, Host gebunden; phpVMS: der
+/// Host des Profils), mit dem Schluessel des angemeldeten Piloten;
 /// Betreff und Text prueft der Kern.
 #[tauri::command]
 pub(crate) async fn hilfe_anfordern(
@@ -674,13 +688,14 @@ pub(crate) async fn hilfe_anfordern(
     }
 
     // 2. Ticket im HelpDesk.
-    let schluessel = (angemeldet(&app) == Some(pilot)).then(crate::secrets_load_phpvms_key).flatten();
-    let Some(schluessel) = schluessel else {
+    // Host, Schluessel und Pfad aus demselben Profil (Airline-Liste, Paket).
+    let profil = secrets::profil();
+    let zugang = (angemeldet(&app) == Some(pilot)).then(crate::phpvms_zugang).flatten();
+    let Some((host, schluessel)) = zugang else {
         erg.ticket_fehler = Some("ticket_anmeldung".into());
         return Ok(erg);
     };
-    // Host fest, Pfad aus dem Paket (geprueft in `paket-endpunkte`).
-    let url = ticket_url(paket_endpunkte::endpunkte().helpdesk_pfad());
+    let url = ticket_url(&host, ticket_pfad(&profil));
     let koerper = json_koerper(&betreff, &text, erg.kennung.as_deref(), &zusatz);
     // Mit Bildern multipart (Feldnamen wie im HelpDesk-Formular), sonst JSON wie bisher.
     let mehrteilig = (!bilder.is_empty()).then(|| {
@@ -708,7 +723,7 @@ pub(crate) async fn hilfe_anfordern(
         Some((s, r.text().await.unwrap_or_default()))
     }
     .await;
-    match antwort.map(|(s, b)| ticket_antwort(s, &b)) {
+    match antwort.map(|(s, b)| ticket_antwort(&host, s, &b)) {
         Some(Ok(t)) => {
             tracing::info!(ticket = ?t.ticket_number, "Hilfe: Ticket angelegt");
             erg.ticket = Some(t);
@@ -722,7 +737,7 @@ pub(crate) async fn hilfe_anfordern(
 /// „Meine Anfragen“: die eigenen Tickets des angemeldeten Piloten aus dem
 /// HelpDesk (Nummer, Betreff, Status), damit alte Anfragen sichtbar bleiben
 /// und zuzuordnen sind. Stufe „fachlich“: nur lesen, Host fest
-/// (`ALLOWED_PHPVMS_HOST`), Pfad wie beim Anlegen aus dem Paket, Schluessel
+/// (Host des Profils), Pfad wie beim Anlegen aus dem Paket, Schluessel
 /// nur im Kern. Fehler kommen als Schluessel unter `hilfe.fehler.*`.
 #[tauri::command]
 pub(crate) async fn hilfe_tickets(app: AppHandle) -> Result<Vec<TicketEintrag>, UiError> {
@@ -732,10 +747,11 @@ pub(crate) async fn hilfe_tickets(app: AppHandle) -> Result<Vec<TicketEintrag>, 
     let Some(pilot) = angemeldet(&app) else {
         return Err(UiError::new("ticket_anmeldung", "no active session"));
     };
-    let Some(schluessel) = crate::secrets_load_phpvms_key() else {
+    let profil = secrets::profil();
+    let Some((host, schluessel)) = crate::phpvms_zugang() else {
         return Err(UiError::new("ticket_anmeldung", "no active session"));
     };
-    let url = ticket_url(paket_endpunkte::endpunkte().helpdesk_pfad());
+    let url = ticket_url(&host, ticket_pfad(&profil));
     let antwort = async {
         let c = reqwest::Client::builder()
             .timeout(Duration::from_secs(20))
@@ -752,7 +768,7 @@ pub(crate) async fn hilfe_tickets(app: AppHandle) -> Result<Vec<TicketEintrag>, 
     if angemeldet(&app) != Some(pilot) {
         return Err(UiError::new("ticket_anmeldung", "session changed"));
     }
-    match antwort.map(|(s, b)| ticket_liste_antwort(s, &b)) {
+    match antwort.map(|(s, b)| ticket_liste_antwort(&host, s, &b)) {
         Some(Ok(liste)) => Ok(liste),
         Some(Err(code)) => Err(UiError::new(code, "ticket list")),
         None => Err(UiError::new("ticket_nicht_erreichbar", "ticket list")),
@@ -763,9 +779,21 @@ pub(crate) async fn hilfe_tickets(app: AppHandle) -> Result<Vec<TicketEintrag>, 
 mod tests {
     use super::*;
 
+    const G: &str = "german-sky-group.eu";
+
+    #[test]
+    fn ticket_pfad_je_profil() {
+        assert_eq!(ticket_pfad("gsg"), paket_endpunkte::endpunkte().helpdesk_pfad());
+        assert_eq!(ticket_pfad("chg"), HILFE_PFAD_MODUL);
+        // Ticket-Link nur auf dem Host des Profils.
+        let ok = r#"{"id":1,"ticket_number":"H-00001","url":"https://chartergroupva.dynns.com/aeroacars/hilfe/1"}"#;
+        assert!(ticket_antwort("chartergroupva.dynns.com", 201, ok).unwrap().url.is_some());
+        assert!(ticket_antwort(G, 201, ok).unwrap().url.is_none());
+    }
+
     #[test]
     fn ticket_liste_liest_nummer_betreff_status() {
-        let host = crate::ALLOWED_PHPVMS_HOST;
+        let host = G;
         let body = serde_json::json!({ "tickets": [
             { "id": 2, "ticket_number": "TKT-2026-00014", "subject": "Neu", "letzte_aktivitaet": "2026-10-30T13:00:00+00:00",
               "neue_antwort": true, "url": format!("https://{host}/helpdesk/tickets/2"),
@@ -776,7 +804,7 @@ mod tests {
             { "id": 3, "ticket_number": "TKT-3", "subject": "x".repeat(400), "status": null }
         ]})
         .to_string();
-        let l = ticket_liste_antwort(200, &body).unwrap();
+        let l = ticket_liste_antwort(G, 200, &body).unwrap();
         assert_eq!(l.len(), 3, "Eintrag ohne Nummer faellt weg: {l:?}");
         assert_eq!((l[0].ticket_number.as_str(), l[0].betreff.as_str()), ("TKT-2026-00014", "Neu"));
         assert!(l[0].neue_antwort && l[0].status.as_ref().unwrap().offen);
@@ -791,15 +819,15 @@ mod tests {
 
     #[test]
     fn ticket_liste_fehlerwege() {
-        assert_eq!(ticket_liste_antwort(401, ""), Err("ticket_anmeldung"));
-        assert_eq!(ticket_liste_antwort(403, ""), Err("ticket_kein_recht"));
+        assert_eq!(ticket_liste_antwort(G, 401, ""), Err("ticket_anmeldung"));
+        assert_eq!(ticket_liste_antwort(G, 403, ""), Err("ticket_kein_recht"));
         // HelpDesk vor 1.9.0: Route nur POST (405) bzw. fehlt (404).
-        assert_eq!(ticket_liste_antwort(405, "<html>"), Err("ticket_liste_fehlt"));
-        assert_eq!(ticket_liste_antwort(404, "<html>"), Err("ticket_liste_fehlt"));
-        assert_eq!(ticket_liste_antwort(500, ""), Err("ticket_nicht_erreichbar"));
-        assert_eq!(ticket_liste_antwort(200, "<html>"), Err("ticket_antwort"));
-        assert_eq!(ticket_liste_antwort(200, "{}"), Err("ticket_antwort"));
-        assert_eq!(ticket_liste_antwort(200, r#"{"tickets":[]}"#), Ok(vec![]));
+        assert_eq!(ticket_liste_antwort(G, 405, "<html>"), Err("ticket_liste_fehlt"));
+        assert_eq!(ticket_liste_antwort(G, 404, "<html>"), Err("ticket_liste_fehlt"));
+        assert_eq!(ticket_liste_antwort(G, 500, ""), Err("ticket_nicht_erreichbar"));
+        assert_eq!(ticket_liste_antwort(G, 200, "<html>"), Err("ticket_antwort"));
+        assert_eq!(ticket_liste_antwort(G, 200, "{}"), Err("ticket_antwort"));
+        assert_eq!(ticket_liste_antwort(G, 200, r#"{"tickets":[]}"#), Ok(vec![]));
     }
 
     #[test]
@@ -879,31 +907,31 @@ mod tests {
     #[test]
     fn ticket_antworten() {
         let ok = r#"{"id":12,"ticket_number":"HD-0012","url":"https://german-sky-group.eu/helpdesk/tickets/12"}"#;
-        let t = ticket_antwort(201, ok).unwrap();
+        let t = ticket_antwort(G, 201, ok).unwrap();
         assert_eq!(t.ticket_number.as_deref(), Some("HD-0012"));
         assert_eq!(t.url.as_deref(), Some("https://german-sky-group.eu/helpdesk/tickets/12"));
         // fremder Host im Link wird nicht weitergereicht
         let fremd = r#"{"id":1,"ticket_number":"HD-1","url":"https://boese.example/x"}"#;
-        assert_eq!(ticket_antwort(201, fremd).unwrap().url, None);
+        assert_eq!(ticket_antwort(G, 201, fremd).unwrap().url, None);
         // Modul noch nicht veroeffentlicht: 404, Koerper HTML
-        assert_eq!(ticket_antwort(404, "<html>Not Found</html>"), Err("ticket_helpdesk_fehlt"));
-        assert_eq!(ticket_antwort(503, r#"{"error":"kategorie_fehlt"}"#), Err("ticket_kategorie_fehlt"));
-        assert_eq!(ticket_antwort(503, "<html>Wartung</html>"), Err("ticket_nicht_erreichbar"));
-        assert_eq!(ticket_antwort(403, r#"{"error":"kein_recht"}"#), Err("ticket_kein_recht"));
-        assert_eq!(ticket_antwort(422, r#"{"error":"ungueltig"}"#), Err("ticket_ungueltig"));
-        assert_eq!(ticket_antwort(401, ""), Err("ticket_anmeldung"));
-        assert_eq!(ticket_antwort(201, "kein json"), Err("ticket_antwort"));
+        assert_eq!(ticket_antwort(G, 404, "<html>Not Found</html>"), Err("ticket_helpdesk_fehlt"));
+        assert_eq!(ticket_antwort(G, 503, r#"{"error":"kategorie_fehlt"}"#), Err("ticket_kategorie_fehlt"));
+        assert_eq!(ticket_antwort(G, 503, "<html>Wartung</html>"), Err("ticket_nicht_erreichbar"));
+        assert_eq!(ticket_antwort(G, 403, r#"{"error":"kein_recht"}"#), Err("ticket_kein_recht"));
+        assert_eq!(ticket_antwort(G, 422, r#"{"error":"ungueltig"}"#), Err("ticket_ungueltig"));
+        assert_eq!(ticket_antwort(G, 401, ""), Err("ticket_anmeldung"));
+        assert_eq!(ticket_antwort(G, 201, "kein json"), Err("ticket_antwort"));
         // Bilder: Zahl der gespeicherten Anhaenge; ohne Feld (altes Modul) None.
-        assert_eq!(ticket_antwort(201, r#"{"id":3,"ticket_number":"HD-3","anhaenge":2}"#).unwrap().anhaenge, Some(2));
-        assert_eq!(ticket_antwort(201, ok).unwrap().anhaenge, None);
+        assert_eq!(ticket_antwort(G, 201, r#"{"id":3,"ticket_number":"HD-3","anhaenge":2}"#).unwrap().anhaenge, Some(2));
+        assert_eq!(ticket_antwort(G, 201, ok).unwrap().anhaenge, None);
         // abgelehntes Bild: eigener Schluessel, damit der Dialog es benennt
         let bild_weg = r#"{"error":"ungueltig","felder":{"attachments.0":["bild_ungueltig"]}}"#;
-        assert_eq!(ticket_antwort(422, bild_weg), Err("ticket_bild_ungueltig"));
-        assert_eq!(ticket_antwort(422, r#"{"error":"ungueltig","felder":{"subject":["x"]}}"#), Err("ticket_ungueltig"));
-        assert_eq!(ticket_antwort(413, "<html>Request Entity Too Large</html>"), Err("ticket_zu_gross"));
+        assert_eq!(ticket_antwort(G, 422, bild_weg), Err("ticket_bild_ungueltig"));
+        assert_eq!(ticket_antwort(G, 422, r#"{"error":"ungueltig","felder":{"subject":["x"]}}"#), Err("ticket_ungueltig"));
+        assert_eq!(ticket_antwort(G, 413, "<html>Request Entity Too Large</html>"), Err("ticket_zu_gross"));
         // abgelehntes Zusatzfeld: eigener Schluessel
         let zusatz_weg = r#"{"error":"ungueltig","felder":{"custom_fields.flugnummer":["x"]}}"#;
-        assert_eq!(ticket_antwort(422, zusatz_weg), Err("ticket_zusatz_ungueltig"));
+        assert_eq!(ticket_antwort(G, 422, zusatz_weg), Err("ticket_zusatz_ungueltig"));
     }
 
     fn karte(paare: &[(&str, &str)]) -> BTreeMap<String, String> {
@@ -997,8 +1025,8 @@ mod tests {
 
     #[test]
     fn ticket_url_host_fest_pfad_aus_dem_paket() {
-        assert_eq!(ticket_url(paket_endpunkte::HELPDESK_PFAD_STANDARD), "https://german-sky-group.eu/api/helpdesk/tickets");
-        assert_eq!(ticket_url("/api/helpdesk/v2/tickets"), "https://german-sky-group.eu/api/helpdesk/v2/tickets");
+        assert_eq!(ticket_url(G, paket_endpunkte::HELPDESK_PFAD_STANDARD), "https://german-sky-group.eu/api/helpdesk/tickets");
+        assert_eq!(ticket_url(G, "/api/helpdesk/v2/tickets"), "https://german-sky-group.eu/api/helpdesk/v2/tickets");
         // Der eingebaute Stand nennt den heutigen Pfad.
         assert_eq!(crate::laufzeit_paket::stand().endpunkte.helpdesk_pfad(), "/api/helpdesk/tickets");
     }

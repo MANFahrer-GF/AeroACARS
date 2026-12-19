@@ -1,10 +1,38 @@
-/// Hardcoded phpVMS host this build is locked to. Pre-1.0 we ship
-/// AeroACARS as a German Sky Group internal beta; opening the
-/// app to other VAs (config-driven URL) is a Phase-3 task once
-/// the core is hardened. The login UI ignores whatever URL the
-/// user types and always uses this — the input field stays for
-/// continuity but the value is overwritten before validation.
-const ALLOWED_PHPVMS_HOST: &str = "german-sky-group.eu";
+/// Mehr-Airline: Der phpVMS-Host kommt nur aus der signierten Airline-Liste
+/// des Laufzeit-Pakets (`tabellen/airlines.json`, `airlines-1`), nie aus
+/// einer Eingabe. Der Schluessel eines Piloten geht so nur an einen
+/// zugelassenen Host (vorher fest `german-sky-group.eu`).
+fn airline_aus_liste(kennung: &str) -> Result<paket_endpunkte::Airline, UiError> {
+    crate::laufzeit_paket::stand()
+        .airlines
+        .finde(kennung)
+        .cloned()
+        .ok_or_else(|| UiError::new("airline_unbekannt", format!("airline {kennung:?} not in list")))
+}
+
+/// Logbuch-Wurzel je Airline: GSG hat GsgLogbook, jede andere Airline das
+/// Begleitmodul AeroACARS-Connect.
+fn logbuch_pfad(kennung: &str) -> &'static str {
+    if kennung == secrets::PROFIL_STAMM {
+        api_client::LOGBUCH_PFAD_GSG
+    } else {
+        api_client::LOGBUCH_PFAD_MODUL
+    }
+}
+
+/// phpVMS-Host des geltenden Profils (Hilfe, Modul-Schnittstelle).
+pub(crate) fn phpvms_host() -> Result<String, UiError> {
+    Ok(airline_aus_liste(&secrets::profil())?.phpvms_host)
+}
+
+/// Beim Start: Profil aus `site.json` setzen, bevor irgendein Hintergrund-
+/// Task Zugangsdaten liest (der Setup-Hook provisioniert MQTT schon vor der
+/// Wiederherstellung der Sitzung).
+fn startprofil_setzen(app: &AppHandle) {
+    if let Ok(Some(cfg)) = read_site_config(app) {
+        secrets::profil_setzen(&cfg.kennung());
+    }
+}
 
 /// v0.12.1 (Stream B) — phpVMS 7 `UserState::ACTIVE`. Verified against
 /// the official phpVMS source (`app/Enums/UserState.php`): the enum is
@@ -37,23 +65,24 @@ fn pilot_state_block_reason(profile: &api_client::Profile) -> Option<&'static st
 /// Authenticate against a phpVMS site. On success: stores key in OS keyring,
 /// writes URL to site config, and caches the live `Client` in `AppState`.
 ///
-/// Domain is locked to `ALLOWED_PHPVMS_HOST` for this build. The
-/// `url` argument is rewritten to `https://{ALLOWED_PHPVMS_HOST}`
-/// regardless of what the UI sent. Pre-1.0 we don't want pilots
-/// pointing AeroACARS at random phpVMS instances and reporting
-/// bugs that aren't ours.
+/// Der Host kommt aus der signierten Airline-Liste (`airline` = Kennung;
+/// fehlt sie, das geltende Profil). `url` wird nicht benutzt (aeltere
+/// Oberflaeche). Eine andere Airline als das geltende Profil heisst
+/// Profilwechsel: nur ohne laufenden Flug (E4).
 #[tauri::command]
 async fn phpvms_login(
     app: AppHandle,
     state: tauri::State<'_, AppState>,
     url: String,
     api_key: String,
+    airline: Option<String>,
 ) -> Result<LoginResult, UiError> {
-    // Hard-lock the host. We allow http/https variants and any path
-    // suffix from the input but always force the canonical hostname.
-    let _ = url; // input field is decorative for now
-    let locked_url = format!("https://{ALLOWED_PHPVMS_HOST}");
+    let _ = url;
+    let kennung = airline.unwrap_or_else(secrets::profil);
+    let ziel = airline_aus_liste(&kennung)?;
+    let locked_url = format!("https://{}", ziel.phpvms_host);
     let conn = Connection::new(&locked_url, api_key.trim())?;
+    let conn = conn.mit_logbuch_pfad(logbuch_pfad(&kennung));
     let client = Client::new(conn)?;
     // Codex-Folgefund (adversarial, 05.09.2026, siebte Runde): DENSELBEN
     // Lifecycle-Lock nehmen wie `flight_start`/`flight_adopt`/Resume — ohne
@@ -90,13 +119,20 @@ async fn phpvms_login(
         .expect("active_flight lock")
         .is_some()
     {
+        if kennung != secrets::profil() {
+            return Err(UiError::new(
+                "flight_active",
+                "Ein Flug laeuft noch — die Airline laesst sich erst nach dem \
+                 Beenden oder Abbrechen wechseln.",
+            ));
+        }
         let laufender_flug_eigentuemer = state
             .active_flight_owner_identity
             .lock()
             .expect("active_flight_owner_identity lock")
             .clone();
         if let Some(eigentuemer) = laufender_flug_eigentuemer {
-            if eigentuemer != profile.pilot_id.to_string() {
+            if eigentuemer != crate::eigentuemer(profile.pilot_id) {
                 return Err(UiError::new(
                     "flight_active",
                     "Ein Flug eines anderen Accounts ist noch aktiv — bitte zuerst \
@@ -138,21 +174,29 @@ async fn phpvms_login(
     // credential cache is wiped so a previously-active pilot who is now
     // blocked does not keep live-tracking from a stale cache (LE7).
     if let Some(reason) = pilot_state_block_reason(&profile) {
-        clear_mqtt_credentials_cache();
+        if kennung == secrets::profil() {
+            clear_mqtt_credentials_cache();
+        } else {
+            let _ = secrets::profil_loeschen(&kennung);
+        }
         return Err(UiError::new(reason, format!("pilot state gate: {reason}")));
     }
 
-    secrets::store_api_key(KEYRING_ACCOUNT, api_key.trim())
+    // In das Profil DIESER Airline; das geltende Profil wechselt erst mit
+    // der Sitzung (`setze_session_atomar`, unter dem Epochen-Lock).
+    secrets::store_api_key_im_profil(&kennung, KEYRING_ACCOUNT, api_key.trim())
         .map_err(|e| UiError::new("keyring", e.to_string()))?;
     write_site_config(
         &app,
         &SiteConfig {
             url: locked_url.clone(),
+            airline: Some(kennung.clone()),
         },
     )?;
 
     let base_url = client.connection().base_url().to_string();
-    setze_session_atomar(&state, client.clone(), profile.pilot_id);
+    let profil_vorher = secrets::profil();
+    setze_session_atomar(&state, client.clone(), profile.pilot_id, &kennung);
     cache_pilot(&state, &profile);
     // Codex-Folgefund (adversarial, 05.09.2026, dreizehnte Runde): der
     // Runde-12-Fix ("Spawn NACH dem Session-Commit") stellte nur sicher,
@@ -175,6 +219,13 @@ async fn phpvms_login(
         if handle_gehoert_nicht_mehr_dieser_epoche {
             stoppe_mqtt_publisher(&state).await;
         }
+    }
+    // Mehr-Airline (Prüfung 19.12., B2): Das Live-Token gehört der Airline
+    // der vorigen Sitzung. Nach dem Stopp leeren — sonst liefen Kabine,
+    // Bilder und Flugakten bis zur nächsten Provisionierung unter ihr.
+    if profil_vorher != kennung {
+        live_zugang::token_setzen(None);
+        airline_gewechselt_melden(&app, &state);
     }
     // v0.5.11: kick off live-tracking provisioning in the background.
     // Non-blocking — login completes regardless of whether the
@@ -281,7 +332,10 @@ fn cache_pilot(state: &tauri::State<'_, AppState>, profile: &api_client::Profile
 /// schreiben in derselben Reihenfolge). Gibt die neue Epoche zurueck,
 /// damit Aufrufer (z. B. `phpvms_login` fuer die MQTT-Provisionierung)
 /// sie sich fuer spaetere Vergleiche merken koennen.
-fn setze_session_atomar(state: &tauri::State<'_, AppState>, client: Client, pilot_id: i64) -> u64 {
+/// Setzt im selben Zug das geltende Profil (Mehr-Airline): Ein MQTT-Cache-
+/// Schreiber haelt den Epochen-Lock, er schreibt also entweder vor dem
+/// Wechsel ins alte Profil (alte Epoche) oder gar nicht.
+fn setze_session_atomar(state: &tauri::State<'_, AppState>, client: Client, pilot_id: i64, kennung: &str) -> u64 {
     let mut client_guard = state.client.lock().expect("client mutex");
     let mut pilot_guard = state
         .authenticated_pilot_id
@@ -290,6 +344,7 @@ fn setze_session_atomar(state: &tauri::State<'_, AppState>, client: Client, pilo
     let mut epoch_guard = state.session_epoch.lock().expect("session_epoch lock");
     *client_guard = Some(client);
     *pilot_guard = Some(pilot_id);
+    secrets::profil_setzen(kennung);
     *epoch_guard += 1;
     *epoch_guard
 }
@@ -303,6 +358,24 @@ fn leere_session_atomar(state: &tauri::State<'_, AppState>) -> u64 {
     let mut client_guard = state.client.lock().expect("client mutex");
     let mut epoch_guard = state.session_epoch.lock().expect("session_epoch lock");
     *client_guard = None;
+    *epoch_guard += 1;
+    *epoch_guard
+}
+
+/// Airline-Wechsel (Pruefung 19.12., H7): wie [`leere_session_atomar`],
+/// zusaetzlich die Pilotennummer — sie gehoert zur bisherigen Airline und
+/// ergaebe mit dem neuen Profil eine falsche Eigentuemer-Kennung. Beim
+/// Logout bleibt sie dagegen stehen (Feldkommentar `authenticated_pilot_id`).
+/// Sperr-Reihenfolge wie `setze_session_atomar`.
+fn leere_session_fuer_airline_wechsel(state: &AppState) -> u64 {
+    let mut client_guard = state.client.lock().expect("client mutex");
+    let mut pilot_guard = state
+        .authenticated_pilot_id
+        .lock()
+        .expect("authenticated_pilot_id lock");
+    let mut epoch_guard = state.session_epoch.lock().expect("session_epoch lock");
+    *client_guard = None;
+    *pilot_guard = None;
     *epoch_guard += 1;
     *epoch_guard
 }
@@ -321,6 +394,32 @@ fn aktuelle_session_atomar(state: &tauri::State<'_, AppState>) -> Option<(Client
     let client = client_guard.clone()?;
     let pilot_id = (*pilot_guard)?;
     Some((client, pilot_id, *epoch_guard))
+}
+
+/// Wie [`aktuelle_session_atomar`], dazu die Eigentuemer-Kennung (Airline
+/// + Pilot), unter denselben Sperren gelesen: `setze_session_atomar` setzt
+/// das Profil unter ihnen, `profil_wechseln` leert die Sitzung vor dem
+/// Profilwechsel — Client und Kennung gehoeren so immer zur selben Airline
+/// (Pruefung 19.12., H6).
+fn aktuelle_session_mit_eigentuemer(state: &tauri::State<'_, AppState>) -> Option<(Client, String)> {
+    let client_guard = state.client.lock().expect("client mutex");
+    let pilot_guard = state
+        .authenticated_pilot_id
+        .lock()
+        .expect("authenticated_pilot_id lock");
+    let client = client_guard.clone()?;
+    let pilot_id = (*pilot_guard)?;
+    Some((client, eigentuemer(pilot_id)))
+}
+
+/// Angemeldeter Pilot samt Eigentuemer-Kennung, unter der Pilot-Sperre
+/// gelesen (siehe [`aktuelle_session_mit_eigentuemer`]).
+fn angemeldet_mit_eigentuemer(state: &AppState) -> Option<(i64, String)> {
+    let pilot_guard = state
+        .authenticated_pilot_id
+        .lock()
+        .expect("authenticated_pilot_id lock");
+    (*pilot_guard).map(|id| (id, eigentuemer(id)))
 }
 
 /// Liest nur die aktuelle Epoche — fuer Hintergrund-Tasks (MQTT-
@@ -566,7 +665,7 @@ async fn init_mqtt_publisher_via_provisioning(app: AppHandle) {
         let mut wiederholung: Option<WiederholungFrei> = None;
         let mut versuch: u32 = 0;
         let resp = loop {
-            match provision(&api_key, None).await {
+            match provision(&api_key, Some(&secrets::profil()), None).await {
                 Ok(r) => break r,
                 Err(e) => {
                     if wiederholung.is_none() {
@@ -1071,11 +1170,7 @@ fn spawn_flug_logs_nachreichen(app: &AppHandle) {
 async fn flug_logs_nachreichen(app: &AppHandle) -> bool {
     let state = app.state::<AppState>();
     let epoche = aktuelle_epoche(&state);
-    let Some(angemeldet) = *state
-        .authenticated_pilot_id
-        .lock()
-        .expect("authenticated_pilot_id lock")
-    else {
+    let Some((angemeldet, ich)) = angemeldet_mit_eigentuemer(&state) else {
         return false;
     };
     let (Some(username), Some(password)) = (
@@ -1177,8 +1272,8 @@ async fn flug_logs_nachreichen(app: &AppHandle) -> bool {
     // phpVMS. Gefragt wird nur fuer Protokolle, die dem Server fehlen, und
     // ohne Stueckgrenze: Abgebrochene Fluege duerfen keinen aelteren
     // eingereichten verdraengen.
-    if let Some((client, pilot, _)) = aktuelle_session_atomar(&state) {
-        if pilot == angemeldet {
+    if let Some((client, jetzt_ich)) = aktuelle_session_mit_eigentuemer(&state) {
+        if jetzt_ich == ich {
             let offen: Vec<String> = fehlt_auf_dem_server(&status)
                 .into_iter()
                 .filter(|id| unbestaetigt.contains(id))
@@ -1204,7 +1299,7 @@ async fn flug_logs_nachreichen(app: &AppHandle) -> bool {
     // P-7.23: in die Warteschlange (Besitzer = angemeldetes Konto); der
     // Arbeiter sendet sie einzeln und wiederholt, bis sie ankommen.
     if let Ok(daten) = app.path().app_data_dir() {
-        if fehlende_einreihen(&daten, &status, &flug_kandidaten, &angemeldet.to_string()) > 0 {
+        if fehlende_einreihen(&daten, &status, &flug_kandidaten, &ich) > 0 {
             upload_warteschlange_anstossen();
         }
     }
@@ -1441,6 +1536,104 @@ async fn phpvms_logout(app: AppHandle, state: tauri::State<'_, AppState>) -> Res
 /// gäbe das jedes Mal eine Lücke im Live-Tracking (Prüfer-Befund
 /// 09.12.2026). Ohne Sitzung, bei gesperrtem Piloten, Fehler oder einem
 /// Sitzungswechsel während der Abfrage: der volle Weg wie bisher.
+/// Eine Airline fuer die Anmeldeseite: ohne Host (die Domain bleibt
+/// unsichtbar), mit der Angabe, ob ein Schluessel gespeichert ist.
+#[derive(Serialize)]
+struct AirlineEintrag {
+    kennung: String,
+    name: String,
+    logo: Option<String>,
+    farbe: Option<String>,
+    /// In diesem Profil liegt ein phpVMS-Schluessel.
+    angemeldet: bool,
+    /// Das geltende Profil.
+    aktiv: bool,
+}
+
+fn airline_eintraege() -> Vec<AirlineEintrag> {
+    let aktiv = secrets::profil();
+    crate::laufzeit_paket::stand()
+        .airlines
+        .alle()
+        .iter()
+        .map(|a| AirlineEintrag {
+            kennung: a.kennung.clone(),
+            name: a.name.clone(),
+            logo: a.logo.clone(),
+            farbe: a.farbe.clone(),
+            angemeldet: secrets::load_api_key_im_profil(&a.kennung, KEYRING_ACCOUNT).ok().flatten().is_some(),
+            aktiv: a.kennung == aktiv,
+        })
+        .collect()
+}
+
+/// Zugelassene Airlines (signierte Liste des Laufzeit-Pakets).
+#[tauri::command]
+async fn airlines_liste() -> Result<Vec<AirlineEintrag>, UiError> {
+    Ok(airline_eintraege())
+}
+
+/// Vorpruefung des Airline-Wechsels (E4): bekannte Airline, kein Flug und
+/// kein Flugstart in Arbeit. `Ok(None)`: schon diese Airline, nichts zu tun.
+/// Der zurueckgegebene Riegel haelt einen Flugstart bis zum Profilwechsel fern.
+fn profil_wechsel_vorpruefen<'a>(
+    state: &'a AppState,
+    airline: &str,
+) -> Result<Option<(paket_endpunkte::Airline, FlightSetupGuard<'a>)>, UiError> {
+    let ziel = airline_aus_liste(airline)?;
+    let setup_guard = FlightSetupGuard::try_acquire(&state.flight_setup_in_progress)?;
+    if state.active_flight.lock().expect("active_flight lock").is_some() {
+        return Err(UiError::new(
+            "flight_active",
+            "Ein Flug laeuft noch — die Airline laesst sich erst nach dem Beenden oder Abbrechen wechseln.",
+        ));
+    }
+    if airline == secrets::profil() {
+        return Ok(None);
+    }
+    Ok(Some((ziel, setup_guard)))
+}
+
+/// Wechselt das Profil (E4): nur ohne laufenden Flug. Die Sitzung des
+/// bisherigen Profils endet wie beim Abmelden, aber ihr Schluessel bleibt
+/// gespeichert. Danach stellt die Oberflaeche mit `phpvms_load_session` die
+/// Sitzung des neuen Profils her (oder zeigt die Anmeldung, wenn dort noch
+/// kein Schluessel liegt).
+#[tauri::command]
+async fn profil_wechseln(app: AppHandle, state: tauri::State<'_, AppState>, airline: String) -> Result<(), UiError> {
+    let Some((ziel, setup_guard)) = profil_wechsel_vorpruefen(&state, &airline)? else {
+        return Ok(());
+    };
+    // Erst die Epoche erhoehen (ein MQTT-Cache-Schreiber der alten Sitzung
+    // scheitert danach), dann das Profil setzen.
+    leere_session_fuer_airline_wechsel(&state);
+    secrets::profil_setzen(&airline);
+    write_site_config(&app, &SiteConfig { url: format!("https://{}", ziel.phpvms_host), airline: Some(airline.clone()) })?;
+    drop(setup_guard);
+    stoppe_mqtt_publisher(&state).await;
+    // Das Live-Token gehört der bisherigen Airline (Prüfung 19.12., B2).
+    live_zugang::token_setzen(None);
+    *state.simbrief_settings.lock().expect("simbrief_settings lock") = SimBriefSettings::default();
+    crate::vatsim::buchung_merken(&[]);
+    crate::hoppie::vorschau_verwerfen();
+    tracing::info!(airline = %airline, "Profil gewechselt");
+    airline_gewechselt_melden(&app, &state);
+    Ok(())
+}
+
+/// Mehr-Airline (Pruefung 19.12., H3): Hauptfenster und Tablet erfahren
+/// von einem Airline-Wechsel, den die jeweils andere Seite ausgeloest hat,
+/// und laden die Sitzung der neuen Airline.
+const AIRLINE_GEWECHSELT_EVENT: &str = "airline-gewechselt";
+
+fn airline_gewechselt_melden(app: &AppHandle, state: &tauri::State<'_, AppState>) {
+    let _ = tauri::Emitter::emit(app, AIRLINE_GEWECHSELT_EVENT, ());
+    state.remote_events.send(remote::RemoteEvent::new(
+        AIRLINE_GEWECHSELT_EVENT,
+        serde_json::Value::Null,
+    ));
+}
+
 async fn phpvms_load_session_fern(
     app: AppHandle,
     state: tauri::State<'_, AppState>,
@@ -1468,10 +1661,16 @@ async fn phpvms_load_session(
     app: AppHandle,
     state: tauri::State<'_, AppState>,
 ) -> Result<Option<LoginResult>, UiError> {
-    let Some(_cfg) = read_site_config(&app)? else {
+    let Some(cfg) = read_site_config(&app)? else {
         return Ok(None);
     };
-    let Some(api_key) = secrets::load_api_key(KEYRING_ACCOUNT)
+    // Installation von vor der Mehr-Airline-Fassung: GSG (stille Uebernahme).
+    let kennung = cfg.kennung();
+    let Ok(ziel) = airline_aus_liste(&kennung) else {
+        // Airline nicht (mehr) zugelassen: Anmeldeseite.
+        return Ok(None);
+    };
+    let Some(api_key) = secrets::load_api_key_im_profil(&kennung, KEYRING_ACCOUNT)
         .map_err(|e| UiError::new("keyring", e.to_string()))?
     else {
         return Ok(None);
@@ -1485,11 +1684,10 @@ async fn phpvms_load_session(
     // koennen, BEVOR diese Funktion `state.client` unten ueberschreibt.
     let setup_guard = FlightSetupGuard::try_acquire(&state.flight_setup_in_progress)?;
 
-    // Force the locked host even if the persisted config has an old
-    // URL from a development build that allowed arbitrary phpVMS
-    // instances. See `ALLOWED_PHPVMS_HOST` for the rationale.
-    let locked_url = format!("https://{ALLOWED_PHPVMS_HOST}");
+    // Host nur aus der Airline-Liste, nie die gespeicherte URL.
+    let locked_url = format!("https://{}", ziel.phpvms_host);
     let conn = Connection::new(&locked_url, &api_key)?;
+    let conn = conn.mit_logbuch_pfad(logbuch_pfad(&kennung));
     let client = Client::new(conn)?;
     match client.get_profile().await {
         Ok(profile) => {
@@ -1500,9 +1698,11 @@ async fn phpvms_load_session(
             // stored key + MQTT cache and land on the login form — the
             // explicit re-login then shows the status-specific message.
             if let Some(reason) = pilot_state_block_reason(&profile) {
-                let _ = secrets::delete_api_key(KEYRING_ACCOUNT);
+                let _ = secrets::profil_loeschen(&kennung);
                 let _ = clear_site_config(&app);
-                clear_mqtt_credentials_cache();
+                if kennung == secrets::profil() {
+                    clear_mqtt_credentials_cache();
+                }
                 // Codex-Folgefund (adversarial, 05.09.2026, vierzehnte
                 // Runde): dieser Zweig leerte `state.client` nie explizit
                 // und erhoehte `session_epoch` nicht — ein Setup-Hook-
@@ -1523,7 +1723,7 @@ async fn phpvms_load_session(
                 log_activity_handle_t(
                     &app,
                     ActivityLevel::Warn, akt("activity.login.account_inactive", &[]).und("activity.login.account_inactive_detail", &[("reason", &reason)]),
-                    "AeroACARS-Sitzung beendet — GSG-Account nicht aktiv".to_string(),
+                    "AeroACARS-Sitzung beendet — Pilotenkonto nicht aktiv".to_string(),
                     Some(format!(
                         "Status-Gate: {reason}. Bitte neu einloggen oder \
                          die VA-Leitung kontaktieren."
@@ -1540,7 +1740,7 @@ async fn phpvms_load_session(
                 ));
             }
             let base_url = client.connection().base_url().to_string();
-            setze_session_atomar(&state, client.clone(), profile.pilot_id);
+            setze_session_atomar(&state, client.clone(), profile.pilot_id, &kennung);
             cache_pilot(&state, &profile);
             // Codex-Folgefund (adversarial, 05.09.2026, dreizehnte Runde):
             // derselbe synchrone Stopp wie in `phpvms_login` — der

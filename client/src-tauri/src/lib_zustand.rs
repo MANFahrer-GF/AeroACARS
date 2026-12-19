@@ -94,6 +94,34 @@ const AKTIVITAET_ROH: &str = "activity.roh";
 /// unbekannte Saetze (rohe Server- oder Fehlertexte) bleiben als Wert stehen.
 /// Der Waechter `aktivitaetSchluessel.test.ts` verlangt, dass jeder Satz der
 /// Liste wortgleich im Quelltext vorkommt und im deutschen Paket steht.
+/// Eigentuemer-Kennung fuer lokale Ablagen (PIREP-Warteschlange, Flugdatei,
+/// Bid-Aufraeumen, Protokoll- und Eingabe-Uploads, Bordbuch). Mehr-Airline
+/// (Pruefung 19.12., B1): phpVMS-Benutzernummern beginnen in jeder Airline
+/// bei 1 — ohne Airline waere GSG-Pilot 5 derselbe Eigentuemer wie
+/// Chartergroup-Pilot 5. GSG behaelt die nackte Nummer (bestehende Eintraege
+/// gelten weiter, E2), Partner bekommen `<kennung>:<nummer>`.
+pub(crate) fn eigentuemer(pilot_id: i64) -> String {
+    eigentuemer_im_profil(&secrets::profil(), pilot_id)
+}
+
+/// Stammt ein Eintrag (Eigentuemer-Kennung, `None` = Alt-Eintrag von vor der
+/// Mehr-Airline-Fassung, also GSG) aus der Airline des geltenden Profils?
+pub(crate) fn eintrag_aus_aktueller_airline(eigentuemer: Option<&str>) -> bool {
+    airline_des_eigentuemers(eigentuemer) == secrets::profil()
+}
+
+fn airline_des_eigentuemers(eigentuemer: Option<&str>) -> &str {
+    eigentuemer.and_then(|e| e.split_once(':')).map_or(secrets::PROFIL_STAMM, |(airline, _)| airline)
+}
+
+fn eigentuemer_im_profil(profil: &str, pilot_id: i64) -> String {
+    if profil == secrets::PROFIL_STAMM {
+        pilot_id.to_string()
+    } else {
+        format!("{profil}:{pilot_id}")
+    }
+}
+
 fn teil_aus_text(text: &str, tabelle: &[(&str, &str)]) -> AktivitaetTeil {
     match tabelle.iter().find(|(satz, _)| *satz == text) {
         Some((_, schluessel)) => AktivitaetTeil::text(schluessel, &[]),
@@ -684,3 +712,88 @@ impl NavdataCache {
 #[cfg(test)]
 #[path = "tests_lib/aktivitaet_text_tests.rs"]
 mod aktivitaet_text_tests;
+
+/// Pruefung 19.12. (E4): Der Airline-Wechsel ist bei laufendem Flug und
+/// waehrend eines Flugstarts gesperrt und laesst dabei die Sitzung
+/// unberuehrt; eine unbekannte Airline wird abgewiesen.
+#[cfg(test)]
+mod profil_wechseln_tests {
+    use super::*;
+
+    #[test]
+    fn wechsel_bei_laufendem_flug_flugstart_und_unbekannter_airline_abgewiesen() {
+        let state = AppState::default();
+        *state.authenticated_pilot_id.lock().unwrap() = Some(5);
+        let ziel = if secrets::profil() == "chg" { "gsg" } else { "chg" };
+
+        let fehler = profil_wechsel_vorpruefen(&state, "unbekannt").err().unwrap();
+        assert_eq!(fehler.code, "airline_unbekannt");
+
+        // Ohne Flug: erlaubt; derselbe Riegel sperrt einen zweiten Wechsel
+        // oder Flugstart, solange er gehalten wird.
+        let erlaubt = profil_wechsel_vorpruefen(&state, ziel).unwrap();
+        assert!(erlaubt.is_some());
+        assert!(profil_wechsel_vorpruefen(&state, ziel).is_err(), "Flugstart/Wechsel in Arbeit");
+        drop(erlaubt);
+        assert!(profil_wechsel_vorpruefen(&state, &secrets::profil()).unwrap().is_none(), "schon diese Airline");
+
+        *state.active_flight.lock().unwrap() = Some(Arc::new(crate::kabinenansagen::tests::test_flug()));
+        let fehler = profil_wechsel_vorpruefen(&state, ziel).err().unwrap();
+        assert_eq!(fehler.code, "flight_active");
+        assert_eq!(*state.authenticated_pilot_id.lock().unwrap(), Some(5), "Sitzung bleibt");
+        assert!(!state.flight_setup_in_progress.load(Ordering::SeqCst), "Riegel wieder frei");
+    }
+
+    /// H7: Nach dem Leeren fuer den Airline-Wechsel gibt es keinen
+    /// angemeldeten Piloten mehr — keine Kennung „neue Airline + alte Nummer“.
+    #[test]
+    fn airline_wechsel_leert_auch_die_pilotennummer() {
+        let state = AppState::default();
+        *state.authenticated_pilot_id.lock().unwrap() = Some(5);
+        let vorher = *state.session_epoch.lock().unwrap();
+        let epoche = leere_session_fuer_airline_wechsel(&state);
+        assert_eq!(epoche, vorher + 1);
+        assert!(state.client.lock().unwrap().is_none());
+        assert!(angemeldet_mit_eigentuemer(&state).is_none());
+    }
+}
+
+#[cfg(test)]
+mod eigentuemer_tests {
+    use super::*;
+
+    /// Pruefung 19.12., B1: GSG-Pilot 5 und Chartergroup-Pilot 5 sind nie
+    /// derselbe Eigentuemer — weder fuer die PIREP-Warteschlange noch fuer
+    /// Flugablage, Bid-Aufraeumen oder Uploads. GSG behaelt die nackte
+    /// Nummer, damit bestehende Eintraege weiter gelten (E2).
+    #[test]
+    fn eigentuemer_trennt_airlines_gsg_bleibt_wie_bisher() {
+        let gsg = eigentuemer_im_profil("gsg", 5);
+        let chg = eigentuemer_im_profil("chg", 5);
+        assert_eq!(gsg, "5", "GSG wie vor der Mehr-Airline-Fassung");
+        assert_eq!(chg, "chg:5");
+        assert!(!pirep_queue_eintrag_gehoert_aktuellem_piloten(Some(&gsg), &chg), "GSG-Eintrag gehoert nicht Chartergroup-Pilot 5");
+        assert!(!pirep_queue_eintrag_gehoert_aktuellem_piloten(Some(&chg), &gsg));
+        assert!(pirep_queue_eintrag_gehoert_aktuellem_piloten(Some(&gsg), &eigentuemer_im_profil("gsg", 5)));
+        // Herkunft fuer die Reklamier-Pruefung: Alt-Eintraege ohne Eigentuemer sind GSG.
+        assert_eq!(airline_des_eigentuemers(None), "gsg");
+        assert_eq!(airline_des_eigentuemers(Some("5")), "gsg");
+        assert_eq!(airline_des_eigentuemers(Some("chg:5")), "chg");
+        // Landungs-Eingaben: getrennte Kontoordner.
+        assert_ne!(crate::landungs_eingabe::konto(&gsg), crate::landungs_eingabe::konto(&chg));
+        assert_eq!(crate::landungs_eingabe::konto(&gsg), crate::landungs_eingabe::konto("5"), "GSG-Ordner unveraendert");
+
+        // Flugprotokoll-Warteschlange: ein Protokoll geht nur mit dem Zugang
+        // seiner eigenen Airline raus (Nachpruefung B1).
+        use crate::upload_warteschlange::{protokoll_entscheiden, Protokoll, ProtokollEintrag};
+        let leer = std::collections::HashSet::new();
+        let eintrag = |besitzer: &str| ProtokollEintrag { pirep_id: "P1".into(), owner_identity: besitzer.into(), seit_ms: 0 };
+        let wartet = |e: &ProtokollEintrag, ich: &str| {
+            matches!(protokoll_entscheiden(e, Some(ich), None, &leer, &leer), Protokoll::WartetAufBesitzer)
+        };
+        assert!(wartet(&eintrag(&gsg), &chg), "GSG-Protokoll nicht mit Chartergroup-Zugang");
+        assert!(wartet(&eintrag(&chg), &gsg), "Chartergroup-Protokoll nicht mit GSG-Zugang");
+        assert!(matches!(protokoll_entscheiden(&eintrag(&chg), Some(&chg), None, &leer, &leer), Protokoll::Senden));
+        assert!(matches!(protokoll_entscheiden(&eintrag(&gsg), Some(&gsg), None, &leer, &leer), Protokoll::Senden));
+    }
+}

@@ -209,4 +209,6 @@ export interface SendeAntwort {
   sendung_id?: string;
   bilder: BildErgebnis[];
   kontingent: Kontingent | null;
+  /** false: Die Airline hat keinen Discord-Kanal fuer Bilder (Live sagt es vorab). */
+  kanal: boolean;
 }

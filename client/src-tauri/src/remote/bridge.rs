@@ -1063,15 +1063,33 @@ pub async fn dispatch(ctx: &RemoteContext, name: &str, body: &Value) -> Dispatch
             struct A {
                 url: String,
                 api_key: String,
+                #[serde(default)]
+                airline: Option<String>,
             }
             match parse_args::<A>(body) {
                 Ok(a) => {
-                    from_uierr(crate::phpvms_login(app.clone(), st!(), a.url, a.api_key).await)
+                    from_uierr(crate::phpvms_login(app.clone(), st!(), a.url, a.api_key, a.airline).await)
                 }
                 Err(e) => Err(e),
             }
         }
         "phpvms_logout" => from_uierr(crate::phpvms_logout(app.clone(), st!()).await),
+        // Mehr-Airline (3.3.8): Airline-Liste ohne Hosts und die Links der
+        // aktiven Airline, damit das Tablet dieselbe Anmeldung und dieselben
+        // Knöpfe zeigt; der Wechsel ist wie der Logout auch vom Tablet erlaubt
+        // (der Kern lehnt bei laufendem Flug ab).
+        "airlines_liste" => from_uierr(crate::airlines_liste().await),
+        "airline_links" => from_uierr(crate::airline_links::airline_links().await),
+        "profil_wechseln" => {
+            #[derive(Deserialize)]
+            struct A {
+                airline: String,
+            }
+            match parse_args::<A>(body) {
+                Ok(a) => from_uierr(crate::profil_wechseln(app.clone(), st!(), a.airline).await),
+                Err(e) => Err(e),
+            }
+        }
         // v0.16.2: the paired tablet inherits the sim-PC's logged-in session.
         // The frontend's startup login-check (App.tsx) calls this; bridging it
         // means the tablet skips the API-key login page (the backend already

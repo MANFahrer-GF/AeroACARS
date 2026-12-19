@@ -1065,7 +1065,7 @@ async fn flight_end(
                 .authenticated_pilot_id
                 .lock()
                 .expect("authenticated_pilot_id lock")
-                .map(|id| id.to_string());
+                .map(eigentuemer);
             // v0.5.23 Forensik-Upload: gzip + POST des kompletten JSONL-
             // Logfiles an aeroacars-live damit der VA-Owner ohne den
             // Piloten zu kontaktieren das vollstaendige SimSnapshot-Log

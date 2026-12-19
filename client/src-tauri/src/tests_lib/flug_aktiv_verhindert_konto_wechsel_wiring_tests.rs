@@ -52,7 +52,7 @@
         let koerper = funktionskoerper_ohne_leerraum(SRC, "async fn phpvms_login(");
         let pruefung_pos = koerper.find(&ohne_leerraum("active_flight_owner_identity"));
         let ueberschreiben_pos = koerper.find(&ohne_leerraum(
-            "setze_session_atomar(&state, client.clone(), profile.pilot_id);",
+            "setze_session_atomar(&state, client.clone(), profile.pilot_id, &kennung);",
         ));
         match (pruefung_pos, ueberschreiben_pos) {
             (Some(p), Some(u)) => assert!(
