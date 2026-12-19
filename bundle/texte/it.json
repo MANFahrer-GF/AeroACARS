@@ -1916,7 +1916,7 @@
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
     "neu_verstanden": "Ho capito",
-    "neu_text": "Con AeroACARS 3.3.8, AeroACARS è aperto alle compagnie partner: Chartergroup VA e Air Child sono ora selezionabili come compagnia. All'accesso scegli la tua compagnia da un elenco; un nuovo assistente ti guida passo dopo passo nella configurazione e può verificare il tuo nome SimBrief. In Impostazioni → VATSIM scegli se il plugin vPilot e Pilot Ears compaiono nella barra dei menu. Per i piloti della German Sky Group non cambia nulla. Aggiorna AeroACARS quando ti viene proposto."
+    "neu_text": "Piccoli miglioramenti: i testi in inglese e in italiano usano ora le virgolette corrette e il grafico della pista nella valutazione dell'atterraggio è etichettato in tutte le lingue."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",
