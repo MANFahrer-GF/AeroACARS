@@ -9076,6 +9076,27 @@ button.aa-livemap-events__row:hover {
   border-radius: 12px;
 }
 
+/* Assistent: PIN und QR nebeneinander, damit die Seite nicht scrollt. */
+.remote-panel__live--kompakt {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--sp-5);
+}
+
+.remote-panel__live--kompakt .remote-panel__pin-block {
+  flex: 1 1 auto;
+}
+
+/* Der lange QR-Hinweis darf den Block nicht auf volle Breite ziehen. */
+.remote-panel__live--kompakt .remote-panel__qr-block {
+  flex: 0 1 240px;
+}
+
+.remote-panel__live--kompakt .remote-panel__qr {
+  width: 120px;
+  height: 120px;
+}
+
 .remote-panel__pin-block,
 .remote-panel__qr-block,
 .remote-panel__urls-block,
@@ -10860,8 +10881,10 @@ input.datalink-block__input {
   width: min(960px, 100%);
   display: grid;
   grid-template-columns: 220px 1fr;
-  grid-template-rows: 1fr auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   gap: var(--sp-6);
+  /* Lange Schritte (Cockpit) scrollen innen: Schrittliste und Knöpfe bleiben sichtbar. */
+  max-height: 100%;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
@@ -10875,7 +10898,7 @@ input.datalink-block__input {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
+  gap: 6px;
   grid-row: 1 / 3;
   border-right: 1px solid var(--border);
   padding-right: var(--sp-4);
@@ -10890,14 +10913,14 @@ input.datalink-block__input {
 }
 
 .einrichtung__nr {
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   flex: none;
   border-radius: 50%;
   border: 1px solid var(--border);
   display: grid;
   place-items: center;
-  font-size: 12px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -10922,11 +10945,42 @@ input.datalink-block__input {
   flex-direction: column;
   gap: var(--sp-4);
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: var(--sp-2);
 }
 
 .einrichtung__inhalt h2 {
   margin: 0;
   font-size: 20px;
+}
+
+.einrichtung__eingerueckt {
+  margin: 0 0 var(--sp-3) 28px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.einrichtung__wege {
+  margin: 0 0 var(--sp-3);
+  padding-left: var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  font-size: var(--fs-300);
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.einrichtung__wege strong {
+  color: var(--text);
+}
+
+.einrichtung__wege code {
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+  overflow-wrap: anywhere;
 }
 
 .einrichtung__pruefen {
@@ -10972,6 +11026,16 @@ input.datalink-block__input {
   cursor: pointer;
 }
 
+.einrichtung__flagge {
+  width: 24px;
+  height: 16px;
+  flex: none;
+  margin-right: var(--sp-2);
+  vertical-align: -3px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
 .einrichtung__option:hover:not(:disabled) {
   border-color: var(--accent);
 }
@@ -11013,6 +11077,10 @@ input.datalink-block__input {
 @media (max-width: 720px) {
   .einrichtung__karte {
     grid-template-columns: 1fr;
+    max-height: none;
+  }
+  .einrichtung__inhalt {
+    overflow-y: visible;
   }
   .einrichtung__schritte {
     grid-row: auto;

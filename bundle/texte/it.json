@@ -2466,11 +2466,11 @@
       "badPin": "PIN errato. Controlla il PIN sul PC del simulatore e riprova.",
       "network": "Connessione fallita. Sei sulla stessa rete Wi-Fi del PC del simulatore?",
       "rateLimited": "Troppi tentativi. Attendi un momento prima di riprovare — non è un problema di rete.",
-      "hint": "Chiunque conosca questo PIN può controllare il volo attivo. Condividilo solo con dispositivi di cui ti fidi."
+      "hint": "Chiunque conosca questo PIN può usare AeroACARS. Condividilo solo con dispositivi di cui ti fidi."
     },
     "server": {
       "section_title": "Controllo remoto LAN",
-      "intro": "Controlla il volo attivo da un tablet o da un secondo PC sulla stessa rete Wi-Fi. AeroACARS avvia un server locale su questo PC e mostra un PIN di abbinamento + un codice QR.",
+      "intro": "Usa AeroACARS da un tablet o da un secondo PC sulla stessa rete Wi-Fi. AeroACARS avvia un server locale su questo PC e mostra un PIN di abbinamento e un codice QR.",
       "toggle_label": "Abilita controllo remoto LAN",
       "toggle_hint": "Avvia un server web locale su questo PC. Disattivato per impostazione predefinita — mai avviato automaticamente.",
       "port_label": "Porta",
@@ -2487,13 +2487,15 @@
       "copy_url": "Copia URL",
       "copied": "Copiato ✓",
       "firewall_note": "Nota: al primo avvio Windows o macOS potrebbe richiedere un permesso del firewall. Consentilo per la rete locale (privata).",
-      "security_warning": "⚠ Attenzione: chiunque su questa rete conosca il PIN può controllare completamente il tuo volo attivo (avviare, terminare, inviare il PIREP). Abilita il controllo remoto solo su una rete di cui ti fidi. L'accoppiamento e il login (ad es. l'inserimento della tua chiave API phpVMS) dovrebbero avvenire solo su una rete affidabile — la connessione viaggia non cifrata (HTTP) sulla LAN.",
+      "security_warning": "⚠ Attenzione: chiunque su questa rete conosca il PIN può usare AeroACARS completamente (avviare e terminare voli, inviare il PIREP). Abilita il controllo remoto solo su una rete di cui ti fidi. Abbinamento e login (ad es. l’inserimento della tua chiave API phpVMS) solo su una rete affidabile: la connessione viaggia non cifrata (HTTP) sulla LAN.",
       "revoke_label": "Disconnetti tutti i dispositivi abbinati",
       "revoke_hint": "Genera un nuovo codice di accesso. I tablet/PC precedentemente abbinati perdono immediatamente l'accesso e devono riabbinarsi con il PIN attuale.",
       "revoke_button": "Disconnetti dispositivi",
       "revoke_confirm_title": "Disconnettere tutti i dispositivi abbinati?",
       "revoke_confirm_message": "Ogni tablet/PC precedentemente abbinato perde immediatamente l'accesso e deve riabbinarsi usando il PIN mostrato attualmente.",
-      "revoke_done": "Dispositivi disconnessi ✓"
+      "revoke_done": "Dispositivi disconnessi ✓",
+      "security_warning_kurz": "⚠ Chi è sulla stessa rete e conosce il PIN può usare AeroACARS. Attivalo solo nella tua rete Wi-Fi di fiducia; la connessione non è cifrata.",
+      "mehr_einstellungen": "Porta, indirizzi e «Disconnetti tutti i dispositivi» si trovano in Impostazioni → Cockpit."
     },
     "simTablet": {
       "title": "AeroACARS sul tablet",
@@ -6579,26 +6581,53 @@
       "sprache": "Lingua",
       "anmeldung": "Compagnia e accesso",
       "simulator": "Simulatore",
+      "flug": "Volo & PIREP",
+      "simbrief": "SimBrief",
+      "hoppie": "Hoppie",
+      "zusatz": "Programmi aggiuntivi",
       "kabine": "Annunci di cabina",
-      "planung": "Pianificazione e rete",
-      "extras": "Extra",
+      "hud_msfs": "HUD in MSFS",
+      "hud_xplane": "HUD in X-Plane",
+      "lan": "Controllo LAN",
+      "komfort": "Chat e finestra",
+      "fehlerberichte": "Segnalazioni errori",
+      "discord": "Discord",
+      "bordbuch": "Diario di bordo",
       "fertig": "Verifica e fine"
     },
     "titel": {
       "sprache": "Benvenuto in AeroACARS",
       "anmeldung": "Scegli la compagnia e accedi",
       "simulator": "Quale simulatore usi?",
+      "flug": "Registrazione del volo e PIREP",
+      "simbrief": "Il tuo account SimBrief",
+      "hoppie": "Hoppie ACARS",
+      "zusatz": "Programmi aggiuntivi nella barra dei menu",
       "kabine": "Annunci di cabina",
-      "planung": "Pianificazione del volo e rete",
-      "extras": "Extra",
+      "hud_msfs": "Visualizzazione nel simulatore: MSFS",
+      "hud_xplane": "Visualizzazione nel simulatore: X-Plane",
+      "lan": "Usare AeroACARS dal tablet",
+      "komfort": "Chat piloti e finestra",
+      "fehlerberichte": "Segnalazioni anonime di errori",
+      "discord": "Discord",
+      "bordbuch": "Il diario di bordo",
       "fertig": "Tutto pronto"
     },
     "text": {
       "sprache": "Scegli la lingua di AeroACARS. Puoi cambiarla più tardi nelle impostazioni.",
       "simulator": "“Automatico” riconosce da solo il simulatore in uso. Va bene quasi sempre.",
-      "kabine": "Comandante e cabina parlano durante il volo. Puoi cambiare tutto più tardi nelle impostazioni.",
-      "planung": "Il tuo nome SimBrief recupera il piano di volo. VATSIM e Hoppie servono solo se voli online.",
-      "extras": "Ultimo passo: segnalazioni di errore, barra dei menu e profilo Discord.",
+      "flug": "Come lavora AeroACARS durante il volo. Le impostazioni predefinite vanno bene per la maggior parte dei piloti.",
+      "simbrief": "AeroACARS carica il tuo piano di volo direttamente da SimBrief. Inserisci il tuo nome utente SimBrief; verifichiamo subito che funzioni.",
+      "hoppie": "Hoppie è una rete ACARS gratuita per autorizzazioni PDC e CPDLC. Ti serve solo se voli online. Lasciarlo disattivato va bene.",
+      "zusatz": "AeroACARS può gestire il plugin vPilot e Pilot Ears. Scegli se devono comparire nella barra dei menu.",
+      "kabine": "Il comandante e l’equipaggio di cabina fanno annunci durante il volo nello stile della tua compagnia.",
+      "hud_msfs": "Una sottile striscia nel simulatore mostra cosa sta facendo AeroACARS: connessione, fase di volo, rotta e l’ultimo messaggio ACARS. Ti basta una sola di queste opzioni.",
+      "hud_xplane": "Una sottile banda al bordo dello schermo mostra cosa sta facendo AeroACARS: connessione, fase di volo, rotta e l’ultimo messaggio ACARS.",
+      "lan": "Con il controllo remoto usi AeroACARS da un tablet o da un secondo PC sulla stessa rete Wi-Fi: attivalo, scansiona il codice QR con il tablet, fatto.",
+      "komfort": "Due brevi domande sull’uso quotidiano.",
+      "fehlerberichte": "AeroACARS può inviare una segnalazione anonima al nostro server dopo un crash? Senza posizione, login o IP. Ci aiuta a trovare errori prima che colpiscano molti piloti. Puoi cambiarlo in qualsiasi momento nelle impostazioni.",
+      "discord": "Mostra lo stato del tuo volo nel profilo Discord. Del tutto facoltativo.",
+      "bordbuch": "Durante il volo il diario di bordo spunta ciò che hai fatto nei punti tipici, per esempio luci, transponder, flap e velocità di rullaggio. Non influisce sulla valutazione dell’atterraggio né sul rapporto di volo.",
       "fertig": "Puoi cambiare tutto più tardi nelle impostazioni. Buon volo!"
     },
     "angemeldet": "Accesso effettuato come {{name}} presso {{airline}}.",
@@ -6615,6 +6644,24 @@
     "fehlerberichte_titel": "Segnalazioni di errore anonime",
     "fehlerberichte_pflicht": "Scegli una delle due opzioni per continuare.",
     "fehlerberichte_an": "vengono inviate",
-    "fehlerberichte_aus": "non vengono inviate"
+    "fehlerberichte_aus": "non vengono inviate",
+    "hud": {
+      "msfs_panel": "<strong>Finestra della toolbar</strong> (gratuita): copia il pacchetto «AeroACARS-MSFS-Panel» nella cartella Community, avvia MSFS e apri la finestra dalla toolbar.",
+      "msfs_flow": "<strong>Widget Flow Pro</strong>: per chi usa Flow Pro di parallel42 (a pagamento). Copia il pacchetto «AeroACARS-MSFS-Flow-Widget» nella cartella Community e attiva il widget nella ruota di Flow. Posizionabile liberamente.",
+      "msfs_tablet": "<strong>Tablet in MSFS 2024</strong>: copia il pacchetto «AeroACARS-MSFS-Tablet» nella cartella Community. L’app compare nel tablet del simulatore.",
+      "msfs_browser": "<strong>Browser</strong> (senza pacchetto): finché AeroACARS è in esecuzione, <code>http://127.0.0.1:47847/hud</code> mostra la stessa striscia, ad esempio su un secondo monitor.",
+      "pakete": "Scarica i pacchetti",
+      "xplane": "Come ottenerla: dopo la configurazione clicca «Installa plugin» in <strong>Impostazioni → Plugin</strong> e riavvia X-Plane. La banda è poi attiva automaticamente; puoi disattivarla in Impostazioni → Cockpit."
+    },
+    "bordbuch": {
+      "wo_logbuch": "<strong>Nel logbook</strong> lo vedi per ogni volo.",
+      "wo_band": "<strong>In volo</strong> compare come banda sottile.",
+      "wo_einstellungen": "<strong>Impostazioni → Diario di bordo</strong>: lì scegli cosa spuntare."
+    },
+    "simbrief_weiter": "Verifica e continua",
+    "simbrief_nicht_gefunden": "SimBrief non conosce questo nome, oppure lì non c’è ancora nessun piano di volo. Controlla l’ortografia (simbrief.com → Account) o crea un piano di volo e verifica di nuovo.",
+    "kabine_mehr": "Voce, volume, ascolto di prova e singoli annunci si trovano poi in Impostazioni → Cockpit.",
+    "kabine_fehler": "Impossibile salvare. Riprova.",
+    "tray_hinweis": "Chiudendo la finestra, AeroACARS resta attivo nella system tray (Mac: barra dei menu) e continua a inviare la tua posizione. Per chiuderlo del tutto: icona → «Esci»."
   }
 }

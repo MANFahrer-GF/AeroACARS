@@ -4,19 +4,42 @@ import i18next from "i18next";
 import { initReactI18next } from "react-i18next";
 import deCommon from "../../../bundle/texte/de.json";
 
-const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
+const { invokeMock, ipcLage, kabine } = vi.hoisted(() => ({
+  invokeMock: vi.fn(),
+  ipcLage: { tauri: false },
+  kabine: {
+    zustand: null as null | { nicht_freigeschaltet?: boolean },
+    einst: { an: false, zweite_sprache: "airline", echter_name: true } as Record<string, unknown>,
+    gesetzt: [] as Record<string, unknown>[],
+  },
+}));
 
 vi.mock("../lib/ipc", async (orig) => ({
   ...(await orig<typeof import("../lib/ipc")>()),
   invoke: invokeMock,
+  get isTauri() {
+    return ipcLage.tauri;
+  },
+}));
+vi.mock("../lib/kabinenansagen", async (orig) => ({
+  ...(await orig<typeof import("../lib/kabinenansagen")>()),
+  zustandLesen: () => Promise.resolve(kabine.zustand),
+  einstellungenLesen: () => Promise.resolve(kabine.einst),
+  einstellungenSetzen: (e: Record<string, unknown>) => {
+    kabine.gesetzt.push(e);
+    return Promise.resolve(e);
+  },
+  stoppen: () => undefined,
+}));
+vi.mock("./RemoteServerPanel", () => ({
+  RemoteServerPanel: ({ kompakt }: { kompakt?: boolean }) => <div>{kompakt ? "LAN-Baustein kompakt" : "LAN-Baustein"}</div>,
 }));
 // Die eingebetteten Einstellungs-Bausteine haben eigene Tests.
-vi.mock("./KabinenSettingsPanel", () => ({ KabinenSettingsPanel: () => <div>Kabinen-Baustein</div> }));
 vi.mock("./vatsim/VatsimEinstellungen", () => ({ VatsimEinstellungen: () => <div>VATSIM-Baustein</div> }));
 vi.mock("./HoppieSettingsPanel", () => ({ HoppieSettingsPanel: () => <div>Hoppie-Baustein</div> }));
 vi.mock("./DiscordRpcPanel", () => ({ DiscordRpcPanel: () => <div>Discord-Baustein</div> }));
 
-import { Einrichtung, EINRICHTUNG_KEY, einrichtungNachStart, neuinstallationLaut } from "./Einrichtung";
+import { Einrichtung, EINRICHTUNG_KEY, einrichtungNachStart, neuinstallationLaut, type EinstellungsSchalter } from "./Einrichtung";
 import { AirlineWechsel } from "./AirlineWechsel";
 import type { LoginResult } from "../types";
 
@@ -35,7 +58,31 @@ beforeAll(async () => {
   });
 });
 
+/** Schalter wie aus der App, jeder Aufruf wird mitgeschrieben. */
+function schalterMit(): EinstellungsSchalter & { aufrufe: string[] } {
+  const aufrufe: string[] = [];
+  const merk = (name: string) => (next: boolean) => aufrufe.push(`${name}=${next}`);
+  return {
+    aufrufe,
+    autoFile: true,
+    onAutoFileChange: merk("autoFile"),
+    autoStart: true,
+    onAutoStartChange: merk("autoStart"),
+    approachAdvisoriesEnabled: true,
+    onApproachAdvisoriesEnabledChange: merk("anflug"),
+    chatAn: true,
+    onChatAnChange: merk("chat"),
+    minimizeToTray: false,
+    onMinimizeToTrayChange: merk("tray"),
+    onKabineAnChange: merk("kabine"),
+  };
+}
+
 beforeEach(() => {
+  ipcLage.tauri = false;
+  kabine.zustand = null;
+  kabine.einst = { an: false, zweite_sprache: "airline", echter_name: true };
+  kabine.gesetzt = [];
   localStorage.clear();
   invokeMock.mockReset();
   invokeMock.mockImplementation((cmd: string) => {
@@ -52,12 +99,22 @@ beforeEach(() => {
 const weiter = () => fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
 
 describe("Einrichtungs-Assistent", () => {
-  it("führt von der Sprache über die Anmeldung bis zum Abschluss und hakt die Einrichtung ab", async () => {
+  it("führt Punkt für Punkt von der Sprache bis zum Abschluss und hakt die Einrichtung ab", async () => {
     const fertig = vi.fn();
     const angemeldet = vi.fn();
+    const basis = invokeMock.getMockImplementation()!;
+    invokeMock.mockImplementation((cmd: string, args?: unknown) =>
+      cmd === "verify_simbrief_identifier"
+        ? Promise.resolve({ ok: true, origin: "EDDF", destination: "LEPA", callsign: "CHG123" })
+        : basis(cmd, args),
+    );
     const { rerender } = render(<Einrichtung sitzung={null} onAngemeldet={angemeldet} onFertig={fertig} />);
     expect(screen.getByRole("heading", { name: "Willkommen bei AeroACARS" })).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Deutsch" }).getAttribute("aria-checked")).toBe("true");
+    // Jede Sprache mit eingebauter Flagge (kein Emoji, das Windows nur als Buchstaben zeigt).
+    for (const name of ["English", "Deutsch", "Italiano"]) {
+      expect(screen.getByRole("radio", { name }).querySelector("svg.einrichtung__flagge")).toBeTruthy();
+    }
     weiter();
 
     // Anmeldung: Airline-Kacheln aus der Liste, Weiter erst mit Sitzung.
@@ -69,23 +126,32 @@ describe("Einrichtungs-Assistent", () => {
 
     expect(screen.getByRole("heading", { name: "Welchen Simulator nutzt du?" })).toBeTruthy();
     weiter();
-    expect(screen.getByRole("heading", { name: "Kabinenansagen" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Flugaufzeichnung und PIREP" })).toBeTruthy();
     weiter();
 
-    // Flugplanung: SimBrief-Name landet dort, wo ihn die Einstellungen lesen.
+    // SimBrief: Pflicht, „Prüfen und weiter“ geht erst nach gelungener Prüfung weiter.
+    expect(screen.getByRole("heading", { name: "Dein SimBrief-Konto" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("SimBrief-Benutzername"), { target: { value: " elisa " } });
-    expect(screen.getByText("VATSIM-Baustein")).toBeTruthy();
-    expect(screen.getByText("Hoppie-Baustein")).toBeTruthy();
-    weiter();
+    fireEvent.click(screen.getByRole("button", { name: "Prüfen und weiter" }));
+    expect(await screen.findByRole("heading", { name: "Hoppie ACARS" })).toBeTruthy();
     expect(localStorage.getItem("simbrief_username")).toBe("elisa");
     expect(invokeMock).toHaveBeenCalledWith("set_simbrief_settings", { username: "elisa", userId: null });
+    expect(screen.getByText("Hoppie-Baustein")).toBeTruthy();
+    weiter();
 
-    expect(screen.getByText("Discord-Baustein")).toBeTruthy();
-    // Fehlerberichte: Pflichtfrage statt Banner, Weiter erst mit Antwort.
+    expect(screen.getByRole("heading", { name: "Pilotenchat und Fenster" })).toBeTruthy();
+    weiter();
+    // Fehlerberichte: eigene Pflichtfrage statt Banner, Weiter erst mit Antwort.
+    expect(screen.getByRole("heading", { name: "Anonyme Fehlerberichte" })).toBeTruthy();
     expect((screen.getByRole("button", { name: "Weiter" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("radio", { name: "Nein, danke" }));
     expect(invokeMock).toHaveBeenCalledWith("error_reporting_set_consent", { enabled: false });
     await waitFor(() => expect(localStorage.getItem("aeroacars.errorReporting.enabled")).toBe("false"));
+    weiter();
+    expect(screen.getByText("Discord-Baustein")).toBeTruthy();
+    weiter();
+    expect(screen.getByRole("heading", { name: "Das Bordbuch" })).toBeTruthy();
+    expect(screen.getByText(/Dort wählst du, was abgehakt wird/)).toBeTruthy();
     weiter();
     expect(screen.getByRole("heading", { name: "Alles bereit" })).toBeTruthy();
     expect(screen.getByText("werden nicht gesendet")).toBeTruthy();
@@ -99,29 +165,107 @@ describe("Einrichtungs-Assistent", () => {
     expect(fertig).toHaveBeenCalledTimes(1);
   });
 
-  it("prüft den SimBrief-Namen per Knopf und zeigt Treffer und Fehler", async () => {
-    let antwort: unknown = { ok: true, origin: "EDDF", destination: "LEPA", callsign: "CHG123" };
+  it("lässt ohne geprüften SimBrief-Namen nicht weiter", async () => {
+    let antwort: unknown = { ok: false, error_code: "user_not_found" };
     invokeMock.mockImplementation((cmd: string) =>
       Promise.resolve(cmd === "verify_simbrief_identifier" ? antwort : null),
     );
-    render(<Einrichtung sitzung={sitzung} startSchritt="planung" onAngemeldet={vi.fn()} onFertig={vi.fn()} />);
-    const knopf = screen.getByRole("button", { name: "Verbindung prüfen" }) as HTMLButtonElement;
-    expect(knopf.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("SimBrief-Benutzername"), { target: { value: " elisa " } });
-    fireEvent.click(knopf);
-    expect(await screen.findByText(/OFP gefunden: EDDF → LEPA \(CHG123\)/)).toBeTruthy();
-    expect(invokeMock).toHaveBeenCalledWith("verify_simbrief_identifier", { username: "elisa", userId: null });
+    render(<Einrichtung sitzung={sitzung} startSchritt="simbrief" onAngemeldet={vi.fn()} onFertig={vi.fn()} />);
+    const knopf = () => screen.getByRole("button", { name: "Prüfen und weiter" }) as HTMLButtonElement;
+    expect(knopf().disabled).toBe(true);
 
-    antwort = { ok: false, error_code: "user_not_found" };
     fireEvent.change(screen.getByLabelText("SimBrief-Benutzername"), { target: { value: "falsch" } });
-    expect(screen.queryByText(/OFP gefunden/)).toBeNull();
-    fireEvent.click(knopf);
-    expect(await screen.findByText(/Username\/User-ID nicht gefunden/)).toBeTruthy();
+    fireEvent.click(knopf());
+    expect(await screen.findByText(/SimBrief kennt diesen Namen nicht/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Dein SimBrief-Konto" })).toBeTruthy();
+    expect(invokeMock).toHaveBeenCalledWith("verify_simbrief_identifier", { username: "falsch", userId: null });
+
+    antwort = { ok: false, error_code: "network" };
+    fireEvent.click(knopf());
+    expect(await screen.findByText(/Netzwerk-Fehler/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Dein SimBrief-Konto" })).toBeTruthy();
+
+    antwort = { ok: true, origin: "EDDF", destination: "LEPA", callsign: "CHG123" };
+    fireEvent.change(screen.getByLabelText("SimBrief-Benutzername"), { target: { value: "elisa" } });
+    fireEvent.keyDown(screen.getByLabelText("SimBrief-Benutzername"), { key: "Enter" });
+    expect(await screen.findByRole("heading", { name: "Hoppie ACARS" })).toBeTruthy();
+
+    // Zurück: der geprüfte Name bleibt geprüft, Weiter geht direkt.
+    fireEvent.click(screen.getByRole("button", { name: "Zurück" }));
+    expect(screen.getByText(/OFP gefunden: EDDF → LEPA \(CHG123\)/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Weiter" })).toBeTruthy();
+  });
+
+  it("setzt Flugaufzeichnung, Absenden, Anflugwarnungen, Chat und Tray über dieselben Schalter wie die Einstellungen", () => {
+    const s = schalterMit();
+    const { rerender } = render(<Einrichtung sitzung={sitzung} startSchritt="flug" schalter={s} onAngemeldet={vi.fn()} onFertig={vi.fn()} />);
+    fireEvent.click(screen.getByRole("checkbox", { name: /Auto-Start aufzeichnen/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /PIREP automatisch absenden/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Anflug-Warnungen anzeigen/ }));
+    rerender(<Einrichtung sitzung={sitzung} startSchritt="komfort" schalter={s} onAngemeldet={vi.fn()} onFertig={vi.fn()} key="k" />);
+    fireEvent.click(screen.getByRole("checkbox", { name: /Pilotenchat verwenden/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /System-Tray minimieren/ }));
+    expect(s.aufrufe).toEqual(["autoStart=false", "autoFile=false", "anflug=false", "chat=false", "tray=true"]);
+  });
+
+  const schritte = () =>
+    Array.from(screen.getByRole("list", { name: "Fortschritt der Einrichtung" }).querySelectorAll("li")).map((li) => li.textContent?.replace(/^\d+/, ""));
+
+  it("fragt Kabinenansagen nur, wenn sie für die Airline freigeschaltet sind, und nur kurz", async () => {
+    ipcLage.tauri = true;
+    kabine.zustand = { nicht_freigeschaltet: true };
+    const { unmount } = render(<Einrichtung sitzung={sitzung} startSchritt="flug" onAngemeldet={vi.fn()} onFertig={vi.fn()} />);
+    await waitFor(() => expect(schritte()).toContain("LAN-Fernbedienung"));
+    expect(schritte()).not.toContain("Kabinenansagen");
+    unmount();
+
+    kabine.zustand = { nicht_freigeschaltet: false };
+    const an = vi.fn();
+    const s = { ...schalterMit(), onKabineAnChange: an };
+    render(<Einrichtung sitzung={sitzung} startSchritt="kabine" schalter={s} onAngemeldet={vi.fn()} onFertig={vi.fn()} />);
+    await waitFor(() => expect(schritte()).toContain("Kabinenansagen"));
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Kabinenansagen einschalten/ }));
+    await waitFor(() => expect(an).toHaveBeenCalledWith(true));
+    expect(kabine.gesetzt.at(-1)).toMatchObject({ an: true });
+    // An: nur Sprachen und eigener Name, der Rest steht in den Einstellungen.
+    expect(await screen.findByRole("checkbox", { name: /Meinen Namen als Kapitän nennen/ })).toBeTruthy();
+    expect(screen.getByLabelText("Sprachen")).toBeTruthy();
+    expect(screen.getByText(/Einstellungen → Cockpit/)).toBeTruthy();
+  });
+
+  it("erklärt das HUD nur für den gewählten Simulator, je Simulator eine Seite", async () => {
+    ipcLage.tauri = true;
+    let auswahl = { automatisch: false, kind: "msfs2024" };
+    invokeMock.mockImplementation((cmd: string) => Promise.resolve(cmd === "sim_get_auswahl" ? auswahl : null));
+    const { unmount } = render(<Einrichtung sitzung={sitzung} startSchritt="hud_msfs" onAngemeldet={vi.fn()} onFertig={vi.fn()} />);
+    await waitFor(() => expect(schritte()).toContain("HUD in MSFS"));
+    expect(schritte()).not.toContain("HUD in X-Plane");
+    expect(screen.getByText(/Toolbar-Fenster/)).toBeTruthy();
+    expect(screen.getByText(/Flow-Pro-Widget/)).toBeTruthy();
+    unmount();
+
+    auswahl = { automatisch: false, kind: "xplane12" };
+    const { unmount: weg2 } = render(<Einrichtung sitzung={sitzung} startSchritt="hud_xplane" onAngemeldet={vi.fn()} onFertig={vi.fn()} />);
+    await waitFor(() => expect(schritte()).toContain("HUD in X-Plane"));
+    expect(schritte()).not.toContain("HUD in MSFS");
+    expect(screen.getByText(/Plugin installieren/)).toBeTruthy();
+    weg2();
+
+    auswahl = { automatisch: true, kind: "msfs2024" };
+    render(<Einrichtung sitzung={sitzung} startSchritt="flug" onAngemeldet={vi.fn()} onFertig={vi.fn()} />);
+    await waitFor(() => expect(schritte()).toEqual(expect.arrayContaining(["HUD in MSFS", "HUD in X-Plane"])));
+  });
+
+  it("zeigt die LAN-Fernbedienung im Assistenten in der kompakten Form", () => {
+    ipcLage.tauri = true;
+    render(<Einrichtung sitzung={sitzung} startSchritt="lan" onAngemeldet={vi.fn()} onFertig={vi.fn()} />);
+    expect(screen.getByRole("heading", { name: "AeroACARS vom Tablet aus bedienen" })).toBeTruthy();
+    expect(screen.getByText("LAN-Baustein kompakt")).toBeTruthy();
   });
 
   it("übernimmt eine schon getroffene Wahl zu den Fehlerberichten", () => {
     localStorage.setItem("aeroacars.errorReporting.enabled", "true");
-    render(<Einrichtung sitzung={sitzung} startSchritt="extras" onAngemeldet={vi.fn()} onFertig={vi.fn()} />);
+    render(<Einrichtung sitzung={sitzung} startSchritt="fehlerberichte" onAngemeldet={vi.fn()} onFertig={vi.fn()} />);
     expect(screen.getByRole("radio", { name: "Ja, anonym senden" }).getAttribute("aria-checked")).toBe("true");
     expect((screen.getByRole("button", { name: "Weiter" }) as HTMLButtonElement).disabled).toBe(false);
   });

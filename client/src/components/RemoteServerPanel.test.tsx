@@ -63,6 +63,43 @@ async function flushMountEffect() {
   });
 }
 
+describe("RemoteServerPanel — Port-Hinweis", () => {
+  it("kompakt (Assistent): ohne Port und Adressliste, mit kurzer Warnung; Text spricht von AeroACARS, nicht vom Flug", async () => {
+    invokeMock.mockResolvedValue(status({ running: true }));
+    render(<RemoteServerPanel kompakt />);
+    await flushMountEffect();
+    expect(screen.queryByText(/TCP-Port/)).toBeNull();
+    expect(screen.queryByText("http://192.168.1.50:8765")).toBeNull();
+    expect(screen.getByText("111111")).toBeTruthy();
+    expect(screen.getByText(/kann AeroACARS bedienen/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Flug vollständig steuern|laufenden Flug/);
+    // Eingeschaltet: Platz für PIN, QR und Warnung, kein Firewall-Hinweis mehr.
+    expect(screen.queryByText(/Firewall-Freigabe/)).toBeNull();
+  });
+
+  it("zeigt keine Fehlermeldung, wenn der Pilot die Bestätigung abbricht", async () => {
+    invokeMock.mockImplementation((cmd: string) =>
+      cmd === "remote_server_start"
+        ? Promise.reject({ code: "huelle_abgelehnt", message: "In der Huelle abgelehnt oder Fenster geschlossen" })
+        : Promise.resolve(status({ running: false })),
+    );
+    render(<RemoteServerPanel />);
+    await flushMountEffect();
+    fireEvent.click(screen.getByRole("checkbox"));
+    await flushMountEffect();
+    expect(invokeMock).toHaveBeenCalledWith("remote_server_start");
+    expect(screen.queryByText(/abgelehnt/)).toBeNull();
+  });
+
+  it("nennt den erlaubten Portbereich statt Platzhaltern", async () => {
+    invokeMock.mockResolvedValue(status({ running: false }));
+    render(<RemoteServerPanel />);
+    await flushMountEffect();
+    expect(screen.getByText(/Erlaubt: 1024–65535\./)).toBeTruthy();
+    expect(screen.queryByText(/\{\{min\}\}/)).toBeNull();
+  });
+});
+
 describe("RemoteServerPanel — PIN stays in sync with backend rotation", () => {
   it("picks up a backend-rotated PIN via polling, without user interaction", async () => {
     // Fake timers must be active BEFORE the running-effect registers its

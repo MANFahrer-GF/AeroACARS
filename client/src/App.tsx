@@ -18,7 +18,7 @@ import {
 } from "./lib/chatEinstellungen";
 import { LoginPage } from "./components/LoginPage";
 import { AirlineWechsel } from "./components/AirlineWechsel";
-import { Einrichtung, einrichtungErledigt, einrichtungNachStart, neuinstallationLaut, type Schritt } from "./components/Einrichtung";
+import { Einrichtung, einrichtungErledigt, einrichtungNachStart, neuinstallationLaut, type EinstellungsSchalter, type Schritt } from "./components/Einrichtung";
 import { FlugView } from "./components/FlugView";
 import { TelemetrieView } from "./components/telemetrie/TelemetrieView";
 import { Notizblock } from "./components/notizblock/Notizblock";
@@ -1013,6 +1013,40 @@ function App() {
   const simConnecting = simState === "connecting";
   const showTabs = status.kind === "loggedIn";
 
+  // Dieselben Schalter in den Einstellungen und im Einrichtungs-Assistenten:
+  // eine Stelle, die speichert (Assistent seit 20.12.2026).
+  const schalter: EinstellungsSchalter = {
+    autoFile,
+    onAutoFileChange: handleAutoFileChange,
+    autoStart,
+    onAutoStartChange: handleAutoStartChange,
+    approachAdvisoriesEnabled,
+    onApproachAdvisoriesEnabledChange: (next) => {
+      setApproachAdvisoriesEnabled(next);
+      saveApproachAdvisories(next);
+    },
+    chatAn,
+    onChatAnChange: (next) => {
+      setChatAn(next);
+      chatAnSpeichern(next);
+      // Aus heisst aus: der offene Reiter darf nicht stehen bleiben.
+      if (!next) { setChatUngelesen(0); setTab((a) => (a === "chat" ? "flug" : a)); }
+    },
+    minimizeToTray,
+    onMinimizeToTrayChange: (next) => {
+      void invoke("set_minimize_to_tray", { enabled: next })
+        .then(() => {
+          setMinimizeToTray(next);
+          saveMinimizeToTray(next);
+        })
+        .catch(() => {});
+    },
+    onKabineAnChange: (next) => {
+      setKabineAn(next);
+      if (!next) setTab((a) => (a === "kabine" ? "flug" : a));
+    },
+  };
+
   return (
     <div className="shell" data-nav={!showTabs ? "none" : navCollapsed ? "icon" : "wide"}>
       {showTabs && (
@@ -1193,6 +1227,7 @@ function App() {
           startSchritt={einrichtung}
           initialError={status.kind === "loggedOut" ? status.restoreError : undefined}
           neueAirline={neueAirline ?? undefined}
+          schalter={schalter}
           abbrechbar={status.kind === "loggedIn" || einrichtungErledigt()}
           onAngemeldet={(s) => {
             // Anmeldung bei einer anderen Airline: was zur bisherigen
@@ -1435,41 +1470,13 @@ function App() {
         <SettingsPanel
           debugMode={debugMode}
           onDebugModeChange={handleDebugModeChange}
-          autoFile={autoFile}
-          onAutoFileChange={handleAutoFileChange}
-          autoStart={autoStart}
-          onAutoStartChange={handleAutoStartChange}
+          {...schalter}
           autoDeleteFlightLogs={autoDeleteFlightLogs}
           onAutoDeleteFlightLogsChange={handleAutoDeleteFlightLogsChange}
-          onKabineAnChange={(next) => {
-            setKabineAn(next);
-            if (!next) setTab((a) => (a === "kabine" ? "flug" : a));
-          }}
-          chatAn={chatAn}
-          onChatAnChange={(next) => {
-            setChatAn(next);
-            chatAnSpeichern(next);
-            // Aus heisst aus: der offene Reiter darf nicht stehen bleiben.
-            if (!next) { setChatUngelesen(0); setTab((a) => (a === "chat" ? "flug" : a)); }
-          }}
           chatTon={chatTonAn}
           onChatTonChange={(next) => {
             setChatTonAn(next);
             chatTonSpeichern(next);
-          }}
-          minimizeToTray={minimizeToTray}
-          onMinimizeToTrayChange={(next) => {
-            void invoke("set_minimize_to_tray", { enabled: next })
-              .then(() => {
-                setMinimizeToTray(next);
-                saveMinimizeToTray(next);
-              })
-              .catch(() => {});
-          }}
-          approachAdvisoriesEnabled={approachAdvisoriesEnabled}
-          onApproachAdvisoriesEnabledChange={(next) => {
-            setApproachAdvisoriesEnabled(next);
-            saveApproachAdvisories(next);
           }}
           theme={theme}
           onThemeChange={setTheme}
