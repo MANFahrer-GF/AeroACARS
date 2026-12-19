@@ -75,6 +75,9 @@ interface Props {
 export function LogbookView({ laufenderFlug = null, onLandungAnsehen }: Props) {
   const { t, i18n } = useTranslation();
   const [stats, setStats] = useState<Stats | null>(null);
+  // Rangabzeichen liegt auf der Webseite der Airline; laedt es nicht (Partner:
+  // die CSP erlaubt nur GSG-Bilder), kein kaputtes Bild (19.12.2026).
+  const [rangBildKaputt, setRangBildKaputt] = useState<string | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
@@ -173,7 +176,7 @@ export function LogbookView({ laufenderFlug = null, onLandungAnsehen }: Props) {
         {/* Die API lieferte beides schon immer, angezeigt wurde es nie. */}
         <div className="aa-lb-stat"><div className="aa-lb-k">{t("logbook_view.stat_this_month")}</div><div className="aa-lb-bigv">{stats?.flights_this_month ?? "—"}<small> {t("logbook_view.unit_flights")}</small></div></div>
         <div className="aa-lb-stat"><div className="aa-lb-k">{t("logbook_view.stat_this_year")}</div><div className="aa-lb-bigv">{stats?.hours_this_year != null ? Math.round(stats.hours_this_year) : "—"}<small> {t("logbook_view.unit_hours")}</small></div></div>
-        <div className="aa-lb-stat aa-lb-rankcard">{stats?.rank_image && <img src={stats.rank_image} alt="" />}<div><div className="aa-lb-k">{t("logbook_view.stat_rank")}</div><div className="aa-lb-rankv">{stats?.rank ?? "—"}</div></div></div>
+        <div className="aa-lb-stat aa-lb-rankcard">{stats?.rank_image && rangBildKaputt !== stats.rank_image && <img src={stats.rank_image} alt="" onError={() => setRangBildKaputt(stats.rank_image ?? null)} />}<div><div className="aa-lb-k">{t("logbook_view.stat_rank")}</div><div className="aa-lb-rankv">{stats?.rank ?? "—"}</div></div></div>
       </div>
       {/* Bordbuch (26.09.2026): Variante C „Deine Routine" — lokal, privat. */}
       <BordbuchRoutine />

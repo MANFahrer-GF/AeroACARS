@@ -18,7 +18,12 @@ const bid = (ofp: boolean) =>
     },
   }) as unknown as Bid;
 
-const lage = { faehigkeiten: [] as string[], bids: [bid(true)] };
+const lage = {
+  faehigkeiten: [] as string[],
+  bids: [bid(true)],
+  kabineNichtGebucht: false,
+  airlines: null as { kennung: string; aktiv: boolean; logo: string | null }[] | null,
+};
 const { invokeMock, openMock } = vi.hoisted(() => ({ invokeMock: vi.fn(), openMock: vi.fn(() => Promise.resolve()) }));
 
 vi.mock("../lib/ipc", async (orig) => ({
@@ -42,11 +47,15 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  lage.kabineNichtGebucht = false;
+  lage.airlines = null;
   openMock.mockClear();
   invokeMock.mockReset();
   invokeMock.mockImplementation((cmd: string) => {
     if (cmd === "phpvms_get_bids") return Promise.resolve(lage.bids);
     if (cmd === "paket_info") return Promise.resolve({ faehigkeiten: lage.faehigkeiten });
+    if (cmd === "kabinen_zustand") return Promise.resolve({ nicht_freigeschaltet: lage.kabineNichtGebucht });
+    if (cmd === "airlines_liste") return Promise.resolve(lage.airlines);
     if (cmd === "modul_api") return Promise.resolve({ status: 200, daten: { text: "Story", hash: null, pruefung: null, gesperrt: false, max: 500 } });
     return Promise.resolve(null);
   });
@@ -79,7 +88,7 @@ describe("BidsList — Crew Story", () => {
     lage.bids = [bid(true)];
     liste();
     fireEvent.click(await screen.findByRole("button", { name: TITEL }));
-    await waitFor(() => expect(openMock).toHaveBeenCalledWith("https://x/paxstudio/ofp/sb11"));
+    await waitFor(() => expect(openMock).toHaveBeenCalledWith("https://x/simbrief/sb11"));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(invokeMock.mock.calls.some((c) => c[0] === "modul_api")).toBe(false);
   });
@@ -105,5 +114,99 @@ describe("BidsList — Crew Story", () => {
       expect(screen.getByRole("dialog")).toBeTruthy();
     });
     expect(((await screen.findByRole("textbox")) as HTMLTextAreaElement).readOnly).toBe(true);
+  });
+
+  it("Airline ohne Kabinen-Buchung (Partner): kein Crew-Story-Link, weder an der Buchung noch am laufenden Flug", async () => {
+    lage.faehigkeiten = ["modul-api-1"];
+    lage.bids = [bid(true)];
+    lage.kabineNichtGebucht = true;
+    liste(true);
+    await screen.findByTestId("bids-laufend");
+    await waitFor(() => expect(invokeMock.mock.calls.some((c) => c[0] === "kabinen_zustand")).toBe(true));
+    await waitFor(() => expect(screen.queryByRole("button", { name: TITEL })).toBeNull());
+    // Gegenprobe: dieselben Karten zeigen die übrigen Links weiter.
+    expect(screen.getAllByRole("button", { name: deCommon.bids.open_flight_page }).length).toBeGreaterThan(0);
+  });
+
+  it("OFP-Link öffnet die phpVMS-Kernroute /simbrief/{id}", async () => {
+    lage.faehigkeiten = ["modul-api-1"];
+    lage.bids = [bid(true)];
+    liste();
+    fireEvent.click(await screen.findByRole("button", { name: deCommon.bids.open_ofp }));
+    await waitFor(() => expect(openMock).toHaveBeenCalledWith("https://x/simbrief/sb11"));
+  });
+});
+
+describe("BidsList — Airline-Logo", () => {
+  const mitLogo = (logo: string | null) => {
+    const b = bid(true) as unknown as { flight: { airline: { logo: string | null; icao: string } } };
+    b.flight.airline = { ...b.flight.airline, logo, icao: "ACH" };
+    return b as unknown as Bid;
+  };
+
+  it("lädt das phpVMS-Logo nicht, folgt das Profil-Logo, danach das Kürzel", async () => {
+    lage.faehigkeiten = ["airlines-1"];
+    lage.airlines = [{ kennung: "ach", aktiv: true, logo: "data:image/png;base64,AAAA" }];
+    lage.bids = [mitLogo("https://www.air-child.aero/logo.png")];
+    liste();
+    const bild = (await screen.findByAltText("German Sky Group")) as HTMLImageElement;
+    expect(bild.getAttribute("src")).toBe("https://www.air-child.aero/logo.png");
+    await waitFor(() => expect(invokeMock.mock.calls.some((c) => c[0] === "airlines_liste")).toBe(true));
+    fireEvent.error(bild);
+    await waitFor(() =>
+      expect(screen.getByAltText("German Sky Group").getAttribute("src")).toBe("data:image/png;base64,AAAA"),
+    );
+    fireEvent.error(screen.getByAltText("German Sky Group"));
+    await waitFor(() => expect(screen.queryByAltText("German Sky Group")).toBeNull());
+    expect(screen.getByText("ACH")).toBeTruthy();
+  });
+
+  it("Fehler beim Logo von Flug A gilt nicht für Flug B (Wechsel des Hauptflugs)", async () => {
+    lage.faehigkeiten = ["airlines-1"];
+    lage.airlines = [{ kennung: "ach", aktiv: true, logo: "data:image/png;base64,AAAA" }];
+    const a = mitLogo("https://kaputt.example/a.png");
+    const b = mitLogo("https://german-sky-group.eu/b.png");
+    (b as unknown as { id: number; flight: { id: string; flight_number: string } }).id = 12;
+    (b as unknown as { flight: { id: string } }).flight.id = "F12";
+    lage.bids = [a, b];
+    liste();
+    await waitFor(() => expect(invokeMock.mock.calls.some((c) => c[0] === "airlines_liste")).toBe(true));
+    const haupt = () => document.querySelector(".bid-card__logo img") as HTMLImageElement;
+    await waitFor(() => expect(haupt().getAttribute("src")).toBe("https://kaputt.example/a.png"));
+    fireEvent.error(haupt());
+    await waitFor(() => expect(haupt().getAttribute("src")).toBe("data:image/png;base64,AAAA"));
+    // Flug B zum Hauptflug machen: sein eigenes Logo, nicht der Ersatz.
+    fireEvent.click(document.querySelector(".bid-more") as HTMLElement);
+    await waitFor(() => expect(haupt().getAttribute("src")).toBe("https://german-sky-group.eu/b.png"));
+  });
+
+  it("GSG-Profil: kein GSG-Logo als Ersatz für eine fremde Airline, sondern das Kürzel", async () => {
+    lage.faehigkeiten = ["airlines-1"];
+    lage.airlines = [{ kennung: "gsg", aktiv: true, logo: "data:image/png;base64,GGGG" }];
+    lage.bids = [mitLogo("https://fremd.example/x.png")];
+    liste();
+    await waitFor(() => expect(invokeMock.mock.calls.some((c) => c[0] === "airlines_liste")).toBe(true));
+    fireEvent.error(await screen.findByAltText("German Sky Group"));
+    await waitFor(() => expect(screen.queryByAltText("German Sky Group")).toBeNull());
+    expect(screen.getByText("ACH")).toBeTruthy();
+  });
+
+  it("lädt das phpVMS-Logo, bleibt es stehen (GSG unverändert)", async () => {
+    lage.faehigkeiten = ["airlines-1"];
+    lage.airlines = [{ kennung: "gsg", aktiv: true, logo: "data:image/png;base64,BBBB" }];
+    lage.bids = [mitLogo("https://german-sky-group.eu/logo.png")];
+    liste();
+    await waitFor(() => expect(invokeMock.mock.calls.some((c) => c[0] === "airlines_liste")).toBe(true));
+    expect(screen.getByAltText("German Sky Group").getAttribute("src")).toBe("https://german-sky-group.eu/logo.png");
+  });
+
+  it("ohne phpVMS-Logo gleich das Profil-Logo", async () => {
+    lage.faehigkeiten = ["airlines-1"];
+    lage.airlines = [{ kennung: "ach", aktiv: true, logo: "data:image/png;base64,CCCC" }];
+    lage.bids = [mitLogo(null)];
+    liste();
+    await waitFor(() =>
+      expect(screen.getByAltText("German Sky Group").getAttribute("src")).toBe("data:image/png;base64,CCCC"),
+    );
   });
 });

@@ -1916,7 +1916,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "Small improvements: the English and Italian texts now use the correct quotation marks, and the runway graphic in the landing analysis is labelled in every language."
+    "neu_text": "For partner airlines: the airline logo now also appears on the booking card, and the rank badge in the logbook no longer shows a broken image. “Crew Story” only appears when cabin announcements are booked, and “Open OFP / briefing” works for every airline."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",
