@@ -180,6 +180,9 @@ class Ablauf(unittest.TestCase):
         self.assertEqual(aa.ohne_saetze_zu(satz, {"VA"}, "de"), satz)
         self.assertEqual(aa.ohne_saetze_zu("Neu. " + satz, {"VA"}, "de"), "Neu. " + satz)
         self.assertEqual(aa.ohne_saetze_zu("Neu. VA ist jetzt als Airline in AeroACARS wählbar.", {"VA"}, "de"), "Neu.")
+        # Name mit Punkt im Namen einer anderen Airline („A.“ in „S.A.“): bleibt ganz
+        sa = "Iberia S.A. ist jetzt als Airline in AeroACARS wählbar."
+        self.assertEqual(aa.ohne_saetze_zu(sa, {"A."}, "de"), sa)
 
     def test_unveraendert_fasst_nichts_an(self):
         self.assertEqual(self.lauf(), 0)

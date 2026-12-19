@@ -148,7 +148,9 @@ def ohne_saetze_zu(text: str, namen, sprache: str) -> str:
             muster = re.escape(vorlage).replace(re.escape("{name}"), re.escape(name)).replace(re.escape("{datum}"), r"[^)]*")
             # Nur ganze Saetze: am Textanfang oder nach einem Satzende, sonst
             # traefe „VA …“ auch das Ende von „Alpha VA …“ (Pruefer-Randfall).
-            text = re.sub(r"(?:^|(?<=[.!?]))\s*" + muster, "", text)
+            # Satzende heisst Punkt UND Leerraum (eigene Hinweise trennen so),
+            # sonst gaelte der Punkt in „S.A.“ als Satzende.
+            text = re.sub(r"(?:^\s*|(?<=[.!?])\s+)" + muster, "", text)
     return text.strip()
 
 
