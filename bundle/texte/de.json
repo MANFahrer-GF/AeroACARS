@@ -6507,7 +6507,8 @@
       "pe_programme_hinweis": "Pilot Ears schaltet auch bei diesen Programmen ein. vPilot, xPilot, swift und die Lotsen-Programme kennt es schon.",
       "pe_programm_platzhalter": "Name der .exe",
       "pe_programm_dazu": "Hinzufügen",
-      "pe_programm_weg": "{{name}} entfernen"
+      "pe_programm_weg": "{{name}} entfernen",
+      "lade_fehler": "Die Einstellungen für vPilot-Plugin und Pilot Ears ließen sich gerade nicht laden. Du findest sie später unter Einstellungen → Plugins."
     },
     "kopf": {
       "flug": "Flug {{flug}} · {{abflug}} → {{ziel}}",
@@ -6667,6 +6668,7 @@
     "simbrief_nicht_gefunden": "SimBrief kennt diesen Namen nicht, oder es gibt dort noch keinen Flugplan. Prüf die Schreibweise (simbrief.com → Account) oder erstelle einmal einen Flugplan und prüfe erneut.",
     "kabine_mehr": "Stimme, Lautstärke, Hörprobe und einzelne Ansagen findest du später unter Einstellungen → Cockpit.",
     "kabine_fehler": "Das ließ sich nicht speichern. Bitte noch einmal versuchen.",
-    "tray_hinweis": "Beim Schließen läuft AeroACARS im System-Tray (Mac: in der Menüleiste) weiter und meldet weiter deine Position. Ganz beenden über das Symbol → „Beenden“."
+    "tray_hinweis": "Beim Schließen läuft AeroACARS im System-Tray (Mac: in der Menüleiste) weiter und meldet weiter deine Position. Ganz beenden über das Symbol → „Beenden“.",
+    "fehlerberichte_fehler": "Die Antwort ließ sich nicht speichern. Bitte noch einmal wählen."
   }
 }

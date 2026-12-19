@@ -1345,6 +1345,19 @@ describe("Pilot Ears", () => {
 });
 
 describe("Einstellungen › VATSIM und Pilot Ears", () => {
+  it("Laden scheitert: Hinweis statt leerer Fläche", async () => {
+    ipc.invoke.mockReset();
+    let statusAufrufe = 0;
+    ipc.invoke.mockImplementation((b: string) => {
+      if (b === "paket_info") return Promise.resolve({ faehigkeiten: ["vatsim-1"] });
+      // Erste Abfrage (Verfügbarkeit) gelingt, das eigentliche Laden scheitert.
+      if (b === "vatsim_status") return ++statusAufrufe === 1 ? Promise.resolve(status()) : Promise.reject(new Error("weg"));
+      return Promise.resolve(null);
+    });
+    render(<VatsimEinstellungen teil="menue" />);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/ließen sich gerade nicht laden/);
+  });
+
   it("nur mit Fähigkeit vatsim-1: Autostart-Schalter rufen den Client", async () => {
     ipc.invoke.mockReset();
     ipc.invoke.mockImplementation((b: string, a?: { cmd?: string }) => {

@@ -6507,7 +6507,8 @@
       "pe_programme_hinweis": "Pilot Ears si accende anche con questi programmi. Conosce già vPilot, xPilot, swift e i programmi per controllori.",
       "pe_programm_platzhalter": "Nome del file .exe",
       "pe_programm_dazu": "Aggiungi",
-      "pe_programm_weg": "Rimuovi {{name}}"
+      "pe_programm_weg": "Rimuovi {{name}}",
+      "lade_fehler": "Le impostazioni del plugin vPilot e di Pilot Ears non si sono potute caricare. Le trovi più tardi in Impostazioni → Plugin."
     },
     "kopf": {
       "flug": "Volo {{flug}} · {{abflug}} → {{ziel}}",
@@ -6667,6 +6668,7 @@
     "simbrief_nicht_gefunden": "SimBrief non conosce questo nome, oppure lì non c’è ancora nessun piano di volo. Controlla l’ortografia (simbrief.com → Account) o crea un piano di volo e verifica di nuovo.",
     "kabine_mehr": "Voce, volume, ascolto di prova e singoli annunci si trovano poi in Impostazioni → Cockpit.",
     "kabine_fehler": "Impossibile salvare. Riprova.",
-    "tray_hinweis": "Chiudendo la finestra, AeroACARS resta attivo nella system tray (Mac: barra dei menu) e continua a inviare la tua posizione. Per chiuderlo del tutto: icona → «Esci»."
+    "tray_hinweis": "Chiudendo la finestra, AeroACARS resta attivo nella system tray (Mac: barra dei menu) e continua a inviare la tua posizione. Per chiuderlo del tutto: icona → «Esci».",
+    "fehlerberichte_fehler": "Non è stato possibile salvare la risposta. Scegli di nuovo."
   }
 }

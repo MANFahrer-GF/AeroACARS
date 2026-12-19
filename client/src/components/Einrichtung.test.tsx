@@ -8,7 +8,8 @@ const { invokeMock, ipcLage, kabine } = vi.hoisted(() => ({
   invokeMock: vi.fn(),
   ipcLage: { tauri: false },
   kabine: {
-    zustand: null as null | { nicht_freigeschaltet?: boolean },
+    zustand: null as null | { nicht_freigeschaltet?: boolean; beta?: boolean | null },
+    gelesen: 0,
     einst: { an: false, zweite_sprache: "airline", echter_name: true } as Record<string, unknown>,
     gesetzt: [] as Record<string, unknown>[],
   },
@@ -23,7 +24,10 @@ vi.mock("../lib/ipc", async (orig) => ({
 }));
 vi.mock("../lib/kabinenansagen", async (orig) => ({
   ...(await orig<typeof import("../lib/kabinenansagen")>()),
-  zustandLesen: () => Promise.resolve(kabine.zustand),
+  zustandLesen: () => {
+    kabine.gelesen++;
+    return Promise.resolve(kabine.zustand);
+  },
   einstellungenLesen: () => Promise.resolve(kabine.einst),
   einstellungenSetzen: (e: Record<string, unknown>) => {
     kabine.gesetzt.push(e);
@@ -39,7 +43,7 @@ vi.mock("./vatsim/VatsimEinstellungen", () => ({ VatsimEinstellungen: () => <div
 vi.mock("./HoppieSettingsPanel", () => ({ HoppieSettingsPanel: () => <div>Hoppie-Baustein</div> }));
 vi.mock("./DiscordRpcPanel", () => ({ DiscordRpcPanel: () => <div>Discord-Baustein</div> }));
 
-import { Einrichtung, EINRICHTUNG_KEY, einrichtungNachStart, neuinstallationLaut, type EinstellungsSchalter } from "./Einrichtung";
+import { Einrichtung, EINRICHTUNG_KEY, einrichtungAbhaken, einrichtungNachStart, neuinstallationLaut, type EinstellungsSchalter } from "./Einrichtung";
 import { AirlineWechsel } from "./AirlineWechsel";
 import type { LoginResult } from "../types";
 
@@ -81,6 +85,7 @@ function schalterMit(): EinstellungsSchalter & { aufrufe: string[] } {
 beforeEach(() => {
   ipcLage.tauri = false;
   kabine.zustand = null;
+  kabine.gelesen = 0;
   kabine.einst = { an: false, zweite_sprache: "airline", echter_name: true };
   kabine.gesetzt = [];
   localStorage.clear();
@@ -213,13 +218,19 @@ describe("Einrichtungs-Assistent", () => {
 
   it("fragt Kabinenansagen nur, wenn sie für die Airline freigeschaltet sind, und nur kurz", async () => {
     ipcLage.tauri = true;
-    kabine.zustand = { nicht_freigeschaltet: true };
-    const { unmount } = render(<Einrichtung sitzung={sitzung} startSchritt="flug" onAngemeldet={vi.fn()} onFertig={vi.fn()} />);
-    await waitFor(() => expect(schritte()).toContain("LAN-Fernbedienung"));
-    expect(schritte()).not.toContain("Kabinenansagen");
-    unmount();
+    // Nicht freigeschaltet, oder Zustand unbekannt (Netz-/Serverfehler: beta null): kein Schritt.
+    for (const zustand of [{ nicht_freigeschaltet: true, beta: null }, { nicht_freigeschaltet: false, beta: null }]) {
+      kabine.zustand = zustand;
+      kabine.gelesen = 0;
+      const { unmount } = render(<Einrichtung sitzung={sitzung} startSchritt="flug" onAngemeldet={vi.fn()} onFertig={vi.fn()} />);
+      await waitFor(() => expect(kabine.gelesen).toBe(1));
+      await new Promise((r) => setTimeout(r, 0));
+      expect(schritte()).toContain("LAN-Fernbedienung");
+      expect(schritte()).not.toContain("Kabinenansagen");
+      unmount();
+    }
 
-    kabine.zustand = { nicht_freigeschaltet: false };
+    kabine.zustand = { nicht_freigeschaltet: false, beta: true };
     const an = vi.fn();
     const s = { ...schalterMit(), onKabineAnChange: an };
     render(<Einrichtung sitzung={sitzung} startSchritt="kabine" schalter={s} onAngemeldet={vi.fn()} onFertig={vi.fn()} />);
@@ -270,6 +281,17 @@ describe("Einrichtungs-Assistent", () => {
     expect((screen.getByRole("button", { name: "Weiter" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it("Fehlerberichte: scheitert das Speichern, bleibt die Frage offen", async () => {
+    invokeMock.mockImplementation((cmd: string) =>
+      cmd === "error_reporting_set_consent" ? Promise.reject(new Error("weg")) : Promise.resolve(null),
+    );
+    render(<Einrichtung sitzung={sitzung} startSchritt="fehlerberichte" onAngemeldet={vi.fn()} onFertig={vi.fn()} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Ja, anonym senden" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/nicht speichern/);
+    expect((screen.getByRole("button", { name: "Weiter" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(localStorage.getItem("aeroacars.errorReporting.enabled")).toBeNull();
+  });
+
   it("meldet eine Anmeldung im Assistenten an die App weiter", async () => {
     invokeMock.mockImplementation((cmd: string) => {
       if (cmd === "paket_info") return Promise.resolve({ faehigkeiten: ["airlines-1"] });
@@ -292,6 +314,7 @@ describe("Einrichtungs-Assistent", () => {
 
   it("zeigt sich beim Start nur ohne je gespeicherte Sitzung (stille Übernahme E2)", () => {
     // Vorhandene Sitzung: kein Assistent, und er bleibt auch nach Abmelden aus.
+    localStorage.setItem("aeroacars.errorReporting.enabled", "false");
     expect(einrichtungNachStart("sitzung")).toBeNull();
     expect(einrichtungNachStart("keine")).toBeNull();
     localStorage.clear();
@@ -302,6 +325,24 @@ describe("Einrichtungs-Assistent", () => {
     // Neuinstallation: Assistent ab der Sprache, bis er abgeschlossen ist.
     expect(einrichtungNachStart("keine")).toBe("sprache");
     expect(einrichtungNachStart("keine")).toBe("sprache");
+  });
+
+  it("Bestandspilot ohne Antwort zu Fehlerberichten: nur diese Frage, mit Antwort nichts", () => {
+    localStorage.removeItem("aeroacars.errorReporting.enabled");
+    expect(einrichtungNachStart("sitzung")).toBe("fehlerberichte");
+    localStorage.setItem("aeroacars.errorReporting.enabled", "true");
+    expect(einrichtungNachStart("sitzung")).toBeNull();
+  });
+
+  it("Erstinstallation mittendrin beendet: beim nächsten Start wieder von vorn, ohne Abbrechen", async () => {
+    // Assistent wird angezeigt → begonnen; Anmeldung gelingt, App wird beendet.
+    render(<Einrichtung sitzung={sitzung} startSchritt="simbrief" onAngemeldet={vi.fn()} onFertig={vi.fn()} />);
+    expect(einrichtungNachStart("sitzung")).toBe("sprache");
+    expect(screen.queryByRole("button", { name: "Abbrechen" })).toBeNull();
+    // Abgeschlossen: kein Neustart mehr.
+    einrichtungAbhaken();
+    localStorage.setItem("aeroacars.errorReporting.enabled", "false");
+    expect(einrichtungNachStart("sitzung")).toBeNull();
   });
 
   it("zeigt sich einem abgemeldeten Bestandspiloten nach dem Update nicht (Prüfung B4)", async () => {

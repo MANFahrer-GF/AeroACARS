@@ -27,9 +27,30 @@ export function einrichtungErledigt(): boolean {
   }
 }
 
+const BEGONNEN_KEY = `${EINRICHTUNG_KEY}.begonnen`;
+
+/** Erstinstallation läuft: Wer mittendrin beendet, bekommt den Assistenten
+ *  beim nächsten Start wieder (SimBrief und Fehlerberichte sind Pflicht). */
+export function einrichtungBeginnen(): void {
+  try {
+    if (localStorage.getItem(EINRICHTUNG_KEY) !== "1") localStorage.setItem(BEGONNEN_KEY, "1");
+  } catch {
+    /* noop */
+  }
+}
+
+function einrichtungBegonnen(): boolean {
+  try {
+    return localStorage.getItem(BEGONNEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function einrichtungAbhaken(): void {
   try {
     localStorage.setItem(EINRICHTUNG_KEY, "1");
+    localStorage.removeItem(BEGONNEN_KEY);
   } catch {
     /* noop */
   }
@@ -46,10 +67,15 @@ export function einrichtungAbhaken(): void {
 export function einrichtungNachStart(
   ergebnis: "sitzung" | "keine" | "fehler",
   neuinstallation: boolean | null = null,
-): "sprache" | null {
+): "sprache" | "fehlerberichte" | null {
+  // Erstinstallation abgebrochen (App beendet): von vorn, die Pflichtfragen
+  // dürfen nicht still entfallen.
+  if (ergebnis === "sitzung" && einrichtungBegonnen() && !einrichtungErledigt()) return "sprache";
   if (ergebnis !== "keine" || neuinstallation === false) {
     einrichtungAbhaken();
-    return null;
+    // Bestandspiloten ohne Antwort zu den Fehlerberichten (das Banner gibt es
+    // nicht mehr): nur diese Frage nachholen.
+    return ergebnis === "sitzung" && consentIsUnset() ? "fehlerberichte" : null;
   }
   return einrichtungErledigt() ? null : "sprache";
 }
@@ -268,6 +294,7 @@ export function Einrichtung({
 }: Props) {
   const { t, i18n } = useTranslation();
   const [schritt, setSchritt] = useState<Schritt>(startSchritt);
+  useEffect(() => einrichtungBeginnen(), []);
   const inhaltRef = useRef<HTMLDivElement>(null);
   // Neuer Schritt beginnt oben, auch wenn der vorige (Cockpit) weit gescrollt war.
   useEffect(() => {
@@ -279,6 +306,7 @@ export function Einrichtung({
   // Anonyme Fehlerberichte: früher ein Banner über der App, jetzt eine
   // Frage hier (Thomas 20.12.2026). `null` = noch nicht entschieden.
   const [fehlerberichte, setFehlerberichte] = useState<boolean | null>(() => (consentIsUnset() ? null : getConsent()));
+  const [fehlerberichteFehler, setFehlerberichteFehler] = useState(false);
   const [simbriefOk, setSimbriefOk] = useState(false);
   // Bei „Airline hinzufügen“ zählt erst die Anmeldung bei der neuen Airline.
   const [neuAngemeldet, setNeuAngemeldet] = useState(false);
@@ -295,11 +323,14 @@ export function Einrichtung({
   // Kabinenansagen nur, wenn sie für diese Airline freigeschaltet sind.
   const [kabineFrei, setKabineFrei] = useState(false);
   useEffect(() => {
+    // Im Zweifel verborgen: neue Sitzung, Netz- oder Serverfehler (der Kern
+    // meldet dann `beta: null`) zeigen den Schritt nicht.
+    setKabineFrei(false);
     if (!isTauri || !sitzung) return;
     let weg = false;
     void Promise.resolve(zustandLesen())
       .then((z) => {
-        if (!weg) setKabineFrei(!!z && !z.nicht_freigeschaltet);
+        if (!weg) setKabineFrei(!!z && !z.nicht_freigeschaltet && z.beta !== null && z.beta !== undefined);
       })
       .catch(() => undefined);
     return () => {
@@ -426,10 +457,15 @@ export function Einrichtung({
 
   function fehlerberichteWaehlen(an: boolean) {
     setFehlerberichte(an);
-    // Wie in den Einstellungen: gemerkt wird erst, wenn der Kern die Wahl übernommen hat.
+    setFehlerberichteFehler(false);
+    // Wie in den Einstellungen: gemerkt wird erst, wenn der Kern die Wahl
+    // übernommen hat. Scheitert das, bleibt die Frage offen (kein Weiter).
     void Promise.resolve(invoke("error_reporting_set_consent", { enabled: an }))
       .then(() => setConsent(an))
-      .catch(() => undefined);
+      .catch(() => {
+        setFehlerberichte(null);
+        setFehlerberichteFehler(true);
+      });
   }
 
   function fertig() {
@@ -617,6 +653,11 @@ export function Einrichtung({
                   </button>
                 ))}
               </div>
+              {fehlerberichteFehler && (
+                <p className="settings__row-hint" role="alert">
+                  {t("einrichtung.fehlerberichte_fehler")}
+                </p>
+              )}
               {fehlerberichte === null && <p className="settings__row-hint">{t("einrichtung.fehlerberichte_pflicht")}</p>}
             </>
           )}

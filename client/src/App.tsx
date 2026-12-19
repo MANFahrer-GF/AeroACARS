@@ -1228,7 +1228,10 @@ function App() {
           initialError={status.kind === "loggedOut" ? status.restoreError : undefined}
           neueAirline={neueAirline ?? undefined}
           schalter={schalter}
-          abbrechbar={status.kind === "loggedIn" || einrichtungErledigt()}
+          // Abbrechen nur, wenn die Einrichtung schon einmal abgeschlossen
+          // wurde (Einstellungen, Airline hinzufügen) — nie bei der
+          // Erstinstallation: dort sind SimBrief und Fehlerberichte Pflicht.
+          abbrechbar={einrichtungErledigt()}
           onAngemeldet={(s) => {
             // Anmeldung bei einer anderen Airline: was zur bisherigen
             // gehörte, überlebt den Wechsel nicht (wie beim Abmelden).

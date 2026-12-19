@@ -6507,7 +6507,8 @@
       "pe_programme_hinweis": "Pilot Ears also switches on for these programs. It already knows vPilot, xPilot, swift and the controller programs.",
       "pe_programm_platzhalter": "Name of the .exe",
       "pe_programm_dazu": "Add",
-      "pe_programm_weg": "Remove {{name}}"
+      "pe_programm_weg": "Remove {{name}}",
+      "lade_fehler": "The settings for the vPilot plugin and Pilot Ears could not be loaded right now. You will find them later under Settings → Plugins."
     },
     "kopf": {
       "flug": "Flight {{flug}} · {{abflug}} → {{ziel}}",
@@ -6667,6 +6668,7 @@
     "simbrief_nicht_gefunden": "SimBrief does not know this name, or there is no flight plan there yet. Check the spelling (simbrief.com → Account) or create one flight plan and check again.",
     "kabine_mehr": "Voice, volume, preview and individual announcements are under Settings → Cockpit later.",
     "kabine_fehler": "This could not be saved. Please try again.",
-    "tray_hinweis": "When you close the window, AeroACARS keeps running in the system tray (Mac: menu bar) and keeps reporting your position. Quit completely via the icon → “Quit”."
+    "tray_hinweis": "When you close the window, AeroACARS keeps running in the system tray (Mac: menu bar) and keeps reporting your position. Quit completely via the icon → “Quit”.",
+    "fehlerberichte_fehler": "Your answer could not be saved. Please choose again."
   }
 }

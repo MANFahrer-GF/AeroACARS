@@ -37,6 +37,7 @@ export function VatsimEinstellungen({ teil = "alles" }: { teil?: "alles" | "menu
   const [peCfg, setPeCfg] = useState<PilotEarsConfig | null>(null);
   const [neuesProgramm, setNeuesProgramm] = useState("");
   const [fehler, setFehler] = useState<string | null>(null);
+  const [ladeFehler, setLadeFehler] = useState(false);
   const [anzeige, setAnzeige] = useAnzeige();
   const [menue, setMenue] = useMenueProgramme();
   const [themaName, setThemaName] = useState("");
@@ -46,12 +47,14 @@ export function VatsimEinstellungen({ teil = "alles" }: { teil?: "alles" | "menu
     try {
       const s = await invoke<VatsimStatus>("vatsim_status");
       setSt(s);
+      setLadeFehler(false);
       const p = await invoke<PilotEarsStatus>("pilotears_status");
       setPe(p);
       if (p?.verbunden) setPeCfg(await invoke<PilotEarsConfig>("pilotears_befehl", { cmd: "getConfig", args: {} }));
       else setPeCfg(null);
     } catch {
-      /* Abschnitt bleibt beim alten Stand */
+      /* Abschnitt bleibt beim alten Stand; war noch keiner da, Hinweis statt leerer Fläche. */
+      setLadeFehler(true);
     }
   }, []);
 
@@ -80,7 +83,8 @@ export function VatsimEinstellungen({ teil = "alles" }: { teil?: "alles" | "menu
   const peSetzen = (felder: PilotEarsConfig) => void befehl("pilotears_befehl", { cmd: "setConfig", args: felder });
   const aendern = (teil: Partial<Anzeige>) => setAnzeige({ ...anzeige, ...teil });
 
-  if (!an || !st) return null;
+  if (!an) return null;
+  if (!st) return ladeFehler ? <p className="settings__row-hint" role="alert">{t("vatsim.einst.lade_fehler")}</p> : null;
   const vorlagen: [string, string][] = [
     ["standard", t("vatsim.einst.vorlage_standard")],
     ["gruen", t("vatsim.einst.vorlage_gruen")],
