@@ -25,6 +25,15 @@ export const BERICHTIGUNG_FELDER = [
   "kontakte",
   "haertester_kontakt_index",
   "td_distance_from_threshold_m",
+  // Bahnbezug (19.12.2026, BTX 581 EETN 08): Wird der Aufsetzpunkt berichtigt,
+  // weil die versetzte Schwelle falsch eingeordnet war, muessen Spur-Nullpunkt
+  // und die Felder an der Schwelle mit — sonst zeichnet die Bahnansicht die
+  // Spur weiter 239 m neben der Aufsetzmarke.
+  "spur_nullpunkt_versatz_m",
+  "pre_displaced_threshold",
+  "td_in_tdz",
+  "aim_delta_m",
+  "aim_class",
 ] as const;
 
 type Feld = (typeof BERICHTIGUNG_FELDER)[number];
