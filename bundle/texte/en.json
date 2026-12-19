@@ -1916,7 +1916,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "With AeroACARS 3.3.7, the touchdown point on runways with a displaced threshold is correct again: the displacement is no longer subtracted a second time, and if the simulator reports the threshold itself, that one counts. Corrected landings now also show the track correctly in the runway view. Please update AeroACARS when it is offered to you."
+    "neu_text": "With AeroACARS 3.3.8, AeroACARS is open to partner airlines: Chartergroup VA and Air Child can now be selected as an airline. When signing in, choose your airline from a list; a new assistant guides you step by step through the setup and can check your SimBrief name. Under Settings → VATSIM you choose whether the vPilot plugin and Pilot Ears appear in the menu bar. Nothing changes for German Sky Group pilots. Please update AeroACARS when it is offered."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",
