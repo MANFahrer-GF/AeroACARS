@@ -2782,7 +2782,9 @@
       "unknown": "An unexpected error occurred.",
       "airline_unbekannt": "This airline is not (or no longer) approved. Please choose another one or contact the airline.",
       "flight_active": "A flight is still running. You can switch the airline after ending or cancelling it."
-    }
+    },
+    "airline_suche": "Search airline",
+    "airline_keine": "No airline found."
   },
   "sim": {
     "title": "Simulator",
@@ -6596,7 +6598,7 @@
       "simulator": "“Automatic” detects the running simulator by itself. That fits almost always.",
       "kabine": "Captain and cabin crew speak during the flight. You can change everything later in the settings.",
       "planung": "Your SimBrief name fetches the flight plan. You only need VATSIM and Hoppie when flying online.",
-      "extras": "Optional: show your flight in your Discord profile.",
+      "extras": "Last step: error reports, the menu bar and your Discord profile.",
       "fertig": "You can change everything later in the settings. Have a good flight!"
     },
     "angemeldet": "Signed in as {{name}} at {{airline}}.",
@@ -6608,6 +6610,11 @@
     "zurueck": "Back",
     "los": "Let’s go",
     "oeffnen": "Run setup again",
-    "oeffnen_hint": "Opens the assistant with language, simulator, cabin announcements and flight planning."
+    "oeffnen_hint": "Opens the assistant with language, simulator, cabin announcements and flight planning.",
+    "simbrief_prueft": "Asking SimBrief …",
+    "fehlerberichte_titel": "Anonymous error reports",
+    "fehlerberichte_pflicht": "Please choose one of the two to continue.",
+    "fehlerberichte_an": "are sent",
+    "fehlerberichte_aus": "are not sent"
   }
 }

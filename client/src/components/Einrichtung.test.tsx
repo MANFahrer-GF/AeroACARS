@@ -81,8 +81,15 @@ describe("Einrichtungs-Assistent", () => {
     expect(invokeMock).toHaveBeenCalledWith("set_simbrief_settings", { username: "elisa", userId: null });
 
     expect(screen.getByText("Discord-Baustein")).toBeTruthy();
+    // Fehlerberichte: Pflichtfrage statt Banner, Weiter erst mit Antwort.
+    expect((screen.getByRole("button", { name: "Weiter" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: "Nein, danke" }));
+    expect(invokeMock).toHaveBeenCalledWith("error_reporting_set_consent", { enabled: false });
+    await waitFor(() => expect(localStorage.getItem("aeroacars.errorReporting.enabled")).toBe("false"));
     weiter();
     expect(screen.getByRole("heading", { name: "Alles bereit" })).toBeTruthy();
+    expect(screen.getByText("werden nicht gesendet")).toBeTruthy();
+    expect(screen.getByText("elisa")).toBeTruthy();
     expect(screen.getByText("Chartergroup VA")).toBeTruthy();
     expect(screen.getByText("CHG0007 Elisa Test")).toBeTruthy();
 
@@ -90,6 +97,33 @@ describe("Einrichtungs-Assistent", () => {
     fireEvent.click(screen.getByRole("button", { name: "Los geht’s" }));
     expect(localStorage.getItem(EINRICHTUNG_KEY)).toBe("1");
     expect(fertig).toHaveBeenCalledTimes(1);
+  });
+
+  it("prüft den SimBrief-Namen per Knopf und zeigt Treffer und Fehler", async () => {
+    let antwort: unknown = { ok: true, origin: "EDDF", destination: "LEPA", callsign: "CHG123" };
+    invokeMock.mockImplementation((cmd: string) =>
+      Promise.resolve(cmd === "verify_simbrief_identifier" ? antwort : null),
+    );
+    render(<Einrichtung sitzung={sitzung} startSchritt="planung" onAngemeldet={vi.fn()} onFertig={vi.fn()} />);
+    const knopf = screen.getByRole("button", { name: "Verbindung prüfen" }) as HTMLButtonElement;
+    expect(knopf.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("SimBrief-Benutzername"), { target: { value: " elisa " } });
+    fireEvent.click(knopf);
+    expect(await screen.findByText(/OFP gefunden: EDDF → LEPA \(CHG123\)/)).toBeTruthy();
+    expect(invokeMock).toHaveBeenCalledWith("verify_simbrief_identifier", { username: "elisa", userId: null });
+
+    antwort = { ok: false, error_code: "user_not_found" };
+    fireEvent.change(screen.getByLabelText("SimBrief-Benutzername"), { target: { value: "falsch" } });
+    expect(screen.queryByText(/OFP gefunden/)).toBeNull();
+    fireEvent.click(knopf);
+    expect(await screen.findByText(/Username\/User-ID nicht gefunden/)).toBeTruthy();
+  });
+
+  it("übernimmt eine schon getroffene Wahl zu den Fehlerberichten", () => {
+    localStorage.setItem("aeroacars.errorReporting.enabled", "true");
+    render(<Einrichtung sitzung={sitzung} startSchritt="extras" onAngemeldet={vi.fn()} onFertig={vi.fn()} />);
+    expect(screen.getByRole("radio", { name: "Ja, anonym senden" }).getAttribute("aria-checked")).toBe("true");
+    expect((screen.getByRole("button", { name: "Weiter" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("meldet eine Anmeldung im Assistenten an die App weiter", async () => {

@@ -114,7 +114,6 @@ import { WartungsBand } from "./components/WartungsBand";
 import { PaketHinweis } from "./components/PaketHinweis";
 import { PaketNeu } from "./components/PaketNeu";
 import { UpdateGate } from "./components/UpdateGate";
-import { ErrorReportingFirstRunBanner } from "./components/ErrorReportingFirstRunBanner";
 import { IntegrityBanner } from "./components/IntegrityBanner";
 import { CpdlcMessageBanner } from "./components/CpdlcMessageBanner";
 import { SprungBanner } from "./components/SprungBanner";
@@ -1121,7 +1120,6 @@ function App() {
       {/* v0.9.0 (#GlitchTip) — First-Run-Consent fuer anonyme Fehler-Telemetrie.
           Selbst-versteckend nach der ersten Entscheidung. Zeigt sich
           NUR beim allerersten Start (= leerer localStorage-Key). */}
-      <ErrorReportingFirstRunBanner />
       {/* v0.13.0 Slice 6 — Mid-Session-Integrity-Banner. Self-hiding via
           useIntegrityFlags-Hook: zeigt sich erst sobald der Recorder ein
           anomaly/critical Flag via MQTT integrity_flag-Topic gepushed hat.

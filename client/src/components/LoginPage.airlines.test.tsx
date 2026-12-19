@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import i18next from "i18next";
 import { initReactI18next } from "react-i18next";
 import deCommon from "../../../bundle/texte/de.json";
@@ -72,6 +72,37 @@ describe("Anmeldung mit Airline-Liste", () => {
     fireEvent.click(screen.getByRole("button", { name: deCommon.login.submit }));
     await waitFor(() => expect(ok).toHaveBeenCalled());
     expect(loginAufrufe()).toEqual([["phpvms_login", { url: "", apiKey: "schluessel-1234", airline: "chg" }]]);
+  });
+
+  it("zeigt bis zu vier Airlines als Kacheln, ab fünf Suche und Liste", async () => {
+    render(<LoginPage initialError={null} onSuccess={vi.fn()} />);
+    await screen.findByRole("radio", { name: /Chartergroup VA/ });
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    cleanup();
+
+    lage.airlines = [
+      ...ausgangsListe,
+      ...["Alpha Air", "Bravo Wings", "Charlie Jet"].map((name, i) => ({
+        kennung: `x${i}`, name, logo: null, farbe: null, angemeldet: false, aktiv: false,
+      })),
+    ];
+    const { container } = render(<LoginPage initialError={null} onSuccess={vi.fn()} />);
+    const suche = await screen.findByRole("searchbox", { name: "Airline suchen" });
+    expect(container.querySelector(".login__airlines--liste")).not.toBeNull();
+    expect(screen.getAllByRole("radio")).toHaveLength(5);
+
+    fireEvent.change(suche, { target: { value: "bra" } });
+    // Gefunden + die gewählte (GSG, aktiv) bleibt sichtbar.
+    expect(screen.getAllByRole("radio").map((r) => r.textContent)).toEqual([
+      expect.stringContaining("German Sky Group"),
+      expect.stringContaining("Bravo Wings"),
+    ]);
+    fireEvent.click(screen.getByRole("radio", { name: /Bravo Wings/ }));
+    fireEvent.change(suche, { target: { value: "zzz" } });
+    expect(screen.getAllByRole("radio")).toHaveLength(1);
+    expect(screen.getByRole("radio", { name: /Bravo Wings/ }).getAttribute("aria-checked")).toBe("true");
+
+    lage.airlines = ausgangsListe;
   });
 
   it("sperrt Anmelden, solange keine Airline gewählt ist", async () => {

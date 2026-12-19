@@ -2766,7 +2766,9 @@
       "unknown": "Si è verificato un errore imprevisto.",
       "airline_unbekannt": "Questa compagnia non è (più) abilitata. Scegline un’altra o contatta la compagnia.",
       "flight_active": "Un volo è ancora in corso. Potrai cambiare compagnia dopo averlo terminato o annullato."
-    }
+    },
+    "airline_suche": "Cerca compagnia",
+    "airline_keine": "Nessuna compagnia trovata."
   },
   "sim": {
     "title": "Simulatore",
@@ -6596,7 +6598,7 @@
       "simulator": "“Automatico” riconosce da solo il simulatore in uso. Va bene quasi sempre.",
       "kabine": "Comandante e cabina parlano durante il volo. Puoi cambiare tutto più tardi nelle impostazioni.",
       "planung": "Il tuo nome SimBrief recupera il piano di volo. VATSIM e Hoppie servono solo se voli online.",
-      "extras": "Facoltativo: mostra il tuo volo nel profilo Discord.",
+      "extras": "Ultimo passo: segnalazioni di errore, barra dei menu e profilo Discord.",
       "fertig": "Puoi cambiare tutto più tardi nelle impostazioni. Buon volo!"
     },
     "angemeldet": "Accesso effettuato come {{name}} presso {{airline}}.",
@@ -6608,6 +6610,11 @@
     "zurueck": "Indietro",
     "los": "Si parte",
     "oeffnen": "Ripeti la configurazione",
-    "oeffnen_hint": "Apre l’assistente con lingua, simulatore, annunci di cabina e pianificazione."
+    "oeffnen_hint": "Apre l’assistente con lingua, simulatore, annunci di cabina e pianificazione.",
+    "simbrief_prueft": "Richiesta a SimBrief …",
+    "fehlerberichte_titel": "Segnalazioni di errore anonime",
+    "fehlerberichte_pflicht": "Scegli una delle due opzioni per continuare.",
+    "fehlerberichte_an": "vengono inviate",
+    "fehlerberichte_aus": "non vengono inviate"
   }
 }

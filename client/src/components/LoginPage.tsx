@@ -64,6 +64,9 @@ export interface AirlineEintrag {
   aktiv: boolean;
 }
 
+/** Bis zu so vielen Airlines Kacheln mit Logo, darüber Suche + Liste. */
+export const AIRLINES_KACHELN = 4;
+
 export function LoginPage({
   initialUrl: _initialUrl = "",
   initialError = null,
@@ -79,6 +82,7 @@ export function LoginPage({
   // Kern kennt den Befehl nicht und meldet sich wie bisher bei GSG an.
   const [airlines, setAirlines] = useState<AirlineEintrag[] | null>(null);
   const [gewaehlt, setGewaehlt] = useState<string | null>(null);
+  const [suche, setSuche] = useState("");
 
   useEffect(() => {
     let weg = false;
@@ -106,6 +110,18 @@ export function LoginPage({
 
   const airline = airlines?.find((a) => a.kennung === gewaehlt) ?? null;
   const mitListe = airlines !== null;
+  // Ab mehr als AIRLINES_KACHELN Airlines keine Logo-Leiste mehr, sondern
+  // Suche + kompakte Liste (Thomas 20.12.2026). Die gewählte bleibt sichtbar.
+  const alsListe = (airlines?.length ?? 0) > AIRLINES_KACHELN;
+  const s = suche.trim().toLowerCase();
+  const sichtbar =
+    airlines?.filter(
+      (a) =>
+        !alsListe ||
+        s === "" ||
+        a.kennung === gewaehlt ||
+        [a.name, a.kennung].some((x) => x.toLowerCase().includes(s)),
+    ) ?? [];
   // Für diese Airline liegt schon ein Schlüssel: ohne neue Eingabe wechseln
   // (Prüfung 19.12., B3 — sonst müsste der Pilot ihn erneut einfügen).
   const gespeichert = airline !== null && airline.angemeldet && !airline.aktiv;
@@ -155,9 +171,24 @@ export function LoginPage({
       <h2>{airline ? t("login.title_airline", { airline: airline.name }) : mitListe ? t("login.title_wahl") : t("login.title")}</h2>
       <p className="login__description">{mitListe ? t("login.description_wahl") : t("login.description")}</p>
 
+      {mitListe && alsListe && (
+        <input
+          type="search"
+          className="login__airline-suche"
+          value={suche}
+          placeholder={t("login.airline_suche")}
+          aria-label={t("login.airline_suche")}
+          onChange={(e) => setSuche(e.target.value)}
+          disabled={submitting}
+        />
+      )}
       {mitListe && (
-        <div className="login__airlines" role="radiogroup" aria-label={t("login.airline_label")}>
-          {airlines.map((a) => (
+        <div
+          className={`login__airlines${alsListe ? " login__airlines--liste" : ""}`}
+          role="radiogroup"
+          aria-label={t("login.airline_label")}
+        >
+          {sichtbar.map((a) => (
             <button
               key={a.kennung}
               type="button"
@@ -180,6 +211,7 @@ export function LoginPage({
               {a.angemeldet && <span className="login__airline-hinweis">{t("login.airline_gespeichert")}</span>}
             </button>
           ))}
+          {sichtbar.length === 0 && <p className="login__airline-hinweis">{t("login.airline_keine")}</p>}
         </div>
       )}
 

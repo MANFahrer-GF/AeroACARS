@@ -2782,7 +2782,9 @@
       "unknown": "Ein unerwarteter Fehler ist aufgetreten.",
       "airline_unbekannt": "Diese Airline ist nicht (mehr) freigegeben. Bitte wähle eine andere oder wende dich an die Airline.",
       "flight_active": "Ein Flug läuft noch. Die Airline lässt sich erst nach dem Beenden oder Abbrechen wechseln."
-    }
+    },
+    "airline_suche": "Airline suchen",
+    "airline_keine": "Keine Airline gefunden."
   },
   "sim": {
     "title": "Simulator",
@@ -6596,7 +6598,7 @@
       "simulator": "„Automatisch“ erkennt den laufenden Simulator selbst. Das passt fast immer.",
       "kabine": "Kapitän und Kabine sprechen während des Flugs. Du kannst alles später in den Einstellungen ändern.",
       "planung": "Dein SimBrief-Name holt den Flugplan. VATSIM und Hoppie brauchst du nur, wenn du online fliegst.",
-      "extras": "Optional: Zeige deinen Flug im Discord-Profil.",
+      "extras": "Zum Schluss: Fehlerberichte, die Menüleiste und dein Discord-Profil.",
       "fertig": "Du kannst alles später in den Einstellungen ändern. Guten Flug!"
     },
     "angemeldet": "Angemeldet als {{name}} bei {{airline}}.",
@@ -6608,6 +6610,11 @@
     "zurueck": "Zurück",
     "los": "Los geht’s",
     "oeffnen": "Einrichtung erneut durchlaufen",
-    "oeffnen_hint": "Öffnet den Assistenten mit Sprache, Simulator, Kabinenansagen und Flugplanung."
+    "oeffnen_hint": "Öffnet den Assistenten mit Sprache, Simulator, Kabinenansagen und Flugplanung.",
+    "simbrief_prueft": "SimBrief wird gefragt …",
+    "fehlerberichte_titel": "Anonyme Fehlerberichte",
+    "fehlerberichte_pflicht": "Bitte wähle eins von beiden, dann geht es weiter.",
+    "fehlerberichte_an": "werden gesendet",
+    "fehlerberichte_aus": "werden nicht gesendet"
   }
 }
