@@ -338,6 +338,9 @@ describe("Einrichtungs-Assistent", () => {
     // Assistent wird angezeigt → begonnen; Anmeldung gelingt, App wird beendet.
     render(<Einrichtung sitzung={sitzung} startSchritt="simbrief" onAngemeldet={vi.fn()} onFertig={vi.fn()} />);
     expect(einrichtungNachStart("sitzung")).toBe("sprache");
+    // Auch wenn das Laden der Sitzung beim Neustart scheitert oder sie fehlt.
+    expect(einrichtungNachStart("fehler")).toBe("sprache");
+    expect(einrichtungNachStart("keine", false)).toBe("sprache");
     expect(screen.queryByRole("button", { name: "Abbrechen" })).toBeNull();
     // Abgeschlossen: kein Neustart mehr.
     einrichtungAbhaken();

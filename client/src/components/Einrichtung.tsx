@@ -70,7 +70,9 @@ export function einrichtungNachStart(
 ): "sprache" | "fehlerberichte" | null {
   // Erstinstallation abgebrochen (App beendet): von vorn, die Pflichtfragen
   // dürfen nicht still entfallen.
-  if (ergebnis === "sitzung" && einrichtungBegonnen() && !einrichtungErledigt()) return "sprache";
+  // Gilt für jeden Start (auch Ladefehler oder abgemeldet), sonst würde das
+  // Abhaken darunter die offenen Pflichtfragen still erledigen.
+  if (einrichtungBegonnen() && !einrichtungErledigt()) return "sprache";
   if (ergebnis !== "keine" || neuinstallation === false) {
     einrichtungAbhaken();
     // Bestandspiloten ohne Antwort zu den Fehlerberichten (das Banner gibt es
