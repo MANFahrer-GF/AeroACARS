@@ -4,7 +4,8 @@
 // Programm-Einstellungen (Autostart, Wetter) stehen im Client.
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { formatIpcError, invoke } from "../../lib/ipc";
+import { formatIpcError, invoke, openExternal } from "../../lib/ipc";
+import { useMenueProgramme } from "../../lib/menueProgramme";
 import { vatsimVerfuegbar } from "../../lib/vatsimVerfuegbar";
 import { FARB_GRUPPEN, THEMEN_MAX, farbenVon, themaLoeschen, themaSpeichern, useAnzeige, useGeteilteAnzeige, type Anzeige } from "../../lib/vatsimEinstellungen";
 import type { VatsimStatus } from "../VatsimPanel";
@@ -23,7 +24,12 @@ function Haken({ an, onChange, titel, hinweis, disabled }: { an: boolean; onChan
   );
 }
 
-export function VatsimEinstellungen() {
+/** Anleitung für Piloten und Airlines: was vPilot-Plugin und Pilot Ears tun. */
+export const ANLEITUNG_ZUSATZPROGRAMME = "https://live.kant.ovh/guides/zusatzprogramme/";
+
+/** `teil`: Der Assistent fragt die Menüleiste im Schritt „Extras“ und die
+ *  Programm-Einstellungen im Schritt „Planung“; die Einstellungen zeigen alles. */
+export function VatsimEinstellungen({ teil = "alles" }: { teil?: "alles" | "menue" | "programme" } = {}) {
   const { t } = useTranslation();
   const [an, setAn] = useState(false);
   const [st, setSt] = useState<VatsimStatus | null>(null);
@@ -32,6 +38,7 @@ export function VatsimEinstellungen() {
   const [neuesProgramm, setNeuesProgramm] = useState("");
   const [fehler, setFehler] = useState<string | null>(null);
   const [anzeige, setAnzeige] = useAnzeige();
+  const [menue, setMenue] = useMenueProgramme();
   const [themaName, setThemaName] = useState("");
   useGeteilteAnzeige(st?.geteilt);
 
@@ -97,9 +104,28 @@ export function VatsimEinstellungen() {
     setThemaName("");
   };
   const peZustand = pe ? pilotEarsZustand(pe) : null;
+  // Ausblenden heißt: nicht nutzen. Dann startet AeroACARS das Programm auch nicht mehr mit.
+  const menueSetzen = (programm: "vatsim" | "pilotears", sichtbar: boolean) => {
+    setMenue({ ...menue, [programm]: sichtbar });
+    if (sichtbar) return;
+    if (programm === "vatsim" && st.vpilot_autostart) void befehl("vatsim_autostart_setzen", { programm: "vpilot", an: false });
+    if (programm === "pilotears" && st.pilotears_autostart) void befehl("vatsim_autostart_setzen", { programm: "pilotears", an: false });
+  };
 
   return (
     <>
+      {teil !== "programme" && (
+      <div className="settings__section" data-testid="menue-programme">
+        <h3>{t("vatsim.menue.titel")}</h3>
+        <p className="settings__row-hint">{t("vatsim.menue.text")}</p>
+        <Haken an={menue.vatsim} onChange={(v) => menueSetzen("vatsim", v)} titel={t("vatsim.menue.vatsim")} hinweis={t("vatsim.menue.vatsim_hinweis")} />
+        <Haken an={menue.pilotears} onChange={(v) => menueSetzen("pilotears", v)} titel={t("vatsim.menue.pilotears")} hinweis={t("vatsim.menue.pilotears_hinweis")} />
+        <button type="button" className="button button--ghost" onClick={() => void openExternal(ANLEITUNG_ZUSATZPROGRAMME)}>
+          {t("vatsim.menue.anleitung")}
+        </button>
+      </div>
+      )}
+      {teil !== "menue" && menue.vatsim && (
       <div className="settings__section">
         <h3>VATSIM</h3>
         {fehler && <p className="settings__row-hint" role="alert">{fehler}</p>}
@@ -187,7 +213,9 @@ export function VatsimEinstellungen() {
           </button>
         )}
       </div>
+      )}
 
+      {teil !== "menue" && menue.pilotears && (
       <div className="settings__section">
         <h3>Pilot Ears</h3>
         <Haken an={st.pilotears_autostart} onChange={(v) => void befehl("vatsim_autostart_setzen", { programm: "pilotears", an: v })} titel={t("vatsim.einst.pe_autostart")} hinweis={t("vatsim.einst.pe_autostart_hinweis")} />
@@ -246,6 +274,7 @@ export function VatsimEinstellungen() {
           </p>
         )}
       </div>
+      )}
     </>
   );
 }

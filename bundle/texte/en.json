@@ -6560,6 +6560,15 @@
       "advisory_tipp": "VATSIM advisory 122.800: used wherever there is no ATC and no CTAF.",
       "ctaf_tipp": "CTAF of {{platz}}: used here instead of 122.800 when there is no ATC.",
       "von_hand": "Please tune {{frequenz}} in the simulator by hand."
+    },
+    "menue": {
+      "titel": "Add-on programs in the menu bar",
+      "text": "On Windows, AeroACARS works with two optional programs. If you don't use one, hide its tab to keep the menu bar short. You can show it again at any time.",
+      "vatsim": "Show VATSIM (vPilot plugin) in the menu",
+      "vatsim_hinweis": "For flights on the VATSIM network with vPilot: nearby controllers, frequency and squawk with one click, messages, METAR and ATIS.",
+      "pilotears": "Show Pilot Ears in the menu",
+      "pilotears_hinweis": "Separate audio program: evens out controller volume and lowers Discord while the radio is active.",
+      "anleitung": "What do the programs do? (Guide)"
     }
   },
   "einrichtung": {

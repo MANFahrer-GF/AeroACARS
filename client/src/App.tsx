@@ -125,6 +125,7 @@ import { Notice, Button } from "./components/ui";
 import { useHoppieAttention } from "./hooks/useHoppieAttention";
 import { useDiscordRpcPush } from "./hooks/useDiscordRpcPush";
 import { LiveRecordingIndicator } from "./components/LiveRecordingIndicator";
+import { useMenueProgramme } from "./lib/menueProgramme";
 import { Sidebar, erlaubterReiter, getInitialCollapsed, reiterAusSeite, webseiteCockpit, type Tab } from "./components/Sidebar";
 import { vatsimVerfuegbar } from "./lib/vatsimVerfuegbar";
 import { displayCallsign } from "./lib/callsign";
@@ -381,7 +382,11 @@ function App() {
       .catch(() => { if (!weg) { setBilderAn(false); setAbgabeAn(false); setVatsimAn(false); } });
     return () => { weg = true; };
   }, [status.kind]);
-  useEffect(() => { setTab((a) => erlaubterReiter(a, bilderAn, vatsimAn)); }, [bilderAn, vatsimAn, tab]);
+  // Zusatzprogramme, die der Pilot nicht nutzt, bleiben aus der Menüleiste (je Gerät).
+  const [menueProgramme] = useMenueProgramme();
+  const vatsimReiter = vatsimAn && menueProgramme.vatsim;
+  const pilotearsReiter = vatsimAn && menueProgramme.pilotears;
+  useEffect(() => { setTab((a) => erlaubterReiter(a, bilderAn, vatsimReiter, pilotearsReiter)); }, [bilderAn, vatsimReiter, pilotearsReiter, tab]);
   useEffect(() => {
     if (tab === "hilfe") setHilfeBesucht(true);
   }, [tab]);
@@ -1050,7 +1055,8 @@ function App() {
           chatAn={chatAn}
           kabineAn={kabineAn}
           bilderAn={bilderAn}
-          vatsimAn={vatsimAn}
+          vatsimAn={vatsimReiter}
+          pilotearsAn={pilotearsReiter}
           chatUngelesen={chatUngelesen}
           onChatOpen={() => {
             setChatUngelesen(0);
@@ -1397,13 +1403,13 @@ function App() {
         </div>
       )}
 
-      {status.kind === "loggedIn" && vatsimAn && tab === "vatsim" && (
+      {status.kind === "loggedIn" && vatsimReiter && tab === "vatsim" && (
         <Suspense fallback={<div className="lazy-fallback">…</div>}>
           <VatsimPanel />
         </Suspense>
       )}
 
-      {status.kind === "loggedIn" && vatsimAn && tab === "pilotears" && (
+      {status.kind === "loggedIn" && pilotearsReiter && tab === "pilotears" && (
         <Suspense fallback={<div className="lazy-fallback">…</div>}>
           <PilotEarsSeite />
         </Suspense>

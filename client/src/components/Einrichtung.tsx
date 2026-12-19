@@ -244,12 +244,17 @@ export function Einrichtung({
                   onBlur={simbriefSpeichern}
                 />
               </label>
-              <VatsimEinstellungen />
+              <VatsimEinstellungen teil="programme" />
               <HoppieSettingsPanel />
             </>
           )}
 
-          {schritt === "extras" && <DiscordRpcPanel />}
+          {schritt === "extras" && (
+            <>
+              <VatsimEinstellungen teil="menue" />
+              <DiscordRpcPanel />
+            </>
+          )}
 
           {schritt === "fertig" && (
             <dl className="einrichtung__zusammenfassung">

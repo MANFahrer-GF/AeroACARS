@@ -6560,6 +6560,15 @@
       "advisory_tipp": "VATSIM-Advisory 122.800: gilt überall, wo kein Lotse ist und es kein CTAF gibt.",
       "ctaf_tipp": "CTAF von {{platz}}: gilt hier ohne Lotsen statt 122.800.",
       "von_hand": "Frequenz {{frequenz}} bitte im Simulator von Hand einstellen."
+    },
+    "menue": {
+      "titel": "Zusatzprogramme in der Menüleiste",
+      "text": "AeroACARS arbeitet unter Windows mit zwei freiwilligen Programmen zusammen. Nutzt du eines nicht, blende seinen Reiter aus, dann bleibt die Menüleiste kurz. Du kannst es jederzeit wieder einblenden.",
+      "vatsim": "VATSIM (vPilot-Plugin) im Menü zeigen",
+      "vatsim_hinweis": "Für Flüge im VATSIM-Netz mit vPilot: Lotsen in der Nähe, Frequenz und Squawk mit einem Klick, Nachrichten, METAR und ATIS.",
+      "pilotears": "Pilot Ears im Menü zeigen",
+      "pilotears_hinweis": "Eigenes Ton-Programm: gleicht die Lautstärke der Lotsen an und stellt Discord leiser, solange gefunkt wird.",
+      "anleitung": "Was machen die Programme? (Anleitung)"
     }
   },
   "einrichtung": {
