@@ -1192,10 +1192,11 @@
   {
    "icao": "B463",
    "spur_m": 4.72,
-   "spann_m": 26.21,
+   "spann_m": 26.34,
    "gruppe": "Nachtrag aus der GSG-Flotte (23.08.2026)",
    "notiz": [
-    "BAe 146-300"
+    "BAe 146-300. Spannweite am 20.12.2026 von 26,21 auf 26,34 m berichtigt:",
+    "UK-CAA-Musterzulassung UK.TC.A.00134, Abschnitt 4, gilt für Series 100/200/300."
    ]
   },
   {
@@ -1299,6 +1300,50 @@
    "gruppe": "Nachtrag aus der GSG-Flotte (23.08.2026)",
    "notiz": [
     "Hubschrauber"
+   ]
+  },
+  {
+   "icao": "B462",
+   "spur_m": 4.72,
+   "spann_m": 26.34,
+   "gruppe": "Nachtrag aus der GSG-Flotte (20.12.2026)",
+   "notiz": [
+    "BAe 146-200. UK-CAA-Musterzulassung UK.TC.A.00134 (Series",
+    "100/200/300), Abschnitt 22 „Wheels and Tyres\": „Track 4.72 m",
+    "(15.5 ft)\"; Abschnitt 4 „Dimensions\": Spannweite 26,34 m (86 ft 5 in)."
+   ]
+  },
+  {
+   "icao": "GLEX",
+   "spur_m": 4.18,
+   "spann_m": 28.5,
+   "gruppe": "Nachtrag aus der GSG-Flotte (20.12.2026)",
+   "notiz": [
+    "Bombardier Global Express (BD-700-1A10). Bombardier-Schulungsunterlage",
+    "„Global Express – Airplane General\": „Main gear track 13 ft. 8 in.",
+    "(4.18 m)\", „Wing Span 93 ft 6 in (28.50 m)\"."
+   ]
+  },
+  {
+   "icao": "LJ60",
+   "spur_m": 2.51,
+   "spann_m": 13.35,
+   "gruppe": "Nachtrag aus der GSG-Flotte (20.12.2026)",
+   "notiz": [
+    "Learjet 60. Bombardier Learjet 60XR Pilot's Manual PM-133, Abschnitt 1,",
+    "Fig. 1-1 „Airplane Three-View\", Frontansicht: Spur 8 ft 3 in (2,51 m),",
+    "Spannweite 43 ft 10 in (13,35 m)."
+   ]
+  },
+  {
+   "icao": "SU95",
+   "spur_m": 5.74,
+   "spann_m": 27.8,
+   "gruppe": "Nachtrag aus der GSG-Flotte (20.12.2026)",
+   "notiz": [
+    "Suchoi Superjet 100-95. SuperJet International „SSJ100 Seat",
+    "Configuration\", Seite „Airport Planning\": „Main LG wheel track",
+    "5.74 m\", „Wingspan 27.80 m\" (Spannweite auch im SSJ100-Datenblatt)."
    ]
   }
  ]

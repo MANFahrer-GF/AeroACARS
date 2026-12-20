@@ -254,7 +254,8 @@ mod tests {
     /// gegen sie verglichen. Bewusste Aenderung: Abdruck mit Begruendung
     /// nachziehen.
     ///
-    /// Nachgezogen 20.12.2026: FA8X (Falcon 8X) ergänzt, sonst unverändert.
+    /// Nachgezogen 20.12.2026: FA8X (Falcon 8X) ergänzt; danach B462, GLEX,
+    /// LJ60, SU95 ergänzt und B463-Spannweite auf 26,34 m berichtigt.
     #[test]
     fn tabelle_wie_2_1_24() {
         let text = format!("{:?}", super::lesen(super::EINGEBAUT).unwrap());
@@ -262,7 +263,7 @@ mod tests {
         for b in text.bytes() {
             h = (h ^ b as u64).wrapping_mul(0x100000001b3);
         }
-        assert_eq!((h, text.len()), (0xa8e03cd00cd3c90d, 3912));
+        assert_eq!((h, text.len()), (0x1ed3514563f3c420, 4002));
     }
 
     #[test]
@@ -338,7 +339,7 @@ mod tests {
         for icao in [
             "BCS3", "A320", "A21N", "A333", "A343", "B738", "B744", "B748", "B763", "B77W", "B78X",
             "MD11", "AT76", "E195", "CRJ9", "C172", "C182", "P180", "FA50", "C680", "SF50", "L101",
-            "BE60", "GA8", "YK18", "FA8X",
+            "BE60", "GA8", "YK18", "FA8X", "B462", "GLEX", "LJ60", "SU95",
         ] {
             assert!(
                 spurweite_m(Some(icao)).is_some(),
@@ -448,6 +449,24 @@ mod tests {
             // mit Spurweiten-Bemassung). CS-23-Musterzulassungen fuehren das
             // Mass typischerweise gar nicht. Recherchiert 2026-09-11.
             "DA50",
+            // Recherchiert 2026-12-20 (Abgleich Live-Flotte): Spannweite je
+            // belegt, Spurweite in keiner zugaenglichen Quelle. Die FAA
+            // Aircraft Characteristics Database fuehrt nur „Main Gear Width"
+            // = Aussenkante zu Aussenkante, nicht die Spur — daraus wird
+            // bewusst nichts abgeleitet.
+            // Dash 8-200: EASA.IM.A.191 nennt Spannweite 25,89 m, keine Spur;
+            // APM nur im Kundenportal. Gleiche Zelle wie DH8A, aber dessen
+            // 7,87 m sind ebenfalls nicht fuer die -200 belegt.
+            "DH8B",
+            // Cessna 404 Titan: Spannweite 14,12 m; Service Manual nicht abrufbar.
+            "C404",
+            // Extra EA-230: Spannweite 7,40 m (Jane's); keine Frontansicht bemasst.
+            "E230",
+            // Partenavia/Vulcanair P68: EASA.A.385 Spannweite 12,00 m, keine Spur.
+            "P68",
+            // Avro Vulcan B.2: Spannweite 111 ft; eine Spur-Angabe (31 ft 1 in)
+            // nur als Suchtreffer, Originaldokument nicht lesbar.
+            "VULC",
         ];
         let liste = include_str!("../tests/daten/gsg-flotte.txt");
         let mut fehlend: Vec<(&str, u32)> = Vec::new();
