@@ -256,7 +256,8 @@ mod tests {
     ///
     /// Nachgezogen 20.12.2026: FA8X (Falcon 8X) ergänzt; danach B462, GLEX,
     /// LJ60, SU95, DH8B, C404, P68, E230, VULC ergänzt und B463-Spannweite
-    /// auf 26,34 m berichtigt.
+    /// auf 26,34 m berichtigt. Danach Spur der CJ-Familie (C525, C25A, C25B,
+    /// C25C, C25M, CJ4), C414, BE58 und B58T nach Herstellerangaben berichtigt.
     #[test]
     fn tabelle_wie_2_1_24() {
         let text = format!("{:?}", super::lesen(super::EINGEBAUT).unwrap());
@@ -264,7 +265,7 @@ mod tests {
         for b in text.bytes() {
             h = (h ^ b as u64).wrapping_mul(0x100000001b3);
         }
-        assert_eq!((h, text.len()), (0x9b9739b20f766489, 4111));
+        assert_eq!((h, text.len()), (0x7502514a74a7c517, 4119));
     }
 
     #[test]

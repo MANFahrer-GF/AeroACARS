@@ -530,21 +530,30 @@
   },
   {
    "icao": "C25A",
-   "spur_m": 3.3,
+   "spur_m": 4.85,
    "spann_m": 15.9,
-   "gruppe": "Geschäftsreise"
+   "gruppe": "Geschäftsreise",
+   "notiz": [
+    "Spur 20.12.2026 von 3,30 auf 4,85 m berichtigt: Cessna CJ2+ Flight Planning Guide „Landing Gear Tread 15 ft 11 in (4.85 m)“; Jane's 4,88 m."
+   ]
   },
   {
    "icao": "C25B",
-   "spur_m": 3.3,
+   "spur_m": 4.88,
    "spann_m": 16.98,
-   "gruppe": "Geschäftsreise"
+   "gruppe": "Geschäftsreise",
+   "notiz": [
+    "Spur 20.12.2026 von 3,30 auf 4,88 m berichtigt: Cessna CJ3 Flight Planning Guide „Landing Gear Tread 16 ft 0 in (4.88 m)“."
+   ]
   },
   {
    "icao": "C25C",
-   "spur_m": 3.3,
+   "spur_m": 3.76,
    "spann_m": 17.2,
-   "gruppe": "Geschäftsreise"
+   "gruppe": "Geschäftsreise",
+   "notiz": [
+    "Spur 20.12.2026 von 3,30 auf 3,76 m berichtigt: Cessna CJ4 Specification & Description 2010 und Flight Planning Guide „Landing Gear Tread 12 ft 4 in (3.76 m)“."
+   ]
   },
   {
    "icao": "C510",
@@ -796,9 +805,12 @@
   },
   {
    "icao": "C25M",
-   "spur_m": 3.3,
+   "spur_m": 3.96,
    "spann_m": 15.9,
-   "gruppe": "Nachtrag aus dem Korpus-Lauf 23.08.2026"
+   "gruppe": "Nachtrag aus dem Korpus-Lauf 23.08.2026",
+   "notiz": [
+    "Spur 20.12.2026 von 3,30 auf 3,96 m berichtigt: Cessna Citation M2 Flight Planning Guide „Landing Gear Tread 13 ft 0 in (3.96 m)“."
+   ]
   },
   {
    "icao": "C56X",
@@ -811,9 +823,12 @@
   },
   {
    "icao": "C525",
-   "spur_m": 3.2,
+   "spur_m": 3.96,
    "spann_m": 14.26,
-   "gruppe": "Nachtrag aus dem Korpus-Lauf 23.08.2026"
+   "gruppe": "Nachtrag aus dem Korpus-Lauf 23.08.2026",
+   "notiz": [
+    "Spur 20.12.2026 von 3,20 auf 3,96 m berichtigt: Cessna CJ1 Flight Planning Guide „Landing Gear Tread 13 ft 0 in“; Jane's 3,96 m."
+   ]
   },
   {
    "icao": "E50P",
@@ -976,9 +991,12 @@
   },
   {
    "icao": "BE58",
-   "spur_m": 3.2,
+   "spur_m": 2.92,
    "spann_m": 11.53,
-   "gruppe": "Leichtflugzeuge"
+   "gruppe": "Leichtflugzeuge",
+   "notiz": [
+    "Spur 20.12.2026 von 3,20 auf 2,92 m berichtigt: 9 ft 7 in laut FAA Aircraft Characteristics Database und Textron-Datenblatt Baron G58."
+   ]
   },
   {
    "icao": "DA40",
@@ -1072,11 +1090,12 @@
   },
   {
    "icao": "B58T",
-   "spur_m": 3.2,
+   "spur_m": 2.92,
    "spann_m": 11.53,
    "gruppe": "Nachtrag aus der GSG-Flotte (23.08.2026)",
    "notiz": [
-    "Baron 58TC, zweite Schreibweise zu BE58"
+    "Baron 58TC, zweite Schreibweise zu BE58",
+    "Spur 20.12.2026 von 3,20 auf 2,92 m berichtigt, wie BE58."
    ]
   },
   {
@@ -1210,11 +1229,12 @@
   },
   {
    "icao": "CJ4",
-   "spur_m": 3.5,
+   "spur_m": 3.76,
    "spann_m": 15.08,
    "gruppe": "Nachtrag aus der GSG-Flotte (23.08.2026)",
    "notiz": [
-    "Citation CJ4"
+    "Citation CJ4",
+    "Spur 20.12.2026 von 3,50 auf 3,76 m berichtigt, wie C25C (CJ4, Tread 12 ft 4 in)."
    ]
   },
   {
@@ -1228,11 +1248,12 @@
   },
   {
    "icao": "C414",
-   "spur_m": 3.5,
+   "spur_m": 5.1,
    "spann_m": 13.45,
    "gruppe": "Nachtrag aus der GSG-Flotte (23.08.2026)",
    "notiz": [
-    "Cessna 414"
+    "Cessna 414",
+    "Spur 20.12.2026 von 3,50 auf 5,10 m berichtigt: FAA Aircraft Characteristics Database, Fahrwerksbreite aussen–aussen 17,4 ft (5,30 m, wie C404), Einzelrad, minus eine Reifenbreite."
    ]
   },
   {
