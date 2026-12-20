@@ -1,0 +1,105 @@
+name: Release-Cache
+
+# Baut den v3-Stand im Release-Profil vor, damit der naechste Release-Bau
+# nicht bei null anfaengt.
+#
+# Hintergrund (Messung 20.12.2026, 3.3.9): release.yml laeuft auf dem Tag.
+# Ein Tag-Lauf darf nur Caches des Tags selbst und des Standardzweigs `main`
+# lesen. Gespeichert wurde bisher nur im Tag-Bereich, den kein spaeterer Lauf
+# sieht: "No cache found", Windows 15 min und macOS 14 min Vollbau, dazu der
+# Preflight-Check. Dieser Workflow laeuft deshalb auf `main`, checkt den
+# v3-Stand aus und speichert unter den `shared-key`s, die release.yml liest.
+#
+# Angestossen von ci.yml (`release-cache-anstossen`) nach jedem v3-Merge; von
+# Hand: gh workflow run release-cache.yml --ref main -f quelle=<v3-Commit>.
+# Die Datei muss auf `main` liegen (workflow_dispatch nimmt sie von dort).
+# rust-cache haelt nur Abhaengigkeiten (Schluessel = Cargo.lock); bei
+# unveraendertem Schluessel wird nichts gebaut.
+
+on:
+  workflow_dispatch:
+    inputs:
+      quelle:
+        description: 'v3-Commit, der vorgebaut wird'
+        required: true
+
+concurrency:
+  group: release-cache
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  bau:
+    name: Release-Bau vorwaermen (${{ matrix.os }})
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            args: ''
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            args: --target aarch64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.quelle }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Cache Rust build
+        id: cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: client/src-tauri -> target
+          shared-key: release-bau
+      # Wie release.yml/build, aber ohne Bundles und ohne Signatur: es geht nur
+      # um die uebersetzten Abhaengigkeiten im Release-Profil.
+      - name: App im Release-Profil uebersetzen
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: client
+        shell: bash
+        run: |
+          npm ci
+          npx tauri build --no-bundle ${{ matrix.args }}
+
+  preflight:
+    name: Release-Preflight vorwaermen
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.quelle }}
+      - name: apt vorbereiten (wie release.yml)
+        timeout-minutes: 3
+        run: |
+          echo 'APT::Install-Recommends "false";' | sudo tee /etc/apt/apt.conf.d/99-no-recommends
+          bash .github/scripts/apt-spiegel.sh
+          sudo apt-get update
+      - uses: awalsh128/cache-apt-pkgs-action@553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9 # v1.6.3
+        timeout-minutes: 12
+        with:
+          packages: libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+          version: tauri-deps-1
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Cache Rust build
+        id: cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: client/src-tauri -> target
+          shared-key: release-preflight
+      - name: cargo check wie release-preflight
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: client/src-tauri
+        run: cargo check --all-targets
