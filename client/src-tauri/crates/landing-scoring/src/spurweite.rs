@@ -253,6 +253,8 @@ mod tests {
     /// (Etappe 1b): Abdruck (FNV-1a) der Debug-Ausgabe, vor dem Entfernen
     /// gegen sie verglichen. Bewusste Aenderung: Abdruck mit Begruendung
     /// nachziehen.
+    ///
+    /// Nachgezogen 20.12.2026: FA8X (Falcon 8X) ergänzt, sonst unverändert.
     #[test]
     fn tabelle_wie_2_1_24() {
         let text = format!("{:?}", super::lesen(super::EINGEBAUT).unwrap());
@@ -260,7 +262,7 @@ mod tests {
         for b in text.bytes() {
             h = (h ^ b as u64).wrapping_mul(0x100000001b3);
         }
-        assert_eq!((h, text.len()), (0xe33981d7e47910af, 3889));
+        assert_eq!((h, text.len()), (0xa8e03cd00cd3c90d, 3912));
     }
 
     #[test]
@@ -336,7 +338,7 @@ mod tests {
         for icao in [
             "BCS3", "A320", "A21N", "A333", "A343", "B738", "B744", "B748", "B763", "B77W", "B78X",
             "MD11", "AT76", "E195", "CRJ9", "C172", "C182", "P180", "FA50", "C680", "SF50", "L101",
-            "BE60", "GA8", "YK18",
+            "BE60", "GA8", "YK18", "FA8X",
         ] {
             assert!(
                 spurweite_m(Some(icao)).is_some(),

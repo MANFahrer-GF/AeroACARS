@@ -601,6 +601,18 @@
    "gruppe": "Geschäftsreise"
   },
   {
+   "icao": "FA8X",
+   "spur_m": 4.27,
+   "spann_m": 26.29,
+   "gruppe": "Geschäftsreise",
+   "notiz": [
+    "Falcon 8X (20.12.2026, fehlte im Bestand): Spurweite aus dem",
+    "Dassault F8X Operating Manual „Ground Servicing\", Rev. 05 (06/2021):",
+    "„Wheel track 4.27 m (14 ft)\". Spannweite 26,29 m (86 ft 3 in) laut",
+    "Dassault-Datenblatt. Passt zur 7X, auf deren Musterzulassung sie fliegt."
+   ]
+  },
+  {
    "icao": "GLF5",
    "spur_m": 4.3,
    "spann_m": 28.5,
