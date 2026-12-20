@@ -118,8 +118,14 @@ jobs:
           workspaces: client/src-tauri -> target
           shared-key: kern-test
           save-if: false
+      # REPLAY_AUSGABE: der Replay-Test (P-12.03) laeuft hier ohnehin mit und
+      # schreibt seine Ausgabe fuer `mac-gleich-windows`. Frueher ein eigener
+      # Schritt mit `-p aeroacars-app`, der die App dafuer neu uebersetzte
+      # (Messung 20.12.2026: Windows 2m37s, macOS 1m44s).
       - name: cargo test (workspace, inkl. sim-msfs)
         working-directory: client/src-tauri
+        env:
+          REPLAY_AUSGABE: ${{ runner.temp }}/replay.txt
         run: cargo test --workspace
       # P-4.32: Rechenzeit je Bewertungsaufruf auf dem Windows-Laeufer
       # (Median/p99/Max ueber den Selbsttest-Korpus, Grenze 1 s je Aufruf).
@@ -127,12 +133,8 @@ jobs:
         working-directory: client/src-tauri
         shell: bash
         run: cargo test --release -p bewertung-host --test selbsttest_korpus -- --ignored --nocapture rechenzeit_je_aufruf | tee -a "$GITHUB_STEP_SUMMARY"
-      # P-12.03 (6): native Verdichtung aus dem Replay-Korpus, Vergleich mit
-      # macOS im Job `mac-gleich-windows`.
-      - name: Replay-Korpus ausgeben (P-12.03)
-        working-directory: client/src-tauri
-        shell: bash
-        run: REPLAY_AUSGABE="$RUNNER_TEMP/replay.txt" cargo test -p aeroacars-app --test touchdown_v2_replay replay_korpus_ausgabe_fuer_den_plattformvergleich
+      # P-12.03 (6): Replay-Ausgabe kommt aus dem Workspace-Lauf oben,
+      # Vergleich mit macOS im Job `mac-gleich-windows`.
       - uses: actions/upload-artifact@v7
         with:
           name: replay-Windows
@@ -159,12 +161,11 @@ jobs:
           workspaces: client/src-tauri -> target
           shared-key: kern-test
           save-if: false
-      - name: cargo test (workspace)
+      - name: cargo test (workspace, schreibt die Replay-Ausgabe P-12.03)
         working-directory: client/src-tauri
+        env:
+          REPLAY_AUSGABE: ${{ runner.temp }}/replay.txt
         run: cargo test --workspace
-      - name: Replay-Korpus ausgeben (P-12.03)
-        working-directory: client/src-tauri
-        run: REPLAY_AUSGABE="$RUNNER_TEMP/replay.txt" cargo test -p aeroacars-app --test touchdown_v2_replay replay_korpus_ausgabe_fuer_den_plattformvergleich
       - uses: actions/upload-artifact@v7
         with:
           name: replay-macOS
