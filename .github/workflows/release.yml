@@ -123,10 +123,16 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
+      # Ein Tag-Lauf darf nur Caches des Tags und von `main` lesen. Der Cache
+      # kommt aus `release-cache.yml` (auf main, nach jedem v3-Merge angestossen);
+      # der Tag selbst speichert nicht, sein Bereich ist fuer jeden spaeteren
+      # Lauf unsichtbar (Messung 3.3.9: "No cache found", Windows 15 min Vollbau).
       - name: Cache Rust build
         uses: swatinem/rust-cache@v2
         with:
           workspaces: client/src-tauri -> target
+          shared-key: release-preflight
+          save-if: false
 
       - name: cargo check (Rust workspace — catches "lokal grun remote rot" durch ungestagete Files)
         working-directory: client/src-tauri
@@ -194,10 +200,12 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
-      - name: Cache Rust build
+      - name: Cache Rust build (aus release-cache.yml auf main, s. release-preflight)
         uses: swatinem/rust-cache@v2
         with:
           workspaces: client/src-tauri -> target
+          shared-key: release-bau
+          save-if: false
 
       - name: Install frontend deps
         working-directory: client
