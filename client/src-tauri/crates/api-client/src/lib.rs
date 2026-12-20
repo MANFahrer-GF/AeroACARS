@@ -1133,7 +1133,7 @@ pub struct PositionEntry {
     pub sim_time: String,
 }
 
-/// Ein Positionspunkt, wie er auf die Leitung geht: alle Felder von
+/// Ein Positionspunkt, wie er auf die Leitung geht (Messung CI-Cache): alle Felder von
 /// [`PositionEntry`] plus `created_at` = `sim_time`.
 ///
 /// Feldbefund Air Child CH2732 (20.12.2026): Mit gesetzter `id` speichert
