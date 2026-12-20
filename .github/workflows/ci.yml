@@ -108,11 +108,16 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
-          components: clippy
+      # Liest den Cache, den `cache-v3` nach jedem Merge auf v3 anlegt (ein PR
+      # darf nur Caches seines Zielzweigs lesen). Kein Speichern im PR: der
+      # PR-Bereich ist fuer jeden anderen Lauf unsichtbar und verdraengte nur
+      # die v3-Caches (Messung 20.12.2026: "No cache found", 10 min Vollbau).
       - name: Cache Rust build
         uses: swatinem/rust-cache@v2
         with:
           workspaces: client/src-tauri -> target
+          shared-key: kern-test
+          save-if: false
       - name: cargo test (workspace, inkl. sim-msfs)
         working-directory: client/src-tauri
         run: cargo test --workspace
@@ -133,9 +138,6 @@ jobs:
           name: replay-Windows
           path: ${{ runner.temp }}/replay.txt
           retention-days: 7
-      - name: cargo clippy (informativ — Baseline erst pruefen, dann ggf. -D warnings)
-        working-directory: client/src-tauri
-        run: cargo clippy --workspace --all-targets
 
   # ─── macOS: alle Rust-Tests (P-13.20, P-12.03 (2)/(3)) ───────────────
   # Derselbe Workspace-Lauf wie auf Windows (ohne den Windows-only
@@ -151,10 +153,12 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
-      - name: Cache Rust build
+      - name: Cache Rust build (liest den v3-Cache aus `cache-v3`, speichert nicht)
         uses: swatinem/rust-cache@v2
         with:
           workspaces: client/src-tauri -> target
+          shared-key: kern-test
+          save-if: false
       - name: cargo test (workspace)
         working-directory: client/src-tauri
         run: cargo test --workspace
@@ -216,7 +220,8 @@ jobs:
         uses: swatinem/rust-cache@v2
         with:
           workspaces: client/src-tauri -> target
-          key: ui-selbsttest
+          shared-key: ui-selbsttest
+          save-if: false
       - name: Auswerter gegen sich selbst
         run: node scripts/ui-selbsttest-auswerten.mjs --selbsttest
       - name: Frontend deps
@@ -303,10 +308,11 @@ jobs:
           version: tauri-deps-1
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
-      - name: Cache Rust build
+      - name: Cache Rust build (gespeichert nur auf v3, s. `cache-v3`)
         uses: swatinem/rust-cache@v2
         with:
           workspaces: client/src-tauri -> target
+          save-if: ${{ github.ref == 'refs/heads/v3' }}
       - name: cargo test (sim-core + sim-xplane — laufen auf Linux)
         working-directory: client/src-tauri
         run: cargo test -p sim-core -p sim-xplane
@@ -392,3 +398,76 @@ jobs:
         with:
           path: .ci-marke
           key: ci-linux-ok-${{ needs.aenderungen.outputs.linux_marke }}
+
+  # ─── Cache fuer die naechsten PRs (nur Push auf v3, nicht im PR-Pfad) ─
+  # Messung 20.12.2026 (3.3.9): Jeder Kern-PR fand keinen Rust-Cache und
+  # baute Windows 10 min, macOS und UI-Selbsttest ebenso von vorn. GitHub
+  # laesst einen PR nur Caches seines Zielzweigs (v3) lesen; auf v3 liefen
+  # die Kern-Jobs nach dem Merge aber nie (Marke "schon geprueft"), also
+  # entstand dort nie einer. Dieser Job baut nach jedem Merge die Testziele
+  # vor und speichert sie unter denselben `shared-key`s, die die PR-Jobs lesen.
+  # rust-cache haelt nur Abhaengigkeiten (Schluessel = Cargo.lock); bei
+  # unveraendertem Schluessel wird nicht neu gespeichert.
+  cache-v3:
+    name: Cache v3 (${{ matrix.art }}, ${{ matrix.os }})
+    if: github.event_name == 'push' && github.ref == 'refs/heads/v3'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+        art: [kern-test, ui-selbsttest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Node.js
+        if: matrix.art == 'ui-selbsttest'
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Cache Rust build
+        id: cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: client/src-tauri -> target
+          shared-key: ${{ matrix.art }}
+      - name: Testziele vorbauen (wie rust-windows/rust-macos)
+        if: matrix.art == 'kern-test' && steps.cache.outputs.cache-hit != 'true'
+        working-directory: client/src-tauri
+        shell: bash
+        run: |
+          cargo test --workspace --no-run
+          if [ "$RUNNER_OS" = Windows ]; then cargo test --release -p bewertung-host --test selbsttest_korpus --no-run; fi
+      - name: App vorbauen (wie ui-selbsttest)
+        if: matrix.art == 'ui-selbsttest' && steps.cache.outputs.cache-hit != 'true'
+        working-directory: client
+        shell: bash
+        run: |
+          npm ci
+          if [ "$RUNNER_OS" = macOS ]; then B="--bundles app"; else B="--no-bundle"; fi
+          npx tauri build --debug $B --config src-tauri/tauri.lokal.conf.json
+      # Frueher im Windows-PR-Job und dort 4,4 min im Merge-Pfad, obwohl nur
+      # informativ. Hier laeuft er nach dem Merge und haelt niemanden auf.
+      - name: cargo clippy (informativ — Baseline erst pruefen, dann ggf. -D warnings)
+        if: matrix.art == 'kern-test' && runner.os == 'Windows'
+        continue-on-error: true
+        working-directory: client/src-tauri
+        run: cargo clippy --workspace --all-targets
+
+  # Der Release-Bau laeuft auf dem Tag und darf nur Caches des Tags und von
+  # `main` (Standardzweig) lesen. `release-cache.yml` auf main baut den
+  # v3-Stand im Release-Profil vor; hier wird es nach jedem v3-Merge angestossen.
+  release-cache-anstossen:
+    name: Release-Cache auf main anstossen
+    if: github.event_name == 'push' && github.ref == 'refs/heads/v3'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run release-cache.yml -R "$GITHUB_REPOSITORY" --ref main -f quelle="$GITHUB_SHA"
