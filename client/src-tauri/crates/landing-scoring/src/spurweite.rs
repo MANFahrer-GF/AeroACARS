@@ -259,7 +259,9 @@ mod tests {
     /// auf 26,34 m berichtigt. Danach Spur der CJ-Familie (C525, C25A, C25B,
     /// C25C, C25M, CJ4), C414, BE58 und B58T nach Herstellerangaben berichtigt.
     /// Danach A220, E-Jets/E2, C680, C750, C700, C56X, P180, DA40, BE24, HDJT,
-    /// C404, P68 berichtigt und HA4T als Hawker 4000 korrigiert.
+    /// C404, P68 berichtigt und HA4T als Hawker 4000 korrigiert. Nach der
+    /// Prüfung: E170-Familie 5,20 m, GLEX 4,17 m, Spannweiten CJ-Familie,
+    /// RJ85, E75L und E175 berichtigt.
     #[test]
     fn tabelle_wie_2_1_24() {
         let text = format!("{:?}", super::lesen(super::EINGEBAUT).unwrap());
@@ -267,7 +269,7 @@ mod tests {
         for b in text.bytes() {
             h = (h ^ b as u64).wrapping_mul(0x100000001b3);
         }
-        assert_eq!((h, text.len()), (0x9183c9f8e201d139, 4134));
+        assert_eq!((h, text.len()), (0x4881aafe7062a864, 4135));
     }
 
     #[test]

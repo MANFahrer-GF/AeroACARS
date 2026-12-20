@@ -1916,7 +1916,7 @@
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
     "neu_verstanden": "Verstanden",
-    "neu_text": "Für Partner-Airlines: Das Airline-Logo erscheint jetzt auch auf der Buchungskarte und das Rangabzeichen im Logbuch zeigt kein kaputtes Bild mehr. „Crew Story“ gibt es nur noch bei gebuchten Kabinenansagen, und „OFP / Briefing öffnen“ funktioniert bei jeder Airline."
+    "neu_text": "Landebewertung: Die Spurweite ist jetzt für fast alle Flugzeuge der Flotte hinterlegt (noch nicht für die DA50), neu unter anderem Falcon 8X, Global Express, Learjet 60 und Superjet. Für A220, E-Jets, die Citation-Familie und weitere Muster wurde sie nach Herstellerangaben berichtigt. Das gilt für Landungen ab dieser Generation, ältere Landungen behalten ihre Bewertung."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",
