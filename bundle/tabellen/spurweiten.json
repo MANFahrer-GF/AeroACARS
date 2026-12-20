@@ -1345,6 +1345,63 @@
     "Configuration\", Seite „Airport Planning\": „Main LG wheel track",
     "5.74 m\", „Wingspan 27.80 m\" (Spannweite auch im SSJ100-Datenblatt)."
    ]
+  },
+  {
+   "icao": "DH8B",
+   "spur_m": 7.87,
+   "spann_m": 25.89,
+   "gruppe": "Nachtrag aus der GSG-Flotte (20.12.2026)",
+   "notiz": [
+    "Dash 8-200. Gleiche Zelle und gleiches Fahrwerk wie die -100 (DH8A):",
+    "FAA Aircraft Characteristics Database führt für beide dieselbe",
+    "Fahrwerksbreite aussen–aussen 28,1 ft (8,56 m), daher Spur wie DH8A.",
+    "Spannweite 25,89 m laut EASA-Musterzulassung EASA.IM.A.191."
+   ]
+  },
+  {
+   "icao": "C404",
+   "spur_m": 5.1,
+   "spann_m": 14.12,
+   "gruppe": "Nachtrag aus der GSG-Flotte (20.12.2026)",
+   "notiz": [
+    "Cessna 404 Titan. FAA Aircraft Characteristics Database: Fahrwerksbreite",
+    "aussen–aussen 17,4 ft (5,30 m), Einzelrad; Spur = minus eine Reifenbreite",
+    "(~0,2 m). Fahrwerk fährt in die Triebwerksgondeln ein, passt dazu.",
+    "Spannweite 14,12 m (46 ft 4 in) laut flugzeuginfo.net/FAA."
+   ]
+  },
+  {
+   "icao": "P68",
+   "spur_m": 3.55,
+   "spann_m": 12.0,
+   "gruppe": "Nachtrag aus der GSG-Flotte (20.12.2026)",
+   "notiz": [
+    "Partenavia/Vulcanair P68. FAA Aircraft Characteristics Database:",
+    "Fahrwerksbreite aussen–aussen 12,3 ft (3,75 m), Einzelrad; Spur = minus",
+    "eine Reifenbreite (~0,2 m). Spannweite 12,00 m laut EASA.A.385."
+   ]
+  },
+  {
+   "icao": "E230",
+   "spur_m": 1.8,
+   "spann_m": 7.4,
+   "gruppe": "Nachtrag aus der GSG-Flotte (20.12.2026)",
+   "notiz": [
+    "Extra EA-230 (Spornrad). Eigene Spur nicht veröffentlicht; Wert der",
+    "Extra 200 (Extra-Flugzeugbau Service Manual 1996: „wheel-track 1.80 m\"),",
+    "gleiche Bauart, Spannweite 7,50 statt 7,40 m. Spannweite laut Jane's."
+   ]
+  },
+  {
+   "icao": "VULC",
+   "spur_m": 9.47,
+   "spann_m": 33.83,
+   "gruppe": "Nachtrag aus der GSG-Flotte (20.12.2026)",
+   "notiz": [
+    "Avro Vulcan B.2 (XH558). Spur 31 ft 1 in (9,47 m) aus den Unterlagen der",
+    "RAF Bomber Command Vulcan Servicing School (Lecture Notes Airframe).",
+    "Spannweite B.2 111 ft (33,83 m)."
+   ]
   }
  ]
 }
