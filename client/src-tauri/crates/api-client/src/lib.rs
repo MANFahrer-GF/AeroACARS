@@ -1133,6 +1133,39 @@ pub struct PositionEntry {
     pub sim_time: String,
 }
 
+/// Ein Positionspunkt, wie er auf die Leitung geht: alle Felder von
+/// [`PositionEntry`] plus `created_at` = `sim_time`.
+///
+/// Feldbefund Air Child CH2732 (20.12.2026): Mit gesetzter `id` speichert
+/// phpVMS ueber `Acars::updateOrInsert`, einen Query-Builder-Aufruf ohne
+/// Timestamps; `created_at` blieb NULL. Die Routenkarte sortiert aber nach
+/// `created_at` (`AcarsRepository::forPirep`) und zog die Punkte in
+/// Zufallsreihenfolge zu einem breiten Band. `acars_store` uebernimmt ein
+/// mitgeschicktes `created_at`. Es wird hier beim Senden aus `sim_time`
+/// gebildet, damit auch Punkte aus einer alten `position_queue.json` es
+/// tragen und es nur eine Zeitquelle gibt.
+#[derive(Serialize)]
+struct PositionWire<'a> {
+    #[serde(flatten)]
+    punkt: &'a PositionEntry,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    created_at: &'a str,
+}
+
+#[derive(Serialize)]
+struct PositionsBody<'a> {
+    positions: Vec<PositionWire<'a>>,
+}
+
+fn positions_body(positions: &[PositionEntry]) -> PositionsBody<'_> {
+    PositionsBody {
+        positions: positions
+            .iter()
+            .map(|punkt| PositionWire { punkt, created_at: &punkt.sim_time })
+            .collect(),
+    }
+}
+
 /// Body for `POST /api/pireps/{id}/file` — final flight stats at submission.
 //
 // v0.5.49: Deserialize hinzugefügt damit der PIREP-Queue-Worker das
@@ -2457,12 +2490,8 @@ impl Client {
         pirep_id: &str,
         positions: &[PositionEntry],
     ) -> Result<(), ApiError> {
-        #[derive(Serialize)]
-        struct Body<'a> {
-            positions: &'a [PositionEntry],
-        }
         let path = format!("/api/pireps/{pirep_id}/acars/position");
-        self.post_void_with_timeout(&path, &Body { positions }, Some(POSITION_POST_TIMEOUT))
+        self.post_void_with_timeout(&path, &positions_body(positions), Some(POSITION_POST_TIMEOUT))
             .await
     }
 
@@ -3253,6 +3282,45 @@ fn extract_navlog_fixes(xml: &str, unit_is_lb: bool) -> Vec<RouteFix> {
 #[cfg(test)]
 mod positions_wire_tests {
     use super::*;
+
+    /// Feldbefund Air Child CH2732 (20.12.2026): Mit gesetzter `id` speichert
+    /// phpVMS ueber `Acars::updateOrInsert` (Query-Builder, keine
+    /// Timestamps) — `created_at` blieb NULL. Die Routenkarte sortiert nach
+    /// `created_at` (`AcarsRepository::forPirep`) und verband die Punkte
+    /// in Zufallsreihenfolge. Jeder Punkt muss deshalb `created_at` =
+    /// Simulatorzeit mitbringen, auch einer aus einer alten Queue-Datei.
+    #[test]
+    fn created_at_geht_als_simzeit_mit_auf_die_leitung() {
+        let mit_id = PositionEntry {
+            id: "0f1d5a2c-4b6e-4c8a-9d3f-77c1e2b40a55".into(),
+            lat: 50.0,
+            lon: 8.5,
+            sim_time: "2026-12-20T01:34:52.250+00:00".into(),
+            ..Default::default()
+        };
+        let alter_queue_eintrag: PositionEntry = serde_json::from_value(serde_json::json!({
+            "lat": 51.0, "lon": 7.0, "altitude": 0.0,
+            "sim_time": "2026-12-20T01:34:54+00:00"
+        }))
+        .unwrap();
+        let body = serde_json::to_value(positions_body(&[mit_id, alter_queue_eintrag])).unwrap();
+        let p = body["positions"].as_array().unwrap();
+        assert_eq!(p.len(), 2);
+        assert_eq!(p[0]["created_at"], "2026-12-20T01:34:52.250+00:00");
+        assert_eq!(p[0]["sim_time"], "2026-12-20T01:34:52.250+00:00");
+        assert_eq!(p[0]["id"], "0f1d5a2c-4b6e-4c8a-9d3f-77c1e2b40a55");
+        assert_eq!(p[0]["lat"], 50.0);
+        assert_eq!(p[1]["created_at"], "2026-12-20T01:34:54+00:00");
+    }
+
+    /// Ohne Simulatorzeit kein leeres `created_at`: Carbon machte aus ""
+    /// die Serverzeit und gaebe dem Punkt eine falsche Position in der Spur.
+    #[test]
+    fn leere_simzeit_schickt_kein_created_at() {
+        let p = PositionEntry { lat: 50.0, lon: 8.5, ..Default::default() };
+        let body = serde_json::to_value(positions_body(&[p])).unwrap();
+        assert!(body["positions"][0].get("created_at").is_none());
+    }
 
     /// v1.6.14 — der Idempotenz-Schluessel muss im Body landen, sonst geht
     /// phpVMS in den `Acars::create()`-Zweig und jeder Requeue erzeugt
