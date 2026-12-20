@@ -142,20 +142,22 @@
   },
   {
    "icao": "BCS1",
-   "spur_m": 6.0,
+   "spur_m": 6.73,
    "spann_m": 35.1,
    "gruppe": "Airbus",
    "notiz": [
-    "A220-100"
+    "A220-100",
+    "Spur 20.12.2026 von 6,00 auf 6,73 m berichtigt: Airbus A220 Aircraft Characteristics Publication (Dez. 2026), Tabelle 4/5 „Landing gear footprint dimensions“, Mass C = 673,10 cm (Mitte–Mitte)."
    ]
   },
   {
    "icao": "BCS3",
-   "spur_m": 6.0,
+   "spur_m": 6.73,
    "spann_m": 35.1,
    "gruppe": "Airbus",
    "notiz": [
-    "A220-300"
+    "A220-300",
+    "Spur 20.12.2026 von 6,00 auf 6,73 m berichtigt: Airbus A220 Aircraft Characteristics Publication (Dez. 2026), Tabelle 4/5 „Landing gear footprint dimensions“, Mass C = 673,10 cm (Mitte–Mitte)."
    ]
   },
   {
@@ -392,45 +394,67 @@
   },
   {
    "icao": "E170",
-   "spur_m": 5.3,
+   "spur_m": 5.2,
    "spann_m": 26.0,
-   "gruppe": "Embraer / Bombardier / Regional"
+   "gruppe": "Embraer / Bombardier / Regional",
+   "notiz": [
+    "Spur 20.12.2026 von 5,30 auf 5,20 m (17 ft) berichtigt: Embraer 170/175 Airport Planning Manual, Frontansicht (Zeichnung EM170APM020016D; nur über Suchauszug gelesen), ebenso GE-Schulungsunterlage „Aircraft areas and dimensions“. Passt zur FAA-Aussenbreite 20,5 ft (6,25 m) gegen 22,9 ft bei der E190."
+   ]
   },
   {
    "icao": "E75L",
-   "spur_m": 5.3,
-   "spann_m": 26.0,
-   "gruppe": "Embraer / Bombardier / Regional"
+   "spur_m": 5.2,
+   "spann_m": 28.65,
+   "gruppe": "Embraer / Bombardier / Regional",
+   "notiz": [
+    "Spur 20.12.2026 von 5,30 auf 5,20 m (17 ft) berichtigt: Embraer 170/175 Airport Planning Manual, Frontansicht (Zeichnung EM170APM020016D; nur über Suchauszug gelesen), ebenso GE-Schulungsunterlage „Aircraft areas and dimensions“. Passt zur FAA-Aussenbreite 20,5 ft (6,25 m) gegen 22,9 ft bei der E190.",
+    "Spannweite 20.12.2026 von 26,00 auf 28,65 m berichtigt: E175 mit langem Flügel laut SKYbrary (E75S kurzer Flügel 26,00 m)."
+   ]
   },
   {
    "icao": "E75S",
-   "spur_m": 5.3,
+   "spur_m": 5.2,
    "spann_m": 26.0,
-   "gruppe": "Embraer / Bombardier / Regional"
+   "gruppe": "Embraer / Bombardier / Regional",
+   "notiz": [
+    "Spur 20.12.2026 von 5,30 auf 5,20 m (17 ft) berichtigt: Embraer 170/175 Airport Planning Manual, Frontansicht (Zeichnung EM170APM020016D; nur über Suchauszug gelesen), ebenso GE-Schulungsunterlage „Aircraft areas and dimensions“. Passt zur FAA-Aussenbreite 20,5 ft (6,25 m) gegen 22,9 ft bei der E190."
+   ]
   },
   {
    "icao": "E190",
-   "spur_m": 5.3,
+   "spur_m": 5.94,
    "spann_m": 28.72,
-   "gruppe": "Embraer / Bombardier / Regional"
+   "gruppe": "Embraer / Bombardier / Regional",
+   "notiz": [
+    "Spur 20.12.2026 berichtigt: Embraer 190 Airport Planning Manual APM-1901, Abschnitt 2 „General Aircraft Dimensions“, Frontansicht 5.94 m (19 ft 6 in); die Zeichnung ist die der E170-Familie (EM170APM020011C)."
+   ]
   },
   {
    "icao": "E195",
-   "spur_m": 5.3,
+   "spur_m": 5.94,
    "spann_m": 28.72,
-   "gruppe": "Embraer / Bombardier / Regional"
+   "gruppe": "Embraer / Bombardier / Regional",
+   "notiz": [
+    "Spur 20.12.2026 berichtigt: Embraer 190 Airport Planning Manual APM-1901, Abschnitt 2 „General Aircraft Dimensions“, Frontansicht 5.94 m (19 ft 6 in); die Zeichnung ist die der E170-Familie (EM170APM020011C)."
+   ]
   },
   {
    "icao": "E290",
-   "spur_m": 5.3,
+   "spur_m": 6.73,
    "spann_m": 33.72,
-   "gruppe": "Embraer / Bombardier / Regional"
+   "gruppe": "Embraer / Bombardier / Regional",
+   "notiz": [
+    "Spur 20.12.2026 berichtigt: Embraer E-Jets E2 Airport Planning Manual, Frontansicht 6.73 m (22 ft 1 in)."
+   ]
   },
   {
    "icao": "E295",
-   "spur_m": 5.3,
+   "spur_m": 6.73,
    "spann_m": 35.1,
-   "gruppe": "Embraer / Bombardier / Regional"
+   "gruppe": "Embraer / Bombardier / Regional",
+   "notiz": [
+    "Spur 20.12.2026 berichtigt: Embraer E-Jets E2 Airport Planning Manual, Frontansicht 6.73 m (22 ft 1 in)."
+   ]
   },
   {
    "icao": "CRJ2",
@@ -530,21 +554,33 @@
   },
   {
    "icao": "C25A",
-   "spur_m": 3.3,
-   "spann_m": 15.9,
-   "gruppe": "Geschäftsreise"
+   "spur_m": 4.85,
+   "spann_m": 15.18,
+   "gruppe": "Geschäftsreise",
+   "notiz": [
+    "Spur 20.12.2026 von 3,30 auf 4,85 m berichtigt: Cessna CJ2+ Flight Planning Guide „Landing Gear Tread 15 ft 11 in (4.85 m)“; Jane's 4,88 m.",
+    "Spannweite 20.12.2026 von 15,9 auf 15,18 m berichtigt (49,8 ft laut FAA Aircraft Characteristics Database)."
+   ]
   },
   {
    "icao": "C25B",
-   "spur_m": 3.3,
-   "spann_m": 16.98,
-   "gruppe": "Geschäftsreise"
+   "spur_m": 4.88,
+   "spann_m": 16.25,
+   "gruppe": "Geschäftsreise",
+   "notiz": [
+    "Spur 20.12.2026 von 3,30 auf 4,88 m berichtigt: Cessna CJ3 Flight Planning Guide „Landing Gear Tread 16 ft 0 in (4.88 m)“.",
+    "Spannweite 20.12.2026 von 16,98 auf 16,25 m berichtigt (53,3 ft laut FAA Aircraft Characteristics Database)."
+   ]
   },
   {
    "icao": "C25C",
-   "spur_m": 3.3,
-   "spann_m": 17.2,
-   "gruppe": "Geschäftsreise"
+   "spur_m": 3.76,
+   "spann_m": 15.48,
+   "gruppe": "Geschäftsreise",
+   "notiz": [
+    "Spur 20.12.2026 von 3,30 auf 3,76 m berichtigt: Cessna CJ4 Specification & Description 2010 und Flight Planning Guide „Landing Gear Tread 12 ft 4 in (3.76 m)“.",
+    "Spannweite 20.12.2026 von 17,2 auf 15,48 m berichtigt (50,8 ft laut FAA Aircraft Characteristics Database)."
+   ]
   },
   {
    "icao": "C510",
@@ -554,15 +590,21 @@
   },
   {
    "icao": "C680",
-   "spur_m": 4.11,
+   "spur_m": 3.05,
    "spann_m": 19.24,
-   "gruppe": "Geschäftsreise"
+   "gruppe": "Geschäftsreise",
+   "notiz": [
+    "Spur 20.12.2026 von 4,11 auf 3,05 m berichtigt: Cessna Citation Sovereign Specification & Description 2011, „Tread (main to main) 10 ft 0 in (3.05 m)“."
+   ]
   },
   {
    "icao": "C700",
-   "spur_m": 4.3,
+   "spur_m": 2.96,
    "spann_m": 21.0,
-   "gruppe": "Geschäftsreise"
+   "gruppe": "Geschäftsreise",
+   "notiz": [
+    "Spur 20.12.2026 von 4,30 auf 2,96 m berichtigt: 9,7 ft laut FAA Aircraft Characteristics Database „Main Gear Width“; bei Cessna- und Beech-Mustern deckt sich das Feld mit der Herstellerspur (geprüft an C525, C25A, C25B, C680, C750, BE58); bei anderen Herstellern mit Doppelrad ist es eher die Aussenbreite."
+   ]
   },
   {
    "icao": "CL30",
@@ -601,6 +643,18 @@
    "gruppe": "Geschäftsreise"
   },
   {
+   "icao": "FA8X",
+   "spur_m": 4.27,
+   "spann_m": 26.29,
+   "gruppe": "Geschäftsreise",
+   "notiz": [
+    "Falcon 8X (20.12.2026, fehlte im Bestand): Spurweite aus dem",
+    "Dassault F8X Operating Manual „Ground Servicing\", Rev. 05 (06/2021):",
+    "„Wheel track 4.27 m (14 ft)\". Spannweite 26,29 m (86 ft 3 in) laut",
+    "Dassault-Datenblatt. Passt zur 7X, auf deren Musterzulassung sie fliegt."
+   ]
+  },
+  {
    "icao": "GLF5",
    "spur_m": 4.3,
    "spann_m": 28.5,
@@ -614,9 +668,12 @@
   },
   {
    "icao": "P180",
-   "spur_m": 3.3,
+   "spur_m": 2.84,
    "spann_m": 14.03,
-   "gruppe": "Geschäftsreise"
+   "gruppe": "Geschäftsreise",
+   "notiz": [
+    "Spur 20.12.2026 von 3,30 auf 2,84 m berichtigt: Piaggio P.180 Avanti EVO Datenblatt, „Track 9 ft 4.0 in / 2.84 m“."
+   ]
   },
   {
    "icao": "SF50",
@@ -679,20 +736,21 @@
   },
   {
    "icao": "C750",
-   "spur_m": 5.61,
+   "spur_m": 3.23,
    "spann_m": 19.38,
    "gruppe": "Nachtrag aus dem Korpus-Lauf 23.08.2026",
    "notiz": [
-    "Citation X"
+    "Citation X",
+    "Spur 20.12.2026 von 5,61 auf 3,23 m berichtigt: Cessna Citation X+ Specification & Description (Okt. 2015), „Tread (main to main) 10 ft 7 in (3.23 m)“."
    ]
   },
   {
    "icao": "HA4T",
-   "spur_m": 3.0,
-   "spann_m": 12.12,
+   "spur_m": 3.35,
+   "spann_m": 18.84,
    "gruppe": "Nachtrag aus dem Korpus-Lauf 23.08.2026",
    "notiz": [
-    "HondaJet HA-420"
+    "ICAO HA4T ist die Hawker 4000, nicht der HondaJet (der ist HDJT). 20.12.2026 berichtigt: Spur 11 ft (3,35 m), Spannweite 61,8 ft (18,84 m) laut FAA Aircraft Characteristics Database (Doppelrad; das Feld kann hier die Aussenbreite sein, Spur dann etwas schmaler). Nicht in der GSG-Flotte."
    ]
   },
   {
@@ -742,11 +800,12 @@
   },
   {
    "icao": "BE24",
-   "spur_m": 3.0,
+   "spur_m": 4.15,
    "spann_m": 10.0,
    "gruppe": "Nachtrag aus dem Korpus-Lauf 23.08.2026",
    "notiz": [
-    "Sierra"
+    "Sierra",
+    "Spur 20.12.2026 von 3,00 auf 4,15 m berichtigt: 13,6 ft laut FAA Aircraft Characteristics Database „Main Gear Width“; bei Cessna- und Beech-Mustern deckt sich das Feld mit der Herstellerspur (geprüft an C525, C25A, C25B, C680, C750, BE58); bei anderen Herstellern mit Doppelrad ist es eher die Aussenbreite; Hauptfahrwerk klappt nach aussen in die Flügel (breite Spur)."
    ]
   },
   {
@@ -784,24 +843,32 @@
   },
   {
    "icao": "C25M",
-   "spur_m": 3.3,
-   "spann_m": 15.9,
-   "gruppe": "Nachtrag aus dem Korpus-Lauf 23.08.2026"
+   "spur_m": 3.96,
+   "spann_m": 14.42,
+   "gruppe": "Nachtrag aus dem Korpus-Lauf 23.08.2026",
+   "notiz": [
+    "Spur 20.12.2026 von 3,30 auf 3,96 m berichtigt: Cessna Citation M2 Flight Planning Guide „Landing Gear Tread 13 ft 0 in (3.96 m)“.",
+    "Spannweite 20.12.2026 von 15,9 auf 14,42 m berichtigt (47,3 ft laut FAA Aircraft Characteristics Database)."
+   ]
   },
   {
    "icao": "C56X",
-   "spur_m": 5.28,
+   "spur_m": 4.54,
    "spann_m": 17.17,
    "gruppe": "Nachtrag aus dem Korpus-Lauf 23.08.2026",
    "notiz": [
-    "Citation Excel"
+    "Citation Excel",
+    "Spur 20.12.2026 von 5,28 auf 4,54 m berichtigt: 14,9 ft laut FAA Aircraft Characteristics Database „Main Gear Width“; bei Cessna- und Beech-Mustern deckt sich das Feld mit der Herstellerspur (geprüft an C525, C25A, C25B, C680, C750, BE58); bei anderen Herstellern mit Doppelrad ist es eher die Aussenbreite."
    ]
   },
   {
    "icao": "C525",
-   "spur_m": 3.2,
+   "spur_m": 3.96,
    "spann_m": 14.26,
-   "gruppe": "Nachtrag aus dem Korpus-Lauf 23.08.2026"
+   "gruppe": "Nachtrag aus dem Korpus-Lauf 23.08.2026",
+   "notiz": [
+    "Spur 20.12.2026 von 3,20 auf 3,96 m berichtigt: Cessna CJ1 Flight Planning Guide „Landing Gear Tread 13 ft 0 in“; Jane's 3,96 m."
+   ]
   },
   {
    "icao": "E50P",
@@ -964,15 +1031,21 @@
   },
   {
    "icao": "BE58",
-   "spur_m": 3.2,
+   "spur_m": 2.92,
    "spann_m": 11.53,
-   "gruppe": "Leichtflugzeuge"
+   "gruppe": "Leichtflugzeuge",
+   "notiz": [
+    "Spur 20.12.2026 von 3,20 auf 2,92 m berichtigt: 9 ft 7 in laut FAA Aircraft Characteristics Database und Textron-Datenblatt Baron G58."
+   ]
   },
   {
    "icao": "DA40",
-   "spur_m": 2.3,
+   "spur_m": 2.97,
    "spann_m": 11.94,
-   "gruppe": "Leichtflugzeuge"
+   "gruppe": "Leichtflugzeuge",
+   "notiz": [
+    "Spur 20.12.2026 von 2,30 auf 2,97 m berichtigt: Diamond DA40 AFM (Dok. 6.01.01-E), „Landing Gear Track appr. 2.97 m“."
+   ]
   },
   {
    "icao": "DA42",
@@ -1060,11 +1133,12 @@
   },
   {
    "icao": "B58T",
-   "spur_m": 3.2,
+   "spur_m": 2.92,
    "spann_m": 11.53,
    "gruppe": "Nachtrag aus der GSG-Flotte (23.08.2026)",
    "notiz": [
-    "Baron 58TC, zweite Schreibweise zu BE58"
+    "Baron 58TC, zweite Schreibweise zu BE58",
+    "Spur 20.12.2026 von 3,20 auf 2,92 m berichtigt, wie BE58."
    ]
   },
   {
@@ -1161,29 +1235,33 @@
   },
   {
    "icao": "E175",
-   "spur_m": 5.3,
-   "spann_m": 26.0,
+   "spur_m": 5.2,
+   "spann_m": 28.65,
    "gruppe": "Nachtrag aus der GSG-Flotte (23.08.2026)",
    "notiz": [
-    "zweite Schreibweise zu E75L"
+    "zweite Schreibweise zu E75L",
+    "Spur 20.12.2026 von 5,30 auf 5,20 m (17 ft) berichtigt: Embraer 170/175 Airport Planning Manual, Frontansicht (Zeichnung EM170APM020016D; nur über Suchauszug gelesen), ebenso GE-Schulungsunterlage „Aircraft areas and dimensions“. Passt zur FAA-Aussenbreite 20,5 ft (6,25 m) gegen 22,9 ft bei der E190.",
+    "Spannweite 20.12.2026 von 26,00 auf 28,65 m berichtigt, wie E75L (langer Flügel, SKYbrary): die FSS E-Jets melden nur „E175“."
    ]
   },
   {
    "icao": "RJ85",
    "spur_m": 4.72,
-   "spann_m": 26.21,
+   "spann_m": 26.34,
    "gruppe": "Nachtrag aus der GSG-Flotte (23.08.2026)",
    "notiz": [
-    "Avro RJ85"
+    "Avro RJ85",
+    "Spannweite 20.12.2026 von 26,21 auf 26,34 m berichtigt: UK-CAA-Musterzulassung UK.TC.A.00134, wie B462/B463."
    ]
   },
   {
    "icao": "B463",
    "spur_m": 4.72,
-   "spann_m": 26.21,
+   "spann_m": 26.34,
    "gruppe": "Nachtrag aus der GSG-Flotte (23.08.2026)",
    "notiz": [
-    "BAe 146-300"
+    "BAe 146-300. Spannweite am 20.12.2026 von 26,21 auf 26,34 m berichtigt:",
+    "UK-CAA-Musterzulassung UK.TC.A.00134, Abschnitt 4, gilt für Series 100/200/300."
    ]
   },
   {
@@ -1197,29 +1275,33 @@
   },
   {
    "icao": "CJ4",
-   "spur_m": 3.5,
-   "spann_m": 15.08,
+   "spur_m": 3.76,
+   "spann_m": 15.48,
    "gruppe": "Nachtrag aus der GSG-Flotte (23.08.2026)",
    "notiz": [
-    "Citation CJ4"
+    "Citation CJ4",
+    "Spur 20.12.2026 von 3,50 auf 3,76 m berichtigt, wie C25C (CJ4, Tread 12 ft 4 in).",
+    "Spannweite 20.12.2026 von 15,08 auf 15,48 m berichtigt (50,8 ft wie C25C laut FAA Aircraft Characteristics Database)."
    ]
   },
   {
    "icao": "HDJT",
-   "spur_m": 3.0,
+   "spur_m": 4.6,
    "spann_m": 12.12,
    "gruppe": "Nachtrag aus der GSG-Flotte (23.08.2026)",
    "notiz": [
-    "HondaJet, zweite Schreibweise zu HA4T"
+    "HondaJet HA-420 (nicht HA4T, das ist die Hawker 4000).",
+    "Spur 20.12.2026 von 3,00 auf 4,60 m berichtigt: 15,1 ft laut FAA Aircraft Characteristics Database „Main Gear Width“; bei Cessna- und Beech-Mustern deckt sich das Feld mit der Herstellerspur (geprüft an C525, C25A, C25B, C680, C750, BE58); bei anderen Herstellern mit Doppelrad ist es eher die Aussenbreite."
    ]
   },
   {
    "icao": "C414",
-   "spur_m": 3.5,
+   "spur_m": 5.3,
    "spann_m": 13.45,
    "gruppe": "Nachtrag aus der GSG-Flotte (23.08.2026)",
    "notiz": [
-    "Cessna 414"
+    "Cessna 414",
+    "Spur 20.12.2026 von 3,50 auf 5,30 m berichtigt: 17,4 ft (wie C404) laut FAA Aircraft Characteristics Database „Main Gear Width“; bei Cessna- und Beech-Mustern deckt sich das Feld mit der Herstellerspur (geprüft an C525, C25A, C25B, C680, C750, BE58); bei anderen Herstellern mit Doppelrad ist es eher die Aussenbreite."
    ]
   },
   {
@@ -1287,6 +1369,103 @@
    "gruppe": "Nachtrag aus der GSG-Flotte (23.08.2026)",
    "notiz": [
     "Hubschrauber"
+   ]
+  },
+  {
+   "icao": "B462",
+   "spur_m": 4.72,
+   "spann_m": 26.34,
+   "gruppe": "Nachtrag aus der GSG-Flotte (20.12.2026)",
+   "notiz": [
+    "BAe 146-200. UK-CAA-Musterzulassung UK.TC.A.00134 (Series",
+    "100/200/300), Abschnitt 22 „Wheels and Tyres\": „Track 4.72 m",
+    "(15.5 ft)\"; Abschnitt 4 „Dimensions\": Spannweite 26,34 m (86 ft 5 in)."
+   ]
+  },
+  {
+   "icao": "GLEX",
+   "spur_m": 4.17,
+   "spann_m": 28.5,
+   "gruppe": "Nachtrag aus der GSG-Flotte (20.12.2026)",
+   "notiz": [
+    "Bombardier Global Express (BD-700-1A10). Bombardier-Schulungsunterlage",
+    "„Global Express – Airplane General\": „Main gear track 13 ft. 8 in.",
+    "(4.18 m)\"; 13 ft 8 in sind 4,17 m, so eingetragen, „Wing Span 93 ft 6 in (28.50 m)\"."
+   ]
+  },
+  {
+   "icao": "LJ60",
+   "spur_m": 2.51,
+   "spann_m": 13.35,
+   "gruppe": "Nachtrag aus der GSG-Flotte (20.12.2026)",
+   "notiz": [
+    "Learjet 60. Bombardier Learjet 60XR Pilot's Manual PM-133, Abschnitt 1,",
+    "Fig. 1-1 „Airplane Three-View\", Frontansicht: Spur 8 ft 3 in (2,51 m),",
+    "Spannweite 43 ft 10 in (13,35 m)."
+   ]
+  },
+  {
+   "icao": "SU95",
+   "spur_m": 5.74,
+   "spann_m": 27.8,
+   "gruppe": "Nachtrag aus der GSG-Flotte (20.12.2026)",
+   "notiz": [
+    "Suchoi Superjet 100-95. SuperJet International „SSJ100 Seat",
+    "Configuration\", Seite „Airport Planning\": „Main LG wheel track",
+    "5.74 m\", „Wingspan 27.80 m\" (Spannweite auch im SSJ100-Datenblatt)."
+   ]
+  },
+  {
+   "icao": "DH8B",
+   "spur_m": 7.87,
+   "spann_m": 25.89,
+   "gruppe": "Nachtrag aus der GSG-Flotte (20.12.2026)",
+   "notiz": [
+    "Dash 8-200. Gleiche Zelle und gleiches Fahrwerk wie die -100 (DH8A):",
+    "FAA Aircraft Characteristics Database führt für beide dieselbe",
+    "Fahrwerksbreite aussen–aussen 28,1 ft (8,56 m), daher Spur wie DH8A.",
+    "Spannweite 25,89 m laut EASA-Musterzulassung EASA.IM.A.191."
+   ]
+  },
+  {
+   "icao": "C404",
+   "spur_m": 5.3,
+   "spann_m": 14.12,
+   "gruppe": "Nachtrag aus der GSG-Flotte (20.12.2026)",
+   "notiz": [
+    "Cessna 404 Titan. Spur 5,30 m = 17,4 ft laut FAA Aircraft Characteristics Database „Main Gear Width“; bei Cessna- und Beech-Mustern deckt sich das Feld mit der Herstellerspur (geprüft an C525, C25A, C25B, C680, C750, BE58); bei anderen Herstellern mit Doppelrad ist es eher die Aussenbreite. Fahrwerk fährt in die Triebwerksgondeln ein.",
+    "Spannweite 14,12 m (46 ft 4 in) laut flugzeuginfo.net/FAA."
+   ]
+  },
+  {
+   "icao": "P68",
+   "spur_m": 3.75,
+   "spann_m": 12.0,
+   "gruppe": "Nachtrag aus der GSG-Flotte (20.12.2026)",
+   "notiz": [
+    "Partenavia/Vulcanair P68. Spur 3,75 m = 12,3 ft laut FAA Aircraft Characteristics Database „Main Gear Width“; bei Cessna- und Beech-Mustern deckt sich das Feld mit der Herstellerspur (geprüft an C525, C25A, C25B, C680, C750, BE58); bei anderen Herstellern mit Doppelrad ist es eher die Aussenbreite. Spannweite 12,00 m laut EASA.A.385."
+   ]
+  },
+  {
+   "icao": "E230",
+   "spur_m": 1.8,
+   "spann_m": 7.4,
+   "gruppe": "Nachtrag aus der GSG-Flotte (20.12.2026)",
+   "notiz": [
+    "Extra EA-230 (Spornrad). Eigene Spur nicht veröffentlicht; Wert der",
+    "Extra 200 (Extra-Flugzeugbau Service Manual 1996: „wheel-track 1.80 m\"),",
+    "gleiche Bauart, Spannweite 7,50 statt 7,40 m. Spannweite laut Jane's."
+   ]
+  },
+  {
+   "icao": "VULC",
+   "spur_m": 9.47,
+   "spann_m": 33.83,
+   "gruppe": "Nachtrag aus der GSG-Flotte (20.12.2026)",
+   "notiz": [
+    "Avro Vulcan B.2 (XH558). Spur 31 ft 1 in (9,47 m) aus den Unterlagen der",
+    "RAF Bomber Command Vulcan Servicing School (Lecture Notes Airframe).",
+    "Spannweite B.2 111 ft (33,83 m)."
    ]
   }
  ]

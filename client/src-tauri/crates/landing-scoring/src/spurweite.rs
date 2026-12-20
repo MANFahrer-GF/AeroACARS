@@ -253,6 +253,15 @@ mod tests {
     /// (Etappe 1b): Abdruck (FNV-1a) der Debug-Ausgabe, vor dem Entfernen
     /// gegen sie verglichen. Bewusste Aenderung: Abdruck mit Begruendung
     /// nachziehen.
+    ///
+    /// Nachgezogen 20.12.2026: FA8X (Falcon 8X) ergänzt; danach B462, GLEX,
+    /// LJ60, SU95, DH8B, C404, P68, E230, VULC ergänzt und B463-Spannweite
+    /// auf 26,34 m berichtigt. Danach Spur der CJ-Familie (C525, C25A, C25B,
+    /// C25C, C25M, CJ4), C414, BE58 und B58T nach Herstellerangaben berichtigt.
+    /// Danach A220, E-Jets/E2, C680, C750, C700, C56X, P180, DA40, BE24, HDJT,
+    /// C404, P68 berichtigt und HA4T als Hawker 4000 korrigiert. Nach der
+    /// Prüfung: E170-Familie 5,20 m, GLEX 4,17 m, Spannweiten CJ-Familie,
+    /// RJ85, E75L und E175 berichtigt.
     #[test]
     fn tabelle_wie_2_1_24() {
         let text = format!("{:?}", super::lesen(super::EINGEBAUT).unwrap());
@@ -260,7 +269,7 @@ mod tests {
         for b in text.bytes() {
             h = (h ^ b as u64).wrapping_mul(0x100000001b3);
         }
-        assert_eq!((h, text.len()), (0xe33981d7e47910af, 3889));
+        assert_eq!((h, text.len()), (0x4881aafe7062a864, 4135));
     }
 
     #[test]
@@ -336,7 +345,7 @@ mod tests {
         for icao in [
             "BCS3", "A320", "A21N", "A333", "A343", "B738", "B744", "B748", "B763", "B77W", "B78X",
             "MD11", "AT76", "E195", "CRJ9", "C172", "C182", "P180", "FA50", "C680", "SF50", "L101",
-            "BE60", "GA8", "YK18",
+            "BE60", "GA8", "YK18", "FA8X", "B462", "GLEX", "LJ60", "SU95", "DH8B", "C404", "P68", "E230", "VULC",
         ] {
             assert!(
                 spurweite_m(Some(icao)).is_some(),

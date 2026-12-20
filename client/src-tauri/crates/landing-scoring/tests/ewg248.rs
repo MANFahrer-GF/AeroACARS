@@ -37,7 +37,9 @@ fn ewg248_bekommt_mit_beiden_korrekturen_eine_echte_note() {
 
     // Fix 2: Das Muster wird aufgelöst — BCS3 steht in der Tabelle.
     let spur = spurweite_m(Some("BCS3")).expect("BCS3 hat eine Spurweite");
-    assert!((spur - 6.0).abs() < 0.01, "A220-Spurweite ist 6,0 m");
+    // 20.12.2026 von 6,0 auf 6,73 m: Airbus A220 Aircraft Characteristics
+    // Publication, Tabelle 5 „Landing gear footprint dimensions", Mass C.
+    assert!((spur - 6.73).abs() < 0.01, "A220-Spurweite ist 6,73 m");
 
     let r = sub_bahndisziplin(&BahndisziplinInput {
         max_querversatz_m: Some(MAX_VERSATZ_M),
