@@ -1916,7 +1916,7 @@
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
     "neu_verstanden": "Verstanden",
-    "neu_text": "Angaben von Portuguese Virtual Pilots in AeroACARS aktualisiert (20.12.2026)."
+    "neu_text": "Crew Story jetzt auch bei Partner-Airlines: Schreib vor dem Flug an der Buchung einen kurzen Text, Kapitän und Kabine greifen ihn in den Ansagen auf. Den Knopf siehst du, sobald deine Airline ihr Begleitmodul aktualisiert hat. Sobald AeroACARS den Flug aufzeichnet, ist die Story fest."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",

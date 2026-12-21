@@ -24,6 +24,7 @@ import { CrewStoryFenster } from "./CrewStoryFenster";
 import { useKabineNichtGebucht } from "../lib/kabineNichtGebucht";
 import { FlugBuchenMenue } from "./FlugBuchenMenue";
 import { useAirlineLinks } from "../lib/airlineLinks";
+import { useCrewStoryMoeglich } from "../lib/crewStoryMoeglich";
 import { PUENKTLICH_BIS_MIN } from "../lib/flugzeiten";
 
 /**
@@ -526,6 +527,7 @@ export function BidsList({
   // Crew Story gehoert zur Kabine: ohne Kabinen-Buchung der Airline kein Link
   // (Thomas 19.12.2026, Air Child). Je Airline neu gelesen (baseUrl).
   const kabineNichtGebucht = useKabineNichtGebucht(baseUrl, true);
+  const crewStoryAn = useCrewStoryMoeglich(baseUrl) && !kabineNichtGebucht;
   // Logo der angemeldeten Airline aus dem signierten Profil (Ersatz, wenn das
   // phpVMS-Logo nicht laedt).
   const [profilLogo, setProfilLogo] = useState<string | null>(null);
@@ -1098,7 +1100,7 @@ export function BidsList({
             onAcknowledgeMismatch={() => {}}
             onOfp={() => void openOfp(laufenderBid.flight)}
             onFlightPage={() => void openFlightPage(laufenderBid.flight)}
-            onCrewStory={kabineNichtGebucht ? undefined : () => openCrewStory(laufenderBid, true)}
+            onCrewStory={crewStoryAn ? () => openCrewStory(laufenderBid, true) : undefined}
             ersatzLogo={profilLogo}
             onWeather={wetterOeffnen}
           />
@@ -1333,7 +1335,7 @@ export function BidsList({
                   onManualStart={() => setManualModalBid(mainBid)}
                   onOfp={() => void openOfp(mainBid.flight)}
                   onFlightPage={() => void openFlightPage(mainBid.flight)}
-                  onCrewStory={kabineNichtGebucht ? undefined : () => openCrewStory(mainBid, false)}
+                  onCrewStory={crewStoryAn ? () => openCrewStory(mainBid, false) : undefined}
                   ersatzLogo={profilLogo}
                   onWeather={wetterOeffnen}
                 />

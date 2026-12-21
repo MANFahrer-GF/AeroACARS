@@ -22,6 +22,7 @@ const lage = {
   faehigkeiten: [] as string[],
   bids: [bid(true)],
   kabineNichtGebucht: false,
+  storyWeg: { status: 422, daten: { fehler: "ungueltig" } } as { status: number; daten: unknown } | null,
   airlines: null as { kennung: string; aktiv: boolean; logo: string | null }[] | null,
 };
 const { invokeMock, openMock } = vi.hoisted(() => ({ invokeMock: vi.fn(), openMock: vi.fn(() => Promise.resolve()) }));
@@ -49,20 +50,23 @@ beforeAll(async () => {
 beforeEach(() => {
   lage.kabineNichtGebucht = false;
   lage.airlines = null;
+  lage.storyWeg = { status: 422, daten: { fehler: "ungueltig" } };
   openMock.mockClear();
   invokeMock.mockReset();
-  invokeMock.mockImplementation((cmd: string) => {
+  invokeMock.mockImplementation((cmd: string, args?: { abfrage?: unknown }) => {
     if (cmd === "phpvms_get_bids") return Promise.resolve(lage.bids);
     if (cmd === "paket_info") return Promise.resolve({ faehigkeiten: lage.faehigkeiten });
     if (cmd === "kabinen_zustand") return Promise.resolve({ nicht_freigeschaltet: lage.kabineNichtGebucht });
     if (cmd === "airlines_liste") return Promise.resolve(lage.airlines);
+    // Frage nach dem Weg: ohne Flug.
+    if (cmd === "modul_api" && !args?.abfrage) return lage.storyWeg ? Promise.resolve(lage.storyWeg) : Promise.reject({ code: "modul_api_netz" });
     if (cmd === "modul_api") return Promise.resolve({ status: 200, daten: { text: "Story", hash: null, pruefung: null, gesperrt: false, max: 500 } });
     return Promise.resolve(null);
   });
 });
 
-function liste(aktiv = false) {
-  render(<BidsList baseUrl="https://x" simState="connected" simSnapshot={null} hasActiveFlight={aktiv} activeBidId={aktiv ? 11 : null} laufendenFlugZeigen={aktiv} />);
+function liste(aktiv = false, baseUrl = "https://x") {
+  render(<BidsList baseUrl={baseUrl} simState="connected" simSnapshot={null} hasActiveFlight={aktiv} activeBidId={aktiv ? 11 : null} laufendenFlugZeigen={aktiv} />);
 }
 
 const faehigkeitGeladen = () =>
@@ -126,6 +130,45 @@ describe("BidsList — Crew Story", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: TITEL })).toBeNull());
     // Gegenprobe: dieselben Karten zeigen die übrigen Links weiter.
     expect(screen.getAllByRole("button", { name: deCommon.bids.open_flight_page }).length).toBeGreaterThan(0);
+  });
+
+  const wegGefragt = () => invokeMock.mock.calls.filter((c) => c[0] === "modul_api" && !(c[1] as { abfrage?: unknown })?.abfrage).length;
+  const partner = () => {
+    lage.faehigkeiten = ["modul-api-1", "airlines-1"];
+    lage.bids = [bid(true)];
+    lage.airlines = [{ kennung: "gsg", aktiv: false, logo: null }, { kennung: "chg", aktiv: true, logo: null }];
+  };
+
+  it("Partner-Airline, deren Webseite die Story kann: Link öffnet das Fenster", async () => {
+    partner();
+    liste(false, "https://partner-neu");
+    await waitFor(() => expect(wegGefragt()).toBe(1));
+    fireEvent.click(await screen.findByRole("button", { name: TITEL }));
+    expect(((await screen.findByRole("textbox")) as HTMLTextAreaElement).value).toBe("Story");
+  });
+
+  it.each([
+    ["älteres Begleitmodul oder Ansagen aus (404)", { status: 404, daten: null }],
+    ["Webseite nicht erreichbar", null],
+    ["Fehlerseite (500)", { status: 500, daten: null }],
+  ])("Partner-Airline, %s: kein Link", async (_n, weg) => {
+    partner();
+    lage.storyWeg = weg;
+    liste(true, "https://partner-alt");
+    await screen.findByTestId("bids-laufend");
+    await waitFor(() => expect(wegGefragt()).toBe(1));
+    await waitFor(() => expect(screen.queryByRole("button", { name: TITEL })).toBeNull());
+    expect(screen.getAllByRole("button", { name: deCommon.bids.open_flight_page }).length).toBeGreaterThan(0);
+  });
+
+  it("GSG: Link ohne Rückfrage an die Webseite", async () => {
+    partner();
+    lage.airlines = [{ kennung: "gsg", aktiv: true, logo: null }];
+    lage.storyWeg = { status: 404, daten: null };
+    liste();
+    await waitFor(() => expect(invokeMock.mock.calls.some((c) => c[0] === "airlines_liste")).toBe(true));
+    expect(await screen.findByRole("button", { name: TITEL })).toBeTruthy();
+    expect(wegGefragt()).toBe(0);
   });
 
   it("OFP-Link öffnet die phpVMS-Kernroute /simbrief/{id}", async () => {
