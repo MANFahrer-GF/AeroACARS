@@ -1916,7 +1916,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "Details of Portuguese Virtual Pilots updated in AeroACARS (20.12.2026)."
+    "neu_text": "Crew story now at partner airlines too: before the flight, write a short text at the booking, and captain and cabin pick it up in the announcements. You see the button once your airline has updated its companion module. As soon as AeroACARS records the flight, the story is final."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",
