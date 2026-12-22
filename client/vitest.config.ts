@@ -15,6 +15,8 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
+    // Muss über `asyncUtilTimeout` (setup.ts) liegen.
+    testTimeout: 20_000,
     // exclude die Tauri-Side-Tests (die laufen via `cargo test`)
     exclude: ["**/node_modules/**", "**/dist/**", "**/src-tauri/**"],
   },

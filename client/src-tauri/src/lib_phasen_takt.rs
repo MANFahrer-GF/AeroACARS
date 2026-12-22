@@ -1883,10 +1883,7 @@ fn step_flight_at(
                 // Wert seit v3: bundle/grenzwerte/abgabe.json -> sim_referenz_fenster_s (v2.1.24: 4)
                 if stats.landing_sim_referenz_fpm.is_none() {
                     if let Some(kandidat) = negative_only(snap.touchdown_vs_fpm) {
-                        let frisch = match stats.sim_referenz_vor_aufsetzen {
-                            Some(vorher) => (kandidat - vorher).abs() > 0.5,
-                            None => true,
-                        };
+                        let frisch = !sim_aufsetzwert_veraltet(&stats, snap);
                         let im_fenster = stats
                             .landing_at
                             .map(|td| (now - td).num_seconds() <= crate::grenzwerte::grenzwerte().abgabe.sim_referenz_fenster_s.wert)
@@ -1917,7 +1914,11 @@ fn step_flight_at(
                 // Jetzt liefert jeder Zweig das Paar. Wert und Angabe
                 // koennen nicht mehr verschiedene Wege beschreiben.
                 let quellen = Sinkratenquellen {
-                    gerastet: negative_only(snap.touchdown_vs_fpm),
+                    // Nie der Wert des vorigen Bodenkontakts (RYR 7637: -690 fpm
+                    // vom Start): faellt das Aufsetzfenster aus, bliebe er
+                    // als Landerate stehen.
+                    gerastet: negative_only(snap.touchdown_vs_fpm)
+                        .filter(|_| !sim_aufsetzwert_veraltet(&stats, snap)),
                     schaetzer_xp: agl_estimate_xp.map(|e| (e.fpm, e.window_ms)),
                     schaetzer_msfs: agl_estimate_msfs.map(|e| e.fpm),
                     abtaster: negative_only(stats.sampler_touchdown_vs_fpm),

@@ -55,7 +55,15 @@ pub enum ValueMapping {
     /// den zweiten Wert, sonst 0 (Felis-Schilder: Leuchtkraft > 0.01 = an,
     /// Schwelle aus den P_-Profilen).
     Schwelle(f32, f32),
+    /// 23.12.2026: nur belegte Stellungen `(Rohwert, Wert)`. Jede andere
+    /// ganzzahlige Stellung (AUTO, ein nie gemessener Modus) macht das Feld
+    /// wieder unbekannt ([`UNBEKANNT`]), statt „aus" zu behaupten. Nur fuer
+    /// Add-on-Felder.
+    Stufen(&'static [(f32, f32)]),
 }
+
+/// „Diese Stellung sagt nichts" — siehe `XPlaneState::profilwert`.
+pub const UNBEKANNT: f32 = f32::NAN;
 
 impl ValueMapping {
     /// Map a raw RREF `f32` to the internal field value. Returns `None`
@@ -114,6 +122,12 @@ impl ValueMapping {
             ValueMapping::DetentTableAb(ab, table) => ValueMapping::DetentTable(table).map(raw - ab),
             ValueMapping::Schwelle(schwelle, an) => {
                 raw.is_finite().then_some(if raw > *schwelle { *an } else { 0.0 })
+            }
+            ValueMapping::Stufen(stufen) => {
+                if !raw.is_finite() || (raw - raw.round()).abs() > DETENT_TOLERANCE {
+                    return None;
+                }
+                Some(stufen.iter().find(|(r, _)| *r == raw.round()).map_or(UNBEKANNT, |(_, w)| *w))
             }
         }
     }
@@ -224,6 +238,7 @@ pub fn profile_lesen(json: &str) -> Result<&'static [XplaneAircraftProfile], Str
                             AbbildungDatei::Versatz(v) => ValueMapping::Versatz(v),
                             AbbildungDatei::DetentTableAb(a, t) => ValueMapping::DetentTableAb(a, Box::leak(t.into())),
                             AbbildungDatei::Schwelle(a, b) => ValueMapping::Schwelle(a, b),
+                            AbbildungDatei::Stufen(t) => ValueMapping::Stufen(Box::leak(t.into())),
                         },
                     })
                     .collect(),
@@ -272,6 +287,7 @@ enum AbbildungDatei {
     Versatz(f32),
     DetentTableAb(f32, Vec<f32>),
     Schwelle(f32, f32),
+    Stufen(Vec<(f32, f32)>),
 }
 
 fn datei_lesen(json: &str) -> Result<Datei, String> {
@@ -349,7 +365,11 @@ pub fn build_active_catalog(profile: Option<&XplaneAircraftProfile>) -> Vec<Acti
             ActiveEntry {
                 name: base.name,
                 field: base.field,
-                mapping: ValueMapping::Passthrough,
+                mapping: match base.field {
+                    // Wie `dataref::standard_wert`, fuer den RREF-Weg.
+                    FieldId::ApAltitude => ValueMapping::Schwelle(1.5, 1.0),
+                    _ => ValueMapping::Passthrough,
+                },
             }
         })
         .collect()
@@ -370,7 +390,9 @@ mod tests {
         for b in text.bytes() {
             h = (h ^ b as u64).wrapping_mul(0x100000001b3);
         }
-        assert_eq!((h, text.len()), (0x7c32f08235675c96, 7838));
+        // 23.12.2026: belegte Modi, Enteisung, Warnlampen und zwoelf neue Muster
+        // aus den Hardware-Profilen (docs: HubHop-Abgleich).
+        assert_eq!((h, text.len()), (0x3541ea7f12babb2b, 36633));
     }
 
     #[test]
@@ -630,7 +652,8 @@ mod tests {
         for (a, base) in active.iter().zip(CATALOG.iter()) {
             assert_eq!(a.name, base.name);
             assert_eq!(a.field, base.field);
-            assert!(matches!(a.mapping, ValueMapping::Passthrough));
+            // Ausnahme ALT: eigene Skala, siehe `alt_hold_je_skala_der_quelle`.
+            assert_eq!(matches!(a.mapping, ValueMapping::Passthrough), a.field != FieldId::ApAltitude, "{}", a.name);
         }
     }
 
@@ -747,12 +770,202 @@ mod tests {
         let aktiv = build_active_catalog(Some(profil(name)));
         let mut s = crate::dataref::XPlaneState::default();
         for (dataref, roh) in werte {
-            let e = aktiv.iter().find(|e| e.name == *dataref).expect(dataref);
-            if let Some(v) = e.mapping.map(*roh) {
-                s.apply_field(e.field, v);
+            assert!(aktiv.iter().any(|e| e.name == *dataref), "{dataref}");
+            // Eine Dataref darf mehrere Felder speisen (FMA-Kennzahlen).
+            for e in aktiv.iter().filter(|e| e.name == *dataref) {
+                if let Some(v) = e.mapping.map(*roh) {
+                    s.profilwert(e.field, v);
+                }
             }
         }
         s.to_snapshot(sim_core::Simulator::XPlane12)
+    }
+
+    /// Prueferbefund 22.12.2026: die 737-Lampe liefert 0/1, der Standard 0/1/2.
+    #[test]
+    fn alt_hold_je_skala_der_quelle() {
+        let lampe = "laminar/B738/autopilot/alt_hld_status";
+        let alt = |werte: &[(&str, f32)]| snapshot_mit("Laminar/Zibo 737-800", werte).autopilot_altitude;
+        assert_eq!(alt(&[(lampe, 1.0)]), Some(true));
+        assert_eq!(alt(&[(lampe, 1.0), (lampe, 0.0)]), Some(false));
+        let grund = build_active_catalog(None);
+        let e = grund.iter().find(|e| e.field == FieldId::ApAltitude).unwrap();
+        for roh in [0.0, 1.0, 2.0_f32] {
+            assert_eq!(e.mapping.map(roh).map(f64::from), Some(crate::dataref::standard_wert(e.field, f64::from(roh))), "{roh}");
+        }
+        assert_eq!((e.mapping.map(1.0), e.mapping.map(2.0)), (Some(0.0), Some(1.0)));
+    }
+
+    /// Prueferbefund 22.12.2026: nur belegte Modi melden, kein falsches AUS.
+    #[test]
+    fn einzelne_lampen_machen_andere_modi_nicht_aus() {
+        let modi = |x: sim_core::SimSnapshot| [x.autopilot_heading, x.autopilot_altitude, x.autopilot_nav, x.autopilot_approach];
+        assert_eq!(
+            modi(snapshot_mit("Rotate MD-11", &[("Rotate/aircraft/systems/afs_appr_engaged", 0.0)])),
+            [None, None, None, Some(false)]
+        );
+        assert_eq!(
+            modi(snapshot_mit("Felis 747-200", &[("B742/front_lamps/AP_alt_hold_lit", 0.8)])),
+            [None, Some(true), None, None]
+        );
+    }
+
+    /// [HDG, ALT, NAV, APPR]
+    fn modi(x: &sim_core::SimSnapshot) -> [Option<bool>; 4] {
+        [x.autopilot_heading, x.autopilot_altitude, x.autopilot_nav, x.autopilot_approach]
+    }
+    const JA: Option<bool> = Some(true);
+    const NEIN: Option<bool> = Some(false);
+
+    #[test]
+    fn stufen_nur_belegtes_sonst_unbekannt() {
+        let m = ValueMapping::Stufen(&[(0.0, 0.0), (2.0, 1.0)]);
+        assert_eq!((m.map(0.0), m.map(2.0), m.map(1.98)), (Some(0.0), Some(1.0), Some(1.0)));
+        assert!(m.map(1.0).unwrap().is_nan(), "AUTO");
+        assert!(m.map(-1.0).unwrap().is_nan());
+        assert_eq!((m.map(0.5), m.map(f32::NAN)), (None, None), "Schalter in Bewegung");
+        // Unbekannt loescht den alten Wert, statt ihn stehen zu lassen.
+        let mut s = crate::dataref::XPlaneState::default();
+        s.profilwert(FieldId::TolissWingAntiIce, 1.0);
+        s.profilwert(FieldId::TolissWingAntiIce, UNBEKANNT);
+        assert_eq!(s.toliss_wing_anti_ice, None);
+        // Ein Standardfeld kann nicht unbekannt werden.
+        for p in profile() {
+            for o in p.overrides.iter().filter(|o| matches!(o.mapping, ValueMapping::Stufen(_))) {
+                assert!(crate::dataref::addon_quelle(o.field), "{} {}", p.name, o.dataref);
+            }
+        }
+    }
+
+    #[test]
+    fn md11_autopilot_warnung_enteisung_autobrake() {
+        let r = "Rotate/aircraft/";
+        let s = |w: &[(&str, f32)]| {
+            let w: Vec<(String, f32)> = w.iter().map(|(n, v)| (format!("{r}{n}"), *v)).collect();
+            let w: Vec<(&str, f32)> = w.iter().map(|(n, v)| (n.as_str(), *v)).collect();
+            snapshot_mit("Rotate MD-11", &w)
+        };
+        assert_eq!(s(&[("systems/afs_ap_engaged", 0.0)]).autopilot_master, NEIN);
+        assert_eq!(s(&[("systems/afs_ap_engaged", 1.0)]).autopilot_master, JA);
+        assert_eq!(s(&[("systems/afs_at_engaged", 1.0)]).autothrottle_on, JA);
+        for (roh, will) in [(0.0, [NEIN, None, NEIN, None]), (1.0, [NEIN, None, JA, None]), (4.0, [JA, None, NEIN, None]), (3.0, [None; 4])] {
+            assert_eq!(modi(&s(&[("systems/afs_roll_mode", roh)])), will, "{roh}");
+        }
+        let x = s(&[("systems/alert_m_warning_lt", 0.8), ("systems/alert_m_caution_lt", 0.0), ("systems/air_wing_ai_on_lt", 0.0), ("systems/air_eng_1_ai_on_lt", 0.7), ("systems/air_eng_2_ai_on_lt", 0.0)]);
+        assert_eq!((x.master_warning, x.master_caution, x.wing_anti_ice, x.engine_anti_ice), (JA, NEIN, NEIN, JA));
+        for (roh, will) in [(0.0, "OFF"), (1.0, "LO"), (2.0, "MED"), (3.0, "MAX")] {
+            assert_eq!(s(&[("controls/auto_brake", roh)]).autobrake.as_deref(), Some(will));
+        }
+    }
+
+    /// Der NAV-Waehler steht am Boden auf HDG: Er zaehlt nur in COMMAND.
+    #[test]
+    fn felis_nav_waehler_nur_mit_autopilot() {
+        let s = |ap: f32, nav: f32| modi(&snapshot_mit("Felis 747-200", &[("B742/AP_panel/AP_engage_A", 0.0), ("B742/AP_panel/AP_engage_B", ap), ("B742/AP_panel/AP_nav_mode_sel", nav)]));
+        assert_eq!(s(0.0, 1.0), [NEIN, None, NEIN, NEIN], "am Boden");
+        assert_eq!(s(1.0, 1.0), [NEIN, None, NEIN, NEIN], "MAN");
+        assert_eq!(s(2.0, 1.0), [JA, None, NEIN, NEIN], "HDG");
+        assert_eq!(s(2.0, 0.0), [NEIN, None, JA, NEIN], "INS");
+        assert_eq!(s(2.0, 2.0), [NEIN, None, None, None], "VOR oder LOC");
+        assert_eq!(s(2.0, 3.0), [NEIN, None, NEIN, JA], "ILS");
+        assert_eq!(s(2.0, 4.0), [NEIN, None, NEIN, JA], "LAND");
+        let x = snapshot_mit("Felis 747-200", &[("B742/ovhd_lamps/nacelle_heat_valve_open_lit[0]", 0.0), ("B742/ovhd_lamps/nacelle_heat_valve_open_lit[1]", 0.6), ("B742/ovhd_lamps/wing_heat_valve_L", 0.6), ("B742/OVHD/probe_heater_L", 1.0)]);
+        assert_eq!((x.engine_anti_ice, x.wing_anti_ice, x.pitot_heat), (JA, JA, JA));
+        assert_eq!(snapshot_mit("Felis 747-200", &[("B742/OVHD/probe_heater_L", -1.0)]).pitot_heat, NEIN, "TAT TEST");
+    }
+
+    #[test]
+    fn q4xp_modi_aus_dem_fma() {
+        let s = |roll: f32, pitch: f32| modi(&snapshot_mit("FlyJSim Q4XP", &[("FJS/Q4XP/FMA/roll_act", roll), ("FJS/Q4XP/FMA/pitch_act", pitch)]));
+        assert_eq!(s(3.0, 1.0), [NEIN; 4], "Grundmodus");
+        assert_eq!(s(4.0, 5.0), [JA, JA, NEIN, NEIN]);
+        assert_eq!(s(17.0, 11.0), [NEIN, NEIN, JA, NEIN]);
+        assert_eq!(s(9.0, 8.0), [NEIN, NEIN, NEIN, JA]);
+        assert_eq!(s(12.0, 3.0), [None, NEIN, None, NEIN], "nie gemessener Quermodus");
+    }
+
+    /// Drittes Zeichen des FMA-Texts. RREF liefert fuer Textfelder 0: Dann
+    /// bleibt der Modus unbekannt statt „aus".
+    #[test]
+    fn atr_modi_aus_dem_fma_text() {
+        let s = |lat: &str, vert: &str| {
+            let z = |t: &str, i: usize| t.as_bytes().get(i).copied().unwrap_or(0) as f32;
+            modi(&snapshot_mit("DeltaWing ATR 72-600", &[("DWSim/ATR_Series/afcs/fma_lat_active[2]", z(lat, 2)), ("DWSim/ATR_Series/afcs/fma_vert_active[0]", z(vert, 0))]))
+        };
+        assert_eq!(s("HDG SEL HI", "VS"), [JA, NEIN, NEIN, NEIN]);
+        assert_eq!(s("LNAV", "ALT"), [NEIN, JA, JA, NEIN]);
+        assert_eq!(s("VOR", "IAS"), [NEIN, NEIN, JA, NEIN]);
+        assert_eq!(s("LOC", "GS"), [NEIN, NEIN, NEIN, JA]);
+        assert_eq!(s("", ""), [None; 4]);
+    }
+
+    /// HDG SEL hat bei FlightFactor keine Lampe: „aus" nur, wenn es sicher ist.
+    #[test]
+    fn ff_heading_nie_geraten() {
+        for (n, hold, lnav, ap) in [
+            ("FlightFactor 757", "1-sim/AP/lamp/6", "1-sim/AP/lamp/3", "sim/cockpit2/autopilot/servos_on"),
+            ("FlightFactor 777", "1-sim/ckpt/lampsGlow/mcpHdgHOLD", "1-sim/ckpt/lampsGlow/mcpLNAV", "1-sim/ckpt/lampsGlow/mcpCaptAP"),
+        ] {
+            let s = |w: &[(&str, f32)]| snapshot_mit(n, w).autopilot_heading;
+            assert_eq!(s(&[(hold, 0.0), (lnav, 0.0), (ap, 0.0)]), NEIN, "{n}");
+            assert_eq!(s(&[(hold, 0.0), (lnav, 0.0), (ap, 1.0)]), None, "{n}: vielleicht HDG SEL");
+            assert_eq!(s(&[(hold, 0.0), (lnav, 0.9), (ap, 1.0)]), NEIN, "{n}");
+            assert_eq!(s(&[(hold, 0.9), (lnav, 0.0), (ap, 1.0)]), JA, "{n}");
+        }
+        let x = snapshot_mit("FlightFactor 767", &[("1-sim/AP/atSwitcher", 0.0), ("1-sim/deice/engL", 0.0), ("1-sim/deice/engR", 0.0), ("1-sim/deice/wingL", 1.0)]);
+        assert_eq!((x.autothrottle_on, x.engine_anti_ice, x.wing_anti_ice), (JA, NEIN, JA), "0 = ARM");
+        let eis = |l: f32, r: f32| snapshot_mit("FlightFactor 777", &[("1-sim/ckpt/antiiceEngLeftSwitch/anim", l), ("1-sim/ckpt/antiiceEngRightSwitch/anim", r)]).engine_anti_ice;
+        assert_eq!([eis(0.0, 0.0), eis(1.0, 1.0), eis(1.0, 0.0), eis(1.0, 2.0)], [NEIN, None, None, JA]);
+    }
+
+    /// Die neuen Muster, je mit einem kompletten Reiseflug- und Anflugbild.
+    #[test]
+    fn neue_muster_liefern_schalter_und_modi() {
+        let m = "ssg/B748/MCP/";
+        let x = snapshot_mit("FPS E-Jets", &[(&format!("{m}mcp_lnav_ann"), 1.0), (&format!("{m}mcp_hdg_ann"), 0.0), (&format!("{m}mcp_alt_hold_ann"), 1.0), (&format!("{m}mcp_app_ann"), 0.0), (&format!("{m}mcp_at_arm_act"), 1.0), ("SSG/EJET/SIGNS/fasten_belts_sw", 1.0), ("SSG/EJET/LIGHTS/land_left_lights_sw", 1.0), ("SSG/GEAR/autobrake_on", 3.0), ("SSG/EICAS/light_warning_ann", 0.0)]);
+        assert_eq!(modi(&x), [NEIN, JA, JA, NEIN]);
+        assert_eq!((x.autothrottle_on, x.seatbelts_sign, x.light_landing, x.autobrake.as_deref(), x.master_warning), (JA, Some(2), JA, Some("MED"), NEIN));
+        for (roh, will) in [(0.0, "RTO"), (1.0, "OFF"), (2.0, "LO"), (4.0, "HI")] {
+            assert_eq!(snapshot_mit("FPS E-Jets", &[("SSG/GEAR/autobrake_on", roh)]).autobrake.as_deref(), Some(will));
+        }
+        let x = snapshot_mit("FPS 747-8", &[("FPS/B748/MCP/mcp_vor_loc_ann", 1.0), ("FPS/B748/MCP/mcp_app_ann", 0.0), ("FPS/PASS/passenger_signal_sw", 1.0), ("FPS/GEAR/autobrake_sel", 5.0), ("FPS/ICE/ice_wing_sw", 1.0), ("FPS/LGT/lgt_taxi_sw", 1.0)]);
+        assert_eq!((x.autopilot_approach, x.seatbelts_sign, x.autobrake.as_deref(), x.wing_anti_ice, x.light_taxi), (JA, Some(1), Some("3"), None, JA));
+        let x = snapshot_mit("Aerobask Falcon 8X", &[("aerobask/otto/lit_ap", 0.8), ("aerobask/otto/lit_app_on", 0.8), ("aerobask/lights/lt_fastb_on", 0.8), ("aerobask/lights/lt_nosmo_on", 0.0), ("aerobask/lights/sw_landing_left", 2.0), ("aerobask/cas/lt_caution", 0.5)]);
+        assert_eq!((x.autopilot_master, x.autopilot_approach, x.seatbelts_sign, x.no_smoking_sign, x.light_landing, x.master_caution), (JA, JA, Some(2), Some(0), JA, JA));
+        let x = snapshot_mit("Laminar A330-300", &[("laminar/A333/annun/autopilot/ap2_mode", 0.8), ("laminar/A333/annun/auto_brake/med_on", 0.8), ("laminar/A333/switches/no_smoking", 1.0), ("laminar/A333/annun/engine1_anti_ice", 0.0), ("laminar/A333/annun/engine2_anti_ice", 0.0)]);
+        assert_eq!((x.autopilot_master, x.autobrake.as_deref(), x.no_smoking_sign, x.engine_anti_ice), (JA, Some("MED"), Some(1), NEIN));
+        // A350: Parkbremse 0 = gesetzt, NOSE 0 T.O / 1 TAXI / 2 OFF.
+        let a350 = |w: &[(&str, f32)]| snapshot_mit("FlightFactor A350", w);
+        assert!(a350(&[("1-sim/parckBrake", 0.0)]).parking_brake);
+        assert!(!a350(&[("1-sim/parckBrake", 1.0)]).parking_brake);
+        assert_eq!([0.0, 1.0, 2.0].map(|v| a350(&[("1-sim/11/switch", v)]).light_taxi), [JA, JA, NEIN]);
+        let strobe = |v: f32| {
+            let x = a350(&[("1-sim/2/switch", v)]);
+            (x.strobe_state, x.light_strobe)
+        };
+        assert_eq!([0.0, 1.0, 2.0].map(strobe).map(|x| x.0), [Some(0), Some(1), Some(2)], "OFF/AUTO/ON");
+        // Lampentest der MD-11 ist keine Warnung, der Autopilot bleibt an.
+        let test = snapshot_mit("Rotate MD-11", &[("Rotate/aircraft/systems/annun_test_signal", 1.0), ("Rotate/aircraft/systems/alert_m_warning_lt", 1.0), ("Rotate/aircraft/systems/alert_m_caution_lt", 1.0), ("Rotate/aircraft/systems/afs_ap_engaged", 1.0)]);
+        assert_eq!((test.master_warning, test.master_caution, test.autopilot_master), (NEIN, NEIN, JA));
+        for (roh, will) in [(0.0, "OFF"), (1.0, "MIN"), (2.0, "MED"), (3.0, "MAX")] {
+            assert_eq!(snapshot_mit("FlyJSim 737-200", &[("FJS/732/FltControls/AutoBrakeKnob", roh)]).autobrake.as_deref(), Some(will));
+        }
+        assert_eq!([-1.0, 0.0, 1.0].map(|v| snapshot_mit("Laminar Citation X", &[("laminar/CitX/lights/seat_belt_pass_safety", v)]).seatbelts_sign), [Some(2), Some(0), Some(2)]);
+    }
+
+    /// Beide X-Crafts-Familien teilen den Namensraum; die Probe trennt sie.
+    /// Titel aus dem Flug vom 06.12.2026.
+    #[test]
+    fn xcrafts_familien_ueber_die_probe() {
+        for (name, titel) in [("X-Crafts E-Jets", Some("X-Crafts E170")), ("X-Crafts ERJ", None)] {
+            let i = profile().iter().position(|p| p.name == name).unwrap();
+            let mut frisch = vec![false; profile().len()];
+            frisch[i] = true;
+            assert_eq!(crate::adapter::desired_profile(titel, &frisch, &frisch), Some(i), "{name}");
+        }
+        // Ohne Probe (FPS, Laminar) greift keines ueber den Titel.
+        let keine = vec![false; profile().len()];
+        assert_eq!(crate::adapter::desired_profile(Some("X-Crafts E170"), &keine, &keine), None);
     }
 
     #[test]
@@ -837,7 +1050,7 @@ mod tests {
                 ("Rotate/aircraft/controls/seatbelts_lts", 1.0),
                 ("Rotate/aircraft/controls/nosmoke_lts", 2.0),
                 ("Rotate/aircraft/controls/nose_lts", 2.0),
-                ("Rotate/aircraft/controls/fgs_autoflight", 1.0),
+                ("Rotate/aircraft/systems/afs_ap_engaged", 1.0),
                 ("Rotate/aircraft/systems/afs_appr_engaged", 1.0),
             ],
         );

@@ -234,6 +234,17 @@ impl Lauf {
         }
         for r in &p.regeln {
             if !r.quellen.iter().any(|q| self.belebt.contains(q)) {
+                // Ohne `standard_oder` gilt der Standard als unzuverlaessig:
+                // ein Autopilotmodus bleibt dann unbekannt, nicht „AN".
+                if !r.standard_oder {
+                    match r.feld {
+                        Feld::ApHeading => s.autopilot_heading = None,
+                        Feld::ApAltitude => s.autopilot_altitude = None,
+                        Feld::ApNav => s.autopilot_nav = None,
+                        Feld::ApApproach => s.autopilot_approach = None,
+                        _ => {}
+                    }
+                }
                 continue;
             }
             let roh: Vec<f64> = r.quellen.iter().filter_map(|q| werte.get(q).copied()).collect();
@@ -311,6 +322,62 @@ mod tests {
     #[test]
     fn eingebaute_datei_ist_lesbar() {
         lesen(EINGEBAUT).unwrap();
+    }
+
+    /// HubHop-Abgleich 22.12.2026: Titel aus echten Fluegen.
+    #[test]
+    fn eingebaute_profile_atr_f28_global() {
+        let d = lesen(EINGEBAUT).unwrap();
+        let p = |titel: &str| erkennen(&d.profile, titel, "", None).unwrap_or_else(|| panic!("{titel}"));
+        for titel in [
+            "ATR 72-600 Passenger",
+            "ATR 72-600 Livery AfriJet",
+            "ATR 42-600 Passenger",
+            "Just Flight Fokker F28-4000 Korean Air",
+            "iniBuilds Global Jet",
+        ] {
+            assert_eq!(crate::AircraftProfile::detect_mit_pfad(titel, "", None), crate::AircraftProfile::Default, "{titel}");
+            p(titel);
+        }
+        for fremd in ["BlueBird 757-200", "Cessna Skyhawk", "A350-900 (No Cabin)"] {
+            assert!(erkennen(&d.profile, fremd, "", None).is_none(), "{fremd}");
+        }
+        let mit = |titel: &str, werte: &[(&str, f64)]| {
+            let mut s = SimSnapshot::default();
+            Lauf::default().anwenden(p(titel), &w(werte), &mut s);
+            s
+        };
+        let atr = mit("ATR 72-600 Passenger", &[("L:MSATR_FGCP_STAT_AP", 1.0), ("L:MSATR_FGCP_STAT_NAV", 1.0), ("L:MSATR_CABS_SEAT_BELTS", 1.0)]);
+        assert_eq!((atr.autopilot_master, atr.autopilot_nav, atr.seatbelts_sign), (Some(true), Some(true), Some(2)));
+        assert_ne!(atr.autopilot_heading, Some(true));
+        let f28 = mit("Just Flight Fokker F28-4000 Korean Air", &[("L:F28_MCP_HEADING_BUTTON", 1.0), ("L:AP_PRESELECT_3_BUTTON_il", 1.0)]);
+        assert_eq!((f28.autopilot_heading, f28.autopilot_altitude), (Some(true), Some(true)));
+        for lampe in ["L:F28_MCP_BEAM_BUTTON", "L:F28_MCP_GLIDE_BUTTON"] {
+            let a = mit("Just Flight Fokker F28-4000 Korean Air", &[(lampe, 1.0)]);
+            assert_eq!(a.autopilot_approach, Some(true), "{lampe}");
+            assert_ne!(a.autopilot_nav, Some(true), "{lampe}");
+        }
+
+        // Standard klebt, Lampe nie an: Modus ohne `standard_oder` unbekannt.
+        let mut s = SimSnapshot { autopilot_heading: Some(true), autopilot_altitude: Some(true), ..Default::default() };
+        Lauf::default().anwenden(p("ATR 72-600 Passenger"), &w(&[("L:MSATR_FGCP_STAT_HDG_SEL", 0.0)]), &mut s);
+        assert_eq!((s.autopilot_heading, s.autopilot_altitude), (None, None));
+        let mut s = SimSnapshot { autopilot_heading: Some(true), autopilot_altitude: Some(true), ..Default::default() };
+        Lauf::default().anwenden(p("Just Flight Fokker F28-4000 Korean Air"), &HashMap::new(), &mut s);
+        assert_eq!((s.autopilot_heading, s.autopilot_altitude), (None, Some(true)), "ALT mit standard_oder");
+
+        // Global Jet: 0 = ON ist erst glaubhaft, wenn der Schalter lebt.
+        let g = p("iniBuilds Global Jet");
+        let mut lauf = Lauf::default();
+        let mut belts = |v: f64| {
+            let mut s = SimSnapshot::default();
+            lauf.anwenden(g, &w(&[("L:TOGGLE_PAX_BELTS", v)]), &mut s);
+            s.seatbelts_sign
+        };
+        assert_eq!(belts(0.0), None);
+        assert_eq!(belts(2.0), Some(1));
+        assert_eq!(belts(1.0), Some(0));
+        assert_eq!(belts(0.0), Some(2));
     }
 
     #[test]

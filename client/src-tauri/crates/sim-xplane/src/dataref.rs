@@ -269,6 +269,39 @@ pub enum FieldId {
     /// `AirbusFBW/OHPLightSwitches[1]` — ToLiss-Fluegellicht 0/1 (alle
     /// fuenf ToLiss-Muster).
     TolissFluegellicht,
+    // ---- 22.12.2026: HubHop-Abgleich ----
+    /// `AirbusFBW/MasterWarn` / `MasterCaut` — ToLiss 0/1, an „Flugzeug
+    /// vermessen“ gesehen.
+    TolissMasterWarn,
+    TolissMasterCaut,
+    /// `AirbusFBW/OHPLightsATA30[0|2|4]` — ToLiss, ON-Lampen der Enteisung
+    /// Fluegel / Triebwerk 1 / Triebwerk 2 (HubHop-Output).
+    TolissWingAntiIce,
+    TolissEng1AntiIce,
+    TolissEng2AntiIce,
+    /// `1-sim/ckpt/lampsGlow/cptCAUTION` — FF777, gemessen 0/1.
+    Ff777MasterCaution,
+    /// `sim/cockpit2/annunciators/master_warning|master_caution` — Standard;
+    /// zaehlt erst, wenn das Flugzeug die Lampe einmal angesteuert hat.
+    StdMasterWarning,
+    StdMasterCaution,
+    // Standardprofil (22.12.2026): amtliche Datarefs fuer jedes Flugzeug.
+    ZiboKabinenhoehe,
+    ZiboFeuerglocke,
+    ZiboBaroStd,
+    /// IXEG 737-300, MCP-Anzeigen: 0 HDG SEL, 1 ALT HLD, 2 LNAV, 3 VOR LOC,
+    /// 4 APP, 5 CMD A, 6 CMD B, 7 A/T ARM.
+    Ixeg(u8),
+    StdAutothrottle,
+    StdUmkehrschub,
+    StdApuN1,
+    StdTat,
+    /// Nur mitgeschrieben: Index in [`ROH_KANDIDATEN`].
+    RohKandidat(u8),
+    /// `sim/cockpit/switches/anti_ice_inlet_heat` / `anti_ice_surf_heat` —
+    /// Standard-Enteisung Triebwerke/Fluegel, gleiche Regel.
+    StdTriebwerkEnteisung,
+    StdFluegelEnteisung,
     /// `AirbusFBW/OHPLightSwitches[12]` — ToLiss-NO-SMOKING 0=OFF 1=AUTO
     /// 2=ON (alle fuenf ToLiss-Muster).
     TolissRauchverbot,
@@ -278,8 +311,16 @@ pub enum FieldId {
     Ff777ApL,
     Ff777ApR,
     /// Weitere MCP-Lampen der FF777, gleiche Schwelle. HDG SEL hat keine
-    /// Lampe — „Heading" ist nur HDG HOLD.
+    /// Lampe — `Ff777HdgHold` belegt „Heading an", aber nicht „aus".
     Ff777HdgHold,
+    /// Lampe des Heading-Modus, die HDG SEL einschliesst (> 0.01 = an).
+    /// Grundeintrag FPS E-Jets (`ssg/B748/MCP/mcp_hdg_ann`); weitere Muster
+    /// biegen ihn im Profil um.
+    HdgLampe,
+    /// `B742/AP_panel/AP_nav_mode_sel` — Felis 747, NAV-Waehler 0 INS, 1 HDG,
+    /// 2 VOR LOC, 3 ILS, 4 LAND. Steht auch am Boden auf HDG; er zaehlt nur
+    /// mit einem Autopiloten in COMMAND.
+    FelisNavWaehler,
     Ff777AltHold,
     Ff777Lnav,
     Ff777Loc,
@@ -288,6 +329,9 @@ pub enum FieldId {
     /// `1-sim/ckpt/indLightTestSwitch/anim` — FF777, 0=DIM 1=BRT 2=TEST.
     /// In TEST leuchten alle Lampen; die MCP-Lampen zaehlen dann nicht.
     Ff777LampenTest,
+    /// `Rotate/aircraft/systems/annun_test_signal` — Lampentest der MD-11,
+    /// 1 = laeuft. Sperrt nur die Warnlampen; AP und A/T sind dort Zustaende.
+    WarnlampenTest,
     /// FlightFactor-Fluegellicht 0/1. Grundeintrag FF777
     /// (`1-sim/ckpt/wingLightSwitch/anim`); die Profile FF757/767 biegen
     /// ihn auf `anim/46/button` um.
@@ -359,6 +403,51 @@ pub struct DatarefEntry {
     pub name: &'static str,
     pub field: FieldId,
 }
+
+/// Rohwert eines STANDARD-Datarefs auf die Skala von `apply_field`. Nur fuer
+/// den Katalogeintrag selbst, nie fuer die Ersetzung eines Profils: Die
+/// 737-Lampe `alt_hld_status` liefert 0/1.
+pub fn standard_wert(field: FieldId, value: f64) -> f64 {
+    match field {
+        // altitude_hold_status 0=off 1=armed 2=captured (DataRefs.txt): „armed"
+        // ist nur die vorgewaehlte Hoehe und stand auch im Steigflug an.
+        FieldId::ApAltitude if value.is_finite() => f64::from(u8::from(value > 1.5)),
+        _ => value,
+    }
+}
+
+/// Schalter auf 0,1 genau, Hoehe/Kurs/Frequenz ganzzahlig — sonst schriebe
+/// jedes Rauschen eine Zeile ins Flug-Log.
+fn roh_gerundet(v: f32) -> f64 {
+    let v = f64::from(v);
+    if v.abs() >= 10.0 {
+        v.round()
+    } else {
+        (v * 10.0).round() / 10.0
+    }
+}
+
+/// Standardprofil, Stufe 2: Standard-Datarefs, bei denen offen ist, ob Add-ons
+/// sie bedienen. Sie laufen nur roh ins Flug-Log (`cockpit_rohwerte`); erst
+/// echte Fluege entscheiden, ob sie ausgewertet werden.
+pub const ROH_KANDIDATEN: [&str; 13] = [
+    "sim/cockpit2/switches/landing_lights_switch[0]",
+    "sim/cockpit2/switches/landing_lights_switch[1]",
+    "sim/cockpit2/switches/landing_lights_switch[2]",
+    "sim/cockpit2/switches/landing_lights_switch[3]",
+    "sim/cockpit2/ice/ice_pitot_heat_on_copilot",
+    "sim/cockpit2/ice/ice_AOA_heat_on",
+    "sim/cockpit2/autopilot/altitude_dial_ft",
+    "sim/cockpit2/autopilot/heading_dial_deg_mag_pilot",
+    "sim/cockpit2/radios/actuators/com1_frequency_hz_833",
+    "sim/cockpit2/radios/actuators/com2_frequency_hz_833",
+    // Zibo: welche der beiden zeigt „regelt"?
+    "laminar/B738/autopilot/autothrottle_status1",
+    "laminar/B738/autopilot/autothrottle_on_pfd",
+    // Add-ons mit eigenem Drucksystem lassen ihn womoeglich ungepflegt — eine
+    // falsche rote Warnung waere schlimmer als keine.
+    "sim/cockpit2/annunciators/cabin_altitude_12500",
+];
 
 /// The subscription catalog. Order is the wire index.
 pub const CATALOG: &[DatarefEntry] = &[
@@ -941,6 +1030,108 @@ pub const CATALOG: &[DatarefEntry] = &[
         field: FieldId::TolissRauchverbot,
     },
     DatarefEntry {
+        name: "AirbusFBW/MasterWarn",
+        field: FieldId::TolissMasterWarn,
+    },
+    DatarefEntry {
+        name: "AirbusFBW/MasterCaut",
+        field: FieldId::TolissMasterCaut,
+    },
+    DatarefEntry {
+        name: "AirbusFBW/OHPLightsATA30[0]",
+        field: FieldId::TolissWingAntiIce,
+    },
+    DatarefEntry {
+        name: "AirbusFBW/OHPLightsATA30[2]",
+        field: FieldId::TolissEng1AntiIce,
+    },
+    DatarefEntry {
+        name: "AirbusFBW/OHPLightsATA30[4]",
+        field: FieldId::TolissEng2AntiIce,
+    },
+    DatarefEntry {
+        name: "1-sim/ckpt/lampsGlow/cptCAUTION",
+        field: FieldId::Ff777MasterCaution,
+    },
+    DatarefEntry {
+        name: "sim/cockpit/switches/anti_ice_inlet_heat",
+        field: FieldId::StdTriebwerkEnteisung,
+    },
+    DatarefEntry {
+        name: "sim/cockpit/switches/anti_ice_surf_heat",
+        field: FieldId::StdFluegelEnteisung,
+    },
+    DatarefEntry {
+        name: "sim/cockpit2/annunciators/master_warning",
+        field: FieldId::StdMasterWarning,
+    },
+    DatarefEntry {
+        name: "sim/cockpit2/annunciators/master_caution",
+        field: FieldId::StdMasterCaution,
+    },
+    // Zibo-737 und IXEG 737-300 (HubHop, 22.12.2026).
+    DatarefEntry {
+        name: "laminar/B738/annunciator/cabin_alt",
+        field: FieldId::ZiboKabinenhoehe,
+    },
+    DatarefEntry {
+        name: "laminar/B738/annunciator/fire_bell_annun",
+        field: FieldId::ZiboFeuerglocke,
+    },
+    DatarefEntry {
+        name: "laminar/B738/EFIS/baro_std_box_pilot_show",
+        field: FieldId::ZiboBaroStd,
+    },
+    DatarefEntry {
+        name: "ixeg/733/MCP/mcp_hdg_ann",
+        field: FieldId::Ixeg(0),
+    },
+    DatarefEntry {
+        name: "ixeg/733/MCP/mcp_alt_hold_ann",
+        field: FieldId::Ixeg(1),
+    },
+    DatarefEntry {
+        name: "ixeg/733/MCP/mcp_lnav_ann",
+        field: FieldId::Ixeg(2),
+    },
+    DatarefEntry {
+        name: "ixeg/733/MCP/mcp_vor_loc_ann",
+        field: FieldId::Ixeg(3),
+    },
+    DatarefEntry {
+        name: "ixeg/733/MCP/mcp_app_ann",
+        field: FieldId::Ixeg(4),
+    },
+    DatarefEntry {
+        name: "ixeg/733/MCP/mcp_a_comm_ann",
+        field: FieldId::Ixeg(5),
+    },
+    DatarefEntry {
+        name: "ixeg/733/MCP/mcp_b_comm_ann",
+        field: FieldId::Ixeg(6),
+    },
+    DatarefEntry {
+        name: "ixeg/733/MCP/mcp_at_arm_ann",
+        field: FieldId::Ixeg(7),
+    },
+    // Standardprofil, Bedeutung aus Laminars DataRefs.txt.
+    DatarefEntry {
+        name: "sim/cockpit2/autopilot/autothrottle_enabled",
+        field: FieldId::StdAutothrottle,
+    },
+    DatarefEntry {
+        name: "sim/cockpit2/annunciators/reverser_deployed",
+        field: FieldId::StdUmkehrschub,
+    },
+    DatarefEntry {
+        name: "sim/cockpit2/electrical/APU_N1_percent",
+        field: FieldId::StdApuN1,
+    },
+    DatarefEntry {
+        name: "sim/cockpit2/temperature/outside_air_LE_temp_degc",
+        field: FieldId::StdTat,
+    },
+    DatarefEntry {
         name: "1-sim/ckpt/lampsGlow/mcpCaptAP",
         field: FieldId::Ff777ApL,
     },
@@ -951,6 +1142,14 @@ pub const CATALOG: &[DatarefEntry] = &[
     DatarefEntry {
         name: "1-sim/ckpt/lampsGlow/mcpHdgHOLD",
         field: FieldId::Ff777HdgHold,
+    },
+    DatarefEntry {
+        name: "ssg/B748/MCP/mcp_hdg_ann",
+        field: FieldId::HdgLampe,
+    },
+    DatarefEntry {
+        name: "B742/AP_panel/AP_nav_mode_sel",
+        field: FieldId::FelisNavWaehler,
     },
     DatarefEntry {
         name: "1-sim/ckpt/lampsGlow/mcpAltHOLD",
@@ -975,6 +1174,10 @@ pub const CATALOG: &[DatarefEntry] = &[
     DatarefEntry {
         name: "1-sim/ckpt/indLightTestSwitch/anim",
         field: FieldId::Ff777LampenTest,
+    },
+    DatarefEntry {
+        name: "Rotate/aircraft/systems/annun_test_signal",
+        field: FieldId::WarnlampenTest,
     },
     DatarefEntry {
         name: "1-sim/ckpt/wingLightSwitch/anim",
@@ -1086,6 +1289,59 @@ pub const CATALOG: &[DatarefEntry] = &[
     DatarefEntry {
         name: "sim/flightmodel/position/elevation",
         field: FieldId::AltitudeTrueM,
+    },
+    // Zuletzt: Gehen bei RREF Abos verloren, dann nicht die wichtigen.
+    DatarefEntry {
+        name: ROH_KANDIDATEN[0],
+        field: FieldId::RohKandidat(0),
+    },
+    DatarefEntry {
+        name: ROH_KANDIDATEN[1],
+        field: FieldId::RohKandidat(1),
+    },
+    DatarefEntry {
+        name: ROH_KANDIDATEN[2],
+        field: FieldId::RohKandidat(2),
+    },
+    DatarefEntry {
+        name: ROH_KANDIDATEN[3],
+        field: FieldId::RohKandidat(3),
+    },
+    DatarefEntry {
+        name: ROH_KANDIDATEN[4],
+        field: FieldId::RohKandidat(4),
+    },
+    DatarefEntry {
+        name: ROH_KANDIDATEN[5],
+        field: FieldId::RohKandidat(5),
+    },
+    DatarefEntry {
+        name: ROH_KANDIDATEN[6],
+        field: FieldId::RohKandidat(6),
+    },
+    DatarefEntry {
+        name: ROH_KANDIDATEN[7],
+        field: FieldId::RohKandidat(7),
+    },
+    DatarefEntry {
+        name: ROH_KANDIDATEN[8],
+        field: FieldId::RohKandidat(8),
+    },
+    DatarefEntry {
+        name: ROH_KANDIDATEN[9],
+        field: FieldId::RohKandidat(9),
+    },
+    DatarefEntry {
+        name: ROH_KANDIDATEN[10],
+        field: FieldId::RohKandidat(10),
+    },
+    DatarefEntry {
+        name: ROH_KANDIDATEN[11],
+        field: FieldId::RohKandidat(11),
+    },
+    DatarefEntry {
+        name: ROH_KANDIDATEN[12],
+        field: FieldId::RohKandidat(12),
     },
 ];
 
@@ -1327,16 +1583,45 @@ pub struct XPlaneState {
     pub a333_alt_rpt_knob: Option<f32>,
     pub toliss_fluegellicht: Option<bool>,
     pub toliss_rauchverbot: Option<f32>,
+    pub toliss_master_warn: Option<bool>,
+    pub toliss_master_caut: Option<bool>,
+    pub toliss_wing_anti_ice: Option<bool>,
+    pub toliss_eng1_anti_ice: Option<bool>,
+    pub toliss_eng2_anti_ice: Option<bool>,
+    pub ff777_master_caution: Option<bool>,
+    /// HDG/ALT/NAV/APPR der Standard-Datarefs: schon einmal AN in diesem
+    /// Flugzeug? Add-ons mit eigenem Autopiloten lassen sie dauerhaft auf 0.
+    pub ap_modus_gesehen: [bool; 4],
+    /// Standard-Warnlampen; `None`, bis sie einmal geleuchtet haben.
+    pub std_master_warning: Option<bool>,
+    pub std_master_caution: Option<bool>,
+    pub std_triebwerk_enteisung: Option<bool>,
+    /// Schubautomatik regelt (`autothrottle_enabled` >= 1), ab einmal AN.
+    pub std_autothrottle: Option<bool>,
+    pub std_umkehrschub: Option<bool>,
+    pub zibo_kabinenhoehe: Option<bool>,
+    /// Zibo `fire_bell_annun`: FIRE-WARN-Lampe, die 737 hat kein MASTER WARNING.
+    pub zibo_feuerglocke: Option<bool>,
+    pub zibo_baro_std: Option<bool>,
+    /// IXEG-MCP-Anzeigen, siehe [`FieldId::Ixeg`].
+    pub ixeg: [Option<bool>; 8],
+    pub std_apu_n1: Option<f32>,
+    pub std_tat_c: Option<f32>,
+    pub roh_kandidaten: [Option<f32>; ROH_KANDIDATEN.len()],
+    pub std_fluegel_enteisung: Option<bool>,
     /// FF777-MCP-Lampen, roh (Leuchtkraft).
     pub ff777_ap_l: Option<f32>,
     pub ff777_ap_r: Option<f32>,
     pub ff777_hdg_hold: Option<f32>,
+    pub hdg_lampe: Option<f32>,
+    pub felis_nav_waehler: Option<f32>,
     pub ff777_alt_hold: Option<f32>,
     pub ff777_lnav: Option<f32>,
     pub ff777_loc: Option<f32>,
     pub ff777_app: Option<f32>,
     pub ff777_at: Option<f32>,
     pub ff777_lampen_test: Option<f32>,
+    pub warnlampen_test: Option<f32>,
     pub ff_fluegellicht: Option<bool>,
     pub ff_anschnallzeichen: Option<f32>,
     pub ff_rauchverbot: Option<f32>,
@@ -1590,6 +1875,10 @@ pub fn addon_quelle(field: FieldId) -> bool {
             | FieldId::B738XpdrKnob
             | FieldId::B738CmdB
             | FieldId::B738LogoLight
+            | FieldId::ZiboKabinenhoehe
+            | FieldId::ZiboFeuerglocke
+            | FieldId::ZiboBaroStd
+            | FieldId::Ixeg(_)
             | FieldId::B738WingHeat
             | FieldId::B738Eng1Heat
             | FieldId::B738Eng2Heat
@@ -1620,15 +1909,24 @@ pub fn addon_quelle(field: FieldId) -> bool {
             | FieldId::A333AltRptKnob
             | FieldId::TolissFluegellicht
             | FieldId::TolissRauchverbot
+            | FieldId::TolissMasterWarn
+            | FieldId::TolissMasterCaut
+            | FieldId::TolissWingAntiIce
+            | FieldId::TolissEng1AntiIce
+            | FieldId::TolissEng2AntiIce
+            | FieldId::Ff777MasterCaution
             | FieldId::Ff777ApL
             | FieldId::Ff777ApR
             | FieldId::Ff777HdgHold
+            | FieldId::HdgLampe
+            | FieldId::FelisNavWaehler
             | FieldId::Ff777AltHold
             | FieldId::Ff777Lnav
             | FieldId::Ff777Loc
             | FieldId::Ff777App
             | FieldId::Ff777At
             | FieldId::Ff777LampenTest
+            | FieldId::WarnlampenTest
             | FieldId::FfFluegellicht
             | FieldId::FfAnschnallzeichen
             | FieldId::FfRauchverbot
@@ -1659,8 +1957,9 @@ fn ff_autobrake_label(roh: f32) -> Option<&'static str> {
     if !roh.is_finite() {
         return None;
     }
-    const STUFEN: [&str; 8] = ["RTO", "OFF", "DISARM", "1", "2", "3", "4", "MAX"];
-    let i = (roh + 0.5).floor().clamp(0.0, 7.0) as usize;
+    // Ab 8: Muster mit Namen statt Zahlen (E-Jets, MD-11, Gulfstream, 737-200).
+    const STUFEN: [&str; 12] = ["RTO", "OFF", "DISARM", "1", "2", "3", "4", "MAX", "LO", "MED", "HI", "MIN"];
+    let i = (roh + 0.5).floor().clamp(0.0, 11.0) as usize;
     Some(STUFEN[i])
 }
 
@@ -1696,8 +1995,18 @@ impl XPlaneState {
     /// Flugzeugwechsel: die Standard-Schilder zaehlen erst wieder ab dem
     /// ersten Wert ≠ 0 des neuen Flugzeugs.
     pub fn standard_schilder_vergessen(&mut self) {
+        self.ap_modus_gesehen = [false; 4];
         self.std_anschnallzeichen = None;
         self.std_rauchverbot = None;
+        self.std_master_warning = None;
+        self.std_master_caution = None;
+        self.std_triebwerk_enteisung = None;
+        self.std_autothrottle = None;
+        self.std_umkehrschub = None;
+        self.std_apu_n1 = None;
+        self.std_tat_c = None;
+        self.roh_kandidaten = Default::default();
+        self.std_fluegel_enteisung = None;
     }
 
     /// Eine Add-on-Quelle vergessen (Flugzeugwechsel oder nicht bestaetigt):
@@ -1714,6 +2023,10 @@ impl XPlaneState {
             FieldId::B738XpdrKnob => self.b738_xpdr_knob = None,
             FieldId::B738CmdB => self.b738_cmd_b = false,
             FieldId::B738LogoLight => self.b738_logo_light = None,
+            FieldId::ZiboKabinenhoehe => self.zibo_kabinenhoehe = None,
+            FieldId::ZiboFeuerglocke => self.zibo_feuerglocke = None,
+            FieldId::ZiboBaroStd => self.zibo_baro_std = None,
+            FieldId::Ixeg(i) => self.ixeg[i as usize] = None,
             FieldId::B738WingHeat => self.b738_wing_heat = None,
             FieldId::B738Eng1Heat => self.b738_eng1_heat = None,
             FieldId::B738Eng2Heat => self.b738_eng2_heat = None,
@@ -1744,15 +2057,24 @@ impl XPlaneState {
             FieldId::A333AltRptKnob => self.a333_alt_rpt_knob = None,
             FieldId::TolissFluegellicht => self.toliss_fluegellicht = None,
             FieldId::TolissRauchverbot => self.toliss_rauchverbot = None,
+            FieldId::TolissMasterWarn => self.toliss_master_warn = None,
+            FieldId::TolissMasterCaut => self.toliss_master_caut = None,
+            FieldId::TolissWingAntiIce => self.toliss_wing_anti_ice = None,
+            FieldId::TolissEng1AntiIce => self.toliss_eng1_anti_ice = None,
+            FieldId::TolissEng2AntiIce => self.toliss_eng2_anti_ice = None,
+            FieldId::Ff777MasterCaution => self.ff777_master_caution = None,
             FieldId::Ff777ApL => self.ff777_ap_l = None,
             FieldId::Ff777ApR => self.ff777_ap_r = None,
             FieldId::Ff777HdgHold => self.ff777_hdg_hold = None,
+            FieldId::HdgLampe => self.hdg_lampe = None,
+            FieldId::FelisNavWaehler => self.felis_nav_waehler = None,
             FieldId::Ff777AltHold => self.ff777_alt_hold = None,
             FieldId::Ff777Lnav => self.ff777_lnav = None,
             FieldId::Ff777Loc => self.ff777_loc = None,
             FieldId::Ff777App => self.ff777_app = None,
             FieldId::Ff777At => self.ff777_at = None,
             FieldId::Ff777LampenTest => self.ff777_lampen_test = None,
+            FieldId::WarnlampenTest => self.warnlampen_test = None,
             FieldId::FfFluegellicht => self.ff_fluegellicht = None,
             FieldId::FfAnschnallzeichen => self.ff_anschnallzeichen = None,
             FieldId::FfRauchverbot => self.ff_rauchverbot = None,
@@ -1847,10 +2169,23 @@ impl XPlaneState {
             FieldId::LightTaxi => self.light_taxi = value > 0.5,
             FieldId::LightNav => self.light_nav = value > 0.5,
             FieldId::ApMaster => self.ap_master = value > 0.5,
-            FieldId::ApHeading => self.ap_heading = value > 0.5,
-            FieldId::ApAltitude => self.ap_altitude = value > 0.5,
-            FieldId::ApNav => self.ap_nav = value > 0.5,
-            FieldId::ApApproach => self.ap_approach = value > 0.5,
+            FieldId::ApHeading => {
+                self.ap_heading = value > 0.5;
+                self.ap_modus_gesehen[0] |= self.ap_heading;
+            }
+            FieldId::ApAltitude => {
+                // Skala des Standards: siehe [`standard_wert`].
+                self.ap_altitude = value > 0.5;
+                self.ap_modus_gesehen[1] |= self.ap_altitude;
+            }
+            FieldId::ApNav => {
+                self.ap_nav = value > 0.5;
+                self.ap_modus_gesehen[2] |= self.ap_nav;
+            }
+            FieldId::ApApproach => {
+                self.ap_approach = value > 0.5;
+                self.ap_modus_gesehen[3] |= self.ap_approach;
+            }
             FieldId::SpoilersHandle => self.spoilers_handle = value,
             FieldId::StallWarning => self.stall_warning = value > 0.5,
             FieldId::BatteryMaster => self.battery_master = value > 0.5,
@@ -1886,6 +2221,11 @@ impl XPlaneState {
             FieldId::B738XpdrKnob => self.b738_xpdr_knob = Some(value),
             FieldId::B738CmdB => self.b738_cmd_b = value > 0.5,
             FieldId::B738LogoLight => self.b738_logo_light = Some(value > 0.5),
+            FieldId::ZiboKabinenhoehe => self.zibo_kabinenhoehe = Some(value > 0.5),
+            FieldId::ZiboFeuerglocke => self.zibo_feuerglocke = Some(value > 0.5),
+            FieldId::ZiboBaroStd => self.zibo_baro_std = Some(value > 0.5),
+            // Auch gedimmte Anzeigen zaehlen.
+            FieldId::Ixeg(i) => self.ixeg[i as usize] = Some(value > 0.05),
             FieldId::B738WingHeat => self.b738_wing_heat = Some(value > 0.5),
             FieldId::B738Eng1Heat => self.b738_eng1_heat = Some(value > 0.5),
             FieldId::B738Eng2Heat => self.b738_eng2_heat = Some(value > 0.5),
@@ -1917,15 +2257,66 @@ impl XPlaneState {
             FieldId::A333AltRptKnob => self.a333_alt_rpt_knob = Some(value),
             FieldId::TolissFluegellicht => self.toliss_fluegellicht = Some(value > 0.5),
             FieldId::TolissRauchverbot => self.toliss_rauchverbot = Some(value),
+            FieldId::TolissMasterWarn => self.toliss_master_warn = Some(value > 0.5),
+            FieldId::TolissMasterCaut => self.toliss_master_caut = Some(value > 0.5),
+            FieldId::TolissWingAntiIce => self.toliss_wing_anti_ice = Some(value > 0.5),
+            FieldId::TolissEng1AntiIce => self.toliss_eng1_anti_ice = Some(value > 0.5),
+            FieldId::TolissEng2AntiIce => self.toliss_eng2_anti_ice = Some(value > 0.5),
+            FieldId::Ff777MasterCaution => self.ff777_master_caution = Some(value > 0.5),
+            FieldId::StdMasterWarning => {
+                if value > 0.5 || self.std_master_warning.is_some() {
+                    self.std_master_warning = Some(value > 0.5);
+                }
+            }
+            FieldId::StdAutothrottle => {
+                // -1 = hart aus, 0 = nur scharf, ab 1 regelt sie.
+                if value > 0.5 || self.std_autothrottle.is_some() {
+                    self.std_autothrottle = Some(value > 0.5);
+                }
+            }
+            FieldId::StdUmkehrschub => self.std_umkehrschub = Some(value > 0.5),
+            // Ein Muster ohne APU liefert dauerhaft 0 → unbekannt.
+            FieldId::StdApuN1 => {
+                if value > 0.5 || self.std_apu_n1.is_some() {
+                    self.std_apu_n1 = Some(value);
+                }
+            }
+            FieldId::StdTat => self.std_tat_c = Some(value),
+            // RREF liefert 0 auch fuer Namen, die es nicht gibt — 0 zaehlt erst,
+            // wenn der Wert in diesem Flugzeug schon einmal lebte.
+            FieldId::RohKandidat(i) => {
+                let platz = &mut self.roh_kandidaten[i as usize];
+                if value != 0.0 || platz.is_some() {
+                    *platz = Some(value);
+                }
+            }
+            FieldId::StdTriebwerkEnteisung => {
+                if value > 0.5 || self.std_triebwerk_enteisung.is_some() {
+                    self.std_triebwerk_enteisung = Some(value > 0.5);
+                }
+            }
+            FieldId::StdFluegelEnteisung => {
+                if value > 0.5 || self.std_fluegel_enteisung.is_some() {
+                    self.std_fluegel_enteisung = Some(value > 0.5);
+                }
+            }
+            FieldId::StdMasterCaution => {
+                if value > 0.5 || self.std_master_caution.is_some() {
+                    self.std_master_caution = Some(value > 0.5);
+                }
+            }
             FieldId::Ff777ApL => self.ff777_ap_l = Some(value),
             FieldId::Ff777ApR => self.ff777_ap_r = Some(value),
             FieldId::Ff777HdgHold => self.ff777_hdg_hold = Some(value),
+            FieldId::HdgLampe => self.hdg_lampe = Some(value),
+            FieldId::FelisNavWaehler => self.felis_nav_waehler = Some(value),
             FieldId::Ff777AltHold => self.ff777_alt_hold = Some(value),
             FieldId::Ff777Lnav => self.ff777_lnav = Some(value),
             FieldId::Ff777Loc => self.ff777_loc = Some(value),
             FieldId::Ff777App => self.ff777_app = Some(value),
             FieldId::Ff777At => self.ff777_at = Some(value),
             FieldId::Ff777LampenTest => self.ff777_lampen_test = Some(value),
+            FieldId::WarnlampenTest => self.warnlampen_test = Some(value),
             FieldId::FfFluegellicht => self.ff_fluegellicht = Some(value >= 0.5),
             FieldId::FfAnschnallzeichen => self.ff_anschnallzeichen = Some(value),
             FieldId::FfRauchverbot => self.ff_rauchverbot = Some(value),
@@ -1969,26 +2360,123 @@ impl XPlaneState {
         }
     }
 
-    /// Convert the accumulated state to a fresh `SimSnapshot`. The
-    /// timestamp is stamped at conversion time (UTC now). Fields
-    /// without an X-Plane equivalent stay at SimSnapshot's `Default`
-    /// (None for Options, sensible zeros for required fields).
-    /// ToLiss-Autopilotmodi aus dem FMA: (HDG, NAV, ALT, APPR). Ohne
-    /// ToLiss-Werte alles `false` (dann gilt allein der Standard).
-    fn toliss_ap_modi(&self) -> (bool, bool, bool, bool) {
+    /// Autopilotmodus `i` (HDG, ALT, NAV, APPR). Liefert das Add-on eine
+    /// fuer diesen Modus eine eigene Quelle, gilt nur sie. Sonst der
+    /// Standard — „aus" erst, wenn er in diesem Flugzeug schon einmal an war.
+    fn ap_modus(&self, i: usize) -> Option<bool> {
+        if self.toliss_ap_lateral_mode.is_some() || self.toliss_ap_vertical_mode.is_some() {
+            let (hdg, nav, alt, appr) = self.toliss_ap_modi();
+            return [hdg, alt, nav, appr][i];
+        }
+        if let Some(modus) = self.felis_modus(i) {
+            return modus;
+        }
+        // Nur HDG HOLD hat eine Lampe: leuchtet sie nicht, kann HDG SEL
+        // laufen. „Aus" gilt erst ohne Autopilot oder mit einem anderen
+        // Quermodus.
+        if i == 0 && self.hdg_lampe.is_none() && self.ff777_hdg_hold.is_some() {
+            if self.ff777_lampe(self.ff777_hdg_hold) {
+                return Some(true);
+            }
+            let anderer = [self.ff777_lnav, self.ff777_loc, self.ff777_app];
+            return (!self.ap_an() || anderer.iter().any(|v| self.ff777_lampe(*v))).then_some(false);
+        }
+        let lampen: &[Option<f32>] = match i {
+            0 => &[self.hdg_lampe],
+            1 => &[self.ff777_alt_hold],
+            2 => &[self.ff777_lnav],
+            // LOC zaehlt wie bei PMDG/iFly als Anflug, nicht als NAV.
+            _ => &[self.ff777_app, self.ff777_loc],
+        };
+        // Je Modus: Rotate MD-11 und Felis 747 belegen nur einzelne dieser
+        // Lampen, die uebrigen Modi sind dort unbekannt.
+        if lampen.iter().any(|v| v.is_some()) {
+            return Some(lampen.iter().any(|v| self.ff777_lampe(*v)));
+        }
+        let ixeg = match i {
+            3 => &self.ixeg[3..5],
+            _ => &self.ixeg[i..=i],
+        };
+        if ixeg.iter().any(|v| v.is_some()) {
+            return Some(ixeg.contains(&Some(true)));
+        }
+        let standard = [self.ap_heading, self.ap_altitude, self.ap_nav, self.ap_approach][i];
+        self.ap_modus_gesehen[i].then_some(standard)
+    }
+
+    /// Quermodus der Felis 747 aus dem NAV-Waehler; aussen `None`: keine
+    /// Felis (oder ALT, das eine eigene Lampe hat), innen `None`: unbekannt.
+    /// VOR LOC sagt nicht, ob ein VOR oder ein Localizer geflogen wird.
+    fn felis_modus(&self, i: usize) -> Option<Option<bool>> {
+        let stellung = self.felis_nav_waehler?;
+        if i == 1 {
+            return None;
+        }
+        let ap = [self.ff777_ap_l, self.ff777_ap_r];
+        if ap.iter().all(|v| v.is_none()) {
+            return Some(None);
+        }
+        if !ap.iter().flatten().any(|v| *v > 1.5) {
+            return Some(Some(false));
+        }
+        Some(match stellung.round() as i32 {
+            0 => Some(i == 2),
+            1 => Some(i == 0),
+            2 => (i == 0).then_some(false),
+            3 | 4 => Some(i == 3),
+            _ => None,
+        })
+    }
+
+    /// Laeuft ein Lampentest, der MASTER WARNING/CAUTION leuchten laesst?
+    fn warnlampentest(&self) -> bool {
+        self.ff777_lampen_test.is_some_and(|t| t >= 1.5)
+            || self.warnlampen_test.is_some_and(|t| t > 0.5)
+    }
+
+    /// Autopilot eingekuppelt, aus jeder bekannten Quelle.
+    fn ap_an(&self) -> bool {
+        self.ap_master
+            || self.toliss_ap1
+            || self.toliss_ap2
+            || self.b738_cmd_b
+            || self.ixeg[5] == Some(true)
+            || self.ixeg[6] == Some(true)
+            || self.ff777_lampe(self.ff777_ap_l)
+            || self.ff777_lampe(self.ff777_ap_r)
+    }
+
+    /// Wert aus einem Profil: NaN heisst „diese Stellung sagt nichts"
+    /// ([`crate::profile::UNBEKANNT`]) — das Feld wird wieder unbekannt.
+    pub(crate) fn profilwert(&mut self, field: FieldId, value: f32) {
+        if value.is_nan() && addon_quelle(field) {
+            self.addon_leeren(field);
+        } else {
+            self.apply_field(field, value);
+        }
+    }
+
+    /// ToLiss-Autopilotmodi aus dem FMA: (HDG, NAV, ALT, APPR).
+    /// Fehlt eine der beiden FMA-Quellen, bleiben ihre Modi unbekannt.
+    fn toliss_ap_modi(&self) -> (Option<bool>, Option<bool>, Option<bool>, Option<bool>) {
         let modus = |v: Option<f32>| v.filter(|x| x.is_finite()).map(|x| x.round() as i32);
         let lat = modus(self.toliss_ap_lateral_mode);
         let vert = modus(self.toliss_ap_vertical_mode);
-        let hdg = lat == Some(101);
-        let nav = matches!(lat, Some(2 | 9));
-        let alt = matches!(vert, Some(3 | 4 | 103 | 104 | 105));
+        let hdg = lat.map(|l| l == 101);
+        let nav = lat.map(|l| matches!(l, 2 | 9));
+        let alt = vert.map(|v| matches!(v, 3 | 4 | 103 | 104 | 105));
         let appr = self.toliss_appr_lampe == Some(true)
             || self.toliss_loc_lampe == Some(true)
             || matches!(lat, Some(6 | 7))
             || matches!(vert, Some(6 | 7 | 8 | 10 | 11));
+        let appr = (appr || (lat.is_some() && vert.is_some())).then_some(appr);
         (hdg, nav, alt, appr)
     }
 
+    /// Convert the accumulated state to a fresh `SimSnapshot`. The
+    /// timestamp is stamped at conversion time (UTC now). Fields
+    /// without an X-Plane equivalent stay at SimSnapshot's `Default`
+    /// (None for Options, sensible zeros for required fields).
     pub fn to_snapshot(&self, simulator: Simulator) -> SimSnapshot {
         const M_PER_FT: f64 = 0.3048;
         const KT_PER_MS: f32 = 1.9438445; // 1 m/s = 1.9438 knots
@@ -2205,7 +2693,7 @@ impl XPlaneState {
                 None
             },
             outside_air_temp_c: Some(self.oat_c),
-            total_air_temp_c: None,
+            total_air_temp_c: self.std_tat_c,
             mach: if self.mach > 0.0 {
                 Some(self.mach)
             } else {
@@ -2263,36 +2751,11 @@ impl XPlaneState {
             // aircraft that serves them simply wins the OR). Same
             // tiebreaker pattern as the A346/Fenix LVar mapping on the
             // MSFS side.
-            autopilot_master: Some(
-                self.ap_master
-                    || self.toliss_ap1
-                    || self.toliss_ap2
-                    || self.b738_cmd_b
-                    || self.ff777_lampe(self.ff777_ap_l)
-                    || self.ff777_lampe(self.ff777_ap_r),
-            ),
-            // Standard ODER ToLiss-FMA (der ToLiss setzt die Standard-
-            // Statuswerte nie), siehe `toliss_ap_modi`; FF777 aus den
-            // MCP-Lampen.
-            autopilot_heading: Some(
-                self.ap_heading
-                    || self.toliss_ap_modi().0
-                    || self.ff777_lampe(self.ff777_hdg_hold),
-            ),
-            autopilot_altitude: Some(
-                self.ap_altitude
-                    || self.toliss_ap_modi().2
-                    || self.ff777_lampe(self.ff777_alt_hold),
-            ),
-            autopilot_nav: Some(
-                self.ap_nav
-                    || self.toliss_ap_modi().1
-                    || self.ff777_lampe(self.ff777_lnav)
-                    || self.ff777_lampe(self.ff777_loc),
-            ),
-            autopilot_approach: Some(
-                self.ap_approach || self.toliss_ap_modi().3 || self.ff777_lampe(self.ff777_app),
-            ),
+            autopilot_master: Some(self.ap_an()),
+            autopilot_heading: self.ap_modus(0),
+            autopilot_altitude: self.ap_modus(1),
+            autopilot_nav: self.ap_modus(2),
+            autopilot_approach: self.ap_modus(3),
             // v0.16.7: ToLiss `AirbusFBW/ATHRmode` (0 = off, >0 =
             // armed/active) is the first verified X-Plane A/THR state
             // source. Presence-gated via `toliss_athr_seen`: X-Plane
@@ -2307,7 +2770,8 @@ impl XPlaneState {
             } else if self.ff777_at.is_some() {
                 Some(self.ff777_lampe(self.ff777_at))
             } else {
-                None
+                // IXEG: ARM-Anzeige, wie bei der PMDG 737.
+                self.ixeg[7].or(self.std_autothrottle)
             },
             // `autothrottle_is_arm` ist nur ein Zusatz zu `autothrottle_on`
             // („dessen An ist ARM“) — beim Zibo gibt es fuer
@@ -2329,19 +2793,27 @@ impl XPlaneState {
             pushback_state: None,
             // Standard ODER ToLiss-Master (der ToLiss setzt den Standard nie).
             apu_switch: Some(self.apu_switch || self.toliss_apu_master == Some(true)),
-            apu_pct_rpm: None,
+            apu_pct_rpm: self.std_apu_n1,
             battery_master: Some(self.battery_master),
             avionics_master: Some(self.avionics_master),
             // vPilot gibt es nur für MSFS/P3D; X-Plane meldet keinen COM-Strom.
             com_strom: None,
             pitot_heat: Some(self.pitot_heat),
-            // Zibo/Laminar-737 (Doku „ANTI ICE SWITCHES“); andere Muster:
-            // unbekannt.
-            engine_anti_ice: match (self.b738_eng1_heat, self.b738_eng2_heat) {
-                (None, None) => None,
-                (a, b) => Some(a == Some(true) || b == Some(true)),
+            // Zibo/Laminar-737 (Doku „ANTI ICE SWITCHES“) und ToLiss, sonst der
+            // Standard-Schalter ab dem ersten Einschalten.
+            engine_anti_ice: match (
+                self.b738_eng1_heat.or(self.toliss_eng1_anti_ice),
+                self.b738_eng2_heat.or(self.toliss_eng2_anti_ice),
+            ) {
+                (Some(true), _) | (_, Some(true)) => Some(true),
+                (Some(false), Some(false)) => Some(false),
+                // Eine Seite auf AUTO oder ohne Quelle: „aus" waere geraten.
+                _ => self.std_triebwerk_enteisung,
             },
-            wing_anti_ice: self.b738_wing_heat,
+            wing_anti_ice: self
+                .b738_wing_heat
+                .or(self.toliss_wing_anti_ice)
+                .or(self.std_fluegel_enteisung),
             // v0.3.0 — Boeing 737-family lights via laminar/B738/...
             // DataRef. Some(...) when the value is non-zero in the
             // RREF feed; None when the DataRef doesn't exist on the
@@ -2474,18 +2946,26 @@ impl XPlaneState {
             design_vs0_kt: self.acf_vso.filter(|v| *v > 0.0).map(f64::from),
             flex_temp_c: None,
             thrust_gate: None,
-            master_caution: self.b738_master_caution,
-            master_warning: None,
+            // Add-on-Lampe vor Standard-Lampe.
+            master_caution: self
+                .b738_master_caution
+                .or(self.toliss_master_caut.map(|an| an && !self.warnlampentest()))
+                .or(self.ff777_master_caution.map(|an| an && !self.warnlampentest()))
+                .or(self.std_master_caution),
+            master_warning: self
+                .toliss_master_warn
+                .map(|an| an && !self.warnlampentest())
+                .or(self.zibo_feuerglocke).or(self.std_master_warning),
             managed_speed: None,
             managed_heading: None,
             managed_altitude: None,
-            reverser_deployed: None,
+            reverser_deployed: self.std_umkehrschub,
             ground_spoilers_active: None,
             eng_n1_pct,
-            baro_std: None,
+            baro_std: self.zibo_baro_std,
             fuel_per_tank_kg: None,
             below_gs_alert: None,
-            cabin_altitude_warning: None,
+            cabin_altitude_warning: self.zibo_kabinenhoehe,
             stab_out_of_trim: None,
             minimums_baro_ft: None,
             // v0.16.12 (#phase-v2): Schatten-Felder stempelt NUR der
@@ -2493,8 +2973,15 @@ impl XPlaneState {
             shadow_phase: None,
             shadow_segment: None,
             engine_signals,
-            // MSFS-Diagnosekanal (Audit 26.09.2026) — X-Plane fuellt ihn nicht.
-            cockpit_rohwerte: None,
+            // Standardprofil, Stufe 2.
+            cockpit_rohwerte: self.roh_kandidaten.iter().any(|v| v.is_some()).then(|| sim_core::CockpitRohwerte {
+                werte: ROH_KANDIDATEN
+                    .iter()
+                    .zip(&self.roh_kandidaten)
+                    .filter_map(|(n, v)| v.map(|v| (n.to_string(), roh_gerundet(v))))
+                    .collect(),
+                cfg_pfad: None,
+            }),
         }
     }
 }
@@ -3179,11 +3666,16 @@ mod cockpit_schalter_tests {
         assert_eq!(snap(7.0, 7.0, 0.0), (f, f, f, t));
         // Kein Modus (-1): nichts.
         assert_eq!(snap(-1.0, -1.0, 0.0), (f, f, f, f));
+        // Nur der Vertikalmodus (FlightFactor A350): HDG und NAV unbekannt.
+        let mut s = XPlaneState::default();
+        s.apply_field(FieldId::TolissApVerticalMode, 105.0);
+        let x = s.to_snapshot(Simulator::XPlane12);
+        assert_eq!([x.autopilot_heading, x.autopilot_nav, x.autopilot_altitude, x.autopilot_approach], [None, None, t, None]);
         // Ohne ToLiss-Werte bleibt der Standard maßgeblich.
         let mut s = XPlaneState::default();
         s.apply_field(FieldId::ApHeading, 1.0);
         let x = s.to_snapshot(Simulator::XPlane12);
-        assert_eq!((x.autopilot_heading, x.autopilot_nav), (t, f));
+        assert_eq!((x.autopilot_heading, x.autopilot_nav), (t, None), "NAV nie an = unbekannt");
     }
 
     #[test]
@@ -3385,16 +3877,160 @@ mod a333_und_quellen_tests {
             assert_eq!(snap.autopilot_approach, leer.autopilot_approach, "{}", e.name);
             assert_eq!(snap.light_wing, leer.light_wing, "{}", e.name);
             assert_eq!(snap.no_smoking_sign, leer.no_smoking_sign, "{}", e.name);
+            assert_eq!(snap.master_warning, leer.master_warning, "{}", e.name);
+            assert_eq!(snap.cabin_altitude_warning, leer.cabin_altitude_warning, "{}", e.name);
+            assert_eq!(snap.baro_std, leer.baro_std, "{}", e.name);
         }
     }
 
     // ---- P_-Profile (25.10.2026): Rohwerte wie in Michels Konfigurationen ----
 
     #[test]
+    fn standard_ap_modi_erst_ab_einmal_an_und_alt_erst_captured() {
+        let mut s = XPlaneState::default();
+        let modi = |s: &XPlaneState| {
+            let x = s.to_snapshot(Simulator::XPlane12);
+            [x.autopilot_heading, x.autopilot_altitude, x.autopilot_nav, x.autopilot_approach]
+        };
+        let felder = [FieldId::ApHeading, FieldId::ApAltitude, FieldId::ApNav, FieldId::ApApproach];
+        for f in felder {
+            s.apply_field(f, 0.0);
+        }
+        assert_eq!(modi(&s), [None; 4], "nie an = unbekannt");
+        let alt = |s: &mut XPlaneState, roh: f64| s.apply_field_f64(FieldId::ApAltitude, standard_wert(FieldId::ApAltitude, roh));
+        alt(&mut s, 1.0);
+        assert_eq!(modi(&s)[1], None, "armed ist nicht Hoehe halten");
+        for f in felder {
+            s.apply_field(f, 2.0);
+        }
+        assert_eq!(modi(&s), [Some(true); 4]);
+        alt(&mut s, 1.0);
+        assert_eq!(modi(&s)[1], Some(false));
+        alt(&mut s, 2.0);
+        assert_eq!(modi(&s)[1], Some(true));
+        for f in felder {
+            s.apply_field(f, 0.0);
+        }
+        assert_eq!(modi(&s), [Some(false); 4]);
+        s.standard_schilder_vergessen();
+        assert_eq!(modi(&s), [None; 4], "Flugzeugwechsel");
+    }
+
+    #[test]
+    fn zibo_und_ixeg_anzeigen() {
+        let snap = |s: &XPlaneState| s.to_snapshot(Simulator::XPlane12);
+        let mut s = XPlaneState::default();
+        for f in [FieldId::ZiboKabinenhoehe, FieldId::ZiboFeuerglocke, FieldId::ZiboBaroStd] {
+            s.apply_field(f, 1.0);
+        }
+        let x = snap(&s);
+        assert_eq!((x.cabin_altitude_warning, x.master_warning, x.baro_std), (Some(true), Some(true), Some(true)));
+        for (k, will) in [
+            (0, [true, false, false, false]),
+            (1, [false, true, false, false]),
+            (2, [false, false, true, false]),
+            (3, [false, false, false, true]),
+            (4, [false, false, false, true]),
+        ] {
+            let mut s = XPlaneState::default();
+            s.apply_field(FieldId::ApHeading, 2.0);
+            for i in 0..8 {
+                s.apply_field(FieldId::Ixeg(i), 0.0);
+            }
+            s.apply_field(FieldId::Ixeg(k), 1.0);
+            let x = snap(&s);
+            let modi = [x.autopilot_heading, x.autopilot_altitude, x.autopilot_nav, x.autopilot_approach];
+            assert_eq!(modi, will.map(Some), "{k}");
+            assert_eq!((x.autopilot_master, x.autothrottle_on), (Some(false), Some(false)), "{k}");
+        }
+        for (k, master, at) in [(5, true, false), (6, true, false), (7, false, true)] {
+            let mut s = XPlaneState::default();
+            s.apply_field(FieldId::Ixeg(7), 0.0);
+            s.apply_field(FieldId::Ixeg(k), 1.0);
+            let x = snap(&s);
+            assert_eq!((x.autopilot_master, x.autothrottle_on), (Some(master), Some(at)), "{k}");
+        }
+    }
+
+    #[test]
+    fn standardprofil_aus_amtlichen_datarefs() {
+        let mut s = XPlaneState::default();
+        let snap = |s: &XPlaneState| s.to_snapshot(Simulator::XPlane12);
+        let x = snap(&s);
+        assert_eq!((x.autothrottle_on, x.reverser_deployed), (None, None));
+        assert_eq!((x.apu_pct_rpm, x.total_air_temp_c), (None, None));
+        assert!(x.cockpit_rohwerte.is_none());
+        for f in [FieldId::StdAutothrottle, FieldId::StdUmkehrschub, FieldId::StdApuN1, FieldId::RohKandidat(12)] {
+            s.apply_field(f, 0.0);
+        }
+        let x = snap(&s);
+        assert_eq!((x.autothrottle_on, x.apu_pct_rpm), (None, None), "nie an = unbekannt");
+        // Umkehrschub: sofort „nein", sonst fehlte die erste Flanke.
+        assert_eq!(x.reverser_deployed, Some(false));
+        assert!(x.cockpit_rohwerte.is_none(), "0 heisst bei RREF auch: gibt es nicht");
+        s.apply_field(FieldId::StdAutothrottle, 1.0);
+        s.apply_field(FieldId::StdUmkehrschub, 1.0);
+        s.apply_field(FieldId::RohKandidat(12), 1.0);
+        s.apply_field(FieldId::StdApuN1, 98.0);
+        s.apply_field(FieldId::StdTat, -21.5);
+        s.apply_field(FieldId::RohKandidat(1), 0.5);
+        let x = snap(&s);
+        assert_eq!((x.autothrottle_on, x.reverser_deployed, x.cabin_altitude_warning), (Some(true), Some(true), None));
+        assert_eq!((x.apu_pct_rpm, x.total_air_temp_c), (Some(98.0), Some(-21.5)));
+        let roh = x.cockpit_rohwerte.unwrap().werte;
+        assert_eq!(roh.get(ROH_KANDIDATEN[1]), Some(&0.5));
+        assert_eq!(roh.len(), 2);
+        assert_eq!(x.light_landing, Some(false), "Kandidaten werden nicht gedeutet");
+        s.apply_field(FieldId::RohKandidat(1), 0.0);
+        assert_eq!(snap(&s).cockpit_rohwerte.unwrap().werte.get(ROH_KANDIDATEN[1]), Some(&0.0), "lebte schon");
+        // Nur scharf oder hart aus: regelt nicht. Das Add-on geht vor.
+        for v in [0.0, -1.0] {
+            s.apply_field(FieldId::StdAutothrottle, v);
+            assert_eq!(snap(&s).autothrottle_on, Some(false), "{v}");
+        }
+        s.apply_field(FieldId::StdAutothrottle, 1.0);
+        s.apply_field(FieldId::TolissAthrMode, 0.0);
+        assert_eq!(snap(&s).autothrottle_on, Some(false), "ToLiss");
+        s.standard_schilder_vergessen();
+        let x = snap(&s);
+        assert_eq!((x.reverser_deployed, x.apu_pct_rpm), (None, None), "Flugzeugwechsel");
+        assert!(x.cockpit_rohwerte.is_none());
+    }
+
+    /// Klebt der Standard auf AN, gewinnt trotzdem die Quelle des Add-ons.
+    #[test]
+    fn addon_modi_gehen_vor_standard() {
+        let modi = |s: &XPlaneState| {
+            let x = s.to_snapshot(Simulator::XPlane12);
+            [x.autopilot_heading, x.autopilot_altitude, x.autopilot_nav, x.autopilot_approach]
+        };
+        let standard_an = || {
+            let mut s = XPlaneState::default();
+            for f in [FieldId::ApHeading, FieldId::ApAltitude, FieldId::ApNav, FieldId::ApApproach] {
+                s.apply_field(f, 2.0);
+            }
+            assert_eq!(modi(&s), [Some(true); 4]);
+            s
+        };
+        let mut toliss = standard_an();
+        toliss.toliss_ap_lateral_mode = Some(101.0);
+        toliss.toliss_ap_vertical_mode = Some(107.0);
+        assert_eq!(modi(&toliss), [Some(true), Some(false), Some(false), Some(false)]);
+        let mut ff777 = standard_an();
+        ff777.apply_field(FieldId::Ff777Lnav, 1.0);
+        ff777.apply_field(FieldId::Ff777AltHold, 0.0);
+        // HDG und APPR ohne eigene Lampe: dort gilt weiter der Standard.
+        assert_eq!(modi(&ff777), [Some(true), Some(false), Some(true), Some(true)]);
+    }
+
+    #[test]
     fn ff777_ap_aus_den_mcp_lampen() {
         let mut s = XPlaneState::default();
         let snap = s.to_snapshot(Simulator::XPlane12);
         assert_eq!(snap.autopilot_master, Some(false));
+        // Die 777 liefert alle Lampen, auch die dunklen.
+        s.apply_field(FieldId::Ff777HdgHold, 0.0);
+        s.apply_field(FieldId::Ff777App, 0.0);
         // Gedimmte Lampe (Schalter DIM) zaehlt — Schwelle 0.01.
         s.apply_field(FieldId::Ff777ApR, 0.3);
         s.apply_field(FieldId::Ff777Lnav, 0.3);
@@ -3407,6 +4043,11 @@ mod a333_und_quellen_tests {
         assert_eq!(snap.autopilot_heading, Some(false));
         assert_eq!(snap.autopilot_approach, Some(false));
         assert_eq!(snap.autothrottle_on, Some(true));
+        // LOC-Lampe = Anflug, nicht NAV.
+        s.apply_field(FieldId::Ff777Lnav, 0.0);
+        s.apply_field(FieldId::Ff777Loc, 1.0);
+        let loc = s.to_snapshot(Simulator::XPlane12);
+        assert_eq!((loc.autopilot_nav, loc.autopilot_approach), (Some(false), Some(true)));
         // Lampe aus → aus; Quelle vorhanden heisst A/T `Some(false)`.
         s.apply_field(FieldId::Ff777At, 0.0);
         s.apply_field(FieldId::Ff777ApR, 0.0);
@@ -3475,6 +4116,76 @@ mod a333_und_quellen_tests {
                 "{roh}"
             );
         }
+    }
+
+    #[test]
+    fn warnlampen_toliss_ff777_und_standard() {
+        let warn = |s: &XPlaneState| {
+            let snap = s.to_snapshot(Simulator::XPlane12);
+            (snap.master_caution, snap.master_warning)
+        };
+        // Standard: 0 ist kein „aus“, bis die Lampe einmal geleuchtet hat.
+        let mut s = XPlaneState::default();
+        s.apply_field(FieldId::StdMasterCaution, 0.0);
+        s.apply_field(FieldId::StdMasterWarning, 0.0);
+        assert_eq!(warn(&s), (None, None));
+        s.apply_field(FieldId::StdMasterCaution, 1.0);
+        s.apply_field(FieldId::StdMasterWarning, 1.0);
+        assert_eq!(warn(&s), (Some(true), Some(true)));
+        s.apply_field(FieldId::StdMasterCaution, 0.0);
+        assert_eq!(warn(&s), (Some(false), Some(true)));
+        // ToLiss gewinnt gegen den Standard.
+        s.apply_field(FieldId::TolissMasterCaut, 1.0);
+        s.apply_field(FieldId::TolissMasterWarn, 0.0);
+        assert_eq!(warn(&s), (Some(true), Some(false)));
+        // FF777: im Lampentest zaehlt die Lampe nicht.
+        let mut f = XPlaneState::default();
+        f.apply_field(FieldId::Ff777MasterCaution, 1.0);
+        assert_eq!(warn(&f).0, Some(true));
+        f.apply_field(FieldId::Ff777LampenTest, 2.0);
+        assert_eq!(warn(&f).0, Some(false));
+    }
+
+    #[test]
+    fn standard_enteisung_ab_erstem_einschalten_und_flugzeugwechsel() {
+        let eis = |s: &XPlaneState| {
+            let snap = s.to_snapshot(Simulator::XPlane12);
+            (snap.engine_anti_ice, snap.wing_anti_ice)
+        };
+        let mut s = XPlaneState::default();
+        s.apply_field(FieldId::StdTriebwerkEnteisung, 0.0);
+        s.apply_field(FieldId::StdFluegelEnteisung, 0.0);
+        assert_eq!(eis(&s), (None, None));
+        s.apply_field(FieldId::StdTriebwerkEnteisung, 1.0);
+        s.apply_field(FieldId::StdFluegelEnteisung, 1.0);
+        assert_eq!(eis(&s), (Some(true), Some(true)));
+        s.apply_field(FieldId::StdTriebwerkEnteisung, 0.0);
+        assert_eq!(eis(&s), (Some(false), Some(true)));
+        // Add-on gewinnt gegen den Standard.
+        s.apply_field(FieldId::TolissWingAntiIce, 0.0);
+        assert_eq!(eis(&s).1, Some(false));
+        s.addon_leeren(FieldId::TolissWingAntiIce);
+        s.apply_field(FieldId::StdMasterCaution, 1.0);
+        s.standard_schilder_vergessen();
+        assert_eq!(eis(&s), (None, None));
+        assert_eq!(s.to_snapshot(Simulator::XPlane12).master_caution, None);
+    }
+
+    #[test]
+    fn toliss_enteisung() {
+        let mut s = XPlaneState::default();
+        let snap = s.to_snapshot(Simulator::XPlane12);
+        assert_eq!((snap.engine_anti_ice, snap.wing_anti_ice), (None, None));
+        s.apply_field(FieldId::TolissEng1AntiIce, 0.0);
+        s.apply_field(FieldId::TolissEng2AntiIce, 1.0);
+        s.apply_field(FieldId::TolissWingAntiIce, 0.0);
+        let snap = s.to_snapshot(Simulator::XPlane12);
+        assert_eq!((snap.engine_anti_ice, snap.wing_anti_ice), (Some(true), Some(false)));
+        for f in [FieldId::TolissEng1AntiIce, FieldId::TolissEng2AntiIce, FieldId::TolissWingAntiIce] {
+            s.addon_leeren(f);
+        }
+        let snap = s.to_snapshot(Simulator::XPlane12);
+        assert_eq!((snap.engine_anti_ice, snap.wing_anti_ice), (None, None));
     }
 
     #[test]

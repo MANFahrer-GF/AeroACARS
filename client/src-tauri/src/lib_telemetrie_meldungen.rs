@@ -537,7 +537,11 @@ fn detect_telemetry_changes(app: &AppHandle, flight: &ActiveFlight, snap: &SimSn
     let has_wing = snap.light_wing.is_some();
     let has_wheel_well = snap.light_wheel_well.is_some();
     let lights = LightsState {
-        landing: snap.light_landing.unwrap_or(false),
+        // Unbekannt (iFly-Mittelstellung) haelt den letzten Stand — kein
+        // erfundenes „OFF" im Protokoll.
+        landing: snap
+            .light_landing
+            .unwrap_or_else(|| stats.last_logged_lights.is_some_and(|l| l.landing)),
         beacon: snap.light_beacon.unwrap_or(false),
         // Keep the binary state in the struct so the pill UI still
         // works; the activity-log path below skips Strobe when the
@@ -671,7 +675,7 @@ fn detect_telemetry_changes(app: &AppHandle, flight: &ActiveFlight, snap: &SimSn
     // family is a known button-pulse candidate (B-008), so a 0→1→0
     // pulse shorter than AP_DEBOUNCE_SECS produces no entry at all
     // instead of a bogus ENGAGED/OFF pair.
-    if let Some(athr) = snap.autothrottle_on {
+    if let Some(athr) = noch_nie_an(snap.autothrottle_on, stats.last_logged_autothrottle, snap.on_ground) {
         if stats.last_logged_autothrottle != Some(athr) {
             let now = Utc::now();
             if stats.pending_autothrottle != Some(athr) {
@@ -1011,13 +1015,13 @@ fn detect_telemetry_changes(app: &AppHandle, flight: &ActiveFlight, snap: &SimSn
     );
     log_bool_change(
         &mut aufgeschoben,
-        snap.engine_anti_ice,
+        noch_nie_an(snap.engine_anti_ice, stats.last_logged_engine_anti_ice, snap.on_ground),
         &mut stats.last_logged_engine_anti_ice,
         "Engine anti-ice",
     );
     log_bool_change(
         &mut aufgeschoben,
-        snap.wing_anti_ice,
+        noch_nie_an(snap.wing_anti_ice, stats.last_logged_wing_anti_ice, snap.on_ground),
         &mut stats.last_logged_wing_anti_ice,
         "Wing anti-ice",
     );
@@ -1471,7 +1475,9 @@ fn detect_telemetry_changes(app: &AppHandle, flight: &ActiveFlight, snap: &SimSn
     // Lampen reihenweise, ohne dass es ein meldenswertes Ereignis wäre.
     // Nach Engine-Start latcht der erste Wert stumm (First-Silent).
     let preflight_self_test_window = snap.on_ground && snap.engines_running == 0;
-    if let Some(mc) = snap.master_caution.filter(|_| !preflight_self_test_window) {
+    if let Some(mc) = noch_nie_an(snap.master_caution, stats.premium_master_caution.last_logged, snap.on_ground)
+        .filter(|_| !preflight_self_test_window)
+    {
         if stats
             .premium_master_caution
             .update(mc, now, crate::grenzwerte::grenzwerte().cockpit.master_annunciator_debounce_secs.wert)
@@ -1488,7 +1494,9 @@ fn detect_telemetry_changes(app: &AppHandle, flight: &ActiveFlight, snap: &SimSn
             }
         }
     }
-    if let Some(mw) = snap.master_warning.filter(|_| !preflight_self_test_window) {
+    if let Some(mw) = noch_nie_an(snap.master_warning, stats.premium_master_warning.last_logged, snap.on_ground)
+        .filter(|_| !preflight_self_test_window)
+    {
         if stats
             .premium_master_warning
             .update(mw, now, crate::grenzwerte::grenzwerte().cockpit.master_annunciator_debounce_secs.wert)
@@ -1556,7 +1564,7 @@ fn detect_telemetry_changes(app: &AppHandle, flight: &ActiveFlight, snap: &SimSn
 
     // (7) Baro STD/QNH — erster Wert latcht stumm (beim Connect steht
     // der Baro halt irgendwie), danach loggt jede Transition.
-    if let Some(std_set) = snap.baro_std {
+    if let Some(std_set) = noch_nie_an(snap.baro_std, stats.last_logged_baro_std, snap.on_ground) {
         if stats.last_logged_baro_std != Some(std_set) {
             if stats.last_logged_baro_std.is_some() {
                 aufgeschoben.handle_t(
@@ -1874,6 +1882,14 @@ fn log_three_state_change(
 // gebraucht, der Plan ist verworfen (Fenix-Encoder-Klicks sind nicht
 // engineering-Werte). Falls revival fuer `AUTOPILOT * VAR`-SimVars:
 // aus git history rausziehen. Audit Q4-2026-05.
+
+/// Viele Quellen bleiben `None`, bis sie einmal AN waren. Am Boden gilt das
+/// fuers Protokoll als „aus", sonst schluckte „erster Wert latcht stumm" das
+/// erste AN des Fluges (z. B. MASTER WARNING). In der Luft nicht: Dort waere
+/// ein laengst eingeschalteter Zustand nach einem Neustart kein Ereignis.
+fn noch_nie_an(wert: Option<bool>, zuletzt: Option<bool>, am_boden: bool) -> Option<bool> {
+    wert.or((am_boden && zuletzt.is_none()).then_some(false))
+}
 
 /// Helper for bool-only telemetry change logging — checks Option,
 /// initialises silently on first read, and emits an activity-log line

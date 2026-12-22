@@ -1657,7 +1657,7 @@
     }
 
     #[test]
-    fn msfs_latched_touchdown_simvars_win_over_buffer() {
+    fn buffer_wins_over_msfs_latched_touchdown_simvars() {
         let mut stats = stats_with_buffer();
         let mut snap = rollout_snap();
         snap.touchdown_pitch_deg = Some(3.1);
@@ -1666,10 +1666,11 @@
         let td_buf = touchdown_buffer_sample(&stats);
         stamp_touchdown_metadata(&mut stats, &snap, td_at(), td_buf.as_ref());
 
-        assert_eq!(stats.landing_pitch_deg, Some(3.1));
-        assert_eq!(stats.landing_bank_deg, Some(-0.4));
-        assert_eq!(stats.landing_heading_deg, Some(265.0));
-        // IAS/GS/coords have no MSFS latch — still from the buffer.
+        // Der Puffer ist der Aufsetzmoment; der MSFS-Wert kann noch der des
+        // vorigen Bodenkontakts sein (RYR 7637, 20.12.2026).
+        assert_eq!(stats.landing_pitch_deg, Some(4.5));
+        assert_eq!(stats.landing_bank_deg, Some(-1.5));
+        assert_eq!(stats.landing_heading_deg, Some(267.0));
         assert_eq!(stats.landing_speed_kt, Some(100.0));
         assert_eq!(stats.landing_lat, Some(51.0));
     }
@@ -5829,24 +5830,30 @@
     /// from this, normal flights would no longer be behaviour-identical.
     fn old_inline_stamp(stats: &mut FlightStats, snap: &SimSnapshot, actual_td_at: DateTime<Utc>) {
         let td_buf_sample = stats.snapshot_buffer.iter().find(|s| s.on_ground).cloned();
+        // Neigung, Querlage, Kurs: seit 22.12.2026 Puffer vor MSFS-Wert,
+        // die Nachbildung folgt der geaenderten Regel.
         stats.landing_pitch_deg = Some(
-            snap.touchdown_pitch_deg
-                .or_else(|| td_buf_sample.as_ref().map(|s| s.pitch_deg))
+            td_buf_sample
+                .as_ref()
+                .map(|s| s.pitch_deg)
+                .or(snap.touchdown_pitch_deg)
                 .unwrap_or(snap.pitch_deg),
         );
         stats.landing_bank_deg = Some(
-            snap.touchdown_bank_deg
-                .or_else(|| td_buf_sample.as_ref().map(|s| s.bank_deg))
+            td_buf_sample
+                .as_ref()
+                .map(|s| s.bank_deg)
+                .or(snap.touchdown_bank_deg)
                 .unwrap_or(snap.bank_deg),
         );
         stats.landing_heading_deg = Some(
-            snap.touchdown_heading_mag_deg
-                .or_else(|| {
-                    td_buf_sample.as_ref().map(|s| {
-                        let magvar = snap.heading_deg_true - snap.heading_deg_magnetic;
-                        s.heading_true_deg - magvar
-                    })
+            td_buf_sample
+                .as_ref()
+                .map(|s| {
+                    let magvar = snap.heading_deg_true - snap.heading_deg_magnetic;
+                    s.heading_true_deg - magvar
                 })
+                .or(snap.touchdown_heading_mag_deg)
                 .unwrap_or(snap.heading_deg_magnetic),
         );
         stats.landing_speed_kt = Some(

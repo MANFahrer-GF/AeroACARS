@@ -79,8 +79,10 @@ pub const MAX_GEN: u32 = 0x7FFF_FFFF;
 /// Groesstes Anfrage-Datagramm, das wir senden. Die ADR erlaubt 64 KiB; wir
 /// bleiben deutlich darunter, weil der Empfangspuffer des Plugins unter
 /// Windows ab Werk nur 64 KiB fasst — zwei grosse Datagramme hintereinander
-/// liefen sonst über.
-pub const MAX_ANFRAGE: usize = 16 * 1024;
+/// liefen sonst über. macOS sendet ab Werk hoechstens 9216 Byte je Datagramm
+/// (`net.inet.udp.maxdgram`), groessere lehnt es ab: Mit 16 KiB kam dort ein
+/// grosses Abo nie beim Plugin an (gemessen 23.12.2026).
+pub const MAX_ANFRAGE: usize = 8 * 1024;
 /// Laengste Anfragezeile einschliesslich Zeilenende.
 pub const MAX_ZEILE: usize = 512;
 /// Hoechstens so viele Namen je Abo (ADR).
@@ -1674,6 +1676,16 @@ mod tests {
         assert_eq!(gelesen.len(), MAX_NAMEN);
         assert_eq!(gelesen[0], alle[0]);
         assert_eq!(gelesen[MAX_NAMEN - 1], alle[MAX_NAMEN - 1]);
+    }
+
+    /// Das Betriebssystem muss das groesste Datagramm auch annehmen — macOS
+    /// lehnt ab 9217 Byte ab, das Abo kaeme dann nie an.
+    #[test]
+    fn groesstes_datagramm_geht_hinaus() {
+        let s = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        let e = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        let n = s.send_to(&vec![b'x'; MAX_ANFRAGE], e.local_addr().unwrap()).unwrap();
+        assert_eq!(n, MAX_ANFRAGE);
     }
 
     #[test]

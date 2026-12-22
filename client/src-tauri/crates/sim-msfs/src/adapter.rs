@@ -502,6 +502,7 @@ fn ng3_to_pmdg_state(s: &crate::pmdg::ng3::Pmdg738Snapshot) -> sim_core::PmdgSta
         gnd_prox_warning: None,
         // Audit 26.09.2026: FASTEN BELTS aus dem SDK (0=OFF 1=AUTO 2=ON).
         seatbelts_sign: Some(s.seatbelts_selector.min(2)),
+        no_smoking_sign: Some(s.no_smoking_selector.min(2)),
         // NG3-Autobrake ist vollständig belegt (0..5) — kein Rohwert nötig.
         autobrake_selector_roh: None,
     }
@@ -656,8 +657,8 @@ fn x777_to_pmdg_state(s: &crate::pmdg::x777::Pmdg777XSnapshot) -> sim_core::Pmdg
         light_logo: Some(s.light_logo),
         light_wing: Some(s.light_wing),
         light_wheel_well: None,
-        wing_anti_ice: Some(s.wing_anti_ice),
-        engine_anti_ice: Some(s.engine_anti_ice),
+        wing_anti_ice: s.wing_anti_ice,
+        engine_anti_ice: s.engine_anti_ice,
         pitot_heat: Some(s.pitot_heat),
         battery_master: Some(s.battery_master),
         parking_brake: Some(s.parking_brake_set),
@@ -692,6 +693,7 @@ fn x777_to_pmdg_state(s: &crate::pmdg::x777::Pmdg777XSnapshot) -> sim_core::Pmdg
         gnd_prox_warning: Some(s.gpws_top_warn || s.gpws_bottom_warn),
         // Audit 26.09.2026: SEAT BELTS aus dem SDK (0=OFF 1=AUTO 2=ON).
         seatbelts_sign: Some(s.seatbelts_selector.min(2)),
+        no_smoking_sign: Some(s.no_smoking_selector.min(2)),
         // Autobrake ab Byte 3 unverifiziert ("?") — Rohbyte mitschreiben.
         autobrake_selector_roh: Some(s.autobrake_selector_raw),
     }

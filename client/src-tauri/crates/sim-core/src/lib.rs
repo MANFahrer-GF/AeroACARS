@@ -750,6 +750,10 @@ pub struct PmdgState {
     /// `None`, obwohl das SDK den Schalter mitsendet.
     #[serde(default)]
     pub seatbelts_sign: Option<u8>,
+    /// Rauchverbots-Wahlschalter aus dem SDK, 0=OFF 1=AUTO 2=ON. 737:
+    /// `COMM_NoSmokingSelector`, 777: `SIGNS_NoSmokingSelector`.
+    #[serde(default)]
+    pub no_smoking_sign: Option<u8>,
     /// Rohbyte des Autobrake-Wahlschalters, NUR 777 — Belegung 0=RTO 1=OFF
     /// 2=DISARM 3..6 = 1..4 7=MAX AUTO (SDK-Header, Paket-Animation und
     /// Asobo-Template übereinstimmend, seit Runde 2 im Label). Läuft
@@ -837,12 +841,24 @@ impl SimSnapshot {
     /// merged. Lives here (not in the Windows-only adapter) so the
     /// mapping is unit-tested on every platform.
     pub fn apply_pmdg_autoflight_override(&mut self) {
-        let Some((ap_engaged, at_on)) = self.pmdg.as_ref().map(|p| (p.ap_engaged, p.at_armed))
-        else {
+        let Some(p) = self.pmdg.as_ref() else {
             return;
         };
-        self.autopilot_master = Some(self.autopilot_master.unwrap_or(false) || ap_engaged);
-        self.autothrottle_on = Some(self.autothrottle_on.unwrap_or(false) || at_on);
+        let oder = |alt: Option<bool>, neu: bool| Some(alt.unwrap_or(false) || neu);
+        // 22.12.2026: auch die Modi — sie standen im SDK (FMA-Spalten), kamen
+        // aber nie in den allgemeinen Feldern an. VOR/LOC und LOC zaehlen als
+        // Anflug wie bei den anderen Mustern.
+        let roll = p.fma_roll_mode.as_str();
+        let hdg = matches!(roll, "HDG SEL" | "HDG HOLD");
+        let nav = roll == "LNAV";
+        let appr = matches!(roll, "VOR/LOC" | "LOC" | "APP");
+        let alt = p.fma_pitch_mode == "ALT HOLD";
+        self.autopilot_master = oder(self.autopilot_master, p.ap_engaged);
+        self.autothrottle_on = oder(self.autothrottle_on, p.at_armed);
+        self.autopilot_heading = oder(self.autopilot_heading, hdg);
+        self.autopilot_altitude = oder(self.autopilot_altitude, alt);
+        self.autopilot_nav = oder(self.autopilot_nav, nav);
+        self.autopilot_approach = oder(self.autopilot_approach, appr);
     }
 
     /// v0.16.10 (#Premium): Premium-First override for the new cockpit
@@ -900,6 +916,7 @@ impl SimSnapshot {
         let (v1, vr, v2, vref) = (p.fmc_v1_kt, p.fmc_vr_kt, p.fmc_v2_kt, p.fmc_vref_kt);
         let speedbrake_extended = p.speedbrake_extended;
         let seatbelts_sign = p.seatbelts_sign;
+        let no_smoking_sign = p.no_smoking_sign;
 
         if let Some(m) = fma_lateral {
             self.fma_lateral_mode = Some(m);
@@ -922,6 +939,7 @@ impl SimSnapshot {
         // Anschnallzeichen aus dem SDK-Wahlschalter; ohne SDK-Wert bleibt
         // der LVar-Rückfall des Adapters stehen.
         self.seatbelts_sign = seatbelts_sign.or(self.seatbelts_sign);
+        self.no_smoking_sign = no_smoking_sign.or(self.no_smoking_sign);
         if fuel_per_tank_kg.is_some() {
             self.fuel_per_tank_kg = fuel_per_tank_kg;
         }
@@ -3052,6 +3070,52 @@ mod tests {
                 assert_eq!(s.autothrottle_on, athr);
             }
         }
+    }
+
+    #[test]
+    fn pmdg_modi_aus_den_fma_spalten() {
+        for (roll, pitch, want) in [
+            // (hdg, alt, nav, appr)
+            ("HDG SEL", "VNAV", [true, false, false, false]),
+            ("HDG HOLD", "ALT HOLD", [true, true, false, false]),
+            ("LNAV", "ALT HOLD", [false, true, true, false]),
+            ("LNAV", "VNAV", [false, false, true, false]),
+            ("VOR/LOC", "V/S", [false, false, false, true]),
+            ("LOC", "FLCH", [false, false, false, true]),
+            ("APP", "G/S", [false, false, false, true]),
+            ("", "", [false; 4]),
+        ] {
+            let mut s = SimSnapshot {
+                pmdg: Some(PmdgState {
+                    fma_roll_mode: roll.into(),
+                    fma_pitch_mode: pitch.into(),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            };
+            s.apply_pmdg_autoflight_override();
+            let ist = [s.autopilot_heading, s.autopilot_altitude, s.autopilot_nav, s.autopilot_approach];
+            assert_eq!(ist, want.map(Some), "{roll}/{pitch}");
+        }
+        // Ohne SDK bleibt alles unberuehrt.
+        let mut s = SimSnapshot { autopilot_nav: Some(true), ..Default::default() };
+        s.apply_pmdg_autoflight_override();
+        assert_eq!((s.autopilot_nav, s.autopilot_heading), (Some(true), None));
+    }
+
+    #[test]
+    fn pmdg_sdk_rauchverbot_landet_im_snapshot() {
+        let mit = |sdk: Option<u8>| {
+            let mut s = SimSnapshot {
+                no_smoking_sign: Some(1),
+                pmdg: Some(PmdgState { no_smoking_sign: sdk, ..Default::default() }),
+                ..Default::default()
+            };
+            s.apply_pmdg_premium_override();
+            s.no_smoking_sign
+        };
+        assert_eq!(mit(Some(2)), Some(2));
+        assert_eq!(mit(None), Some(1), "LVar-Rueckfall bleibt");
     }
 
     // ---- v0.16.10 (#Premium): Cockpit-Tiefendaten ----

@@ -1203,6 +1203,14 @@ struct FlightStats {
     sampler_takeoff_at: Option<DateTime<Utc>>,
     sampler_takeoff_pitch_deg: Option<f32>,
     sampler_takeoff_bank_deg: Option<f32>,
+    /// Die Startwerte stammen vom letzten Abheben, nicht von einem Start vor
+    /// einem Touch-and-Go oder Sim-Neustart. Nur Starrfluegler.
+    startwerte_vom_letzten_abheben: bool,
+    /// Seit diesem Abheben noch nicht auf Touch-and-Go-Hoehe gewesen: Setzt
+    /// das Flugzeug wieder auf, war es ein Hopser (siehe `abheben_fuehren`).
+    start_hopser: bool,
+    /// AGL beim Abheben bzw. beim Ende des Slew-Modus, Bezug fuer `start_hopser`.
+    start_hopser_ab_agl_ft: Option<f64>,
     // ─── v0.5.23 Touchdown-Forensik ───────────────────────────────────
     //
     // Bei jedem Touchdown laufen MSFS- und X-Plane-Schaetzer parallel

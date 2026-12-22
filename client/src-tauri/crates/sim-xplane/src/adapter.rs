@@ -635,6 +635,14 @@ mod icmp_rueckmeldung_tests {
     }
 }
 
+/// Abos in Paketen senden: X-Plane verarbeitet nur etwa 140 je Bild, der Rest
+/// ginge sonst verloren. Vor dem `n`-ten Abo aufrufen.
+fn rref_paket_pause(n: usize) {
+    if n > 0 && n % 40 == 0 {
+        std::thread::sleep(Duration::from_millis(30));
+    }
+}
+
 /// Grundname eines Datarefs ohne Array-Index („…[7]" → „…").
 pub(crate) fn grundname(name: &str) -> &str {
     name.split('[').next().unwrap_or(name)
@@ -658,9 +666,38 @@ fn zu_pruefende_datarefs() -> Vec<&'static str> {
         )
         .chain(profile().iter().map(|p| grundname(p.probe_dataref)))
         .collect();
-    v.sort_unstable();
+    // Namen, die nur ein Profil braucht, zuletzt: Dann ist seine Probe schon
+    // geprueft (siehe `probe_widerlegt`).
+    v.sort_unstable_by_key(|n| (proben_von(n).is_some(), *n));
     v.dedup();
     v
+}
+
+/// Die Proben der Profile, die diesen Namen als Ersetzung nutzen. `None`,
+/// wenn er auch ohne Profil gebraucht wird (Katalog, Probe).
+fn proben_von(name: &str) -> Option<Vec<&'static str>> {
+    if CATALOG.iter().any(|e| grundname(e.name) == name)
+        || profile().iter().any(|p| grundname(p.probe_dataref) == name)
+    {
+        return None;
+    }
+    Some(
+        profile()
+            .iter()
+            .filter(|p| p.overrides.iter().any(|o| grundname(o.dataref) == name))
+            .map(|p| grundname(p.probe_dataref))
+            .collect(),
+    )
+}
+
+/// Hat X-Plane die Probe jedes Profils verneint, das den Namen braucht? Dann
+/// fehlt auch der Name — ohne eigene Anfrage. Die Profile bringen ueber
+/// hundert Namen fremder Flugzeuge mit; einzeln gefragt waeren das ebenso
+/// viele Anfragen alle 30 s.
+fn probe_widerlegt(name: &str, ergebnisse: &[(&str, Option<bool>)]) -> bool {
+    proben_von(name).is_some_and(|proben| {
+        proben.iter().all(|p| ergebnisse.iter().any(|(n, r)| n == p && *r == Some(false)))
+    })
 }
 
 /// Neuer Stand der bestaetigten Quellen aus einer Pruefrunde.
@@ -807,9 +844,11 @@ fn run_listener(shared: Arc<AdapterShared>, xplane_addr: std::net::SocketAddr) {
     // at startup, on profile activation, and periodically while not
     // Connected. Idempotent on X-Plane's side — a duplicate RREF at the
     // same index just refreshes the rate / re-binds the dataref.
-    let subscribe_catalog = |sock: &UdpSocket, cat: &[ActiveEntry]| {
+    // `hz` 0 bestellt ab.
+    let katalog_senden = |sock: &UdpSocket, cat: &[ActiveEntry], hz: i32| {
         for (i, entry) in cat.iter().enumerate() {
-            let req = encode_request(SUBSCRIPTION_HZ as i32, i as i32, entry.name);
+            rref_paket_pause(i);
+            let req = encode_request(hz, i as i32, entry.name);
             if let Err(e) = sock.send_to(&req, xplane_addr) {
                 tracing::trace!(
                     error = %e,
@@ -819,6 +858,7 @@ fn run_listener(shared: Arc<AdapterShared>, xplane_addr: std::net::SocketAddr) {
             }
         }
     };
+    let subscribe_catalog = |sock: &UdpSocket, cat: &[ActiveEntry]| katalog_senden(sock, cat, SUBSCRIPTION_HZ as i32);
     // v0.12.2 (LE1 stage 2): one probe subscription per profile, at a
     // reserved discovery index. Low rate — we only need to learn the
     // dataref exists, not stream it.
@@ -842,13 +882,9 @@ fn run_listener(shared: Arc<AdapterShared>, xplane_addr: std::net::SocketAddr) {
     // Listenstand, zu dem sie gehoeren.
     let mut zusatz_abonniert: Vec<(i32, String)> = Vec::new();
     let mut zusatz_generation: u64 = 0;
-    // In Paketen senden: X-Plane verarbeitet nur etwa 140 Abos je Bild,
-    // der Rest ginge sonst verloren.
     let zusatz_senden = |sock: &UdpSocket, abos: &[(i32, String)], hz: i32| {
         for (n, (idx, dataref)) in abos.iter().enumerate() {
-            if n > 0 && n % 40 == 0 {
-                std::thread::sleep(Duration::from_millis(30));
-            }
+            rref_paket_pause(n);
             let req = encode_request(hz, *idx, dataref);
             let _ = sock.send_to(&req, xplane_addr);
         }
@@ -973,7 +1009,7 @@ fn run_listener(shared: Arc<AdapterShared>, xplane_addr: std::net::SocketAddr) {
                         );
                         if gilt {
                             if let Some(mapped) = entry.mapping.map(p.value) {
-                                parsed.apply_field(entry.field, mapped);
+                                parsed.profilwert(entry.field, mapped);
                             }
                         }
                         // seen/last reflect the RAW value X-Plane sent.
@@ -1050,10 +1086,7 @@ fn run_listener(shared: Arc<AdapterShared>, xplane_addr: std::net::SocketAddr) {
                 )
                 .collect();
             shared.p2_vorab_setzen(vorab);
-            for (i, entry) in active.iter().enumerate() {
-                let req = encode_request(0, i as i32, entry.name);
-                let _ = socket.send_to(&req, xplane_addr);
-            }
+            katalog_senden(&socket, &active, 0);
             unsubscribe_probes(&socket);
             zusatz_senden(&socket, &zusatz_abonniert, 0);
             zusatz_abonniert.clear();
@@ -1273,10 +1306,7 @@ fn run_listener(shared: Arc<AdapterShared>, xplane_addr: std::net::SocketAddr) {
 
     // Best-effort: send freq=0 RREF for every active catalog entry and
     // every probe so we don't leave X-Plane streaming into the void.
-    for (i, entry) in active.iter().enumerate() {
-        let req = encode_request(0, i as i32, entry.name);
-        let _ = socket.send_to(&req, xplane_addr);
-    }
+    katalog_senden(&socket, &active, 0);
     unsubscribe_probes(&socket);
     zusatz_senden(&socket, &zusatz_abonniert, 0);
     tracing::info!("X-Plane UDP listener stopped");
@@ -1344,7 +1374,12 @@ fn run_web_api_poller(shared: Arc<AdapterShared>, lauf: u64, basis: String) {
                         tracing::info!("X-Plane Web API poller stopped");
                         return;
                     }
-                    ergebnisse.push((n, client.dataref_lesbar(n).ok()));
+                    let da = if probe_widerlegt(n, &ergebnisse) {
+                        Some(false)
+                    } else {
+                        client.dataref_lesbar(n).ok()
+                    };
+                    ergebnisse.push((n, da));
                 }
                 // Hat der Pilot waehrend der Pruefung das Flugzeug gewechselt,
                 // gehoeren die Ergebnisse zu keinem Flugzeug — verwerfen.
@@ -1612,6 +1647,36 @@ mod quellen_tests {
         assert!(liste.contains(&"anim/rhotery/25"));
         // Standard-Ersetzungen (FF777-Speedbrake) brauchen keine Pruefung.
         assert!(!liste.contains(&"sim/cockpit2/controls/speedbrake_ratio"));
+    }
+
+    /// Verneint X-Plane die Probe, werden die Namen dieses Profils nicht mehr
+    /// einzeln gefragt; die Proben stehen dafuer in der Liste vor ihnen.
+    #[test]
+    fn verneinte_probe_erspart_die_namen_ihres_profils() {
+        use super::probe_widerlegt;
+        let (name, probe) = ("aerobask/cas/lt_warning", "aerobask/otto/lit_ap");
+        assert!(probe_widerlegt(name, &[(probe, Some(false))]));
+        assert!(!probe_widerlegt(name, &[(probe, Some(true))]));
+        assert!(!probe_widerlegt(name, &[(probe, None)]), "Zeitueberschreitung ist keine Absage");
+        assert!(!probe_widerlegt(name, &[]));
+        // Zwei Profile, ein Name: Beide Proben muessen fehlen. Katalognamen
+        // und Proben werden immer gefragt.
+        assert!(!probe_widerlegt("AirbusFBW/AP1Engage", &[(probe, Some(false))]));
+        assert!(!probe_widerlegt(probe, &[(probe, Some(false))]));
+        let liste = zu_pruefende_datarefs();
+        let platz = |n: &str| liste.iter().position(|x| *x == n).unwrap();
+        for p in crate::profile::profile() {
+            let pp = platz(p.probe_dataref.split('[').next().unwrap());
+            for o in p.overrides.iter().filter(|o| super::addon_quelle(o.field)) {
+                let g = super::grundname(o.dataref);
+                if super::proben_von(g).is_some() {
+                    assert!(pp < platz(g), "{}: {g} vor der Probe", p.name);
+                }
+            }
+        }
+        // Ein fremdes Flugzeug kostet hoechstens so viele Anfragen.
+        let gefragt = liste.iter().filter(|n| super::proben_von(n).is_none()).count();
+        assert!(gefragt < 110, "{gefragt} von {}", liste.len());
     }
 
     /// FF757 aktiv, die Web-API kennt nur den ersetzten Namen: im aktiven
@@ -2027,7 +2092,15 @@ mod plugin2_loopback_tests {
             || name.starts_with("CL650/")
             || name.starts_with("Rotate/")
             || name.starts_with("B742/")
-            || name.starts_with("FJS/Q4XP/")
+            || name.starts_with("FJS/")
+            || name.starts_with("aerobask/")
+            || name.starts_with("SSG/")
+            || name.starts_with("ssg/")
+            || name.starts_with("FPS/")
+            || name.starts_with("XCrafts/")
+            || name.starts_with("AKD/")
+            || name.starts_with("afm/cj/")
+            || name == "1-sim/misc/AP1status"
             || name.starts_with("DWSim/")
             || name == "AirbusFBW/AP1Engage"
         {
