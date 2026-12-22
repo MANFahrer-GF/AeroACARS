@@ -499,6 +499,10 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// `sim_referenz_fuehren` in `lib_aufsetz_abtaster.rs` (Hopser frieren den Vorher-Wert ein),
 /// `sim_aufsetzwert_veraltet` in `lib_flug_helfer.rs`, auch fuer die erste Sinkrate und die
 /// Sim-Referenz in `lib_phasen_takt.rs`.
+/// — plus Abheben 22.12.2026 (RYR 7637, EDDN): `luft_flanken` und `abheben_fuehren` in
+/// `lib_aufsetz_abtaster.rs` (Slew ergibt keine Flanke, Startwerte vom letzten Abheben vor dem
+/// Flug, auch nach einem Hopser), `startwerte_rasten` aus `latch_takeoff_stats` herausgeloest,
+/// `start_hopser` und `startwerte_vom_letzten_abheben` in `FlightStats`.
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -509,4 +513,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "88c2c7ebfeeadc94d5b46a478d8f0236c92a07386ef800dee5b408aa24d61741";
+const HASH_VOR_DER_ZERLEGUNG: &str = "0b0258114763cbd8bbacff87095418c4150c57d47c7a42b1a4c64e6e7ef2fee6";

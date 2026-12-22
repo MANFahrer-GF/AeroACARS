@@ -363,6 +363,12 @@ fn latch_takeoff_stats(stats: &mut FlightStats, snap: &SimSnapshot, now: DateTim
     // VOR dem Ueberschreiben des Abhebe-Tankstands: War das schon das
     // zweite Abheben, gehoeren die Boden-Marken zum ersten Abschnitt.
     sprit_neuer_abschnitt_beim_abheben(stats);
+    startwerte_rasten(stats, snap, now);
+}
+
+/// Die Startwerte selbst — auch nach einem Start-Hopser (`abheben_fuehren`),
+/// der keinen neuen Flugabschnitt beginnt.
+fn startwerte_rasten(stats: &mut FlightStats, snap: &SimSnapshot, now: DateTime<Utc>) {
     stats.takeoff_at = Some(now);
     stats.takeoff_fuel_kg = Some(snap.fuel_total_kg);
     sprit_beim_abheben_scharf(stats);

@@ -119,6 +119,90 @@ fn sim_referenz_fuehren(stats: &mut FlightStats, snap: &SimSnapshot) {
     }
 }
 
+#[cfg(test)]
+#[path = "tests_lib/abheben_tests.rs"]
+mod abheben_tests;
+
+/// Luft/Boden-Flanken dieser Probe: (aufgesetzt, abgehoben).
+///
+/// Im Slew-Modus verschiebt der Pilot das Flugzeug von Hand, es fliegt nicht:
+/// keine Flanke, und der Stand wird vergessen, damit auch das Ende des Slew
+/// keine ergibt (RYR 7637, 20.12.2026: im Slew abgesetzt, als Aufsetzer mit
+/// -3086 fpm und als Durchstart gezaehlt). X-Plane kennt keinen Slew-Modus.
+fn luft_flanken(vorher: &mut Option<bool>, in_air_now: bool, slew: bool) -> (bool, bool) {
+    if slew {
+        *vorher = None;
+        return (false, false);
+    }
+    let alt = vorher.replace(in_air_now);
+    (alt == Some(true) && !in_air_now, alt == Some(false) && in_air_now)
+}
+
+/// Fuehrt den Abhebemoment mit: Startzeit und Startlage gehoeren zum LETZTEN
+/// Abheben vor dem Flug.
+///
+/// * Vor dem Start ueberschreibt jedes Abheben das vorige — sonst bliebe ein
+///   Rumpler beim Rollen als Startlage stehen.
+/// * Setzt ein Starrfluegler in der Startphase wieder auf, ohne seit dem
+///   Abheben die Touch-and-Go-Hoehe erreicht zu haben, war das ein Hopser
+///   (`start_hopser`): Das naechste Abheben ersetzt die Startwerte, ausser
+///   der Kontakt zaehlt als Aufsetzer. Im Slew gewonnene Hoehe zaehlt nicht.
+/// * Im Slew zurueck auf den Boden gesetzt: wie ein Hopser. `was_airborne`
+///   faellt erst mit dem neuen Abheben, denn nach einer Landung braucht es
+///   der Weg nach Arrived.
+fn abheben_fuehren(
+    stats: &mut FlightStats,
+    snap: &SimSnapshot,
+    now: DateTime<Utc>,
+    abgehoben: bool,
+    in_air_now: bool,
+    category: aircraft_category::AircraftCategory,
+    pirep_id: &str,
+) {
+    let starrfluegler = category == aircraft_category::AircraftCategory::FixedWing;
+    if snap.slew_mode {
+        stats.start_hopser_ab_agl_ft = None;
+        stats.start_hopser |= !in_air_now && stats.startwerte_vom_letzten_abheben;
+        return;
+    }
+    if abgehoben {
+        let nach_hopser = stats.phase == FlightPhase::Takeoff
+            && stats.takeoff_at.is_some()
+            && stats.start_hopser
+            && stats.pending_td_at.is_none()
+            && stats.sampler_touchdown_at.is_none();
+        if stats.takeoff_at.is_none() || nach_hopser {
+            stats.sampler_takeoff_at = Some(now);
+            stats.sampler_takeoff_pitch_deg = Some(snap.pitch_deg);
+            stats.sampler_takeoff_bank_deg = Some(snap.bank_deg);
+            tracing::info!(
+                pirep_id = %pirep_id,
+                nach_hopser,
+                captured_pitch_deg = snap.pitch_deg,
+                captured_bank_deg = snap.bank_deg,
+                on_ground = snap.on_ground,
+                fnrml_n = snap.gear_normal_force_n,
+                "sampler-side takeoff edge detected (wheels-up frame)"
+            );
+        }
+        if nach_hopser {
+            stats.was_airborne = false;
+            startwerte_rasten(stats, snap, now);
+        }
+        // Nur ein Abheben, dessen Startwerte gelten, kann ein Hopser sein —
+        // nicht das nach einem Touch-and-Go oder beim Weiterflug nach
+        // Sim-Neustart. 5 s, falls die Phasenlogik kurz vorher gerastet hat.
+        stats.startwerte_vom_letzten_abheben = starrfluegler
+            && stats.takeoff_at.is_none_or(|t| (now - t).num_seconds() < 5);
+        stats.start_hopser = stats.startwerte_vom_letzten_abheben;
+        stats.start_hopser_ab_agl_ft = None;
+    }
+    if in_air_now && stats.start_hopser {
+        let ab = *stats.start_hopser_ab_agl_ft.get_or_insert(snap.altitude_agl_ft);
+        stats.start_hopser = !wieder_weggestiegen((snap.altitude_agl_ft - ab) as f32, false);
+    }
+}
+
 /// Eine Probe des Aufsetz-Abtasters aus dem Schnappschuss. `msl_ft` ist die
 /// wahre Hoehe (`hoehe_geometrisch_ft`) — dieselbe Hoehenart wie im
 /// Anflug-Puffer, gegen den `abfangen_messen` sie verrechnet.
@@ -886,7 +970,8 @@ fn spawn_touchdown_sampler(app: AppHandle, flight: Arc<ActiveFlight>) {
                 snap.altitude_agl_ft,
                 snap.gear_normal_force_n,
             );
-            let edge_detected = matches!(prev_in_air, Some(true)) && !in_air_now;
+            let (edge_detected, takeoff_edge_detected) =
+                luft_flanken(&mut prev_in_air, in_air_now, snap.slew_mode);
 
             // v0.5.0: Premium-Plugin-Override.
             //
@@ -979,27 +1064,7 @@ fn spawn_touchdown_sampler(app: AppHandle, flight: Arc<ActiveFlight>) {
                 }
             }
 
-            // v0.5.24: Takeoff-Edge (Wheels-Up) — opposite of touchdown.
-            // Wenn `prev_in_air=false` und jetzt `in_air_now=true`, ist
-            // der Flieger gerade abgehoben. Wir capturen Pitch + Bank
-            // exakt im Frame (50Hz, <20ms-Genauigkeit). Guard
-            // `sampler_takeoff_at.is_none()` verhindert Re-Trigger bei
-            // Touch-and-Go im Pattern (= zweiter Wheels-Up nach erstem
-            // Touchdown ueberschreibt nicht den initialen Takeoff-Wert).
-            let takeoff_edge_detected = matches!(prev_in_air, Some(false)) && in_air_now;
-            if takeoff_edge_detected && stats.sampler_takeoff_at.is_none() {
-                stats.sampler_takeoff_at = Some(now);
-                stats.sampler_takeoff_pitch_deg = Some(snap.pitch_deg);
-                stats.sampler_takeoff_bank_deg = Some(snap.bank_deg);
-                tracing::info!(
-                    pirep_id = %flight.pirep_id,
-                    captured_pitch_deg = snap.pitch_deg,
-                    captured_bank_deg = snap.bank_deg,
-                    on_ground = snap.on_ground,
-                    fnrml_n = snap.gear_normal_force_n,
-                    "sampler-side takeoff edge detected (wheels-up frame)"
-                );
-            }
+            abheben_fuehren(&mut stats, &snap, now, takeoff_edge_detected, in_air_now, category, &flight.pirep_id);
 
             // v0.5.45: Phase-Guard gegen Phantom-Touchdowns auf Bush-Strips.
             // Bei unebenem Untergrund kann gear_normal_force_n < 1.0 N kurz
@@ -1532,7 +1597,6 @@ fn spawn_touchdown_sampler(app: AppHandle, flight: Arc<ActiveFlight>) {
                     "sampler-side touchdown edge detected"
                 );
             }
-            prev_in_air = Some(in_air_now);
 
             // v0.5.39: Continuous Post-TD-Capture + Dump.
             //
