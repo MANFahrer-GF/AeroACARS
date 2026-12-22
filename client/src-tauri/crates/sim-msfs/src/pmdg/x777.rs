@@ -777,6 +777,8 @@ pub struct Pmdg777XSnapshot {
     /// SEAT BELTS-Wahlschalter (`SIGNS_SeatBeltsSelector`,
     /// PMDG_777X_SDK.h:154 "0: OFF 1: AUTO 2: ON").
     pub seatbelts_selector: u8,
+    /// NO SMOKING-Wahlschalter (`SIGNS_NoSmokingSelector`), gleiche Skala.
+    pub no_smoking_selector: u8,
     /// Rohbyte `BRAKES_AutobrakeSelector` — läuft zusätzlich roh ins
     /// Flug-Log (siehe `PmdgState::autobrake_selector_roh`), zur Kontrolle
     /// der seit Runde 2 belegten Tabelle 0..7.
@@ -821,8 +823,10 @@ pub struct Pmdg777XSnapshot {
     pub light_nav: bool,
     pub light_logo: bool,
     pub light_wing: bool,
-    pub wing_anti_ice: bool,   // 0=OFF 1=AUTO 2=ON → not OFF = active
-    pub engine_anti_ice: bool, // either eng on
+    /// 0=OFF 1=AUTO 2=ON. AUTO sagt nicht, ob gerade enteist wird → None,
+    /// dann bleibt die Standard-SimVar stehen.
+    pub wing_anti_ice: Option<bool>,
+    pub engine_anti_ice: Option<bool>,
     pub battery_master: bool,
     /// 777 has window heat (incl. BackUp_Sw_OFF) but no separate
     /// pitot/probe heat switch in the SDK — pitot heat is part
@@ -848,6 +852,16 @@ pub fn x777_speedbrake_handle_fraction(lever: u8) -> f32 {
     } else {
         (f32::from(lever.min(100) - X777_SPEEDBRAKE_ARMED) / f32::from(100 - X777_SPEEDBRAKE_ARMED))
             .clamp(0.0, 1.0)
+    }
+}
+
+/// Enteisungsschalter 0=OFF 1=AUTO 2=ON: einer auf ON → an, alle OFF → aus,
+/// sonst (AUTO) unbekannt.
+fn enteisung(schalter: &[u8]) -> Option<bool> {
+    if schalter.contains(&2) {
+        Some(true)
+    } else {
+        schalter.iter().all(|s| *s == 0).then_some(false)
     }
 }
 
@@ -925,6 +939,7 @@ impl Pmdg777XSnapshot {
 
             xpdr_mode: raw.XPDR_ModeSel,
             seatbelts_selector: raw.SIGNS_SeatBeltsSelector,
+            no_smoking_selector: raw.SIGNS_NoSmokingSelector,
             autobrake_selector_raw: raw.BRAKES_AutobrakeSelector,
             gpws_top_warn: raw.GPWS_annunGND_PROX_top != 0,
             gpws_bottom_warn: raw.GPWS_annunGND_PROX_bottom != 0,
@@ -974,8 +989,8 @@ impl Pmdg777XSnapshot {
             light_logo: raw.LTS_Logo_Sw_ON != 0,
             light_wing: raw.LTS_Wing_Sw_ON != 0,
             // 777 anti-ice: 0=OFF 1=AUTO 2=ON. Active = not OFF.
-            wing_anti_ice: raw.ICE_WingAntiIceSw != 0,
-            engine_anti_ice: raw.ICE_EngAntiIceSw[0] != 0 || raw.ICE_EngAntiIceSw[1] != 0,
+            wing_anti_ice: enteisung(&[raw.ICE_WingAntiIceSw]),
+            engine_anti_ice: enteisung(&raw.ICE_EngAntiIceSw),
             // Battery: ELEC_Battery_Sw_ON is direct boolean.
             battery_master: raw.ELEC_Battery_Sw_ON != 0,
             // 777 has 4 window-heat switches (L-Side/L-Fwd/R-Fwd/
@@ -1036,6 +1051,13 @@ pub fn ecl_phase_label(idx: usize) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn enteisung_auto_ist_unbekannt() {
+        for (schalter, will) in [([0, 0], Some(false)), ([1, 1], None), ([0, 1], None), ([1, 2], Some(true)), ([2, 0], Some(true))] {
+            assert_eq!(enteisung(&schalter), will, "{schalter:?}");
+        }
+    }
 
     /// Exact-byte-size check — pinned at 684 bytes per the 1:1
     /// mirror of PMDG_777X_SDK.h v3.x. If this fails after a PMDG
@@ -1267,9 +1289,11 @@ mod tests {
     fn seat_belts_selector_und_autobrake_rohbyte_aus_dem_sdk() {
         let mut raw = zeroed_raw();
         raw.SIGNS_SeatBeltsSelector = 1;
+        raw.SIGNS_NoSmokingSelector = 2;
         raw.BRAKES_AutobrakeSelector = 4;
         let s = Pmdg777XSnapshot::from_raw(&raw);
         assert_eq!(s.seatbelts_selector, 1);
+        assert_eq!(s.no_smoking_selector, 2);
         assert_eq!(s.autobrake_selector_raw, 4);
         // Runde 2: durch `from_raw` bis zum Label — 4 = Stufe "2".
         assert_eq!(s.autobrake.label(), "2");

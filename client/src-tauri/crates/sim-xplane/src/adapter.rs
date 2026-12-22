@@ -635,6 +635,14 @@ mod icmp_rueckmeldung_tests {
     }
 }
 
+/// Abos in Paketen senden: X-Plane verarbeitet nur etwa 140 je Bild, der Rest
+/// ginge sonst verloren. Vor dem `n`-ten Abo aufrufen.
+fn rref_paket_pause(n: usize) {
+    if n > 0 && n % 40 == 0 {
+        std::thread::sleep(Duration::from_millis(30));
+    }
+}
+
 /// Grundname eines Datarefs ohne Array-Index („…[7]" → „…").
 pub(crate) fn grundname(name: &str) -> &str {
     name.split('[').next().unwrap_or(name)
@@ -807,9 +815,11 @@ fn run_listener(shared: Arc<AdapterShared>, xplane_addr: std::net::SocketAddr) {
     // at startup, on profile activation, and periodically while not
     // Connected. Idempotent on X-Plane's side — a duplicate RREF at the
     // same index just refreshes the rate / re-binds the dataref.
-    let subscribe_catalog = |sock: &UdpSocket, cat: &[ActiveEntry]| {
+    // `hz` 0 bestellt ab.
+    let katalog_senden = |sock: &UdpSocket, cat: &[ActiveEntry], hz: i32| {
         for (i, entry) in cat.iter().enumerate() {
-            let req = encode_request(SUBSCRIPTION_HZ as i32, i as i32, entry.name);
+            rref_paket_pause(i);
+            let req = encode_request(hz, i as i32, entry.name);
             if let Err(e) = sock.send_to(&req, xplane_addr) {
                 tracing::trace!(
                     error = %e,
@@ -819,6 +829,7 @@ fn run_listener(shared: Arc<AdapterShared>, xplane_addr: std::net::SocketAddr) {
             }
         }
     };
+    let subscribe_catalog = |sock: &UdpSocket, cat: &[ActiveEntry]| katalog_senden(sock, cat, SUBSCRIPTION_HZ as i32);
     // v0.12.2 (LE1 stage 2): one probe subscription per profile, at a
     // reserved discovery index. Low rate — we only need to learn the
     // dataref exists, not stream it.
@@ -842,13 +853,9 @@ fn run_listener(shared: Arc<AdapterShared>, xplane_addr: std::net::SocketAddr) {
     // Listenstand, zu dem sie gehoeren.
     let mut zusatz_abonniert: Vec<(i32, String)> = Vec::new();
     let mut zusatz_generation: u64 = 0;
-    // In Paketen senden: X-Plane verarbeitet nur etwa 140 Abos je Bild,
-    // der Rest ginge sonst verloren.
     let zusatz_senden = |sock: &UdpSocket, abos: &[(i32, String)], hz: i32| {
         for (n, (idx, dataref)) in abos.iter().enumerate() {
-            if n > 0 && n % 40 == 0 {
-                std::thread::sleep(Duration::from_millis(30));
-            }
+            rref_paket_pause(n);
             let req = encode_request(hz, *idx, dataref);
             let _ = sock.send_to(&req, xplane_addr);
         }
@@ -1050,10 +1057,7 @@ fn run_listener(shared: Arc<AdapterShared>, xplane_addr: std::net::SocketAddr) {
                 )
                 .collect();
             shared.p2_vorab_setzen(vorab);
-            for (i, entry) in active.iter().enumerate() {
-                let req = encode_request(0, i as i32, entry.name);
-                let _ = socket.send_to(&req, xplane_addr);
-            }
+            katalog_senden(&socket, &active, 0);
             unsubscribe_probes(&socket);
             zusatz_senden(&socket, &zusatz_abonniert, 0);
             zusatz_abonniert.clear();
@@ -1273,10 +1277,7 @@ fn run_listener(shared: Arc<AdapterShared>, xplane_addr: std::net::SocketAddr) {
 
     // Best-effort: send freq=0 RREF for every active catalog entry and
     // every probe so we don't leave X-Plane streaming into the void.
-    for (i, entry) in active.iter().enumerate() {
-        let req = encode_request(0, i as i32, entry.name);
-        let _ = socket.send_to(&req, xplane_addr);
-    }
+    katalog_senden(&socket, &active, 0);
     unsubscribe_probes(&socket);
     zusatz_senden(&socket, &zusatz_abonniert, 0);
     tracing::info!("X-Plane UDP listener stopped");

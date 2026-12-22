@@ -610,6 +610,27 @@
     }
 
     // ─── v0.16.10 Premium-Activity-Log: DebouncedLogState ───────────────
+    /// Quelle liefert erst ab dem ersten AN: Das erste MASTER WARNING steht
+    /// im Protokoll, ein beim Neustart in der Luft schon anstehendes nicht.
+    #[test]
+    fn erste_warnung_nach_unbekannt_wird_gemeldet() {
+        use crate::{noch_nie_an, DebouncedLogState};
+        for (am_boden, meldet) in [(true, true), (false, false)] {
+            let mut t = DebouncedLogState::<bool>::default();
+            let t0 = chrono::Utc::now();
+            let mut gemeldet = Vec::new();
+            for (sek, wert) in [(0, None), (5, None), (10, Some(true)), (13, Some(true)), (20, Some(false)), (23, Some(false))] {
+                if let Some(w) = noch_nie_an(wert, t.last_logged, am_boden) {
+                    if t.update(w, t0 + chrono::Duration::seconds(sek), 2) {
+                        gemeldet.push(w);
+                    }
+                }
+            }
+            assert_eq!(gemeldet, if meldet { vec![true, false] } else { vec![false] });
+        }
+        assert_eq!(noch_nie_an(None, Some(true), true), None, "Quelle weg ist kein Aus");
+    }
+
 
     /// Erster Wert latcht IMMER stumm; eine Änderung committet erst nach
     /// dem Debounce-Fenster.

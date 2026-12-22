@@ -494,6 +494,9 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// `NEUINSTALLATION`, Dateikopf mit den zugelassenen Partner-Airlines; Eigentuemer atomar
 /// (`aktuelle_session_mit_eigentuemer`, `angemeldet_mit_eigentuemer`), Protokoll-Upload je Airline;
 /// `leere_session_fuer_airline_wechsel` leert beim Airline-Wechsel auch die Pilotennummer.
+/// — plus HubHop-Abgleich 22.12.2026 (`lib_telemetrie_meldungen.rs`): unbekanntes Landelicht
+/// (iFly-Mittelstellung) haelt im Protokoll den letzten Stand statt „OFF" zu melden; `noch_nie_an`: das erste AN nach
+/// „unbekannt" steht im Protokoll (Warnlampen, A/THR, Baro, Enteisung).
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -504,4 +507,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "c53db73cded3d33b3143fc9254b939e7391fcf143e11d31b04fd86b4ac9c1ad4";
+const HASH_VOR_DER_ZERLEGUNG: &str = "6281556e1a4db5b8053ecfa35c11fc2fcdb5ff1153a92c04c1dc66369a587911";

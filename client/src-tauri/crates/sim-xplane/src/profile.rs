@@ -349,7 +349,11 @@ pub fn build_active_catalog(profile: Option<&XplaneAircraftProfile>) -> Vec<Acti
             ActiveEntry {
                 name: base.name,
                 field: base.field,
-                mapping: ValueMapping::Passthrough,
+                mapping: match base.field {
+                    // Wie `dataref::standard_wert`, fuer den RREF-Weg.
+                    FieldId::ApAltitude => ValueMapping::Schwelle(1.5, 1.0),
+                    _ => ValueMapping::Passthrough,
+                },
             }
         })
         .collect()
@@ -630,7 +634,8 @@ mod tests {
         for (a, base) in active.iter().zip(CATALOG.iter()) {
             assert_eq!(a.name, base.name);
             assert_eq!(a.field, base.field);
-            assert!(matches!(a.mapping, ValueMapping::Passthrough));
+            // Ausnahme ALT: eigene Skala, siehe `alt_hold_je_skala_der_quelle`.
+            assert_eq!(matches!(a.mapping, ValueMapping::Passthrough), a.field != FieldId::ApAltitude, "{}", a.name);
         }
     }
 
@@ -753,6 +758,35 @@ mod tests {
             }
         }
         s.to_snapshot(sim_core::Simulator::XPlane12)
+    }
+
+    /// Prueferbefund 22.12.2026: die 737-Lampe liefert 0/1, der Standard 0/1/2.
+    #[test]
+    fn alt_hold_je_skala_der_quelle() {
+        let lampe = "laminar/B738/autopilot/alt_hld_status";
+        let alt = |werte: &[(&str, f32)]| snapshot_mit("Laminar/Zibo 737-800", werte).autopilot_altitude;
+        assert_eq!(alt(&[(lampe, 1.0)]), Some(true));
+        assert_eq!(alt(&[(lampe, 1.0), (lampe, 0.0)]), Some(false));
+        let grund = build_active_catalog(None);
+        let e = grund.iter().find(|e| e.field == FieldId::ApAltitude).unwrap();
+        for roh in [0.0, 1.0, 2.0_f32] {
+            assert_eq!(e.mapping.map(roh).map(f64::from), Some(crate::dataref::standard_wert(e.field, f64::from(roh))), "{roh}");
+        }
+        assert_eq!((e.mapping.map(1.0), e.mapping.map(2.0)), (Some(0.0), Some(1.0)));
+    }
+
+    /// Prueferbefund 22.12.2026: nur belegte Modi melden, kein falsches AUS.
+    #[test]
+    fn einzelne_lampen_machen_andere_modi_nicht_aus() {
+        let modi = |x: sim_core::SimSnapshot| [x.autopilot_heading, x.autopilot_altitude, x.autopilot_nav, x.autopilot_approach];
+        assert_eq!(
+            modi(snapshot_mit("Rotate MD-11", &[("Rotate/aircraft/systems/afs_appr_engaged", 0.0)])),
+            [None, None, None, Some(false)]
+        );
+        assert_eq!(
+            modi(snapshot_mit("Felis 747-200", &[("B742/front_lamps/AP_alt_hold_lit", 0.8)])),
+            [None, Some(true), None, None]
+        );
     }
 
     #[test]

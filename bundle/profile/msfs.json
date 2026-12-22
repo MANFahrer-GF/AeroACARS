@@ -4,5 +4,56 @@
   "MSFS-Add-ons aus dem Laufzeit-Paket (P-3.52, Etappe 2). Ein Profil greift nur, wenn die eingebaute Erkennung nichts findet (Default) - neue Add-ons ohne Release.",
   "Felder und Abbildungsarten sind im Code festgelegt (sim-core msfs_paketprofil: Feld, Art). Nur L:-Variablen. Eine Regel greift erst, wenn eine ihrer Variablen in der Sitzung einmal ungleich 0 war (Schutz gegen Tippfehler)."
  ],
- "profile": []
+ "profile": [
+  {
+   "name": "Microsoft ATR 72-600",
+   "notiz": ["Namen und Werte aus HubHop (Microsoft ATR 42-600 / 72-600), 22.12.2026. NAV-Lampe zaehlt auch im VOR-Betrieb. Modi nur aus den Lampen: der Standard meldete HDG in 4 Fluegen dauernd an."],
+   "erkennung": {"titel_enthaelt_alle": ["atr 72-600"]},
+   "regeln": [
+    {"feld": "ap_master", "quellen": ["L:MSATR_FGCP_STAT_AP"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "ap_heading", "quellen": ["L:MSATR_FGCP_STAT_HDG_SEL", "L:MSATR_FGCP_STAT_HDG_HLD"], "abbildung": {"art": "ungleich_null"}},
+    {"feld": "ap_altitude", "quellen": ["L:MSATR_FGCP_STAT_ALT", "L:MSATR_FGCP_STAT_VNAV_ALT"], "abbildung": {"art": "ungleich_null"}},
+    {"feld": "ap_nav", "quellen": ["L:MSATR_FGCP_STAT_NAV"], "abbildung": {"art": "ungleich_null"}},
+    {"feld": "ap_approach", "quellen": ["L:MSATR_FGCP_STAT_APP_L"], "abbildung": {"art": "ungleich_null"}},
+    {"feld": "licht_beacon", "quellen": ["L:MSATR_ELTS_BEACON"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "licht_strobe", "quellen": ["L:MSATR_ELTS_STROBE"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "anschnallzeichen", "quellen": ["L:MSATR_CABS_SEAT_BELTS"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 0}, {"roh": 1, "stufe": 2}]}}
+   ]
+  },
+  {
+   "name": "Microsoft ATR 42-600",
+   "notiz": ["Namen und Werte aus HubHop (Microsoft ATR 42-600 / 72-600), 22.12.2026. NAV-Lampe zaehlt auch im VOR-Betrieb. Modi nur aus den Lampen: der Standard meldete HDG in 4 Fluegen dauernd an."],
+   "erkennung": {"titel_enthaelt_alle": ["atr 42-600"]},
+   "regeln": [
+    {"feld": "ap_master", "quellen": ["L:MSATR_FGCP_STAT_AP"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "ap_heading", "quellen": ["L:MSATR_FGCP_STAT_HDG_SEL", "L:MSATR_FGCP_STAT_HDG_HLD"], "abbildung": {"art": "ungleich_null"}},
+    {"feld": "ap_altitude", "quellen": ["L:MSATR_FGCP_STAT_ALT", "L:MSATR_FGCP_STAT_VNAV_ALT"], "abbildung": {"art": "ungleich_null"}},
+    {"feld": "ap_nav", "quellen": ["L:MSATR_FGCP_STAT_NAV"], "abbildung": {"art": "ungleich_null"}},
+    {"feld": "ap_approach", "quellen": ["L:MSATR_FGCP_STAT_APP_L"], "abbildung": {"art": "ungleich_null"}},
+    {"feld": "licht_beacon", "quellen": ["L:MSATR_ELTS_BEACON"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "licht_strobe", "quellen": ["L:MSATR_ELTS_STROBE"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "anschnallzeichen", "quellen": ["L:MSATR_CABS_SEAT_BELTS"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 0}, {"roh": 1, "stufe": 2}]}}
+   ]
+  },
+  {
+   "name": "Just Flight Fokker F28",
+   "notiz": ["Anzeigelampen aus HubHop (Just Flight F28 Professional), 22.12.2026. BEAM koppelt VOR/LOC und zaehlt wie GLIDE als Anflug (LOC wie bei den Boeing-Mustern); LNAV hat das Muster nicht. HDG nur aus der Lampe: der Standard stand in 11 Fluegen dauernd auf an."],
+   "erkennung": {"titel_enthaelt_alle": ["fokker f28"]},
+   "regeln": [
+    {"feld": "ap_master", "quellen": ["L:F28_PED_AP_SWITCH"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "ap_heading", "quellen": ["L:F28_MCP_HEADING_BUTTON"], "abbildung": {"art": "ungleich_null"}},
+    {"feld": "ap_altitude", "quellen": ["L:AP_PRESELECT_3_BUTTON_il"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "ap_approach", "quellen": ["L:F28_MCP_BEAM_BUTTON", "L:F28_MCP_GLIDE_BUTTON"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true}
+   ]
+  },
+  {
+   "name": "iniBuilds Global Jet",
+   "notiz": ["Schalter 0=ON 1=OFF 2=AUTO aus HubHop (iniBuilds Global Jet), 22.12.2026. Bis der Schalter einmal nicht auf ON stand, bleibt das Zeichen unbekannt (Schutz gegen Tippfehler)."],
+   "erkennung": {"titel_enthaelt_alle": ["inibuilds global"]},
+   "regeln": [
+    {"feld": "anschnallzeichen", "quellen": ["L:TOGGLE_PAX_BELTS"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 2}, {"roh": 1, "stufe": 0}, {"roh": 2, "stufe": 1}]}},
+    {"feld": "rauchverbot", "quellen": ["L:TOGGLE_PAX_SMKG"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 2}, {"roh": 1, "stufe": 0}, {"roh": 2, "stufe": 1}]}}
+   ]
+  }
+ ]
 }

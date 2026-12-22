@@ -37,7 +37,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::adapter::{desired_profile, grundname, AdapterShared, ConnectionState};
-use crate::dataref::{addon_quelle, FieldId, CATALOG};
+use crate::dataref::{addon_quelle, standard_wert, FieldId, CATALOG};
 use crate::plugin2::{
     anfrage_liste, zahl_fuer, AboWunsch, Ereignis, NameStatus, Wert, Ziel, MAX_ABO_ID,
 };
@@ -458,7 +458,7 @@ impl AdapterShared {
                             if addon_quelle(feld) && !gilt(plan, &st, web.as_ref(), li) {
                                 continue;
                             }
-                            parsed.apply_field_f64(feld, x);
+                            parsed.apply_field_f64(feld, standard_wert(feld, x));
                             ci
                         }
                         Rolle::Profil {

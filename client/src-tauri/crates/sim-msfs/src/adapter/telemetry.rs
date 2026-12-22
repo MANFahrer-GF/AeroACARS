@@ -1073,6 +1073,122 @@ pub const TELEMETRY_FIELDS: &[TelemetryField] = &[
     F::f64("L:N_PED_RMP1_STDBY", "Number"),
     F::f64("L:N_PED_RMP2_ACTIVE", "Number"),
     F::f64("L:N_PED_RMP2_STDBY", "Number"),
+    // HubHop-Abgleich (22.12.2026): fehlende Zustaende je Muster. Vor dem
+    // riskanten Standard-Schwanz, weil LVars nie abgelehnt werden.
+    // iFly 737 MAX 8: MCP-Lampen (`*_LIGHT_VAL` 0/1) und Schalter (`*_SW_VAL`, 0/10/20).
+    F::f64("L:VC_HDG_SEL_SW_LIGHT_VAL", "Number"),
+    F::f64("L:VC_LNAV_SW_LIGHT_VAL", "Number"),
+    F::f64("L:VC_VOR_LOC_SW_LIGHT_VAL", "Number"),
+    F::f64("L:VC_APP_SW_LIGHT_VAL", "Number"),
+    F::f64("L:VC_ALT_HLD_SW_LIGHT_VAL", "Number"),
+    F::f64("L:VC_VNAV_SW_LIGHT_VAL", "Number"),
+    F::f64("L:VC_LVL_CHG_SW_LIGHT_VAL", "Number"),
+    F::f64("L:VC_VS_SW_LIGHT_VAL", "Number"),
+    F::f64("L:VC_N1_SW_LIGHT_VAL", "Number"),
+    F::f64("L:VC_SPEED_SW_LIGHT_VAL", "Number"),
+    F::f64("L:VC_No_Smoking_SW_VAL", "Number"),
+    F::f64("L:VC_Wing_Light_SW_VAL", "Number"),
+    F::f64("L:VC_Wheel_Well_Light_SW_VAL", "Number"),
+    F::f64("L:VC_Landing_Light_1_SW_VAL", "Number"),
+    F::f64("L:VC_Landing_Light_2_SW_VAL", "Number"),
+    // PMDG 737 ohne SDK: MCP-Lampen, Warnlampen, NO SMOKING 0/50/100.
+    F::f64("L:ngx_MCP_CMDA", "Number"),
+    F::f64("L:ngx_MCP_CMDB", "Number"),
+    F::f64("L:ngx_MCP_ATArm", "Number"),
+    F::f64("L:ngx_MCP_VNav", "Number"),
+    F::f64("L:ngx_MCP_LNav", "Number"),
+    F::f64("L:ngx_MCP_VORLock", "Number"),
+    F::f64("L:ngx_MCP_LvlChg", "Number"),
+    F::f64("L:ngx_MCP_HdgSel", "Number"),
+    F::f64("L:ngx_MCP_App", "Number"),
+    F::f64("L:ngx_MCP_AltHold", "Number"),
+    F::f64("L:switch_3481_73X", "Number"),
+    F::f64("L:switch_3471_73X", "Number"),
+    F::f64("L:switch_103_73X", "Number"),
+    // PMDG 777 ohne SDK: MCP-Lampen, Warnlampen, NO SMOKING 0/50/100.
+    F::f64("L:switch_2031_a", "Number"),
+    F::f64("L:switch_2291_a", "Number"),
+    F::f64("L:switch_2071_a", "Number"),
+    F::f64("L:switch_2111_a", "Number"),
+    F::f64("L:switch_2191_a", "Number"),
+    F::f64("L:switch_2261_a", "Number"),
+    F::f64("L:switch_2271_a", "Number"),
+    F::f64("L:switch_2281_a", "Number"),
+    F::f64("L:switch_1771_a", "Number"),
+    F::f64("L:switch_1772_a", "Number"),
+    F::f64("L:switch_29_a", "Number"),
+    // FBW A32NX/A380X: Warnlampen 0/1, NO SMOKING 0=ON 1=AUTO 2=OFF (FBW-Doku).
+    F::f64("L:A32NX_MASTER_CAUTION", "Number"),
+    F::f64("L:A32NX_MASTER_WARNING", "Number"),
+    F::f64("L:XMLVAR_SWITCH_OVHD_INTLT_NOSMOKING_Position", "Number"),
+    // iniBuilds: NO SMOKING 0=ON 1=AUTO 2=OFF, Fluegellicht (nur Rohwert), Enteisung A350/A380 und A330.
+    F::f64("L:INI_NO_SMOKING_SWITCH", "Number"),
+    F::f64("L:INI_LIGHTS_WING", "Number"),
+    F::f64("L:INI_ENG_ANTI_ICE1_STATE", "Number"),
+    F::f64("L:INI_ENG_ANTI_ICE2_STATE", "Number"),
+    F::f64("L:INI_ENG_ANTI_ICE3_STATE", "Number"),
+    F::f64("L:INI_ENG_ANTI_ICE4_STATE", "Number"),
+    F::f64("L:INI_WING_ANTI_ICE1_STATE", "Number"),
+    F::f64("L:INI_ENG1_ANTI_ICE", "Number"),
+    F::f64("L:INI_ENG2_ANTI_ICE", "Number"),
+    F::f64("L:INI_WING_ANTI_ICE", "Number"),
+    // FSLabs: ON-Lampe der Fluegelenteisung.
+    F::f64("L:VC_OVHD_AI_WING_ANTI_ICE_BUTTON_BOT", "Number"),
+    // FSS E-Jet: A/T-Lampe; die uebrigen nur als Rohwerte (Bedeutung unbestaetigt).
+    F::f64("L:FSS_EXX_FGC_LT_AT", "Number"),
+    F::f64("L:FSS_EXX_OVHD_HEATING_ICE_ENG1_BTN", "Number"),
+    F::f64("L:FSS_EXX_OVHD_HEATING_ICE_ENG2_BTN", "Number"),
+    F::f64("L:FSS_EXX_MASTER_CAUT", "Number"),
+    F::f64("L:FSS_EXX_MASTER_WARN", "Number"),
+    F::f64("L:FSS_EXX_SIGNLIGHT_NOSMOKING", "Number"),
+    // BlueBird 757: Enteisungstasten (Schalter, nicht die `_ON`-Lampen), uebrige MCP-Lampen.
+    F::f64("L:B757_OVHD_ANTI_ICE_L_ENG_BUTTON", "Number"),
+    F::f64("L:B757_OVHD_ANTI_ICE_R_ENG_BUTTON", "Number"),
+    F::f64("L:B757_OVHD_ANTI_ICE_WING_BUTTON", "Number"),
+    F::f64("L:B757_MCP_VNAV_BUTTON", "Number"),
+    F::f64("L:B757_MCP_FLCH_BUTTON", "Number"),
+    F::f64("L:B757_MCP_VS_BUTTON", "Number"),
+    F::f64("L:B757_MCP_SPD_BUTTON", "Number"),
+    F::f64("L:B757_MCP_THR_BUTTON", "Number"),
+    // TFDi MD-11: Warnlampen, ON-Lampen der Enteisung, Kabinenschild.
+    F::f64("L:MD11_GSL_MST_CAUT_LT", "Number"),
+    F::f64("L:MD11_GSL_MST_WRN_LT", "Number"),
+    F::f64("L:MD11_OVHD_AICE_ENG1_ON_LT", "Number"),
+    F::f64("L:MD11_OVHD_AICE_ENG2_ON_LT", "Number"),
+    F::f64("L:MD11_OVHD_AICE_ENG3_ON_LT", "Number"),
+    F::f64("L:MD11_OVHD_AICE_WING_ON_LT", "Number"),
+    F::f64("L:MD11_CAB_NOSMOKE_LT", "Number"),
+    // Microsoft ATR 42/72-600: Warnlampen (Modi und Schilder: `profile/msfs.json`).
+    F::f64("L:MSATR_FWS_MASTER_CAUT_LT", "Number"),
+    F::f64("L:MSATR_FWS_MASTER_WARN_LT", "Number"),
+    // iniBuilds A350/A380: ALT-Lampe am FCU, am A350-1000 gemessen 28.09.2026.
+    F::f64("L:INI_LEVEL_OFF_LIGHT", "Number"),
+    // Aerosoft A346: ALT-Lampe am FCU (HubHop), neben `L:AB_AP_*_LIGHT_ON`.
+    F::f64("L:AB_AP_ALT_LIGHT_ON", "Number"),
+    // Landelicht-Schalter (HubHop): `LIGHT LANDING ON:1/:2` klebt bei PMDG ohne
+    // SDK und beim A346 auf AN (75 Tage Fluege). 737: 0=aus 100=an, bei den
+    // einfahrbaren (111/112) 50=ausgefahren, aber aus. 777: != 0. A346: 0/1.
+    F::f64("L:switch_111_73X", "Number"),
+    F::f64("L:switch_112_73X", "Number"),
+    F::f64("L:switch_113_73X", "Number"),
+    F::f64("L:switch_114_73X", "Number"),
+    F::f64("L:switch_22_a", "Number"),
+    F::f64("L:switch_23_a", "Number"),
+    F::f64("L:switch_24_a", "Number"),
+    F::f64("L:AB_VC_OVH_EXTLIGHT_LANDING_SW", "Number"),
+    // Standardprofil (22.12.2026): Variablen der Asobo-Bausteine, laut HubHop in
+    // 4 bis 15 Mustern. Ausgewertet wird nur Baro STD, der Rest laeuft roh mit.
+    F::f64("L:XMLVAR_Baro1_ForcedToSTD", "Number"),
+    F::f64("L:LIGHTING_LANDING_1", "Number"),
+    F::f64("L:LIGHTING_LANDING_2", "Number"),
+    F::f64("L:LIGHTING_TAXI_1", "Number"),
+    F::f64("L:LIGHTING_STROBE_1", "Number"),
+    F::f64("L:LIGHTING_BEACON_1", "Number"),
+    F::f64("L:LIGHTING_NAV_1", "Number"),
+    F::f64("L:LIGHTING_LOGO_1", "Number"),
+    F::f64("L:LIGHTING_WING_1", "Number"),
+    F::f64("L:DEICE_Pitot_1", "Number"),
+    F::f64("L:XMLVAR_Autopilot_1_Status", "Number"),
     // Lernpaket vmsACARS (29.09.2026), AP1a: zweiter G-Kanal. vmsACARS 3
     // benotet die Landung unter MSFS aus `SEMIBODY LOADFACTOR Y` statt aus
     // `G FORCE`; unser `G FORCE` laeuft rund 614 ms hinter der Sinkrate
@@ -1132,6 +1248,20 @@ pub const OPTIONALE_FELDER: &[TelemetryField] = &[
     // F7 (VATSIM): Strom am Funkgerät statt Avionik-Hauptschalter, den viele
     // Airliner nicht nutzen. Optional, weil nicht jedes Flugzeug den Kreis führt.
     F::f64("CIRCUIT NAVCOM1 ON", "Bool"),
+    // HubHop-Abgleich 22.12.2026: Standard-SimVars, die Muster ohne eigenes
+    // Profil bedienen (CJ4, PC-12, Vision Jet, Concorde …).
+    F::f64("LIGHT WING", "Bool"),
+    F::f64("AUTOPILOT THROTTLE ARM", "Bool"),
+    F::f64("CABIN NO SMOKING ALERT SWITCH", "Bool"),
+    F::f64("MASTER CAUTION ACTIVE", "Bool"),
+    F::f64("MASTER CAUTION ACKNOWLEDGED", "Bool"),
+    F::f64("MASTER WARNING ACTIVE", "Bool"),
+    F::f64("MASTER WARNING ACKNOWLEDGED", "Bool"),
+    // Standardprofil: Umkehrschub (ausgewertet), FCU-Werte (nur roh).
+    F::f64("TURB ENG REVERSE NOZZLE PERCENT:1", "Percent"),
+    F::f64("TURB ENG REVERSE NOZZLE PERCENT:2", "Percent"),
+    F::f64("AUTOPILOT ALTITUDE LOCK VAR", "Feet"),
+    F::f64("AUTOPILOT HEADING LOCK DIR", "Degrees"),
 ];
 /// Index von `FUEL TOTAL QUANTITY WEIGHT EX1` in `OPTIONALE_FELDER`.
 pub const OPT_FUEL_EX1: usize = 0;
@@ -1139,6 +1269,20 @@ pub const OPT_FUEL_EX1: usize = 0;
 pub const OPT_TRANSPONDER_STATE: usize = 1;
 /// Index von `CIRCUIT NAVCOM1 ON` in `OPTIONALE_FELDER`.
 pub const OPT_NAVCOM1_STROM: usize = 2;
+/// Index von `LIGHT WING` in `OPTIONALE_FELDER`.
+pub const OPT_LIGHT_WING: usize = 3;
+/// Index von `AUTOPILOT THROTTLE ARM` in `OPTIONALE_FELDER`.
+pub const OPT_AT_ARM: usize = 4;
+/// Index von `CABIN NO SMOKING ALERT SWITCH` in `OPTIONALE_FELDER`.
+pub const OPT_NO_SMOKING: usize = 5;
+/// Index von `MASTER CAUTION ACTIVE`; `… ACKNOWLEDGED` folgt direkt.
+pub const OPT_MASTER_CAUTION: usize = 6;
+/// Index von `MASTER WARNING ACTIVE`; `… ACKNOWLEDGED` folgt direkt.
+pub const OPT_MASTER_WARNING: usize = 8;
+/// Index von `TURB ENG REVERSE NOZZLE PERCENT:1`; `:2` folgt direkt.
+pub const OPT_UMKEHRSCHUB: usize = 10;
+/// Index von `AUTOPILOT ALTITUDE LOCK VAR`; `… HEADING LOCK DIR` folgt direkt.
+pub const OPT_FCU_ROH: usize = 12;
 
 /// Werte der optionalen Definitionen, je Feld `None`, solange (oder weil)
 /// der Simulator nichts liefert.
@@ -1895,6 +2039,134 @@ pub struct Telemetry {
     pub syn_landing_r_lights: f64,
     pub syn_landing_nose_lights: f64,
     pub syn_transponder_mode: f64,
+    /// iFly 737 MAX 8: MCP-Lampen (`*_LIGHT_VAL` 0/1) und Schalter (`*_SW_VAL`, 0/10/20).
+    pub ifly_hdg_sel_lampe: f64,
+    pub ifly_lnav_lampe: f64,
+    pub ifly_vor_loc_lampe: f64,
+    pub ifly_app_lampe: f64,
+    pub ifly_alt_hld_lampe: f64,
+    pub ifly_vnav_lampe: f64,
+    pub ifly_lvl_chg_lampe: f64,
+    pub ifly_vs_lampe: f64,
+    pub ifly_n1_lampe: f64,
+    pub ifly_speed_lampe: f64,
+    pub ifly_no_smoking_sw: f64,
+    pub ifly_wing_light_sw: f64,
+    pub ifly_wheel_well_light_sw: f64,
+    pub ifly_landing_light_1_sw: f64,
+    pub ifly_landing_light_2_sw: f64,
+    /// PMDG 737 ohne SDK: MCP-Lampen, Warnlampen, NO SMOKING 0/50/100.
+    pub pmdg737_cmd_a: f64,
+    pub pmdg737_cmd_b: f64,
+    pub pmdg737_at_arm: f64,
+    pub pmdg737_vnav: f64,
+    pub pmdg737_lnav: f64,
+    pub pmdg737_vor_loc: f64,
+    pub pmdg737_lvl_chg: f64,
+    pub pmdg737_hdg_sel: f64,
+    pub pmdg737_app: f64,
+    pub pmdg737_alt_hold: f64,
+    pub pmdg737_master_caution: f64,
+    pub pmdg737_fire_warn: f64,
+    pub pmdg737_no_smoking_sw: f64,
+    /// PMDG 777 ohne SDK: MCP-Lampen, Warnlampen, NO SMOKING 0/50/100.
+    pub pmdg777_ap_l: f64,
+    pub pmdg777_ap_r: f64,
+    pub pmdg777_at: f64,
+    pub pmdg777_lnav: f64,
+    pub pmdg777_hdg_hold: f64,
+    pub pmdg777_alt_hold: f64,
+    pub pmdg777_loc: f64,
+    pub pmdg777_app: f64,
+    pub pmdg777_master_caution: f64,
+    pub pmdg777_master_warning: f64,
+    pub pmdg777_no_smoking_sw: f64,
+    /// FBW A32NX/A380X: Warnlampen 0/1, NO SMOKING 0=ON 1=AUTO 2=OFF (FBW-Doku).
+    pub fbw_master_caution: f64,
+    pub fbw_master_warning: f64,
+    pub fbw_no_smoking_sw: f64,
+    /// iniBuilds: NO SMOKING 0=ON 1=AUTO 2=OFF, Fluegellicht (nur Rohwert), Enteisung A350/A380 und A330.
+    pub ini_no_smoking_sw: f64,
+    pub ini_lights_wing: f64,
+    pub ini_eng_anti_ice1: f64,
+    pub ini_eng_anti_ice2: f64,
+    pub ini_eng_anti_ice3: f64,
+    pub ini_eng_anti_ice4: f64,
+    pub ini_wing_anti_ice1: f64,
+    pub ini_a330_eng1_anti_ice: f64,
+    pub ini_a330_eng2_anti_ice: f64,
+    pub ini_a330_wing_anti_ice: f64,
+    /// FSLabs: ON-Lampe der Fluegelenteisung.
+    pub fsl_wing_anti_ice: f64,
+    /// FSS E-Jet: A/T-Lampe; die uebrigen nur als Rohwerte (Bedeutung unbestaetigt).
+    pub fss_at_lampe: f64,
+    pub fss_eng1_ice_btn: f64,
+    pub fss_eng2_ice_btn: f64,
+    pub fss_master_caut: f64,
+    pub fss_master_warn: f64,
+    pub fss_nosmoking_schild: f64,
+    /// BlueBird 757: Enteisungstasten (Schalter, nicht die `_ON`-Lampen), uebrige MCP-Lampen.
+    pub bbs_anti_ice_l: f64,
+    pub bbs_anti_ice_r: f64,
+    pub bbs_anti_ice_wing: f64,
+    pub bbs_vnav_lampe: f64,
+    pub bbs_flch_lampe: f64,
+    pub bbs_vs_lampe: f64,
+    pub bbs_spd_lampe: f64,
+    pub bbs_thr_lampe: f64,
+    /// TFDi MD-11: Warnlampen, ON-Lampen der Enteisung, Kabinenschild.
+    pub md11_master_caution: f64,
+    pub md11_master_warning: f64,
+    pub md11_eng1_anti_ice: f64,
+    pub md11_eng2_anti_ice: f64,
+    pub md11_eng3_anti_ice: f64,
+    pub md11_wing_anti_ice: f64,
+    pub md11_no_smoking_schild: f64,
+    /// Microsoft ATR 42/72-600: Warnlampen.
+    pub msatr_master_caution: f64,
+    pub msatr_master_warning: f64,
+    /// iniBuilds `L:INI_LEVEL_OFF_LIGHT`: ALT-Lampe am FCU.
+    pub ini_level_off_lampe: f64,
+    /// Aerosoft A346 `L:AB_AP_ALT_LIGHT_ON`.
+    pub a346_alt_lampe: f64,
+    /// Landelicht-Schalter `L:switch_111_73X`.
+    pub pmdg737_ldg_einfahr_l: f64,
+    /// Landelicht-Schalter `L:switch_112_73X`.
+    pub pmdg737_ldg_einfahr_r: f64,
+    /// Landelicht-Schalter `L:switch_113_73X`.
+    pub pmdg737_ldg_fest_l: f64,
+    /// Landelicht-Schalter `L:switch_114_73X`.
+    pub pmdg737_ldg_fest_r: f64,
+    /// Landelicht-Schalter `L:switch_22_a`.
+    pub pmdg777_ldg_l: f64,
+    /// Landelicht-Schalter `L:switch_23_a`.
+    pub pmdg777_ldg_bug: f64,
+    /// Landelicht-Schalter `L:switch_24_a`.
+    pub pmdg777_ldg_r: f64,
+    /// Landelicht-Schalter `L:AB_VC_OVH_EXTLIGHT_LANDING_SW`.
+    pub a346_ldg_schalter: f64,
+    /// Asobo-Baustein `L:XMLVAR_Baro1_ForcedToSTD`.
+    pub asobo_baro_std: f64,
+    /// Asobo-Baustein `L:LIGHTING_LANDING_1`.
+    pub asobo_landing_1: f64,
+    /// Asobo-Baustein `L:LIGHTING_LANDING_2`.
+    pub asobo_landing_2: f64,
+    /// Asobo-Baustein `L:LIGHTING_TAXI_1`.
+    pub asobo_taxi_1: f64,
+    /// Asobo-Baustein `L:LIGHTING_STROBE_1`.
+    pub asobo_strobe_1: f64,
+    /// Asobo-Baustein `L:LIGHTING_BEACON_1`.
+    pub asobo_beacon_1: f64,
+    /// Asobo-Baustein `L:LIGHTING_NAV_1`.
+    pub asobo_nav_1: f64,
+    /// Asobo-Baustein `L:LIGHTING_LOGO_1`.
+    pub asobo_logo_1: f64,
+    /// Asobo-Baustein `L:LIGHTING_WING_1`.
+    pub asobo_wing_1: f64,
+    /// Asobo-Baustein `L:DEICE_Pitot_1`.
+    pub asobo_pitot_1: f64,
+    /// Asobo-Baustein `L:XMLVAR_Autopilot_1_Status`.
+    pub asobo_ap1_status: f64,
     /// `SEMIBODY LOADFACTOR Y` (g). Zweiter G-Kanal zum Vergleich mit
     /// `G FORCE`. `None`, wenn der Block vor diesem Feld endet — eine
     /// erfundene 0 waere als G-Wert falsch.
@@ -1908,6 +2180,17 @@ pub struct Telemetry {
     pub std_transponder_state: Option<f64>,
     /// `CIRCUIT NAVCOM1 ON` aus `OPTIONALE_FELDER` (None = nicht geliefert).
     pub std_navcom1_strom: Option<f64>,
+    /// Standard-SimVars aus `OPTIONALE_FELDER` fuer Muster ohne eigenes Profil.
+    pub std_light_wing: Option<bool>,
+    pub std_at_arm: Option<bool>,
+    pub std_no_smoking: Option<bool>,
+    /// Lampe leuchtet = aktiv und nicht quittiert.
+    pub std_master_caution: Option<bool>,
+    pub std_master_warning: Option<bool>,
+    /// `TURB ENG REVERSE NOZZLE PERCENT:1/:2` (aus `OPTIONALE_FELDER`).
+    pub std_umkehrschub: [Option<f64>; 2],
+    /// `AUTOPILOT ALTITUDE LOCK VAR` / `… HEADING LOCK DIR`, nur roh.
+    pub std_fcu_roh: [Option<f64>; 2],
     /// Runde 3: `LIGHT LANDING ON:1` / `:2` (Bool). `None`, wenn der Block
     /// vor dem Feld endet — dann zaehlt nur `LIGHT LANDING`.
     pub std_light_landing_on_1: Option<f64>,
@@ -2750,6 +3033,103 @@ impl Telemetry {
         pull_opt_f64!(t.fenix_rmp1_standby_khz);
         pull_opt_f64!(t.fenix_rmp2_aktiv_khz);
         pull_opt_f64!(t.fenix_rmp2_standby_khz);
+        pull_f64!(t.ifly_hdg_sel_lampe);
+        pull_f64!(t.ifly_lnav_lampe);
+        pull_f64!(t.ifly_vor_loc_lampe);
+        pull_f64!(t.ifly_app_lampe);
+        pull_f64!(t.ifly_alt_hld_lampe);
+        pull_f64!(t.ifly_vnav_lampe);
+        pull_f64!(t.ifly_lvl_chg_lampe);
+        pull_f64!(t.ifly_vs_lampe);
+        pull_f64!(t.ifly_n1_lampe);
+        pull_f64!(t.ifly_speed_lampe);
+        pull_f64!(t.ifly_no_smoking_sw);
+        pull_f64!(t.ifly_wing_light_sw);
+        pull_f64!(t.ifly_wheel_well_light_sw);
+        pull_f64!(t.ifly_landing_light_1_sw);
+        pull_f64!(t.ifly_landing_light_2_sw);
+        pull_f64!(t.pmdg737_cmd_a);
+        pull_f64!(t.pmdg737_cmd_b);
+        pull_f64!(t.pmdg737_at_arm);
+        pull_f64!(t.pmdg737_vnav);
+        pull_f64!(t.pmdg737_lnav);
+        pull_f64!(t.pmdg737_vor_loc);
+        pull_f64!(t.pmdg737_lvl_chg);
+        pull_f64!(t.pmdg737_hdg_sel);
+        pull_f64!(t.pmdg737_app);
+        pull_f64!(t.pmdg737_alt_hold);
+        pull_f64!(t.pmdg737_master_caution);
+        pull_f64!(t.pmdg737_fire_warn);
+        pull_f64!(t.pmdg737_no_smoking_sw);
+        pull_f64!(t.pmdg777_ap_l);
+        pull_f64!(t.pmdg777_ap_r);
+        pull_f64!(t.pmdg777_at);
+        pull_f64!(t.pmdg777_lnav);
+        pull_f64!(t.pmdg777_hdg_hold);
+        pull_f64!(t.pmdg777_alt_hold);
+        pull_f64!(t.pmdg777_loc);
+        pull_f64!(t.pmdg777_app);
+        pull_f64!(t.pmdg777_master_caution);
+        pull_f64!(t.pmdg777_master_warning);
+        pull_f64!(t.pmdg777_no_smoking_sw);
+        pull_f64!(t.fbw_master_caution);
+        pull_f64!(t.fbw_master_warning);
+        pull_f64!(t.fbw_no_smoking_sw);
+        pull_f64!(t.ini_no_smoking_sw);
+        pull_f64!(t.ini_lights_wing);
+        pull_f64!(t.ini_eng_anti_ice1);
+        pull_f64!(t.ini_eng_anti_ice2);
+        pull_f64!(t.ini_eng_anti_ice3);
+        pull_f64!(t.ini_eng_anti_ice4);
+        pull_f64!(t.ini_wing_anti_ice1);
+        pull_f64!(t.ini_a330_eng1_anti_ice);
+        pull_f64!(t.ini_a330_eng2_anti_ice);
+        pull_f64!(t.ini_a330_wing_anti_ice);
+        pull_f64!(t.fsl_wing_anti_ice);
+        pull_f64!(t.fss_at_lampe);
+        pull_f64!(t.fss_eng1_ice_btn);
+        pull_f64!(t.fss_eng2_ice_btn);
+        pull_f64!(t.fss_master_caut);
+        pull_f64!(t.fss_master_warn);
+        pull_f64!(t.fss_nosmoking_schild);
+        pull_f64!(t.bbs_anti_ice_l);
+        pull_f64!(t.bbs_anti_ice_r);
+        pull_f64!(t.bbs_anti_ice_wing);
+        pull_f64!(t.bbs_vnav_lampe);
+        pull_f64!(t.bbs_flch_lampe);
+        pull_f64!(t.bbs_vs_lampe);
+        pull_f64!(t.bbs_spd_lampe);
+        pull_f64!(t.bbs_thr_lampe);
+        pull_f64!(t.md11_master_caution);
+        pull_f64!(t.md11_master_warning);
+        pull_f64!(t.md11_eng1_anti_ice);
+        pull_f64!(t.md11_eng2_anti_ice);
+        pull_f64!(t.md11_eng3_anti_ice);
+        pull_f64!(t.md11_wing_anti_ice);
+        pull_f64!(t.md11_no_smoking_schild);
+        pull_f64!(t.msatr_master_caution);
+        pull_f64!(t.msatr_master_warning);
+        pull_f64!(t.ini_level_off_lampe);
+        pull_f64!(t.a346_alt_lampe);
+        pull_f64!(t.pmdg737_ldg_einfahr_l);
+        pull_f64!(t.pmdg737_ldg_einfahr_r);
+        pull_f64!(t.pmdg737_ldg_fest_l);
+        pull_f64!(t.pmdg737_ldg_fest_r);
+        pull_f64!(t.pmdg777_ldg_l);
+        pull_f64!(t.pmdg777_ldg_bug);
+        pull_f64!(t.pmdg777_ldg_r);
+        pull_f64!(t.a346_ldg_schalter);
+        pull_f64!(t.asobo_baro_std);
+        pull_f64!(t.asobo_landing_1);
+        pull_f64!(t.asobo_landing_2);
+        pull_f64!(t.asobo_taxi_1);
+        pull_f64!(t.asobo_strobe_1);
+        pull_f64!(t.asobo_beacon_1);
+        pull_f64!(t.asobo_nav_1);
+        pull_f64!(t.asobo_logo_1);
+        pull_f64!(t.asobo_wing_1);
+        pull_f64!(t.asobo_pitot_1);
+        pull_f64!(t.asobo_ap1_status);
         // Option: ein abgeschnittener Block bleibt None, nie 0 g.
         pull_opt_f64!(t.semibody_loadfactor_y);
         pull_f64!(t.roh_std_autobrake_switch_cb);
@@ -2811,15 +3191,39 @@ pub fn parse(bytes: &[u8], simulator: Simulator, cfg_pfad: Option<&str>) -> SimS
 pub struct StandardAnschnallSperre {
     an_in_folge: u8,
     frei: bool,
+    /// Weitere Standard-SimVars (Index = `OPT_*`), die in diesem Flugzeug
+    /// schon einmal AN waren — gleiche Regel, siehe [`Self::ab_einmal_an`].
+    /// Dahinter: vier Autopilotmodi ([`RIEGEL_MODI`]), das Landelicht
+    /// ([`RIEGEL_LANDELICHT`]) und Baro STD ([`RIEGEL_BARO_STD`]).
+    einmal_an: [bool; OPTIONALE_FELDER.len() + 6],
 }
 
+/// Erster von vier Plaetzen (HDG, ALT, NAV, APPR) in
+/// [`StandardAnschnallSperre`] fuer Muster, deren Quelle tot sein kann.
+const RIEGEL_MODI: usize = OPTIONALE_FELDER.len();
+/// Platz fuer das Landelicht aus Schalter-LVars (PMDG ohne SDK, A346).
+const RIEGEL_LANDELICHT: usize = RIEGEL_MODI + 4;
+/// Platz fuer Baro STD aus den Asobo-Bausteinen.
+const RIEGEL_BARO_STD: usize = RIEGEL_MODI + 5;
+
 impl StandardAnschnallSperre {
-    /// Ohne Sperre (Einzelaufrufe ohne Verlauf, z. B. `parse`).
+    /// Anschnallzeichen ohne Sperre (Einzelaufrufe ohne Verlauf, z. B. `parse`).
     pub fn offen() -> Self {
         Self {
             an_in_folge: 0,
             frei: true,
+            einmal_an: [false; OPTIONALE_FELDER.len() + 6],
         }
+    }
+
+    /// Wert der Standard-SimVar `idx`, sobald sie in diesem Flugzeug einmal
+    /// AN war; vorher `None` — ein Muster ohne Schubautomatik oder
+    /// Fluegellicht liefert dauerhaft 0 und bekaeme sonst ein „AUS".
+    fn ab_einmal_an(&mut self, idx: usize, wert: Option<bool>) -> Option<bool> {
+        if wert == Some(true) {
+            self.einmal_an[idx] = true;
+        }
+        wert.filter(|_| self.einmal_an[idx])
     }
 
     fn filtern(&mut self, wert: Option<u8>) -> Option<u8> {
@@ -2859,6 +3263,15 @@ pub fn parse_mit_eingaben(
     t.fuel_total_lb_ex1 = optionale.0[OPT_FUEL_EX1].unwrap_or(0.0);
     t.std_transponder_state = optionale.0[OPT_TRANSPONDER_STATE];
     t.std_navcom1_strom = optionale.0[OPT_NAVCOM1_STROM];
+    let opt = |i: usize| optionale.0[i].map(|v| v != 0.0);
+    let lampe = |i: usize| opt(i).map(|aktiv| aktiv && opt(i + 1) != Some(true));
+    t.std_light_wing = opt(OPT_LIGHT_WING);
+    t.std_at_arm = opt(OPT_AT_ARM);
+    t.std_no_smoking = opt(OPT_NO_SMOKING);
+    t.std_master_caution = lampe(OPT_MASTER_CAUTION);
+    t.std_master_warning = lampe(OPT_MASTER_WARNING);
+    t.std_umkehrschub = [optionale.0[OPT_UMKEHRSCHUB], optionale.0[OPT_UMKEHRSCHUB + 1]];
+    t.std_fcu_roh = [optionale.0[OPT_FCU_ROH], optionale.0[OPT_FCU_ROH + 1]];
     telemetry_to_snapshot_gesperrt(t, simulator, cfg_pfad, anschnall_sperre)
 }
 
@@ -3058,6 +3471,10 @@ const FBW_A380X_AUTOBRAKE: &[&str] = &["DISARM", "BTV", "LOW", "L2", "L3", "HIGH
 /// 0=RTO 1=OFF 2=LO 3=MED 4=HI.
 const FSS_EJET_AUTOBRAKE: &[&str] = &["RTO", "OFF", "LO", "MED", "HI"];
 
+/// Boeing 787 (Microsoft/Horizon) ueber die Standard-SimVar `AUTO BRAKE
+/// SWITCH CB`: Stellungen aus HubHop (`SET_AUTOBRAKE_CONTROL`), in Fluegen
+/// gesehen 0 am Start, 1 im Flug, 3 zur Landung.
+const B787_AUTOBRAKE: &[&str] = &["RTO", "OFF", "1", "2", "3", "4", "MAX"];
 /// BlueBird 757 `L:BBS_AUTOBRAKE_KNOB` 0=RTO 1=OFF 2=DISARM 3..6=1..4
 /// 7=MAX AUTO (Hersteller-Liste, Stand 21.10.2026).
 const BBS757_AUTOBRAKE: &[&str] = &["RTO", "OFF", "DISARM", "1", "2", "3", "4", "MAX"];
@@ -3178,30 +3595,42 @@ fn fbw_fma_lateral_label(n: i32) -> Option<String> {
     })
 }
 
-/// FBW A32NX FMA vertical mode → PFD-Label (FBW-Doku). Gleiche
-/// "#{n}"-Fallback-Semantik wie lateral.
+/// FBW A32NX FMA vertical mode → PFD-Label (FBW-Doku, a320-simvars.md,
+/// `A32NX_FMA_VERTICAL_MODE`; A380X: dasselbe Enum in dessen `autopilot.ts`). Gleiche "#{n}"-Fallback-Semantik wie lateral.
+///
+/// 22.12.2026 korrigiert: die alte Tabelle passte ab 11 nicht zur Doku. Echte
+/// Fluege bestaetigen die Doku: 12 stieg im Mittel mit +1238 ft/min, 13 sank
+/// mit -1964, 30/31 standen nur bei eingefangenem LOC, 32/33/34 bei 229/44/24
+/// ft ueber Grund.
 fn fbw_fma_vertical_label(n: i32) -> Option<String> {
     Some(match n {
         0 => return None,
         10 => "ALT".to_string(),
-        11 => "ALT CST".to_string(),
+        11 => "ALT*".to_string(),
+        12 => "OP CLB".to_string(),
+        13 => "OP DES".to_string(),
         14 => "VS".to_string(),
         15 => "FPA".to_string(),
-        20 => "OP CLB".to_string(),
-        21 => "OP DES".to_string(),
-        22 => "VS".to_string(),
-        23 => "FPA".to_string(),
-        30 => "SRS".to_string(),
-        31 => "SRS GA".to_string(),
-        40 => "CLB".to_string(),
-        41 => "DES".to_string(),
-        50 => "G/S*".to_string(),
-        51 => "G/S".to_string(),
-        52 => "LAND".to_string(),
-        53 => "FLARE".to_string(),
-        54 => "ROLLOUT".to_string(),
+        20 => "ALT CST".to_string(),
+        21 => "ALT CST*".to_string(),
+        22 => "CLB".to_string(),
+        23 => "DES".to_string(),
+        24 => "FINAL".to_string(),
+        30 => "G/S*".to_string(),
+        31 => "G/S".to_string(),
+        32 => "LAND".to_string(),
+        33 => "FLARE".to_string(),
+        34 => "ROLLOUT".to_string(),
+        40 => "SRS".to_string(),
+        41 => "SRS GA".to_string(),
+        50 => "TCAS".to_string(),
         other => format!("#{other}"),
     })
+}
+
+/// Erstes Label, dessen Lampe leuchtet — MCP-Tasten → FMA-Spalte.
+fn erste_lampe(lampen: &[(f64, &str)]) -> Option<String> {
+    lampen.iter().find(|(v, _)| *v != 0.0).map(|(_, l)| l.to_string())
 }
 
 /// v0.17.x (#Premium, Aircraft-Scan): Contrail Falcon 50 EFIS-86C
@@ -3486,6 +3915,12 @@ fn telemetry_to_snapshot_gesperrt(
     // nicht gemessen: kein Beleg, kein Override).
     let fbw_a32nx_gemessen = is_fbw && !is_fbw_a380x && !is_headwind_a339;
     let is_default_profile = matches!(profile, AircraftProfile::Default);
+    // Microsoft ATR: Modi/Schilder kommen aus `profile/msfs.json`; Warnlampen
+    // kennt das Paketformat nicht, darum hier.
+    let is_ms_atr = is_default_profile && {
+        let titel = t.title.to_lowercase();
+        titel.contains("atr 72-600") || titel.contains("atr 42-600")
+    };
     // Runde 2 (Paketanalyse): welche Muster die Standard-SimVars
     // `CABIN SEATBELTS ALERT SWITCH` / `TRANSPONDER STATE:1` wirklich
     // bedienen. Nur dort dienen sie als Rueckfall.
@@ -3500,7 +3935,17 @@ fn telemetry_to_snapshot_gesperrt(
     // A330 gemessen: STBY=1, AUTO am Boden=5, ON=4 — Rueckfall, wenn die
     // Wahlschalter-LVars kein Label ergeben.
     let standard_transponder_bedient =
-        is_default_profile || is_fbw_a380x || is_fss || is_a380 || is_synaptic_a220 || is_a330;
+        is_default_profile
+            || is_fbw_a380x
+            || is_fss
+            || is_a380
+            || is_synaptic_a220
+            || is_a330
+            // 22.12.2026 aus den Fluegen: der Standard geht mit (Boden 1/5,
+            // Luft 4), bisher blieb das Feld dort leer.
+            || is_headwind_a339
+            || is_a340
+            || matches!(profile, AircraftProfile::FsrPhenom300e);
     // FSL-LED-Schwelle: die `_Brt_Lt`-LVars tragen LED-HELLIGKEIT,
     // kein 0/1-Flag — HubHop-Button-Presets pruefen ">50", wir werten
     // konservativer > 10 als "leuchtet" (faengt gedimmte Cockpits;
@@ -3517,6 +3962,10 @@ fn telemetry_to_snapshot_gesperrt(
     // Verdaechtige.
     let fsl_led_lit = |roh: f64| -> bool { roh > 10.0 };
     let is_ini = is_a350 || is_a340;
+    // iFly: beim Lampentest leuchten alle MCP-Tasten. LVL CHG und V/S
+    // schliessen sich im Betrieb aus — beide zugleich heisst Lampentest,
+    // dann gilt keine Taste als Modus.
+    let ifly_lampentest = t.ifly_lvl_chg_lampe != 0.0 && t.ifly_vs_lampe != 0.0;
     // v0.7.17 (F-001): Fenix-A32x extension LVARs are now ALWAYS applied
     // when the profile is Fenix — the v0.7.16 opt-in flag is removed
     // after a positive testing phase. The branch below is kept under
@@ -3719,15 +4168,22 @@ fn telemetry_to_snapshot_gesperrt(
     //     state source on that aircraft, the standard SimVars stay dead.
     //   * Default + others: standard MSFS SimVars.
     let (ap_master, ap_hdg, ap_alt, ap_nav, ap_appr) = if is_fbw {
+        let fma_lat = t.fbw_fma_lateral.round() as i32;
+        let fma_vert = t.fbw_fma_vertical.round() as i32;
+        // Enum belegt fuer alle drei: A32NX (Doku + Fluege), A380X (gleiches
+        // `autopilot.ts`), Headwind A339 (10 Fluege: 12 steigt mit +1002 ft/min,
+        // 13 sinkt mit -2077, 32/33 bei 233/46 ft ueber Grund).
+        let fbw_ap = t.fbw_ap_active != 0.0
+            || t.fbw_ap1_active != 0.0
+            || t.fbw_ap2_active != 0.0
+            || t.ap_master;
+        let fma_lebt = fbw_ap && (fma_lat != 0 || fma_vert != 0);
         (
             // v0.16.10 (#Premium): AP1/AP2 einzeln (FBW-Doku
             // `A32NX_AUTOPILOT_{1,2}_ACTIVE`) ODER der kombinierte
             // Active-LVar ODER der Standard-SimVar — jede Quelle
             // genuegt, keine Regression gegen den bisherigen Pfad.
-            t.fbw_ap_active != 0.0
-                || t.fbw_ap1_active != 0.0
-                || t.fbw_ap2_active != 0.0
-                || t.ap_master,
+            fbw_ap,
             // v0.16.10 QS (M4) Defense-in-Depth: Sub-Modes ebenfalls
             // ODER Standard-SimVar. Faengt einen marker-losen Nicht-
             // FBW-A339, der per ICAO-Fallback hier landet: dessen
@@ -3736,10 +4192,21 @@ fn telemetry_to_snapshot_gesperrt(
             // SimVars die echten Modes liefern. Auf echten FBW kostet
             // das nichts (deren Standard-SimVars sind konsistent oder
             // tot-false — false veraendert ein ODER nie).
-            t.fbw_ap_hdg != 0.0 || t.ap_heading,
-            t.fbw_ap_alt != 0.0 || t.ap_altitude,
-            t.fbw_ap_nav != 0.0 || t.ap_nav,
-            t.fbw_ap_appr != 0.0 || t.ap_approach,
+            //
+            // 22.12.2026: die `A32NX_AUTOPILOT_*_MODE`-LVars blieben in echten
+            // Fluegen fuer ALT/NAV/APPR immer 0, die FMA-Enums daneben lebten
+            // (NAV, LOC, LAND, ALT, …). Darum zusaetzlich aus der FMA, nur mit
+            // eingerastetem AP (die FMA zeigt Modi auch bei reinem FD).
+            // Lebt die FMA, gilt nur sie: HDG stand sonst in 74 % der
+            // Reisezeit auf an, waehrend die FMA NAV zeigte.
+            if fma_lebt { matches!(fma_lat, 10 | 11) } else { t.fbw_ap_hdg != 0.0 || t.ap_heading },
+            if fma_lebt { matches!(fma_vert, 10 | 11 | 20 | 21) } else { t.fbw_ap_alt != 0.0 || t.ap_altitude },
+            if fma_lebt { fma_lat == 20 } else { t.fbw_ap_nav != 0.0 || t.ap_nav },
+            if fma_lebt {
+                matches!(fma_lat, 30..=34) || matches!(fma_vert, 30..=34)
+            } else {
+                t.fbw_ap_appr != 0.0 || t.ap_approach
+            },
         )
     } else if is_md11 {
         // TFDi MD-11 (v0.16.10 #Premium, TFDi-Doku): `L:MD11_AP_STATE`
@@ -3809,25 +4276,37 @@ fn telemetry_to_snapshot_gesperrt(
         // Approach-Mode aus APPR- oder LOC-Lampe (LOC = lateraler
         // Approach-Capture ohne Glideslope). Die Lampen-LVars sind
         // echte Annunciator-States (kein Button-Pulse wie Fenix
-        // `S_FCU_*`). HDG/ALT/NAV bleiben auf den Standard-SimVars —
-        // konservativ, nur das verifiziert Vorhandene mappen. Falls
+        // `S_FCU_*`). ALT bleibt auf der Standard-SimVar (lebt). Falls
         // der Standard doch mal wired ist, gewinnt er per ODER.
+        //
+        // 22.12.2026: HDG/NAV aus `L:TLS_FCU_HDG_MANAGED` (managed = NAV),
+        // nur mit eingerastetem AP — wie Fenix/A380. In vier echten Fluegen
+        // wechselte der Wert, die Standard-SimVars standen immer auf aus.
+        let master = t.a346_ap1_light as i32 != 0 || t.a346_ap2_light as i32 != 0 || t.ap_master;
+        let appr = t.a346_appr_light as i32 != 0 || t.a346_loc_light as i32 != 0 || t.ap_approach;
+        let managed = t.a346_fcu_hdg_managed != 0.0;
         (
-            t.a346_ap1_light as i32 != 0 || t.a346_ap2_light as i32 != 0 || t.ap_master,
-            t.ap_heading,
+            master,
+            (master && !appr && !managed) || t.ap_heading,
             t.ap_altitude,
-            t.ap_nav,
-            t.a346_appr_light as i32 != 0 || t.a346_loc_light as i32 != 0 || t.ap_approach,
+            (master && !appr && managed) || t.ap_nav,
+            appr,
         )
     } else if is_a350 {
         // iniBuilds A350 (v0.16.8): FCU-LED-LVars aus der HubHop-DB —
         // INI_ap1_on/INI_ap2_on sind die AP1/AP2-LEDs (engaged),
-        // APPR/LOC analog zur A346-Semantik. HDG/ALT/NAV konservativ
-        // auf den Standard-SimVars; Standard gewinnt per ODER.
+        // APPR/LOC analog zur A346-Semantik. HDG/NAV konservativ auf den
+        // Standard-SimVars; Standard gewinnt per ODER.
+        //
+        // 22.12.2026: ALT nur aus der FCU-Lampe `L:INI_LEVEL_OFF_LIGHT`
+        // (gemessen am A350-1000: ALT 1, V/S 0, ALT 1). Der Standard
+        // `AUTOPILOT ALTITUDE LOCK` ist hier irrefuehrend: in 80 Fluegen
+        // stand er bei 91 % des Horizontalflugs auf aus und war
+        // ueberwiegend im Steigen und Sinken an.
         (
             t.a350_ap1_on as i32 != 0 || t.a350_ap2_on as i32 != 0 || t.ap_master,
             t.ap_heading,
-            t.ap_altitude,
+            t.ini_level_off_lampe != 0.0,
             t.ap_nav,
             t.a350_appr_light as i32 != 0 || t.a350_loc_light as i32 != 0 || t.ap_approach,
         )
@@ -3853,11 +4332,47 @@ fn telemetry_to_snapshot_gesperrt(
         // (`L:VC_CMD_{A,B}_SW_LIGHT_VAL`, HubHop-Output) — echte
         // Annunciator-States wie die PMDG-CMD-Lampen. Eine der beiden
         // an = Master engaged; Standard-SimVar gewinnt per ODER, falls
-        // das Addon ihn doch treibt. AP-Sub-Modes (HDG/ALT/NAV/APPR)
-        // bleiben konservativ auf den Standard-SimVars — auf dem iFly
-        // ungetestet, nicht raten.
+        // das Addon ihn doch treibt.
+        //
+        // 22.12.2026: HDG/ALT/NAV/APP aus den MCP-Tastenlampen (HubHop-
+        // Output). Die Standard-SimVars standen in 21 echten iFly-Fluegen
+        // durchgehend auf aus. VOR/LOC zaehlt als Anflug wie bei BlueBird,
+        // FSLabs und A346.
+        let an = |v: f64| !ifly_lampentest && v != 0.0;
         (
-            t.ifly_cmd_a_light != 0.0 || t.ifly_cmd_b_light != 0.0 || t.ap_master,
+            an(t.ifly_cmd_a_light) || an(t.ifly_cmd_b_light) || t.ap_master,
+            an(t.ifly_hdg_sel_lampe) || t.ap_heading,
+            an(t.ifly_alt_hld_lampe) || t.ap_altitude,
+            an(t.ifly_lnav_lampe) || t.ap_nav,
+            an(t.ifly_app_lampe) || an(t.ifly_vor_loc_lampe) || t.ap_approach,
+        )
+    } else if is_pmdg737 {
+        // PMDG 737 ohne aktives SDK: MCP-Lampen `L:ngx_MCP_*` (HubHop-
+        // Output). Mit SDK kommt derselbe Zustand per ODER aus
+        // `apply_pmdg_autoflight_override`.
+        (
+            t.pmdg737_cmd_a != 0.0 || t.pmdg737_cmd_b != 0.0 || t.ap_master,
+            t.pmdg737_hdg_sel != 0.0 || t.ap_heading,
+            t.pmdg737_alt_hold != 0.0 || t.ap_altitude,
+            t.pmdg737_lnav != 0.0 || t.ap_nav,
+            t.pmdg737_app != 0.0 || t.pmdg737_vor_loc != 0.0 || t.ap_approach,
+        )
+    } else if is_pmdg777 {
+        // PMDG 777 ohne aktives SDK: MCP-Lampen `L:switch_*_a` (HubHop-
+        // Output „Button Annunciator“).
+        (
+            t.pmdg777_ap_l != 0.0 || t.pmdg777_ap_r != 0.0 || t.ap_master,
+            t.pmdg777_hdg_hold != 0.0 || t.ap_heading,
+            t.pmdg777_alt_hold != 0.0 || t.ap_altitude,
+            t.pmdg777_lnav != 0.0 || t.ap_nav,
+            t.pmdg777_app != 0.0 || t.pmdg777_loc != 0.0 || t.ap_approach,
+        )
+    } else if is_a330 {
+        // iniBuilds A330: AP1/AP2-Lampen heissen in der ganzen iniBuilds-
+        // Familie gleich (A300/A320/A350 in HubHop, A380 gemessen). Per
+        // ODER; am A330 selbst noch nicht bestaetigt.
+        (
+            t.a350_ap1_on as i32 != 0 || t.a350_ap2_on as i32 != 0 || t.ap_master,
             t.ap_heading,
             t.ap_altitude,
             t.ap_nav,
@@ -3870,15 +4385,21 @@ fn telemetry_to_snapshot_gesperrt(
         // engaged; APPR ODER LOC = Approach-Mode (LOC = lateraler
         // Approach-Capture ohne Glideslope, gleiche Semantik wie
         // A346/A350). Standard-SimVar gewinnt jeweils per ODER, falls
-        // das Addon ihn doch treibt. HDG/ALT/NAV bleiben konservativ
-        // auf den Standard-SimVars — fuer FSL nicht katalogisiert,
-        // nicht raten.
+        // das Addon ihn doch treibt. ALT bleibt auf der Standard-SimVar:
+        // `FSL_FCU_ALT_MANAGED` heisst nur „managed“, nicht „ALT haelt“.
+        //
+        // 22.12.2026: HDG/NAV aus `L:FSL_FCU_HDG_MANAGED` (managed = NAV),
+        // nur mit eingerastetem AP. In sechs echten Fluegen wechselte der
+        // Wert, die Standard-SimVars standen immer auf aus.
+        let master = fsl_led_lit(t.fsl_ap1_light) || fsl_led_lit(t.fsl_ap2_light) || t.ap_master;
+        let appr = fsl_led_lit(t.fsl_appr_light) || fsl_led_lit(t.fsl_loc_light) || t.ap_approach;
+        let managed = t.fsl_fcu_hdg_managed != 0.0;
         (
-            fsl_led_lit(t.fsl_ap1_light) || fsl_led_lit(t.fsl_ap2_light) || t.ap_master,
-            t.ap_heading,
+            master,
+            (master && !appr && !managed) || t.ap_heading,
             t.ap_altitude,
-            t.ap_nav,
-            fsl_led_lit(t.fsl_appr_light) || fsl_led_lit(t.fsl_loc_light) || t.ap_approach,
+            (master && !appr && managed) || t.ap_nav,
+            appr,
         )
     } else if is_synaptic_a220 {
         // Synaptic A220 (v1.3.5 #Premium, Feldbefund 31.07.2026): die
@@ -4056,6 +4577,16 @@ fn telemetry_to_snapshot_gesperrt(
                 || t.bbs_landing_nose_sw != 0.0
                 || t.light_landing,
         )
+    } else if is_ifly {
+        // iFly `L:VC_Landing_Light_{1,2}_SW_VAL` 0=aus 20=an. Der Standard
+        // `LIGHT LANDING` stand in echten Fluegen dauernd auf an. Die Mitte
+        // (10, Dreistellungs-Variante) ist unbelegt → unbekannt, siehe
+        // `light_landing` im Snapshot (kein Rueckfall auf den Standard).
+        match (lvar_raste_0_10_20(t.ifly_landing_light_1_sw), lvar_raste_0_10_20(t.ifly_landing_light_2_sw)) {
+            (Some(2), _) | (_, Some(2)) => Some(true),
+            (Some(0), Some(0)) => Some(false),
+            _ => None,
+        }
     } else {
         None
     };
@@ -4076,10 +4607,36 @@ fn telemetry_to_snapshot_gesperrt(
     let standard_light_landing = t.light_landing
         || t.std_light_landing_on_1.is_some_and(|v| v != 0.0)
         || t.std_light_landing_on_2.is_some_and(|v| v != 0.0);
+    // Muster, deren Standard-Landelicht auf AN klebt: nur der Schalter zaehlt.
+    // Mit PMDG-SDK ersetzt dessen Wert ihn spaeter.
+    let landelicht_schalter = match profile {
+        AircraftProfile::Pmdg737 => Some(
+            [
+                t.pmdg737_ldg_einfahr_l,
+                t.pmdg737_ldg_einfahr_r,
+                t.pmdg737_ldg_fest_l,
+                t.pmdg737_ldg_fest_r,
+            ]
+            .iter()
+            .any(|v| v.round() == 100.0),
+        ),
+        AircraftProfile::Pmdg777 => Some(
+            t.pmdg777_ldg_l != 0.0 || t.pmdg777_ldg_bug != 0.0 || t.pmdg777_ldg_r != 0.0,
+        ),
+        AircraftProfile::AerosoftA346 => Some(t.a346_ldg_schalter != 0.0),
+        _ => None,
+    };
     let fenix_beta_light_wing = if fenix_beta {
         Some(t.fnx_ext_lt_wing as i32 != 0)
     } else if is_bbs757 {
         Some(t.bbs_wing_sw != 0.0)
+    } else if is_ifly {
+        // iFly `L:VC_Wing_Light_SW_VAL` 0=aus 10=an.
+        Some(t.ifly_wing_light_sw >= 5.0)
+    } else if is_default_profile || is_fsr_phenom {
+        // Standard-SimVar; der Phenom 300E schaltet sie laut HubHop ueber
+        // `K:WING_LIGHTS_SET`.
+        anschnall_sperre.ab_einmal_an(OPT_LIGHT_WING, t.std_light_wing)
     } else {
         None
     };
@@ -4143,7 +4700,9 @@ fn telemetry_to_snapshot_gesperrt(
         // fest. Frueher fiel eine 0 auf die SimVar zurueck ("abgelehnt
         // oder Off") — genau dieser Rueckfall hielt den Haenger am Leben.
         t.syn_apu_switch >= 0.5
-    } else if is_a350 || is_a380 || is_a330 {
+    } else if is_a350 || is_a380 || is_a330 || is_a340 {
+        // A340: dieselbe LVar (HubHop); der Standard stand in beiden
+        // Fluegen durchgehend auf an.
         // A330 (gemessen 26.09.2026): `L:INI_APU_MASTER_SWITCH` 0/1, gleich
         // `B:AIRLINER_APU_MASTER`.
         //
@@ -4242,7 +4801,23 @@ fn telemetry_to_snapshot_gesperrt(
             || t.a346_antiice_engr1 as i32 != 0
             || t.a346_antiice_engr2 as i32 != 0
     } else {
-        t.eng1_anti_ice || t.eng2_anti_ice || t.eng3_anti_ice || t.eng4_anti_ice
+        // Add-on-Taste per ODER zum Standard (HubHop, 22.12.2026):
+        // iniBuilds A350/A380 und A330, BlueBird 757, TFDi MD-11.
+        let addon = if is_a350 || is_a380 {
+            t.ini_eng_anti_ice1 != 0.0
+                || t.ini_eng_anti_ice2 != 0.0
+                || t.ini_eng_anti_ice3 != 0.0
+                || t.ini_eng_anti_ice4 != 0.0
+        } else if is_a330 {
+            t.ini_a330_eng1_anti_ice != 0.0 || t.ini_a330_eng2_anti_ice != 0.0
+        } else if is_bbs757 {
+            t.bbs_anti_ice_l != 0.0 || t.bbs_anti_ice_r != 0.0
+        } else if is_md11 {
+            t.md11_eng1_anti_ice != 0.0 || t.md11_eng2_anti_ice != 0.0 || t.md11_eng3_anti_ice != 0.0
+        } else {
+            false
+        };
+        addon || t.eng1_anti_ice || t.eng2_anti_ice || t.eng3_anti_ice || t.eng4_anti_ice
     };
     let wing_anti_ice = if is_fenix {
         t.fnx_wing_anti_ice as i32 != 0
@@ -4256,7 +4831,18 @@ fn telemetry_to_snapshot_gesperrt(
         // Standard-SimVar zurueck statt ihn zu ueberschreiben.
         true
     } else {
-        t.structural_deice
+        let addon = if is_a350 || is_a380 {
+            t.ini_wing_anti_ice1 != 0.0
+        } else if is_a330 {
+            t.ini_a330_wing_anti_ice != 0.0
+        } else if is_bbs757 {
+            t.bbs_anti_ice_wing != 0.0
+        } else if is_md11 {
+            t.md11_wing_anti_ice != 0.0
+        } else {
+            is_fsl && t.fsl_wing_anti_ice != 0.0
+        };
+        addon || t.structural_deice
     };
 
     // Cabin signs (Fenix only — no standard SimVar covers these).
@@ -4389,6 +4975,40 @@ fn telemetry_to_snapshot_gesperrt(
     } else if is_synaptic_a220 {
         // `L:A22X No PED Lights` — gleiche 3-Stufen-Semantik wie oben.
         Some(t.syn_no_smoking_sign.round().clamp(0.0, 2.0) as u8)
+    } else if is_ifly {
+        // iFly `L:VC_No_Smoking_SW_VAL` 0=OFF 10=AUTO 20=ON, wie der
+        // Gurtschalter daneben.
+        lvar_raste_0_10_20(t.ifly_no_smoking_sw)
+    } else if is_pmdg737 {
+        // Ohne SDK, 0/50/100 = OFF/AUTO/ON (HubHop); mit SDK ersetzt
+        // `apply_pmdg_premium_override` den Wert.
+        pmdg_lvar_raste(t.pmdg737_no_smoking_sw, 50.0).filter(|n| *n <= 2)
+    } else if is_pmdg777 {
+        pmdg_lvar_raste(t.pmdg777_no_smoking_sw, 50.0).filter(|n| *n <= 2)
+    } else if is_a350 || is_a380 {
+        // iniBuilds `L:INI_NO_SMOKING_SWITCH` 0=ON 1=AUTO 2=OFF (HubHop, A350).
+        // Dieselbe Richtung wie der Nachbar `L:INI_SEATBELTS_SWITCH`, gemessen
+        // am 28.09.2026 an A350-1000 (MSFS 2024) und A380. Der eine Gegen-
+        // Eintrag in HubHop dreht auch den gemessenen Gurtschalter um. Eine
+        // tote LVar (0) waere „ON" → erst gueltig, wenn der Schalter einmal
+        // nicht auf ON stand.
+        anschnall_sperre
+            .ab_einmal_an(OPT_NO_SMOKING, Some(t.ini_no_smoking_sw.round() != 0.0))
+            .and_then(|_| ini_on_auto_off_gespiegelt(t.ini_no_smoking_sw))
+    } else if is_fbw && !is_headwind_a339 {
+        // FBW-Doku: 0=ON 1=AUTO 2=OFF. Nicht fuer die Headwind A339 (und
+        // damit auch nicht fuer markerlose Fremd-A339): dort unbelegt, eine
+        // tote LVar (0) hiesse faelschlich ON.
+        ini_on_auto_off_gespiegelt(t.fbw_no_smoking_sw)
+    } else if is_md11 {
+        // TFDi MD-11 `L:MD11_CAB_NOSMOKE_LT`: das Schild in der Kabine,
+        // zweistufig (leuchtet = ON).
+        Some(if t.md11_no_smoking_schild != 0.0 { 2 } else { 0 })
+    } else if is_default_profile {
+        // Standard-SimVar (Bool): an = ON (2), aus = OFF (0).
+        anschnall_sperre
+            .ab_einmal_an(OPT_NO_SMOKING, t.std_no_smoking)
+            .map(|an| if an { 2 } else { 0 })
     } else {
         None
     };
@@ -4489,6 +5109,11 @@ fn telemetry_to_snapshot_gesperrt(
         // 1..4 7=MAX AUTO — dieselben Beschriftungen wie die FF757 unter
         // X-Plane. Die Messung vom 25.10. sah keine Standard-SimVar.
         enum_label_mit_null(t.bbs_autobrake_knob, BBS757_AUTOBRAKE)
+    } else if is_default_profile
+        && (t.title.contains("787")
+            || sim_core::normalize_icao_type(&t.atc_model).is_some_and(|i| i.starts_with("B78")))
+    {
+        enum_label_mit_null(t.roh_std_autobrake_switch_cb, B787_AUTOBRAKE)
     } else if is_fenix {
         if t.fnx_autobrake_max as i32 != 0 {
             Some("MAX".to_string())
@@ -4752,6 +5377,10 @@ fn telemetry_to_snapshot_gesperrt(
     } else if is_a350 {
         // iniBuilds A350: A/THR-LED (INI_ATHR_LIGHT, HubHop-Output-Preset).
         Some(t.a350_athr_light as i32 != 0)
+    } else if is_a380 {
+        // A380: derselbe Name im Paket, am Flugzeug nicht gemessen. Leuchtet
+        // sie, ist A/THR an; eine 0 bleibt None (kein Phantom-OFF, wie FBW).
+        (t.a350_athr_light as i32 != 0).then_some(true)
     } else if is_fenix {
         // Gemessen 29.09.2026 (FenixA320 CFM WF, Pilot 25): A/THR-Lampe
         // `L:I_FCU_ATHR` 1/0/1 (an → aus → an). Die Taste `L:S_FCU_ATHR`
@@ -4808,9 +5437,47 @@ fn telemetry_to_snapshot_gesperrt(
         // Autothrottle-SimVar ueberhaupt nicht. `L:A22X AT Master` ist
         // laut Doku der echte Engagement-State, sauberes Bool.
         Some(t.syn_at_master != 0.0)
+    } else if is_pmdg737 {
+        // Ohne SDK: A/T-ARM-Lampe, wie `at_armed` aus dem SDK.
+        Some(t.pmdg737_at_arm != 0.0)
+    } else if is_pmdg777 {
+        Some(t.pmdg777_at != 0.0)
+    } else if is_fss {
+        // FSS E-Jet: A/T-Lampe neben den belegten AP-Lampen (Name aus dem
+        // Paket, gleiches Schema `FSS_EXX_FGC_LT_*`).
+        Some(t.fss_at_lampe != 0.0)
+    } else if is_default_profile {
+        // Standard-SimVar: A/T scharf, kein Engagement (siehe
+        // `autothrottle_is_arm`).
+        anschnall_sperre.ab_einmal_an(OPT_AT_ARM, t.std_at_arm)
     } else {
         None
     };
+
+    // ALT, Abgleich mit echten Fluegen 22.12.2026 (AP an, ueber 5000 ft):
+    // Der Standard `AUTOPILOT ALTITUDE LOCK` fuehrt bei A380 (Horizontalflug
+    // 19 % an, Steigen/Sinken 80 %) und A346 (Steigen/Sinken 82 %) in die
+    // Irre → deren eigene FCU-Lampe. Fenix (0 % in 359 Fluegen) und FSLabs
+    // setzen ihn nie, der MD-11 keinen der vier Modi. Alles gueltig erst ab
+    // einmal AN, vorher unbekannt statt „AUS".
+    let mut ap_modus = |i: usize, an: bool, riegel: bool| {
+        if riegel {
+            anschnall_sperre.ab_einmal_an(RIEGEL_MODI + i, Some(an))
+        } else {
+            Some(an)
+        }
+    };
+    let alt_quelle = if is_a380 {
+        t.ini_level_off_lampe != 0.0
+    } else if is_a346 {
+        t.a346_alt_lampe != 0.0
+    } else {
+        ap_alt
+    };
+    let autopilot_heading = ap_modus(0, ap_hdg, is_md11);
+    let autopilot_altitude = ap_modus(1, alt_quelle, is_a380 || is_a346 || is_fenix || is_fsl || is_md11);
+    let autopilot_nav = ap_modus(2, ap_nav, is_md11);
+    let autopilot_approach = ap_modus(3, ap_appr, is_md11);
 
     // ================================================================
     // v0.16.10 (#Premium): Cockpit-Tiefendaten-Mappings.
@@ -4831,6 +5498,36 @@ fn telemetry_to_snapshot_gesperrt(
         contrail_fma_combined(t.contrail_fma_lat_active, t.contrail_fma_lat_armed, true)
     } else if is_synaptic_a220 {
         synaptic_a220_fma_lateral(t.syn_fg_lnav, t.syn_fg_heading, t.syn_fg_approach)
+    } else if is_ifly && !ifly_lampentest {
+        // Rangfolge und Woerter wie beim PMDG 737 (`ng3_to_pmdg_state`).
+        erste_lampe(&[
+            (t.ifly_lnav_lampe, "LNAV"),
+            (t.ifly_vor_loc_lampe, "VOR/LOC"),
+            (t.ifly_app_lampe, "APP"),
+            (t.ifly_hdg_sel_lampe, "HDG SEL"),
+        ])
+    } else if is_pmdg737 {
+        erste_lampe(&[
+            (t.pmdg737_lnav, "LNAV"),
+            (t.pmdg737_vor_loc, "VOR/LOC"),
+            (t.pmdg737_app, "APP"),
+            (t.pmdg737_hdg_sel, "HDG SEL"),
+        ])
+    } else if is_pmdg777 {
+        // Rangfolge wie `x777_to_pmdg_state`.
+        erste_lampe(&[
+            (t.pmdg777_app, "APP"),
+            (t.pmdg777_loc, "LOC"),
+            (t.pmdg777_lnav, "LNAV"),
+            (t.pmdg777_hdg_hold, "HDG HOLD"),
+        ])
+    } else if is_bbs757 {
+        erste_lampe(&[
+            (t.bbs_app_lampe, "APP"),
+            (t.bbs_loc_lampe, "LOC"),
+            (t.bbs_lnav_lampe, "LNAV"),
+            (t.bbs_hdg_hold_lampe, "HDG HOLD"),
+        ])
     } else {
         None
     };
@@ -4852,6 +5549,30 @@ fn telemetry_to_snapshot_gesperrt(
             t.syn_fg_fpa,
             t.syn_fg_flight_level,
         )
+    } else if is_ifly && !ifly_lampentest {
+        erste_lampe(&[
+            (t.ifly_vnav_lampe, "VNAV"),
+            (t.ifly_lvl_chg_lampe, "LVL CHG"),
+            (t.ifly_alt_hld_lampe, "ALT HOLD"),
+            (t.ifly_vs_lampe, "V/S"),
+            (t.ifly_app_lampe, "G/S"),
+        ])
+    } else if is_pmdg737 {
+        // V/S fehlt ohne SDK (kein eigener Lampen-Eintrag in HubHop).
+        erste_lampe(&[
+            (t.pmdg737_vnav, "VNAV"),
+            (t.pmdg737_lvl_chg, "LVL CHG"),
+            (t.pmdg737_alt_hold, "ALT HOLD"),
+        ])
+    } else if is_pmdg777 {
+        erste_lampe(&[(t.pmdg777_alt_hold, "ALT HOLD")])
+    } else if is_bbs757 {
+        erste_lampe(&[
+            (t.bbs_vnav_lampe, "VNAV"),
+            (t.bbs_flch_lampe, "FLCH"),
+            (t.bbs_alt_hold_lampe, "ALT HOLD"),
+            (t.bbs_vs_lampe, "V/S"),
+        ])
     } else {
         None
     };
@@ -4859,6 +5580,10 @@ fn telemetry_to_snapshot_gesperrt(
         fbw_fma_thrust_label(t.fbw_athr_mode.round() as i32)
     } else if is_ini {
         raw_enum_label(t.ini_throttle_mode)
+    } else if is_ifly && !ifly_lampentest {
+        erste_lampe(&[(t.ifly_n1_lampe, "N1"), (t.ifly_speed_lampe, "SPD")])
+    } else if is_bbs757 {
+        erste_lampe(&[(t.bbs_thr_lampe, "THR"), (t.bbs_spd_lampe, "SPD")])
     } else {
         None
     };
@@ -4992,8 +5717,21 @@ fn telemetry_to_snapshot_gesperrt(
     // Fire zieht ohnehin das Master Warning.)
     let master_caution = if is_fenix {
         Some(t.fnx_master_caution != 0.0)
-    } else if is_ini {
+    } else if is_ini || is_a380 {
+        // A380: derselbe Name im Paket (22.12.2026).
         Some(t.ini_master_caution != 0.0)
+    } else if is_fbw && !is_headwind_a339 {
+        // FBW-Doku `A32NX_MASTER_CAUTION` 0/1.
+        Some(t.fbw_master_caution != 0.0)
+    } else if is_md11 {
+        Some(t.md11_master_caution != 0.0)
+    } else if is_ms_atr {
+        // Titel allein ist kein Beleg fuer genau dieses Add-on → erst ab einmal AN.
+        anschnall_sperre.ab_einmal_an(OPT_MASTER_CAUTION, Some(t.msatr_master_caution != 0.0))
+    } else if is_pmdg737 {
+        Some(t.pmdg737_master_caution != 0.0)
+    } else if is_pmdg777 {
+        Some(t.pmdg777_master_caution != 0.0)
     } else if is_a346 {
         Some(t.a346_master_caution_light != 0.0)
     } else if is_ifly {
@@ -5006,13 +5744,27 @@ fn telemetry_to_snapshot_gesperrt(
         // `L:A22X Caution PBA` — sauberes Bool laut Doku ("whether the
         // master caution annunciator is illuminated").
         Some(t.syn_caution_pba != 0.0)
+    } else if is_default_profile {
+        anschnall_sperre.ab_einmal_an(OPT_MASTER_CAUTION, t.std_master_caution)
     } else {
         None
     };
     let master_warning = if is_fenix {
         Some(t.fnx_master_warning != 0.0)
-    } else if is_ini {
+    } else if is_ini || is_a380 {
+        // A380: derselbe Name im Paket (22.12.2026).
         Some(t.ini_master_warning != 0.0)
+    } else if is_fbw && !is_headwind_a339 {
+        // FBW-Doku `A32NX_MASTER_WARNING` 0/1.
+        Some(t.fbw_master_warning != 0.0)
+    } else if is_md11 {
+        Some(t.md11_master_warning != 0.0)
+    } else if is_ms_atr {
+        anschnall_sperre.ab_einmal_an(OPT_MASTER_WARNING, Some(t.msatr_master_warning != 0.0))
+    } else if is_pmdg737 {
+        Some(t.pmdg737_fire_warn != 0.0)
+    } else if is_pmdg777 {
+        Some(t.pmdg777_master_warning != 0.0)
     } else if is_a346 {
         Some(t.a346_master_warning_light != 0.0)
     } else if is_ifly {
@@ -5043,6 +5795,8 @@ fn telemetry_to_snapshot_gesperrt(
         // `L:A22X Warning PBA` — sauberes Bool laut Doku ("whether the
         // master warning annunciator is illuminated").
         Some(t.syn_warning_pba != 0.0)
+    } else if is_default_profile {
+        anschnall_sperre.ab_einmal_an(OPT_MASTER_WARNING, t.std_master_warning)
     } else {
         None
     };
@@ -5117,7 +5871,12 @@ fn telemetry_to_snapshot_gesperrt(
         // belegt. Gleiche Jitter-Schwelle wie beim iFly.
         Some(t.syn_eng1_reverser > 0.1 || t.syn_eng2_reverser > 0.1)
     } else {
-        None
+        // Standardprofil: Stellung laut Flugmodell, ab 10 % ausgefahren.
+        t.std_umkehrschub
+            .iter()
+            .flatten()
+            .map(|v| *v > 10.0)
+            .reduce(|a, b| a || b)
     };
 
     // v1.7.x (#a220-vollausbau): Startkonfigurations-Alarm des A220.
@@ -5426,6 +6185,8 @@ fn telemetry_to_snapshot_gesperrt(
         Some(t.fnx_baro_std != 0.0)
     } else if is_fsl {
         Some(t.fsl_baro_std != 0.0)
+    } else if is_default_profile {
+        anschnall_sperre.ab_einmal_an(RIEGEL_BARO_STD, Some(t.asobo_baro_std != 0.0))
     } else {
         None
     };
@@ -5504,12 +6265,62 @@ fn telemetry_to_snapshot_gesperrt(
         // Runde 2: FSL (Strobe/Belts/APU), iFly (Transponder/Belts) und
         // MD-11 (Belts) sowie A350-Belts/-Strobe werden jetzt ausgewertet
         // und stehen nicht mehr hier. Offen bleiben:
+        if is_default_profile {
+            // Standardprofil, Stufe 2: erst echte Fluege entscheiden. 0 bleibt
+            // weg — die meisten Muster kennen nur wenige davon.
+            for (name, v) in [
+                ("L:XMLVAR_Baro1_ForcedToSTD", t.asobo_baro_std),
+                ("L:LIGHTING_LANDING_1", t.asobo_landing_1),
+                ("L:LIGHTING_LANDING_2", t.asobo_landing_2),
+                ("L:LIGHTING_TAXI_1", t.asobo_taxi_1),
+                ("L:LIGHTING_STROBE_1", t.asobo_strobe_1),
+                ("L:LIGHTING_BEACON_1", t.asobo_beacon_1),
+                ("L:LIGHTING_NAV_1", t.asobo_nav_1),
+                ("L:LIGHTING_LOGO_1", t.asobo_logo_1),
+                ("L:LIGHTING_WING_1", t.asobo_wing_1),
+                ("L:DEICE_Pitot_1", t.asobo_pitot_1),
+                ("L:XMLVAR_Autopilot_1_Status", t.asobo_ap1_status),
+            ] {
+                if v != 0.0 {
+                    roh(name, v);
+                }
+            }
+            if let Some(v) = t.std_fcu_roh[0] {
+                roh("AUTOPILOT ALTITUDE LOCK VAR", v.round());
+            }
+            if let Some(v) = t.std_fcu_roh[1] {
+                roh("AUTOPILOT HEADING LOCK DIR", v.round());
+            }
+        }
         if is_bbs757 {
             // BlueBird 757: Schalter und Kabinenlampe zur Gegenprobe am
             // Kontrollflug (AUTO-Logik der Lampe noch nicht ausgewertet).
             roh("L:B757_OVHD_SEATBELTS_SWITCH", t.bbs_seatbelts_sw);
             roh("L:BBS757_PASS_SEAT_BELT_SIGNS_CABIN", t.bbs_gurt_lampe_kabine);
             roh("L:AT_ARM_SWITCH", t.bbs_at_arm_switch);
+        }
+        if is_fss {
+            // Namen aus Paket/HubHop, Bedeutung am Flugzeug unbestaetigt
+            // (die Enteisungstasten koennen auch „AUTO“ heissen).
+            roh("L:FSS_EXX_OVHD_HEATING_ICE_ENG1_BTN", t.fss_eng1_ice_btn);
+            roh("L:FSS_EXX_OVHD_HEATING_ICE_ENG2_BTN", t.fss_eng2_ice_btn);
+            roh("L:FSS_EXX_MASTER_CAUT", t.fss_master_caut);
+            roh("L:FSS_EXX_MASTER_WARN", t.fss_master_warn);
+            roh("L:FSS_EXX_SIGNLIGHT_NOSMOKING", t.fss_nosmoking_schild);
+        }
+        if is_ifly {
+            // 10 = Mittelstellung nur bei einer Variante; echte Fluege
+            // sollen zeigen, welche Werte vorkommen.
+            roh("L:VC_Landing_Light_1_SW_VAL", t.ifly_landing_light_1_sw);
+            roh("L:VC_Landing_Light_2_SW_VAL", t.ifly_landing_light_2_sw);
+        }
+        if is_a350 || is_a380 {
+            // HubHop widerspricht sich in der Richtung des Fluegellichts
+            // (A350 1=an, A380 0=an) → nur roh.
+            roh("L:INI_LIGHTS_WING", t.ini_lights_wing);
+            roh("L:INI_NO_SMOKING_SWITCH", t.ini_no_smoking_sw);
+            // Am A380 noch nicht gemessen (Name aus dem AAO-Profil) → Gegenprobe.
+            roh("L:INI_LEVEL_OFF_LIGHT", t.ini_level_off_lampe);
         }
         if is_synaptic_a220 {
             // Synaptic A220: eigene Licht-/Transponder-LVars neben den
@@ -5530,6 +6341,8 @@ fn telemetry_to_snapshot_gesperrt(
             // zur Gegenprobe weiter roh mit — die iniBuilds-LVar-PDF
             // "A350 LVARs-FEB2025" nennt die umgekehrte Richtung (0=OFF).
             roh("L:INI_SEATBELTS_SWITCH", t.ini_seatbelts_switch);
+            // HDG/NAV-Kandidat: am A380 gemessen, am A350 noch nicht.
+            roh("L:INI_FCU_HDG_DASHED", t.ini_fcu_hdg_dashed);
             roh("L:INI_LIGHTS_STROBE", t.ini_lights_strobe);
             // Stufe und Zusatzzustaende der Autobrake: Namen belegt (WASM-
             // Strings), Werte unbekannt.
@@ -5726,7 +6539,13 @@ fn telemetry_to_snapshot_gesperrt(
         nav2_mhz: positive_or_none(t.nav2_mhz as f32),
         // v0.7.16: Fenix beta overrides landing/taxi via verified
         // overhead LVARs. Stable behavior (beta off) is `Some(t.light_*)`.
-        light_landing: fenix_beta_light_landing.or(Some(standard_light_landing)),
+        light_landing: if is_ifly {
+            fenix_beta_light_landing
+        } else if let Some(an) = landelicht_schalter {
+            anschnall_sperre.ab_einmal_an(RIEGEL_LANDELICHT, Some(an))
+        } else {
+            fenix_beta_light_landing.or(Some(standard_light_landing))
+        },
         light_beacon: Some(light_beacon),
         light_strobe: Some(light_strobe),
         light_taxi: fenix_beta_light_taxi.or(Some(t.light_taxi)),
@@ -5734,14 +6553,15 @@ fn telemetry_to_snapshot_gesperrt(
         light_logo: Some(light_logo),
         strobe_state,
         autopilot_master: Some(ap_master),
-        autopilot_heading: Some(ap_hdg),
-        autopilot_altitude: Some(ap_alt),
-        autopilot_nav: Some(ap_nav),
-        autopilot_approach: Some(ap_appr),
+        autopilot_heading,
+        autopilot_altitude,
+        autopilot_nav,
+        autopilot_approach,
         autothrottle_on,
         // iFly: die Quelle ist der A/T-ARM-Schalter, kein Engagement —
         // die Logzeile textet dann "ARMED" (Thomas' Protokoll 11.08.).
-        autothrottle_is_arm: is_ifly,
+        // Gleiches gilt fuer die Standard-SimVar `AUTOPILOT THROTTLE ARM`.
+        autothrottle_is_arm: is_ifly || (is_default_profile && autothrottle_on.is_some()),
         fuel_flow_kg_per_h,
         // Spoilers-Handle: bleibt fuer ALLE Profile die analoge
         // Standard-SimVar — auch beim Fenix (dessen `L:A_FC_SPEEDBRAKE`
@@ -5760,7 +6580,11 @@ fn telemetry_to_snapshot_gesperrt(
         } else {
             Some(apu_switch)
         },
-        apu_pct_rpm: if is_fsr_phenom {
+        apu_pct_rpm: if is_fsr_phenom
+            // iniBuilds: die Drehzahl steht dauerhaft auf 100 — ohne
+            // eingeschalteten Hauptschalter gilt sie nicht.
+            || ((is_a350 || is_a380 || is_a330 || is_a340) && !apu_switch)
+        {
             None
         } else {
             Some(t.apu_pct_rpm as f32)
@@ -5776,7 +6600,8 @@ fn telemetry_to_snapshot_gesperrt(
         // `L:S_OH_EXT_LT_WING` (no standard SimVar covers it). Stays
         // `None` for non-PMDG / non-Fenix-beta aircraft.
         light_wing: fenix_beta_light_wing,
-        light_wheel_well: None,
+        // iFly `L:VC_Wheel_Well_Light_SW_VAL` 0=aus 10=an.
+        light_wheel_well: is_ifly.then_some(t.ifly_wheel_well_light_sw >= 5.0),
         // v0.16.20: FSL liefert den XPDR-Modus ueber den MODE-Switch
         // (STBY/TA/TA-RA); sonst None.
         xpdr_mode_label,
@@ -6508,7 +7333,8 @@ mod tests {
         // (23 LVars). Synaptic-A220-Gegenprobe (27.10.2026): +72 (9 LVars).
         // VATSIM-Funkfeld (08.12.2026): +48 (COM STANDBY/TRANSMIT/RECEIVE je
         // :1/:2). Fenix-RMP (09.12.2026): +32 (vier N_PED_RMP-LVars).
-        assert_eq!(buf.len(), 4048, "total block size");
+        // 22.12.2026: +608 (76 LVars HubHop-Abgleich).
+        assert_eq!(buf.len(), 4824, "total block size");
         let t = Telemetry::from_block(&buf);
 
         // Identity / head sentinels.
@@ -6870,20 +7696,117 @@ mod tests {
         assert_eq!(t.fenix_rmp1_standby_khz, Some(1417.0)); // idx 417
         assert_eq!(t.fenix_rmp2_aktiv_khz, Some(1418.0)); // idx 418
         assert_eq!(t.fenix_rmp2_standby_khz, Some(1419.0)); // idx 419
-        assert_eq!(t.semibody_loadfactor_y, Some(1420.0)); // idx 420, Lernpaket
-        assert_eq!(t.roh_std_autobrake_switch_cb, 1421.0); // idx 421
-        assert_eq!(t.std_cabin_seatbelts_alert, Some(1422.0)); // idx 422
-        assert_eq!(t.std_light_landing_on_1, Some(1423.0)); // idx 423
-        assert_eq!(t.std_light_landing_on_2, Some(1424.0)); // idx 424
-        assert_eq!(t.design_vs0, Some(1425.0)); // idx 425
-        assert_eq!(t.com1_standby_mhz, Some(1426.0)); // idx 426
-        assert_eq!(t.com2_standby_mhz, Some(1427.0)); // idx 427
-        assert_eq!(t.com1_transmit, Some(1428.0)); // idx 428
-        assert_eq!(t.com2_transmit, Some(1429.0)); // idx 429
-        assert_eq!(t.com1_receive, Some(1430.0)); // idx 430
-        assert_eq!(t.com2_receive, Some(1431.0)); // idx 431, zuletzt
+        assert_eq!(t.ifly_hdg_sel_lampe, 1420.0); // idx 420
+        assert_eq!(t.ifly_lnav_lampe, 1421.0); // idx 421
+        assert_eq!(t.ifly_vor_loc_lampe, 1422.0); // idx 422
+        assert_eq!(t.ifly_app_lampe, 1423.0); // idx 423
+        assert_eq!(t.ifly_alt_hld_lampe, 1424.0); // idx 424
+        assert_eq!(t.ifly_vnav_lampe, 1425.0); // idx 425
+        assert_eq!(t.ifly_lvl_chg_lampe, 1426.0); // idx 426
+        assert_eq!(t.ifly_vs_lampe, 1427.0); // idx 427
+        assert_eq!(t.ifly_n1_lampe, 1428.0); // idx 428
+        assert_eq!(t.ifly_speed_lampe, 1429.0); // idx 429
+        assert_eq!(t.ifly_no_smoking_sw, 1430.0); // idx 430
+        assert_eq!(t.ifly_wing_light_sw, 1431.0); // idx 431
+        assert_eq!(t.ifly_wheel_well_light_sw, 1432.0); // idx 432
+        assert_eq!(t.ifly_landing_light_1_sw, 1433.0); // idx 433
+        assert_eq!(t.ifly_landing_light_2_sw, 1434.0); // idx 434
+        assert_eq!(t.pmdg737_cmd_a, 1435.0); // idx 435
+        assert_eq!(t.pmdg737_cmd_b, 1436.0); // idx 436
+        assert_eq!(t.pmdg737_at_arm, 1437.0); // idx 437
+        assert_eq!(t.pmdg737_vnav, 1438.0); // idx 438
+        assert_eq!(t.pmdg737_lnav, 1439.0); // idx 439
+        assert_eq!(t.pmdg737_vor_loc, 1440.0); // idx 440
+        assert_eq!(t.pmdg737_lvl_chg, 1441.0); // idx 441
+        assert_eq!(t.pmdg737_hdg_sel, 1442.0); // idx 442
+        assert_eq!(t.pmdg737_app, 1443.0); // idx 443
+        assert_eq!(t.pmdg737_alt_hold, 1444.0); // idx 444
+        assert_eq!(t.pmdg737_master_caution, 1445.0); // idx 445
+        assert_eq!(t.pmdg737_fire_warn, 1446.0); // idx 446
+        assert_eq!(t.pmdg737_no_smoking_sw, 1447.0); // idx 447
+        assert_eq!(t.pmdg777_ap_l, 1448.0); // idx 448
+        assert_eq!(t.pmdg777_ap_r, 1449.0); // idx 449
+        assert_eq!(t.pmdg777_at, 1450.0); // idx 450
+        assert_eq!(t.pmdg777_lnav, 1451.0); // idx 451
+        assert_eq!(t.pmdg777_hdg_hold, 1452.0); // idx 452
+        assert_eq!(t.pmdg777_alt_hold, 1453.0); // idx 453
+        assert_eq!(t.pmdg777_loc, 1454.0); // idx 454
+        assert_eq!(t.pmdg777_app, 1455.0); // idx 455
+        assert_eq!(t.pmdg777_master_caution, 1456.0); // idx 456
+        assert_eq!(t.pmdg777_master_warning, 1457.0); // idx 457
+        assert_eq!(t.pmdg777_no_smoking_sw, 1458.0); // idx 458
+        assert_eq!(t.fbw_master_caution, 1459.0); // idx 459
+        assert_eq!(t.fbw_master_warning, 1460.0); // idx 460
+        assert_eq!(t.fbw_no_smoking_sw, 1461.0); // idx 461
+        assert_eq!(t.ini_no_smoking_sw, 1462.0); // idx 462
+        assert_eq!(t.ini_lights_wing, 1463.0); // idx 463
+        assert_eq!(t.ini_eng_anti_ice1, 1464.0); // idx 464
+        assert_eq!(t.ini_eng_anti_ice2, 1465.0); // idx 465
+        assert_eq!(t.ini_eng_anti_ice3, 1466.0); // idx 466
+        assert_eq!(t.ini_eng_anti_ice4, 1467.0); // idx 467
+        assert_eq!(t.ini_wing_anti_ice1, 1468.0); // idx 468
+        assert_eq!(t.ini_a330_eng1_anti_ice, 1469.0); // idx 469
+        assert_eq!(t.ini_a330_eng2_anti_ice, 1470.0); // idx 470
+        assert_eq!(t.ini_a330_wing_anti_ice, 1471.0); // idx 471
+        assert_eq!(t.fsl_wing_anti_ice, 1472.0); // idx 472
+        assert_eq!(t.fss_at_lampe, 1473.0); // idx 473
+        assert_eq!(t.fss_eng1_ice_btn, 1474.0); // idx 474
+        assert_eq!(t.fss_eng2_ice_btn, 1475.0); // idx 475
+        assert_eq!(t.fss_master_caut, 1476.0); // idx 476
+        assert_eq!(t.fss_master_warn, 1477.0); // idx 477
+        assert_eq!(t.fss_nosmoking_schild, 1478.0); // idx 478
+        assert_eq!(t.bbs_anti_ice_l, 1479.0); // idx 479
+        assert_eq!(t.bbs_anti_ice_r, 1480.0); // idx 480
+        assert_eq!(t.bbs_anti_ice_wing, 1481.0); // idx 481
+        assert_eq!(t.bbs_vnav_lampe, 1482.0); // idx 482
+        assert_eq!(t.bbs_flch_lampe, 1483.0); // idx 483
+        assert_eq!(t.bbs_vs_lampe, 1484.0); // idx 484
+        assert_eq!(t.bbs_spd_lampe, 1485.0); // idx 485
+        assert_eq!(t.bbs_thr_lampe, 1486.0); // idx 486
+        assert_eq!(t.md11_master_caution, 1487.0); // idx 487
+        assert_eq!(t.md11_master_warning, 1488.0); // idx 488
+        assert_eq!(t.md11_eng1_anti_ice, 1489.0); // idx 489
+        assert_eq!(t.md11_eng2_anti_ice, 1490.0); // idx 490
+        assert_eq!(t.md11_eng3_anti_ice, 1491.0); // idx 491
+        assert_eq!(t.md11_wing_anti_ice, 1492.0); // idx 492
+        assert_eq!(t.md11_no_smoking_schild, 1493.0); // idx 493
+        assert_eq!(t.msatr_master_caution, 1494.0); // idx 494
+        assert_eq!(t.msatr_master_warning, 1495.0); // idx 495
+        assert_eq!(t.ini_level_off_lampe, 1496.0); // idx 496
+        assert_eq!(t.a346_alt_lampe, 1497.0); // idx 497
+        assert_eq!(t.pmdg737_ldg_einfahr_l, 1498.0); // idx 498
+        assert_eq!(t.pmdg737_ldg_einfahr_r, 1499.0); // idx 499
+        assert_eq!(t.pmdg737_ldg_fest_l, 1500.0); // idx 500
+        assert_eq!(t.pmdg737_ldg_fest_r, 1501.0); // idx 501
+        assert_eq!(t.pmdg777_ldg_l, 1502.0); // idx 502
+        assert_eq!(t.pmdg777_ldg_bug, 1503.0); // idx 503
+        assert_eq!(t.pmdg777_ldg_r, 1504.0); // idx 504
+        assert_eq!(t.a346_ldg_schalter, 1505.0); // idx 505
+        assert_eq!(t.asobo_baro_std, 1506.0); // idx 506
+        assert_eq!(t.asobo_landing_1, 1507.0); // idx 507
+        assert_eq!(t.asobo_landing_2, 1508.0); // idx 508
+        assert_eq!(t.asobo_taxi_1, 1509.0); // idx 509
+        assert_eq!(t.asobo_strobe_1, 1510.0); // idx 510
+        assert_eq!(t.asobo_beacon_1, 1511.0); // idx 511
+        assert_eq!(t.asobo_nav_1, 1512.0); // idx 512
+        assert_eq!(t.asobo_logo_1, 1513.0); // idx 513
+        assert_eq!(t.asobo_wing_1, 1514.0); // idx 514
+        assert_eq!(t.asobo_pitot_1, 1515.0); // idx 515
+        assert_eq!(t.asobo_ap1_status, 1516.0); // idx 516
+        assert_eq!(t.semibody_loadfactor_y, Some(1517.0)); // idx 517, Lernpaket
+        assert_eq!(t.roh_std_autobrake_switch_cb, 1518.0); // idx 518
+        assert_eq!(t.std_cabin_seatbelts_alert, Some(1519.0)); // idx 519
+        assert_eq!(t.std_light_landing_on_1, Some(1520.0)); // idx 520
+        assert_eq!(t.std_light_landing_on_2, Some(1521.0)); // idx 521
+        assert_eq!(t.design_vs0, Some(1522.0)); // idx 522
+        assert_eq!(t.com1_standby_mhz, Some(1523.0)); // idx 523
+        assert_eq!(t.com2_standby_mhz, Some(1524.0)); // idx 524
+        assert_eq!(t.com1_transmit, Some(1525.0)); // idx 525
+        assert_eq!(t.com2_transmit, Some(1526.0)); // idx 526
+        assert_eq!(t.com1_receive, Some(1527.0)); // idx 527
+        assert_eq!(t.com2_receive, Some(1528.0)); // idx 528, zuletzt
         assert_eq!(t.std_transponder_state, None); // → OPTIONALE_FELDER
-        assert_eq!(TELEMETRY_FIELDS.len(), 432, "letzter Index 431");
+        assert_eq!(TELEMETRY_FIELDS.len(), 529, "letzter Index 528");
     }
 
     #[test]
@@ -6960,7 +7883,7 @@ mod tests {
         // BlueBird 757 (26.10.2026): 23 LVars dazu → 93 * 8 = 744.
         // Synaptic-A220-Gegenprobe (27.10.2026): 9 LVars dazu → 102 * 8 = 816.
         // VATSIM-Funkfeld (08.12.2026) 6 + Fenix-RMP (09.12.2026) 4 → 112 * 8 = 896.
-        buf.truncate(buf.len() - 896);
+        buf.truncate(buf.len() - 1672);
         let t = Telemetry::from_block(&buf);
         assert!(t.eng4_combustion_state, "ENG COMBUSTION intakt");
         assert_eq!(
@@ -7630,7 +8553,7 @@ mod tests {
         // Dokumentierte Enum-Werte → PFD-Labels.
         let mut t = fbw_telemetry();
         t.fbw_fma_lateral = 20.0; // NAV
-        t.fbw_fma_vertical = 50.0; // G/S*
+        t.fbw_fma_vertical = 30.0; // G/S*
         t.fbw_athr_mode = 7.0; // SPEED
         let snap = telemetry_to_snapshot(t, Simulator::Msfs2024);
         assert_eq!(snap.fma_lateral_mode.as_deref(), Some("NAV"));
@@ -10816,7 +11739,10 @@ mod tests {
                 ("L:VC_Fasten_Belts_SW_VAL", 20.0),
             ],
         );
-        assert_eq!(runde2_schluessel(&snap), STD_ROH.map(String::from).to_vec());
+        let mut want: Vec<String> = STD_ROH.map(String::from).to_vec();
+        want.extend(["L:VC_Landing_Light_1_SW_VAL", "L:VC_Landing_Light_2_SW_VAL"].map(String::from));
+        want.sort();
+        assert_eq!(runde2_schluessel(&snap), want);
     }
 
     #[test]
@@ -10893,7 +11819,11 @@ mod tests {
                 "L:INI_AUTOBRAKE_ENGAGED",
                 "L:INI_AUTOBRAKE_LEVEL",
                 "L:INI_BTV_EXIT_SELECTED",
+                "L:INI_FCU_HDG_DASHED",
+                "L:INI_LEVEL_OFF_LIGHT",
                 "L:INI_LIGHTS_STROBE",
+                "L:INI_LIGHTS_WING",
+                "L:INI_NO_SMOKING_SWITCH",
                 "L:INI_SEATBELTS_SWITCH",
             ]
             .map(String::from),
@@ -11031,9 +11961,15 @@ mod tests {
         // A32NX: am 28.09.2026 gemessen, der Standard geht mit (ALT=4).
         let snap = runde2(A32NX.0, A32NX.1, &[("TRANSPONDER STATE:1", 4.0)]);
         assert_eq!(snap.xpdr_mode_label.as_deref(), Some("ALT"));
-        // Nicht gemessen → kein Label (Headwind).
-        let snap = runde2(HEADWIND.0, HEADWIND.1, &[("TRANSPONDER STATE:1", 4.0)]);
-        assert_eq!(snap.xpdr_mode_label, None, "{}", HEADWIND.0);
+        // Headwind, A340, Phenom: aus den Fluegen belegt (22.12.2026).
+        for m in [
+            HEADWIND,
+            ("iniBuilds A340-300", "A343"),
+            ("FSReborn Phenom 300E Oberon Interior", "E55P"),
+        ] {
+            let snap = runde2(m.0, m.1, &[("TRANSPONDER STATE:1", 4.0)]);
+            assert_eq!(snap.xpdr_mode_label.as_deref(), Some("ALT"), "{}", m.0);
+        }
         // Add-on-Label gewinnt.
         let snap = runde2(
             IFLY.0,
@@ -12750,7 +13686,7 @@ mod tests {
             assert_eq!(ifly.autobrake.as_deref(), Some("#15"));
             let fremd = s(ASOBO, &w);
             assert_eq!(fremd.master_caution, None);
-            assert_eq!(fremd.reverser_deployed, None);
+            assert_eq!(fremd.reverser_deployed, Some(false), "nur aus dem Flugmodell");
             assert_eq!(fremd.autobrake, None);
             assert_eq!(fremd.master_warning, None);
             assert_eq!(s(IFLY, &[("L:VC_CMD_A_SW_LIGHT_VAL", 1.0)]).autopilot_master, Some(true));
@@ -13548,9 +14484,10 @@ mod tests {
                 assert_eq!(fbw_fma_lateral_label(n).as_deref(), Some(want), "lateral {n}");
             }
             let vert = [
-                (10, "ALT"), (11, "ALT CST"), (14, "VS"), (15, "FPA"), (20, "OP CLB"), (21, "OP DES"),
-                (22, "VS"), (23, "FPA"), (30, "SRS"), (31, "SRS GA"), (40, "CLB"), (41, "DES"),
-                (50, "G/S*"), (51, "G/S"), (52, "LAND"), (53, "FLARE"), (54, "ROLLOUT"),
+                (10, "ALT"), (11, "ALT*"), (12, "OP CLB"), (13, "OP DES"), (14, "VS"), (15, "FPA"),
+                (20, "ALT CST"), (21, "ALT CST*"), (22, "CLB"), (23, "DES"), (24, "FINAL"),
+                (30, "G/S*"), (31, "G/S"), (32, "LAND"), (33, "FLARE"), (34, "ROLLOUT"),
+                (40, "SRS"), (41, "SRS GA"), (50, "TCAS"),
             ];
             for (n, want) in vert {
                 assert_eq!(fbw_fma_vertical_label(n).as_deref(), Some(want), "vertikal {n}");
@@ -13798,8 +14735,9 @@ mod tests {
             assert_eq!(s(MD11, &[("L:MD11_AP_STATE", 0.4)]).autopilot_master, Some(false));
             assert_eq!(s(MD11, &[("AUTOPILOT MASTER", 1.0)]).autopilot_master, Some(true));
             let snap = s(MD11, &[("L:MD11_AP_STATE", 3.0)]);
-            assert_eq!(snap.autopilot_heading, Some(false));
-            assert_eq!(snap.autopilot_nav, Some(false));
+            // Nie an gewesen = unbekannt (Modi setzt der MD-11 nicht).
+            assert_eq!(snap.autopilot_heading, None);
+            assert_eq!(snap.autopilot_nav, None);
             assert_eq!(s(MD11, &[("AUTOPILOT NAV1 LOCK", 1.0)]).autopilot_nav, Some(true));
         }
 
@@ -13813,31 +14751,31 @@ mod tests {
                     snap.autopilot_heading.unwrap(),
                     snap.autopilot_nav.unwrap(),
                     snap.autopilot_approach.unwrap(),
-                    snap.autopilot_altitude.unwrap(),
+                    snap.autopilot_altitude,
                 )
             };
             // AP + gestrichelt + APPR: kein NAV (Anflug), kein HDG.
             assert_eq!(
                 f(&[("L:I_FCU_AP1", 1.0), ("L:B_FCU_HEADING_DASHED", 1.0), ("L:I_FCU_APPR", 1.0)]),
-                (true, false, false, true, false)
+                (true, false, false, true, None)
             );
             // Ohne AP: Lampen-Deutung greift nicht.
-            assert_eq!(f(&[("L:B_FCU_HEADING_DASHED", 0.0)]), (false, false, false, false, false));
-            // Standard per ODER; ALT nur aus dem Standard.
+            assert_eq!(f(&[("L:B_FCU_HEADING_DASHED", 0.0)]), (false, false, false, false, None));
+            // Standard per ODER; ALT nur aus dem Standard, vorher unbekannt.
             assert_eq!(
                 f(&[("AUTOPILOT HEADING LOCK", 1.0), ("AUTOPILOT ALTITUDE LOCK", 1.0)]),
-                (false, true, false, false, true)
+                (false, true, false, false, Some(true))
             );
         }
 
         #[test]
-        fn s4_134_a346_lampen_master_und_anflug_rest_standard() {
+        fn s4_134_a346_lampen_master_und_anflug() {
             let snap = s(A346, &[("L:AB_AP_AP1_LIGHT_ON", 1.0), ("L:AB_AP_APPR_LIGHT_ON", 1.0)]);
             assert_eq!(snap.autopilot_master, Some(true));
             assert_eq!(snap.autopilot_approach, Some(true));
             assert_eq!(snap.autopilot_heading, Some(false));
             assert_eq!(snap.autopilot_nav, Some(false));
-            assert_eq!(snap.autopilot_altitude, Some(false));
+            assert_eq!(snap.autopilot_altitude, None, "Lampe noch nie an");
             assert_eq!(s(A346, &[("AUTOPILOT HEADING LOCK", 1.0)]).autopilot_heading, Some(true));
         }
 
@@ -13848,8 +14786,9 @@ mod tests {
                 assert_eq!(snap.autopilot_master, Some(true), "{}", m.0);
                 assert_eq!(snap.autopilot_approach, Some(true), "{}", m.0);
             }
-            // A380: ALT bleibt Standard, NAV aus dem gestrichelten HDG-Fenster.
-            let snap = s(A380, &[("L:INI_ap1_on", 1.0), ("L:INI_FCU_HDG_DASHED", 1.0), ("AUTOPILOT ALTITUDE LOCK", 1.0)]);
+            // A380: NAV aus dem gestrichelten HDG-Fenster, ALT aus der Lampe
+            // (der Standard passte in der Einzelmessung, in 33 Fluegen aber nicht).
+            let snap = s(A380, &[("L:INI_ap1_on", 1.0), ("L:INI_FCU_HDG_DASHED", 1.0), ("L:INI_LEVEL_OFF_LIGHT", 1.0)]);
             assert_eq!(snap.autopilot_nav, Some(true));
             assert_eq!(snap.autopilot_altitude, Some(true));
             // A350 deutet das HDG-Fenster nicht.
@@ -13858,7 +14797,7 @@ mod tests {
         }
 
         #[test]
-        fn s4_136_ifly_cmd_leds_submodi_nur_standard() {
+        fn s4_136_ifly_cmd_leds_und_standard_oder() {
             let snap = s(IFLY, &[("L:VC_CMD_B_SW_LIGHT_VAL", 1.0)]);
             assert_eq!(snap.autopilot_master, Some(true));
             assert_eq!(snap.autopilot_heading, Some(false));
@@ -13872,16 +14811,429 @@ mod tests {
         }
 
         #[test]
-        fn s4_137_fsl_ap_appr_loc_aus_leds_rest_standard() {
+        fn s4_137_fsl_ap_appr_loc_aus_leds() {
             let snap = s(FSL, &[("L:VC_GSLD_FCU_AP1_Brt_Lt", 80.0), ("L:VC_GSLD_FCU_LOC_Brt_Lt", 80.0)]);
             assert_eq!(snap.autopilot_master, Some(true));
             assert_eq!(snap.autopilot_approach, Some(true));
             assert_eq!(snap.autopilot_heading, Some(false));
             assert_eq!(snap.autopilot_nav, Some(false));
             assert_eq!(s(FSL, &[("L:VC_GSLD_FCU_APPR_Brt_Lt", 80.0)]).autopilot_approach, Some(true));
-            assert_eq!(snap.autopilot_altitude, Some(false));
+            assert_eq!(snap.autopilot_altitude, None, "Standard noch nie an");
             let std = s(FSL, &[("AUTOPILOT HEADING LOCK", 1.0), ("AUTOPILOT NAV1 LOCK", 1.0), ("AUTOPILOT ALTITUDE LOCK", 1.0)]);
             assert_eq!((std.autopilot_heading, std.autopilot_nav, std.autopilot_altitude), (Some(true), Some(true), Some(true)));
+        }
+
+        // ---- HubHop-Abgleich 22.12.2026 ----
+
+        /// (hdg, alt, nav, appr); unbekannt zaehlt hier als nicht an.
+        fn modi(snap: &SimSnapshot) -> [bool; 4] {
+            [snap.autopilot_heading, snap.autopilot_altitude, snap.autopilot_nav, snap.autopilot_approach]
+                .map(|v| v == Some(true))
+        }
+
+        fn fma(snap: &SimSnapshot) -> (Option<&str>, Option<&str>) {
+            (snap.fma_lateral_mode.as_deref(), snap.fma_vertical_mode.as_deref())
+        }
+
+        #[test]
+        fn hubhop_ifly_modi_aus_den_mcp_lampen() {
+            for (name, want, lat, vert) in [
+                ("L:VC_HDG_SEL_SW_LIGHT_VAL", [true, false, false, false], Some("HDG SEL"), None),
+                ("L:VC_ALT_HLD_SW_LIGHT_VAL", [false, true, false, false], None, Some("ALT HOLD")),
+                ("L:VC_LNAV_SW_LIGHT_VAL", [false, false, true, false], Some("LNAV"), None),
+                ("L:VC_VOR_LOC_SW_LIGHT_VAL", [false, false, false, true], Some("VOR/LOC"), None),
+                ("L:VC_APP_SW_LIGHT_VAL", [false, false, false, true], Some("APP"), Some("G/S")),
+                ("L:VC_VNAV_SW_LIGHT_VAL", [false; 4], None, Some("VNAV")),
+                ("L:VC_LVL_CHG_SW_LIGHT_VAL", [false; 4], None, Some("LVL CHG")),
+                ("L:VC_VS_SW_LIGHT_VAL", [false; 4], None, Some("V/S")),
+            ] {
+                let snap = s(IFLY, &[(name, 1.0)]);
+                assert_eq!(modi(&snap), want, "{name}");
+                assert_eq!(fma(&snap), (lat, vert), "{name}");
+                // Fremdes Muster: dieselbe LVar wirkt nicht.
+                let fremd = s(ASOBO, &[(name, 1.0)]);
+                assert_eq!(modi(&fremd), [false; 4], "{name}");
+                assert_eq!(fma(&fremd), (None, None), "{name}");
+            }
+            assert_eq!(s(IFLY, &[("L:VC_N1_SW_LIGHT_VAL", 1.0)]).fma_thrust_mode.as_deref(), Some("N1"));
+            assert_eq!(s(IFLY, &[("L:VC_SPEED_SW_LIGHT_VAL", 1.0)]).fma_thrust_mode.as_deref(), Some("SPD"));
+        }
+
+        #[test]
+        fn hubhop_ifly_lampentest_ist_kein_modus() {
+            let snap = s(
+                IFLY,
+                &[
+                    ("L:VC_CMD_A_SW_LIGHT_VAL", 1.0),
+                    ("L:VC_CMD_B_SW_LIGHT_VAL", 1.0),
+                    ("L:VC_HDG_SEL_SW_LIGHT_VAL", 1.0),
+                    ("L:VC_LNAV_SW_LIGHT_VAL", 1.0),
+                    ("L:VC_VOR_LOC_SW_LIGHT_VAL", 1.0),
+                    ("L:VC_APP_SW_LIGHT_VAL", 1.0),
+                    ("L:VC_ALT_HLD_SW_LIGHT_VAL", 1.0),
+                    ("L:VC_VNAV_SW_LIGHT_VAL", 1.0),
+                    ("L:VC_LVL_CHG_SW_LIGHT_VAL", 1.0),
+                    ("L:VC_VS_SW_LIGHT_VAL", 1.0),
+                    ("L:VC_N1_SW_LIGHT_VAL", 1.0),
+                ],
+            );
+            assert_eq!(snap.autopilot_master, Some(false));
+            assert_eq!(modi(&snap), [false; 4]);
+            assert_eq!(fma(&snap), (None, None));
+            assert_eq!(snap.fma_thrust_mode, None);
+        }
+
+        #[test]
+        fn hubhop_ifly_schilder_und_lichter() {
+            for (roh, want) in [(0.0, Some(0)), (10.0, Some(1)), (20.0, Some(2)), (15.0, None)] {
+                assert_eq!(s(IFLY, &[("L:VC_No_Smoking_SW_VAL", roh)]).no_smoking_sign, want, "{roh}");
+            }
+            // Landelicht nur aus dem Schalter — die Standard-SimVar klebte.
+            assert_eq!(s(IFLY, &[("LIGHT LANDING", 1.0)]).light_landing, Some(false));
+            for name in ["L:VC_Landing_Light_1_SW_VAL", "L:VC_Landing_Light_2_SW_VAL"] {
+                assert_eq!(s(IFLY, &[(name, 20.0)]).light_landing, Some(true), "{name}");
+                // Mittelstellung unbelegt: unbekannt, auch nicht der Standard.
+                assert_eq!(s(IFLY, &[(name, 10.0), ("LIGHT LANDING", 1.0)]).light_landing, None, "{name}");
+            }
+            assert_eq!(s(IFLY, &[]).light_wing, Some(false));
+            assert_eq!(s(IFLY, &[("L:VC_Wing_Light_SW_VAL", 10.0)]).light_wing, Some(true));
+            assert_eq!(s(IFLY, &[]).light_wheel_well, Some(false));
+            assert_eq!(s(IFLY, &[("L:VC_Wheel_Well_Light_SW_VAL", 10.0)]).light_wheel_well, Some(true));
+            assert_eq!(s(ASOBO, &[("L:VC_Wheel_Well_Light_SW_VAL", 10.0)]).light_wheel_well, None);
+        }
+
+        #[test]
+        fn hubhop_pmdg_ohne_sdk() {
+            let p737 = |w: &[(&str, f64)]| runde3(PMDG737.0, PMDG737.1, Some(PFAD_738), w);
+            let p777 = |w: &[(&str, f64)]| runde3(PMDG777.0, PMDG777.1, Some(PFAD_77W), w);
+            for (name, want, lat, vert) in [
+                ("L:ngx_MCP_HdgSel", [true, false, false, false], Some("HDG SEL"), None),
+                ("L:ngx_MCP_AltHold", [false, true, false, false], None, Some("ALT HOLD")),
+                ("L:ngx_MCP_LNav", [false, false, true, false], Some("LNAV"), None),
+                ("L:ngx_MCP_VORLock", [false, false, false, true], Some("VOR/LOC"), None),
+                ("L:ngx_MCP_App", [false, false, false, true], Some("APP"), None),
+                ("L:ngx_MCP_VNav", [false; 4], None, Some("VNAV")),
+                ("L:ngx_MCP_LvlChg", [false; 4], None, Some("LVL CHG")),
+            ] {
+                let snap = p737(&[(name, 1.0)]);
+                assert_eq!(modi(&snap), want, "{name}");
+                assert_eq!(fma(&snap), (lat, vert), "{name}");
+                assert_eq!(modi(&p777(&[(name, 1.0)])), [false; 4], "{name} am 777");
+            }
+            for (name, want, lat) in [
+                ("L:switch_2191_a", [true, false, false, false], Some("HDG HOLD")),
+                ("L:switch_2261_a", [false, true, false, false], None),
+                ("L:switch_2111_a", [false, false, true, false], Some("LNAV")),
+                ("L:switch_2271_a", [false, false, false, true], Some("LOC")),
+                ("L:switch_2281_a", [false, false, false, true], Some("APP")),
+            ] {
+                let snap = p777(&[(name, 1.0)]);
+                assert_eq!(modi(&snap), want, "{name}");
+                assert_eq!(fma(&snap).0, lat, "{name}");
+            }
+            for name in ["L:ngx_MCP_CMDA", "L:ngx_MCP_CMDB"] {
+                assert_eq!(p737(&[(name, 1.0)]).autopilot_master, Some(true), "{name}");
+            }
+            for name in ["L:switch_2031_a", "L:switch_2291_a"] {
+                assert_eq!(p777(&[(name, 1.0)]).autopilot_master, Some(true), "{name}");
+            }
+            assert_eq!(p737(&[("L:ngx_MCP_ATArm", 1.0)]).autothrottle_on, Some(true));
+            assert_eq!(p777(&[("L:switch_2071_a", 1.0)]).autothrottle_on, Some(true));
+            assert_eq!(p737(&[("L:switch_3481_73X", 1.0)]).master_caution, Some(true));
+            assert_eq!(p737(&[("L:switch_3471_73X", 1.0)]).master_warning, Some(true));
+            assert_eq!(p777(&[("L:switch_1771_a", 1.0)]).master_caution, Some(true));
+            assert_eq!(p777(&[("L:switch_1772_a", 1.0)]).master_warning, Some(true));
+            for (roh, want) in [(0.0, Some(0)), (50.0, Some(1)), (100.0, Some(2)), (150.0, None)] {
+                assert_eq!(p737(&[("L:switch_103_73X", roh)]).no_smoking_sign, want, "737 {roh}");
+                assert_eq!(p777(&[("L:switch_29_a", roh)]).no_smoking_sign, want, "777 {roh}");
+            }
+        }
+
+        #[test]
+        fn hubhop_fbw_modi_aus_der_fma_nur_mit_ap() {
+            let f = |lat: f64, vert: f64, ap: f64| {
+                modi(&s(
+                    A32NX,
+                    &[
+                        ("L:A32NX_AUTOPILOT_1_ACTIVE", ap),
+                        ("L:A32NX_FMA_LATERAL_MODE", lat),
+                        ("L:A32NX_FMA_VERTICAL_MODE", vert),
+                    ],
+                ))
+            };
+            assert_eq!(f(10.0, 12.0, 1.0), [true, false, false, false], "HDG + OP CLB");
+            assert_eq!(f(20.0, 10.0, 1.0), [false, true, true, false], "NAV + ALT");
+            assert_eq!(f(20.0, 20.0, 1.0), [false, true, true, false], "ALT CST");
+            assert_eq!(f(30.0, 10.0, 1.0), [false, true, false, true], "LOC* + ALT");
+            assert_eq!(f(31.0, 31.0, 1.0), [false, false, false, true], "LOC + G/S");
+            assert_eq!(f(32.0, 32.0, 1.0), [false, false, false, true], "LAND");
+            assert_eq!(f(20.0, 10.0, 0.0), [false; 4], "nur FD, kein AP");
+            // Headwind: dasselbe Enum, an 10 echten Fluegen gemessen.
+            let h = s(HEADWIND, &[("L:A32NX_AUTOPILOT_1_ACTIVE", 1.0), ("L:A32NX_FMA_LATERAL_MODE", 20.0), ("L:A32NX_FMA_VERTICAL_MODE", 10.0)]);
+            assert_eq!(modi(&h), [false, true, true, false]);
+        }
+
+        #[test]
+        fn hubhop_fbw_warnlampen_und_rauchverbot() {
+            for m in [A32NX, FBW_A380X] {
+                assert_eq!(s(m, &[("L:A32NX_MASTER_CAUTION", 1.0)]).master_caution, Some(true), "{}", m.0);
+                assert_eq!(s(m, &[("L:A32NX_MASTER_WARNING", 1.0)]).master_warning, Some(true), "{}", m.0);
+                for (roh, want) in [(0.0, 2), (1.0, 1), (2.0, 0)] {
+                    let snap = s(m, &[("L:XMLVAR_SWITCH_OVHD_INTLT_NOSMOKING_Position", roh)]);
+                    assert_eq!(snap.no_smoking_sign, Some(want), "{} {roh}", m.0);
+                }
+            }
+            // Headwind/markerlose A339: unbelegt, kein Phantom-ON.
+            let h = s(HEADWIND, &[]);
+            assert_eq!((h.no_smoking_sign, h.master_caution, h.master_warning), (None, None, None));
+        }
+
+        #[test]
+        fn hubhop_a346_und_fsl_hdg_nav_aus_managed() {
+            for (m, ap, wert, managed, appr) in [
+                (A346, "L:AB_AP_AP1_LIGHT_ON", 1.0, "L:TLS_FCU_HDG_MANAGED", "L:AB_AP_APPR_LIGHT_ON"),
+                (FSL, "L:VC_GSLD_FCU_AP1_Brt_Lt", 80.0, "L:FSL_FCU_HDG_MANAGED", "L:VC_GSLD_FCU_APPR_Brt_Lt"),
+            ] {
+                assert_eq!(modi(&s(m, &[(ap, wert), (managed, 1.0)])), [false, false, true, false], "{}", m.0);
+                assert_eq!(modi(&s(m, &[(ap, wert), (managed, 0.0)])), [true, false, false, false], "{}", m.0);
+                assert_eq!(modi(&s(m, &[(managed, 1.0)])), [false; 4], "{} ohne AP", m.0);
+                assert_eq!(
+                    modi(&s(m, &[(ap, wert), (managed, 1.0), (appr, wert)])),
+                    [false, false, false, true],
+                    "{} im Anflug",
+                    m.0
+                );
+            }
+        }
+
+        #[test]
+        fn a350_alt_nur_aus_der_fcu_lampe() {
+            let alt = |w: &[(&str, f64)]| s(A350, w).autopilot_altitude;
+            assert_eq!(alt(&[("L:INI_LEVEL_OFF_LIGHT", 1.0)]), Some(true));
+            assert_eq!(alt(&[("AUTOPILOT ALTITUDE LOCK", 1.0)]), Some(false), "Standard fuehrt irre");
+            // A380/A346: eigene Lampe, vorher unbekannt; Fenix: keine Quelle.
+            for (m, lampe) in [(A380, "L:INI_LEVEL_OFF_LIGHT"), (A346, "L:AB_AP_ALT_LIGHT_ON")] {
+                let mut sp = StandardAnschnallSperre::default();
+                let std = ("AUTOPILOT ALTITUDE LOCK", 1.0);
+                assert_eq!(lauf(m, &mut sp, &[std]).autopilot_altitude, None, "{}", m.0);
+                assert_eq!(lauf(m, &mut sp, &[(lampe, 1.0)]).autopilot_altitude, Some(true), "{}", m.0);
+                assert_eq!(lauf(m, &mut sp, &[std]).autopilot_altitude, Some(false), "{}", m.0);
+            }
+        }
+
+        #[test]
+        fn hubhop_inibuilds_schilder_warnlampen_enteisung() {
+            for m in [A350, A380] {
+                // Tote LVar (dauernd 0) ist kein „ON"; nach der ersten anderen
+                // Stellung zaehlt auch die 0.
+                let mut sp = StandardAnschnallSperre::default();
+                for (roh, want) in [(0.0, None), (1.0, Some(1)), (2.0, Some(0)), (0.0, Some(2))] {
+                    let snap = lauf(m, &mut sp, &[("L:INI_NO_SMOKING_SWITCH", roh)]);
+                    assert_eq!(snap.no_smoking_sign, want, "{} {roh}", m.0);
+                }
+                let snap = s(
+                    m,
+                    &[
+                        ("L:INI_MASTER_CAUTION_CAPT_TOP", 1.0),
+                        ("L:INI_MASTER_WARNING_CAPT_TOP", 1.0),
+                        ("L:INI_ENG_ANTI_ICE2_STATE", 1.0),
+                        ("L:INI_WING_ANTI_ICE1_STATE", 1.0),
+                        ("L:INI_LIGHTS_WING", 1.0),
+                    ],
+                );
+                assert_eq!((snap.master_caution, snap.master_warning), (Some(true), Some(true)), "{}", m.0);
+                assert_eq!((snap.engine_anti_ice, snap.wing_anti_ice), (Some(true), Some(true)), "{}", m.0);
+                assert_eq!(snap.light_wing, None, "{}: Richtung widerspruechlich, nur roh", m.0);
+                let aus = s(m, &[]);
+                assert_eq!((aus.engine_anti_ice, aus.wing_anti_ice), (Some(false), Some(false)), "{}", m.0);
+            }
+            for name in ["L:INI_ENG1_ANTI_ICE", "L:INI_ENG2_ANTI_ICE"] {
+                assert_eq!(s(A330, &[(name, 1.0)]).engine_anti_ice, Some(true), "{name}");
+            }
+            assert_eq!(s(A330, &[("L:INI_WING_ANTI_ICE", 1.0)]).wing_anti_ice, Some(true));
+            assert_eq!(s(A330, &[("L:INI_ap2_on", 1.0)]).autopilot_master, Some(true));
+            assert_eq!(s(ASOBO, &[("L:INI_ENG1_ANTI_ICE", 1.0)]).engine_anti_ice, Some(false));
+        }
+
+        /// Standard-SimVars fuer Muster ohne Profil, ueber mehrere Bloecke.
+        /// Ein Block mit Verlauf (Riegel „erst ab einmal AN").
+        fn lauf(m: (&str, &str), sperre: &mut StandardAnschnallSperre, w: &[(&str, f64)]) -> SimSnapshot {
+            parse_mit_eingaben(
+                &runde2_puffer(m.0, m.1, w),
+                Simulator::Msfs2024,
+                None,
+                &Default::default(),
+                &optionale_aus(w),
+                &[],
+                sperre,
+            )
+        }
+
+        #[test]
+        fn standardprofil_msfs() {
+            let mut sperre = StandardAnschnallSperre::default();
+            let x = lauf(ASOBO, &mut sperre, &[]);
+            assert_eq!(x.baro_std, None, "nie an = unbekannt");
+            assert_eq!(x.reverser_deployed, Some(false));
+            let x = lauf(
+                ASOBO,
+                &mut sperre,
+                &[
+                    ("L:XMLVAR_Baro1_ForcedToSTD", 1.0),
+                    ("TURB ENG REVERSE NOZZLE PERCENT:2", 80.0),
+                    ("L:LIGHTING_LANDING_1", 1.0),
+                    ("AUTOPILOT ALTITUDE LOCK VAR", 35000.4),
+                ],
+            );
+            assert_eq!((x.baro_std, x.reverser_deployed), (Some(true), Some(true)));
+            assert_eq!(x.light_landing, Some(false), "Kandidaten werden nicht gedeutet");
+            let roh = x.cockpit_rohwerte.unwrap().werte;
+            assert_eq!(roh.get("L:LIGHTING_LANDING_1"), Some(&1.0));
+            assert_eq!(roh.get("AUTOPILOT ALTITUDE LOCK VAR"), Some(&35000.0));
+            assert_eq!(lauf(ASOBO, &mut sperre, &[]).baro_std, Some(false));
+            // Add-ons mit eigenem Profil: kein Baro aus Asobo-Bausteinen.
+            assert_eq!(s(A346, &[("L:XMLVAR_Baro1_ForcedToSTD", 1.0)]).baro_std, None);
+            // Nicht geliefert → unbekannt, kein „eingefahren".
+            let leer = parse_mit_eingaben(
+                &runde2_puffer(ASOBO.0, ASOBO.1, &[]),
+                Simulator::Msfs2020,
+                None,
+                &Default::default(),
+                &OptionaleWerte::default(),
+                &[],
+                &mut StandardAnschnallSperre::default(),
+            );
+            assert_eq!(leer.reverser_deployed, None);
+        }
+
+        #[test]
+        fn apu_a340_und_drehzahl_nur_mit_hauptschalter() {
+            for m in [A350, A380, A340] {
+                let x = s(m, &[("APU SWITCH", 1.0), ("APU PCT RPM", 100.0)]);
+                assert_eq!((x.apu_switch, x.apu_pct_rpm), (Some(false), None), "{}", m.0);
+                let x = s(m, &[("L:INI_APU_MASTER_SWITCH", 1.0), ("APU PCT RPM", 100.0)]);
+                assert_eq!(x.apu_switch, Some(true), "{}", m.0);
+                assert!(x.apu_pct_rpm.is_some());
+            }
+        }
+
+        #[test]
+        fn landelicht_aus_dem_schalter_statt_klebendem_standard() {
+            let lauf = |m: (&str, &str), sperre: &mut StandardAnschnallSperre, w: &[(&str, f64)]| {
+                let pfad = if m == PMDG737 { Some(PFAD_738) } else if m == PMDG777 { Some(PFAD_77W) } else { None };
+                parse_mit_eingaben(
+                    &runde2_puffer(m.0, m.1, w),
+                    Simulator::Msfs2024,
+                    pfad,
+                    &Default::default(),
+                    &optionale_aus(w),
+                    &[],
+                    sperre,
+                )
+            };
+            let klebt = [("LIGHT LANDING", 1.0), ("LIGHT LANDING ON:1", 1.0), ("LIGHT LANDING ON:2", 1.0)];
+            for (m, name, an) in [
+                (PMDG737, "L:switch_111_73X", 100.0),
+                (PMDG737, "L:switch_112_73X", 100.0),
+                (PMDG737, "L:switch_113_73X", 100.0),
+                (PMDG737, "L:switch_114_73X", 100.0),
+                (PMDG777, "L:switch_22_a", 100.0),
+                (PMDG777, "L:switch_23_a", 100.0),
+                (PMDG777, "L:switch_24_a", 100.0),
+                (A346, "L:AB_VC_OVH_EXTLIGHT_LANDING_SW", 1.0),
+            ] {
+                let mut sperre = StandardAnschnallSperre::default();
+                let mut mit = klebt.to_vec();
+                assert_eq!(lauf(m, &mut sperre, &mit).light_landing, None, "{name}: noch nie an");
+                mit.push((name, an));
+                assert_eq!(lauf(m, &mut sperre, &mit).light_landing, Some(true), "{name}");
+                assert_eq!(lauf(m, &mut sperre, &klebt).light_landing, Some(false), "{name}: wieder aus");
+            }
+            // 737: ausgefahren (50) ist nicht eingeschaltet.
+            let mut sperre = StandardAnschnallSperre::default();
+            lauf(PMDG737, &mut sperre, &[("L:switch_111_73X", 100.0)]);
+            assert_eq!(lauf(PMDG737, &mut sperre, &[("L:switch_111_73X", 50.0)]).light_landing, Some(false));
+            assert_eq!(s(ASOBO, &klebt).light_landing, Some(true), "andere Muster unveraendert");
+        }
+
+        #[test]
+        fn hubhop_standard_simvars_erst_ab_einmal_an() {
+            let werte = |x: &SimSnapshot| {
+                (x.light_wing, x.autothrottle_on, x.no_smoking_sign, x.master_caution, x.master_warning)
+            };
+            const CJ4: (&str, &str) = ("Cessna CJ4 Citation D-CNOX", "C25C");
+            let alle = [
+                ("LIGHT WING", 1.0),
+                ("AUTOPILOT THROTTLE ARM", 1.0),
+                ("CABIN NO SMOKING ALERT SWITCH", 1.0),
+                ("MASTER CAUTION ACTIVE", 1.0),
+                ("MASTER WARNING ACTIVE", 1.0),
+            ];
+            let mut sp = StandardAnschnallSperre::default();
+            assert_eq!(werte(&lauf(CJ4, &mut sp, &[])), (None, None, None, None, None));
+            let an = lauf(CJ4, &mut sp, &alle);
+            assert_eq!(werte(&an), (Some(true), Some(true), Some(2), Some(true), Some(true)));
+            assert!(an.autothrottle_is_arm);
+            assert_eq!(
+                werte(&lauf(CJ4, &mut sp, &[])),
+                (Some(false), Some(false), Some(0), Some(false), Some(false))
+            );
+            // Quittiert: die Lampe ist aus, obwohl die Meldung ansteht.
+            let quittiert = lauf(CJ4, &mut sp, &[("MASTER CAUTION ACTIVE", 1.0), ("MASTER CAUTION ACKNOWLEDGED", 1.0)]);
+            assert_eq!(quittiert.master_caution, Some(false));
+            // Flugzeugwechsel: der Adapter setzt die Sperre neu.
+            assert_eq!(werte(&lauf(CJ4, &mut StandardAnschnallSperre::default(), &[])), (None, None, None, None, None));
+            // Muster mit eigenem Profil bleiben bei ihrer Quelle.
+            let fbw = lauf(A32NX, &mut StandardAnschnallSperre::default(), &alle);
+            assert_eq!(fbw.light_wing, None);
+            assert_eq!(fbw.master_caution, s(A32NX, &[]).master_caution);
+            assert_eq!(lauf(PHENOM, &mut StandardAnschnallSperre::default(), &alle).light_wing, Some(true));
+        }
+
+        #[test]
+        fn hubhop_b787_autobrake_aus_der_standard_simvar() {
+            let ab = |titel: &str, icao: &str, roh: f64| s((titel, icao), &[("AUTO BRAKE SWITCH CB", roh)]).autobrake;
+            for (roh, text) in [(0.0, "RTO"), (1.0, "OFF"), (3.0, "2"), (6.0, "MAX")] {
+                assert_eq!(ab("Boeing 787-10 Vietnam Airlines", "B78X", roh).as_deref(), Some(text));
+            }
+            assert_eq!(ab("B789 Thai Airways HS-TWA 4K", "B789", 1.0).as_deref(), Some("OFF"));
+            assert_eq!(ab("Etihad Airways A6-BLL B787-9 OPTIMIZED", "", 0.0).as_deref(), Some("RTO"));
+            assert_eq!(ab("Cessna CJ4 Citation D-CNOX", "C25C", 1.0), None);
+        }
+
+        #[test]
+        fn hubhop_md11_bluebird_fsl_warnlampen_enteisung() {
+            assert_eq!(s(MD11, &[("L:MD11_GSL_MST_CAUT_LT", 1.0)]).master_caution, Some(true));
+            assert_eq!(s(MD11, &[("L:MD11_GSL_MST_WRN_LT", 1.0)]).master_warning, Some(true));
+            const ATR: (&str, &str) = ("ATR 72-600 Livery AfriJet", "");
+            assert_eq!(s(ATR, &[("L:MSATR_FWS_MASTER_CAUT_LT", 1.0)]).master_caution, Some(true));
+            assert_eq!(s(ATR, &[("L:MSATR_FWS_MASTER_WARN_LT", 1.0)]).master_warning, Some(true));
+            // Fremde ATR mit gleichem Titel: tote Lampen bleiben unbekannt.
+            assert_eq!((s(ATR, &[]).master_caution, s(ATR, &[]).master_warning), (None, None));
+            assert_eq!(s(ASOBO, &[("L:MSATR_FWS_MASTER_CAUT_LT", 1.0)]).master_caution, None);
+            assert_eq!(s(MD11, &[("L:MD11_CAB_NOSMOKE_LT", 1.0)]).no_smoking_sign, Some(2));
+            assert_eq!(s(MD11, &[]).no_smoking_sign, Some(0));
+            for (m, name) in [
+                (MD11, "L:MD11_OVHD_AICE_ENG1_ON_LT"),
+                (MD11, "L:MD11_OVHD_AICE_ENG2_ON_LT"),
+                (MD11, "L:MD11_OVHD_AICE_ENG3_ON_LT"),
+                (BBS_LTU, "L:B757_OVHD_ANTI_ICE_L_ENG_BUTTON"),
+                (BBS_LTU, "L:B757_OVHD_ANTI_ICE_R_ENG_BUTTON"),
+            ] {
+                assert_eq!(s(m, &[(name, 1.0)]).engine_anti_ice, Some(true), "{name}");
+                assert_eq!(s(m, &[]).engine_anti_ice, Some(false), "{name}");
+            }
+            for (m, name) in [
+                (MD11, "L:MD11_OVHD_AICE_WING_ON_LT"),
+                (BBS_LTU, "L:B757_OVHD_ANTI_ICE_WING_BUTTON"),
+                (FSL, "L:VC_OVHD_AI_WING_ANTI_ICE_BUTTON_BOT"),
+            ] {
+                assert_eq!(s(m, &[(name, 1.0)]).wing_anti_ice, Some(true), "{name}");
+                assert_eq!(s(ASOBO, &[(name, 1.0)]).wing_anti_ice, Some(false), "{name}");
+            }
+            let bbs = s(BBS_LTU, &[("L:B757_MCP_LNAV_BUTTON", 1.0), ("L:B757_MCP_VNAV_BUTTON", 1.0), ("L:B757_MCP_SPD_BUTTON", 1.0)]);
+            assert_eq!(fma(&bbs), (Some("LNAV"), Some("VNAV")));
+            assert_eq!(bbs.fma_thrust_mode.as_deref(), Some("SPD"));
         }
 
         #[test]
@@ -14175,9 +15527,14 @@ mod tests {
             assert_eq!(s(A346, &[("L:AB_AP_ATHR_LIGHT_ON", 1.0)]).autothrottle_on, Some(true));
             assert_eq!(s(A350, &[("L:INI_ATHR_LIGHT", 0.0)]).autothrottle_on, Some(false));
             assert_eq!(s(FENIX, &[("L:S_FCU_ATHR", 1.0)]).autothrottle_on, Some(false));
-            for m in [ASOBO, BARON, A380, A330, FSS_E190] {
+            for m in [ASOBO, BARON, A330] {
                 assert_eq!(s(m, &[("L:INI_ATHR_LIGHT", 1.0)]).autothrottle_on, None, "{}", m.0);
             }
+            // A380: nur ein leuchtendes AN zaehlt, kein Phantom-OFF.
+            assert_eq!(s(A380, &[("L:INI_ATHR_LIGHT", 1.0)]).autothrottle_on, Some(true));
+            assert_eq!(s(A380, &[]).autothrottle_on, None);
+            assert_eq!(s(FSS_E190, &[("L:FSS_EXX_FGC_LT_AT", 1.0)]).autothrottle_on, Some(true));
+            assert_eq!(s(FSS_E190, &[("L:INI_ATHR_LIGHT", 1.0)]).autothrottle_on, Some(false));
         }
 
         #[test]
@@ -14267,7 +15624,7 @@ mod tests {
             assert_eq!(s(IFLY, &[("L:Animation_Engine_1_Reverser_VAL", 0.11)]).reverser_deployed, Some(true));
             assert_eq!(s(A220, &[("L:A22X Engine 2 Reverser", 0.11)]).reverser_deployed, Some(true));
             let p737 = runde3(PMDG737.0, PMDG737.1, Some(PFAD_738), &[("L:Animation_Engine_1_Reverser_VAL", 1.0)]);
-            assert_eq!(p737.reverser_deployed, None, "PMDG ueber den SDK-Merge");
+            assert_eq!(p737.reverser_deployed, Some(false), "PMDG: Flugmodell, mit SDK der SDK-Merge");
         }
 
         #[test]

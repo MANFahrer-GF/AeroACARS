@@ -733,6 +733,8 @@ pub struct Pmdg738Snapshot {
     /// SDK sendete ihn schon immer mit, `seatbelts_sign` blieb trotzdem
     /// auf allen PMDG-737-Flügen `None`.
     pub seatbelts_selector: u8,
+    /// NO SMOKING-Wahlschalter (`COMM_NoSmokingSelector`), gleiche Skala.
+    pub no_smoking_selector: u8,
 
     // ---- v0.16.10 (#Premium): deep-data annunciators + fuel ----
     /// Any engine's REVERSER annunciator lit (`ENG_annunREVERSER[0|1]`).
@@ -911,11 +913,12 @@ impl Pmdg738Snapshot {
 
             // Cockpit lights — direct from PMDG cockpit state.
             // Landing light: NG3 has 2 fixed + 2 retractable
-            // switches per side; ANY ON = "landing light on".
+            // switches per side; ANY ON = "landing light on". Retractable:
+            // 0=RETRACT 1=EXTEND (dark) 2=ON.
             light_landing: raw.LTS_LandingLtFixedSw[0] != 0
                 || raw.LTS_LandingLtFixedSw[1] != 0
-                || raw.LTS_LandingLtRetractableSw[0] >= 1
-                || raw.LTS_LandingLtRetractableSw[1] >= 1,
+                || raw.LTS_LandingLtRetractableSw[0] == 2
+                || raw.LTS_LandingLtRetractableSw[1] == 2,
             // Beacon = Anti-Collision per Boeing terminology.
             light_beacon: raw.LTS_AntiCollisionSw != 0,
             // PositionSw: 0=STEADY 1=OFF 2=STROBE&STEADY → strobe
@@ -943,6 +946,7 @@ impl Pmdg738Snapshot {
 
             xpdr_mode: raw.XPDR_ModeSel,
             seatbelts_selector: raw.COMM_FastenBeltsSelector,
+            no_smoking_selector: raw.COMM_NoSmokingSelector,
 
             // ---- v0.16.10 (#Premium) deep-data fields ----
             // Two-channel annunciators (Capt/FO or Eng1/Eng2): OR —
@@ -1077,6 +1081,17 @@ mod tests {
         unsafe { std::mem::zeroed() }
     }
 
+    #[test]
+    fn ausgefahrenes_landelicht_ist_nicht_an() {
+        for (stellung, an) in [(0, false), (1, false), (2, true)] {
+            for seite in 0..2 {
+                let mut raw = zeroed_raw();
+                raw.LTS_LandingLtRetractableSw[seite] = stellung;
+                assert_eq!(Pmdg738Snapshot::from_raw(&raw).light_landing, an, "{seite}: {stellung}");
+            }
+        }
+    }
+
     /// Anhang C, X2-038: Erkennung ueber den air-Pfad (NG3-Familie inkl.
     /// Livery-Ordner mit Elternnamen, 77x = 777) und `looks_alive` = MCP
     /// bestromt ODER APU laeuft.
@@ -1157,7 +1172,9 @@ mod tests {
         for sel in 0u8..=2 {
             let mut raw: Pmdg738RawData = unsafe { std::mem::zeroed() };
             raw.COMM_FastenBeltsSelector = sel;
+            raw.COMM_NoSmokingSelector = 2 - sel;
             assert_eq!(Pmdg738Snapshot::from_raw(&raw).seatbelts_selector, sel);
+            assert_eq!(Pmdg738Snapshot::from_raw(&raw).no_smoking_selector, 2 - sel);
         }
     }
 
