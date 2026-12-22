@@ -1916,7 +1916,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "Crew story now at partner airlines too: before the flight, write a short text at the booking, and captain and cabin pick it up in the announcements. You see the button once your airline has updated its companion module. As soon as AeroACARS records the flight, the story is final."
+    "neu_text": "AeroACARS now reads the real switches and lights on many more aircraft, for example Rotate MD-11, Felis 747, Q400, ATR 72 and Falcon 8X: autopilot, autothrottle, warning lights, anti-ice and lights. Whatever an aircraft does not report clearly is shown as unknown instead of off."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",
