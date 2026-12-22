@@ -672,6 +672,17 @@ fn abtaster_stempel_bleibt(stats: &FlightStats, td_buf_sample: Option<&Telemetry
 #[path = "tests_lib/abtaster_stempel_tests.rs"]
 mod abtaster_stempel_tests;
 
+/// Steht im MSFS-Aufsetzwert (`PLANE TOUCHDOWN …`) noch der vorige
+/// Bodenkontakt? Vergleich mit dem Stand vor dieser Landung
+/// (`sim_referenz_fuehren`); alle Felder setzt MSFS gemeinsam. Ohne
+/// Vergleichsstand (Abtaster lief nicht) gilt er als brauchbar.
+fn sim_aufsetzwert_veraltet(stats: &FlightStats, snap: &SimSnapshot) -> bool {
+    match (stats.sim_referenz_vor_aufsetzen, snap.touchdown_vs_fpm) {
+        (Some(vorher), Some(jetzt)) => (jetzt - vorher).abs() <= 0.5,
+        _ => false,
+    }
+}
+
 /// v0.15.24: Touchdown-METADATA stamp — extracted verbatim from the FSM
 /// Landing arm in `step_flight` so the validated sampler touchdown can stamp
 /// the same fields when the FSM never reaches Landing. Short/low VFR bush
@@ -682,10 +693,10 @@ mod abtaster_stempel_tests;
 /// Landing arm — so the PIREP report silently lost all of them
 /// (`build_pirep_payload` omits `None` stats).
 ///
-/// Behaviour-preserving for the FSM path: identical fallback chains, in the
-/// identical order — buffered TD-moment sample → MSFS-latched touchdown
-/// SimVars → live snap. The `snap` fallback is the worst case (post-rollout
-/// values), kept only for resumed flights where the buffer is empty.
+/// Fallback chain: buffered TD-moment sample → MSFS-latched touchdown
+/// SimVars (unless provably stale) → live snap. The `snap` fallback is the
+/// worst case (post-rollout values), kept only for resumed flights where the
+/// buffer is empty.
 ///
 /// `actual_td_at` anchors the profile timestamps; pass the same TD instant
 /// the caller uses for `landing_at` (FSM arm) / `sampler_touchdown_at`
@@ -735,40 +746,36 @@ fn stamp_touchdown_metadata(
         "kategorie": kategorie.as_tag(),
     }));
 
-    // IAS / pitch / heading: prefer the buffered sample
-    // at the actual TD moment (see `td_buf_sample`).
-    // Fall back chain — buffered sample → MSFS-latched
-    // touchdown SimVars → live snap. The `snap` fallback
-    // is the worst case (post-rollout values), kept only
-    // for resumed flights where the buffer is empty.
+    // Neigung, Querlage, Kurs: zuerst die Pufferprobe des Aufsetzmoments,
+    // wie Position und Fahrt. MSFS schreibt seinen Aufsetzwert erst 0,27 s
+    // (Median) NACH dem Kontakt; bis dahin steht dort der vorige Bodenkontakt.
+    // RYR 7637 (20.12.2026) meldete so Kurs, Neigung und Querlage vom Start.
+    // Ein frischer MSFS-Wert und der Puffer sind gleich (2093 Landungen,
+    // 99 % unter 0,4 Grad; bei Hopsern haelt MSFS den spaeteren Kontakt).
+    // Ohne Puffer: MSFS-Wert, wenn er nicht alt ist, sonst der Schnappschuss.
+    let sim_wert_gilt = !sim_aufsetzwert_veraltet(stats, snap);
     stats.landing_pitch_deg = Some(
-        snap.touchdown_pitch_deg
-            .or_else(|| td_buf_sample.map(|s| s.pitch_deg))
+        td_buf_sample
+            .map(|s| s.pitch_deg)
+            .or(snap.touchdown_pitch_deg.filter(|_| sim_wert_gilt))
             .unwrap_or(snap.pitch_deg),
     );
-    // v0.5.16: bank at touchdown for wing-strike maintenance
-    // detection. MSFS latches bank too via the touchdown
-    // SimVar set; X-Plane via the buffered sample. Live
-    // snap as last-resort fallback (resumed flights).
     stats.landing_bank_deg = Some(
-        snap.touchdown_bank_deg
-            .or_else(|| td_buf_sample.map(|s| s.bank_deg))
+        td_buf_sample
+            .map(|s| s.bank_deg)
+            .or(snap.touchdown_bank_deg.filter(|_| sim_wert_gilt))
             .unwrap_or(snap.bank_deg),
     );
-    // Heading capture: MSFS gives us a magnetic-heading
-    // touchdown latch; the buffer carries true-heading
-    // only. When we fall back to the buffer we approximate
-    // magnetic from true via the live magvar delta
-    // (true−magnetic at the streamer tick) — small error
-    // since magvar doesn't change in 5 s of rollout.
+    // Der Puffer kennt nur den rechtweisenden Kurs; die Missweisung kommt aus
+    // dem Schnappschuss. `rem_euclid`, weil deren Differenz um Nord herum
+    // um 360 Grad springt.
     stats.landing_heading_deg = Some(
-        snap.touchdown_heading_mag_deg
-            .or_else(|| {
-                td_buf_sample.map(|s| {
-                    let magvar = snap.heading_deg_true - snap.heading_deg_magnetic;
-                    s.heading_true_deg - magvar
-                })
+        td_buf_sample
+            .map(|s| {
+                let magvar = snap.heading_deg_true - snap.heading_deg_magnetic;
+                (s.heading_true_deg - magvar).rem_euclid(360.0)
             })
+            .or(snap.touchdown_heading_mag_deg.filter(|_| sim_wert_gilt))
             .unwrap_or(snap.heading_deg_magnetic),
     );
     stats.landing_speed_kt = Some(

@@ -103,6 +103,22 @@ fn wieder_weggestiegen(agl_jetzt_ft: f32, am_boden: bool) -> bool {
     !am_boden && agl_jetzt_ft > crate::grenzwerte::grenzwerte().phasen_kern.touch_and_go_agl_threshold_ft.wert
 }
 
+/// Fuehrt den Stand des MSFS-Aufsetzwerts VOR der Landung mit. Erst dieser
+/// Vorher-Wert macht unterscheidbar, ob der Simulator die Zahl fuer DIESE
+/// Landung gesetzt hat oder ob dort noch der vorige Bodenkontakt steht.
+///
+/// In der Luft zwischen zwei Kontakten eines Hopsers (Puffer haelt noch eine
+/// Bodenprobe) bleibt der Stand stehen: MSFS traegt da schon den ersten
+/// Kontakt DIESER Landung, er darf nicht zum Vorher-Wert werden.
+fn sim_referenz_fuehren(stats: &mut FlightStats, snap: &SimSnapshot) {
+    if snap.on_ground || stats.snapshot_buffer.iter().any(|s| s.on_ground) {
+        return;
+    }
+    if let Some(v) = snap.touchdown_vs_fpm.filter(|v| v.is_finite()) {
+        stats.sim_referenz_vor_aufsetzen = Some(v);
+    }
+}
+
 /// Eine Probe des Aufsetz-Abtasters aus dem Schnappschuss. `msl_ft` ist die
 /// wahre Hoehe (`hoehe_geometrisch_ft`) — dieselbe Hoehenart wie im
 /// Anflug-Puffer, gegen den `abfangen_messen` sie verrechnet.
@@ -763,18 +779,7 @@ fn spawn_touchdown_sampler(app: AppHandle, flight: Arc<ActiveFlight>) {
                     snap.aircraft_title.as_deref(),
                 );
             }
-            // v1.6.10: solange das Flugzeug in der Luft ist, den Stand des
-            // Sim-Latches mitfuehren. Erst dieser Vorher-Wert macht beim
-            // Aufsetzen unterscheidbar, ob der Simulator die Zahl fuer
-            // DIESE Landung gesetzt hat — oder ob dort noch die des
-            // vorigen Aufsetzens steht (Touch-and-Go, Hopser).
-            if !snap.on_ground {
-                if let Some(v) = snap.touchdown_vs_fpm {
-                    if v.is_finite() {
-                        stats.sim_referenz_vor_aufsetzen = Some(v);
-                    }
-                }
-            }
+            sim_referenz_fuehren(&mut stats, &snap);
             diagnose.lock().unwrap_or_else(|e| e.into_inner()).proben += 1;
             if let Some(hz) = snap.sim_bildrate_hz {
                 stats.bildrate_puffer.push_back((now, hz));

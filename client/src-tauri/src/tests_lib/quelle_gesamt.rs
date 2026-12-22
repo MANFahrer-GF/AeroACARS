@@ -494,6 +494,11 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// `NEUINSTALLATION`, Dateikopf mit den zugelassenen Partner-Airlines; Eigentuemer atomar
 /// (`aktuelle_session_mit_eigentuemer`, `angemeldet_mit_eigentuemer`), Protokoll-Upload je Airline;
 /// `leere_session_fuer_airline_wechsel` leert beim Airline-Wechsel auch die Pilotennummer.
+/// — plus Aufsetzwerte 22.12.2026 (RYR 7637, EGSS): `stamp_touchdown_metadata` nimmt Neigung,
+/// Querlage und Kurs aus dem Puffer statt aus dem nachhinkenden MSFS-Aufsetzwert;
+/// `sim_referenz_fuehren` in `lib_aufsetz_abtaster.rs` (Hopser frieren den Vorher-Wert ein),
+/// `sim_aufsetzwert_veraltet` in `lib_flug_helfer.rs`, auch fuer die erste Sinkrate und die
+/// Sim-Referenz in `lib_phasen_takt.rs`.
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -504,4 +509,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "c53db73cded3d33b3143fc9254b939e7391fcf143e11d31b04fd86b4ac9c1ad4";
+const HASH_VOR_DER_ZERLEGUNG: &str = "88c2c7ebfeeadc94d5b46a478d8f0236c92a07386ef800dee5b408aa24d61741";
