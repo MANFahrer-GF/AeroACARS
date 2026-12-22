@@ -815,6 +815,9 @@ describe("Verbundene Seite", () => {
       antwortet(() => verbunden({ abgehoben: true }));
       render(<VatsimPanel />);
       await screen.findAllByText(/EDDF → LOWS/, {}, LAST);
+      // „EDDF → LOWS“ steht schon aus dem Flug da; erst der Lotse aus dem Abruf
+      // zeigt, dass das alte Ziel LOWS gelesen ist (sonst fällt der Wechsel aus).
+      await screen.findAllByText(/EDDF_TWR/, {}, LAST);
       ich.flight_plan.arrival = "LOWI";
       await act(async () => { vi.advanceTimersByTime(15_000); });
       expect(await screen.findByText(/neues Ziel: LOWI \(geplant LOWS\)/, {}, LAST)).toBeInTheDocument();

@@ -4,6 +4,7 @@
 // `@testing-library/jest-dom` ergaenzt die `expect`-Matchers
 // (toBeInTheDocument, toHaveClass, toHaveTextContent etc.).
 
+import { configure } from "@testing-library/react";
 import "@testing-library/jest-dom";
 
 // ─── i18next, einmal für alle Tests ──────────────────────────────────
@@ -56,3 +57,7 @@ if (!i18next.isInitialized) {
     return echt ? echt(eingabe, init) : Promise.reject(new TypeError("Test: kein fetch"));
   }) as typeof fetch;
 }
+
+// findBy*/waitFor warten sonst nur 1 s; auf einem ausgelasteten Rechner
+// (cargo parallel) rissen dadurch wechselnde Tests. Kostet nur im Fehlerfall Zeit.
+configure({ asyncUtilTimeout: 5000 });
