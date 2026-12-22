@@ -497,6 +497,15 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// — plus HubHop-Abgleich 22.12.2026 (`lib_telemetrie_meldungen.rs`): unbekanntes Landelicht
 /// (iFly-Mittelstellung) haelt im Protokoll den letzten Stand statt „OFF" zu melden; `noch_nie_an`: das erste AN nach
 /// „unbekannt" steht im Protokoll (Warnlampen, A/THR, Baro, Enteisung).
+/// — plus Aufsetzwerte 22.12.2026 (RYR 7637, EGSS): `stamp_touchdown_metadata` nimmt Neigung,
+/// Querlage und Kurs aus dem Puffer statt aus dem nachhinkenden MSFS-Aufsetzwert;
+/// `sim_referenz_fuehren` in `lib_aufsetz_abtaster.rs` (Hopser frieren den Vorher-Wert ein),
+/// `sim_aufsetzwert_veraltet` in `lib_flug_helfer.rs`, auch fuer die erste Sinkrate und die
+/// Sim-Referenz in `lib_phasen_takt.rs`.
+/// — plus Abheben 22.12.2026 (RYR 7637, EDDN): `luft_flanken` und `abheben_fuehren` in
+/// `lib_aufsetz_abtaster.rs` (Slew ergibt keine Flanke, Startwerte vom letzten Abheben vor dem
+/// Flug, auch nach einem Hopser), `startwerte_rasten` aus `latch_takeoff_stats` herausgeloest,
+/// `start_hopser` und `startwerte_vom_letzten_abheben` in `FlightStats`.
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -507,4 +516,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "6281556e1a4db5b8053ecfa35c11fc2fcdb5ff1153a92c04c1dc66369a587911";
+const HASH_VOR_DER_ZERLEGUNG: &str = "9709a93aed9c88957691f06666e8851a22e2844e596cd55e49ac64749160d945";
