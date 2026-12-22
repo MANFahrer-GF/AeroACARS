@@ -470,7 +470,7 @@ impl AdapterShared {
                                 continue;
                             }
                             if let Some(m) = mapping.map(x as f32) {
-                                parsed.apply_field(CATALOG[ci].field, m);
+                                parsed.profilwert(CATALOG[ci].field, m);
                             }
                             ci
                         }

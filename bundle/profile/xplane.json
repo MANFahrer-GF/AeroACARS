@@ -80,13 +80,6 @@
           }
         },
         {
-          "field": "Ff777HdgHold",
-          "dataref": "CL650/lamps/glareshield/FCP/hdg_1",
-          "mapping": {
-            "art": "Passthrough"
-          }
-        },
-        {
           "field": "Ff777AltHold",
           "dataref": "CL650/lamps/glareshield/FCP/alt_1",
           "mapping": {
@@ -149,6 +142,102 @@
           "notiz": [
             "CL650-Schilder ab Rohwert -1: -1 ON, 0 OFF, 1 AUTO → 2/0/1."
           ]
+        },
+        {
+          "field": "HdgLampe",
+          "dataref": "CL650/lamps/glareshield/FCP/hdg_1",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "TolissMasterWarn",
+          "dataref": "CL650/lamps/glareshield/master_warn_L",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissMasterCaut",
+          "dataref": "CL650/lamps/glareshield/master_caut_L",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "CL650/lamps/overhead/anti_ice/cowl/left",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "CL650/lamps/overhead/anti_ice/cowl/right",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "CL650/overhead/ice/wing/mode_value",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                -1.0,
+                1.0
+              ],
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          },
+          "notiz": [
+            "-1 STBY, 0 OFF, 1 NORM."
+          ]
+        },
+        {
+          "field": "PitotHeat",
+          "dataref": "CL650/overhead/ice/probe/L_value",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "FfFluegellicht",
+          "dataref": "CL650/overhead/ext_lts/wing_insp_value",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "B738LogoLight",
+          "dataref": "CL650/overhead/ext_lts/logo_value",
+          "mapping": {
+            "art": "Passthrough"
+          }
         }
       ]
     },
@@ -241,10 +330,13 @@
         },
         {
           "field": "Ff777ApL",
-          "dataref": "Rotate/aircraft/controls/fgs_autoflight",
+          "dataref": "Rotate/aircraft/systems/afs_ap_engaged",
           "mapping": {
             "art": "Passthrough"
-          }
+          },
+          "notiz": [
+            "Zustand des Autopiloten (honeycomb, kpcrew, winctrl). Vorher `fgs_autoflight`: das ist nur der Taster und steht nach dem Druck wieder auf 0."
+          ]
         },
         {
           "field": "Ff777App",
@@ -252,6 +344,172 @@
           "mapping": {
             "art": "Passthrough"
           }
+        },
+        {
+          "field": "Ff777At",
+          "dataref": "Rotate/aircraft/systems/afs_at_engaged",
+          "mapping": {
+            "art": "Passthrough"
+          },
+          "notiz": [
+            "Schubautomatik eingekuppelt (kpcrew, winctrl)."
+          ]
+        },
+        {
+          "field": "Ff777Lnav",
+          "dataref": "Rotate/aircraft/systems/afs_roll_mode",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                4.0,
+                0.0
+              ]
+            ]
+          },
+          "notiz": [
+            "1 = NAV (honeycomb, kpcrew), 4 = HDG (honeycomb). Andere Werte sind nicht belegt und bleiben unbekannt."
+          ]
+        },
+        {
+          "field": "HdgLampe",
+          "dataref": "Rotate/aircraft/systems/afs_roll_mode",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                4.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissMasterWarn",
+          "dataref": "Rotate/aircraft/systems/alert_m_warning_lt",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          },
+          "notiz": [
+            "Lampen MASTER WARNING/CAUTION (honeycomb, X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG))."
+          ]
+        },
+        {
+          "field": "TolissMasterCaut",
+          "dataref": "Rotate/aircraft/systems/alert_m_caution_lt",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "Rotate/aircraft/systems/air_wing_ai_on_lt",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          },
+          "notiz": [
+            "ON-Lampen der Enteisung (X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG))."
+          ]
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "Rotate/aircraft/systems/air_eng_1_ai_on_lt",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "Rotate/aircraft/systems/air_eng_2_ai_on_lt",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "FfFluegellicht",
+          "dataref": "Rotate/aircraft/systems/wing_lt_rwy_l_on_lt",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "B738LogoLight",
+          "dataref": "Rotate/aircraft/systems/logo_lts_on_lt",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "FfAutobrake",
+          "dataref": "Rotate/aircraft/controls/auto_brake",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                1.0
+              ],
+              [
+                1.0,
+                8.0
+              ],
+              [
+                2.0,
+                9.0
+              ],
+              [
+                3.0,
+                7.0
+              ]
+            ]
+          },
+          "notiz": [
+            "0 OFF, 1 MIN/LO, 2 MED, 3 MAX (winctrl). Die Stellung T.O. ist nicht belegt und bleibt unbekannt."
+          ]
         }
       ]
     },
@@ -379,6 +637,71 @@
             "art": "ArmedAt",
             "werte": 0.5
           }
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "1-sim/ckpt/antiiceEngLeftSwitch/anim",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                1.0
+              ]
+            ]
+          },
+          "notiz": [
+            "0 OFF, 1 AUTO, 2 ON (honeycomb, X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG)). AUTO bleibt unbekannt, wie bei der PMDG 777."
+          ]
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "1-sim/ckpt/antiiceEngRightSwitch/anim",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "1-sim/ckpt/antiiceWingsSwitch/anim",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissMasterWarn",
+          "dataref": "1-sim/ckpt/lamps/cptWARNING",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
         }
       ]
     },
@@ -414,6 +737,136 @@
             "art": "Versatz",
             "werte": 1.0
           }
+        },
+        {
+          "field": "Ff777HdgHold",
+          "dataref": "1-sim/AP/lamp/6",
+          "mapping": {
+            "art": "Passthrough"
+          },
+          "notiz": [
+            "MCP-Lampen `1-sim/AP/lamp/N`: 3 LNAV, 6 HDG HOLD, 8 ALT HOLD, 10 LOC, 11 APP (kpcrew, winctrl, X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG)). HDG SEL hat keine Lampe."
+          ]
+        },
+        {
+          "field": "Ff777Lnav",
+          "dataref": "1-sim/AP/lamp/3",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777AltHold",
+          "dataref": "1-sim/AP/lamp/8",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777Loc",
+          "dataref": "1-sim/AP/lamp/10",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777App",
+          "dataref": "1-sim/AP/lamp/11",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777At",
+          "dataref": "1-sim/AP/atSwitcher",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                1.0
+              ],
+              [
+                1.0,
+                0.0
+              ]
+            ]
+          },
+          "notiz": [
+            "Schalter A/T ARM: 0 = ARM (winctrl, X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG))."
+          ]
+        },
+        {
+          "field": "TolissMasterWarn",
+          "dataref": "1-sim/ckpt/lampsGlow/cptWARNING",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "1-sim/deice/engL",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          },
+          "notiz": [
+            "Schalter ANTI-ICE (honeycomb 753/763/764). Die VALVE-Lampen taugen nicht: Sie melden Ventil ungleich Schalter."
+          ]
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "1-sim/deice/engR",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "1-sim/deice/wingL",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "B738LogoLight",
+          "dataref": "anim/52/button",
+          "mapping": {
+            "art": "Passthrough"
+          }
         }
       ]
     },
@@ -443,6 +896,136 @@
             "art": "Versatz",
             "werte": 1.0
           }
+        },
+        {
+          "field": "Ff777HdgHold",
+          "dataref": "1-sim/AP/lamp/6",
+          "mapping": {
+            "art": "Passthrough"
+          },
+          "notiz": [
+            "MCP-Lampen `1-sim/AP/lamp/N`: 3 LNAV, 6 HDG HOLD, 8 ALT HOLD, 10 LOC, 11 APP (kpcrew, winctrl, X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG)). HDG SEL hat keine Lampe."
+          ]
+        },
+        {
+          "field": "Ff777Lnav",
+          "dataref": "1-sim/AP/lamp/3",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777AltHold",
+          "dataref": "1-sim/AP/lamp/8",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777Loc",
+          "dataref": "1-sim/AP/lamp/10",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777App",
+          "dataref": "1-sim/AP/lamp/11",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777At",
+          "dataref": "1-sim/AP/atSwitcher",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                1.0
+              ],
+              [
+                1.0,
+                0.0
+              ]
+            ]
+          },
+          "notiz": [
+            "Schalter A/T ARM: 0 = ARM (winctrl, X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG))."
+          ]
+        },
+        {
+          "field": "TolissMasterWarn",
+          "dataref": "1-sim/ckpt/lampsGlow/cptWARNING",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "1-sim/deice/engL",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          },
+          "notiz": [
+            "Schalter ANTI-ICE (honeycomb 753/763/764). Die VALVE-Lampen taugen nicht: Sie melden Ventil ungleich Schalter."
+          ]
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "1-sim/deice/engR",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "1-sim/deice/wingL",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "B738LogoLight",
+          "dataref": "anim/52/button",
+          "mapping": {
+            "art": "Passthrough"
+          }
         }
       ]
     },
@@ -457,8 +1040,8 @@
         "gehen ueber die beiden Lampenfelder der FF777 (> 0.01) als ODER in",
         "`autopilot_master`. Autobrake (live gemessen) 0 OFF / 1 DISARM /",
         "2 MIN / 3 MED / 4 MAX auf die FF777-Skala (MIN = „1\", MED = „2\").",
-        "Der NAV-MODE-Waehler (0 INS … 4 LAND) bleibt aussen vor: er steht am",
-        "Boden auf HDG, auch bei ausgeschaltetem Autopiloten.",
+        "Der NAV-MODE-Waehler (0 INS … 4 LAND) steht am Boden auf HDG; der",
+        "Client wertet ihn nur mit einem Autopiloten in COMMAND (`FelisNavWaehler`).",
         "NAV-MODE-Waehler: steht schon im geladenen Flugzeug auf HDG (1),",
         "traegt also auch ohne Web-API, wo eine Probe erst ab ≠ 0 zaehlt."
       ],
@@ -477,9 +1060,12 @@
             "werte": [
               0.0,
               1.0,
-              1.0
+              2.0
             ]
-          }
+          },
+          "notiz": [
+            "0 OFF, 1 MAN, 2 COMMAND. Der NAV-Waehler zaehlt nur bei COMMAND."
+          ]
         },
         {
           "field": "Ff777ApR",
@@ -489,9 +1075,12 @@
             "werte": [
               0.0,
               1.0,
-              1.0
+              2.0
             ]
-          }
+          },
+          "notiz": [
+            "0 OFF, 1 MAN, 2 COMMAND. Der NAV-Waehler zaehlt nur bei COMMAND."
+          ]
         },
         {
           "field": "Ff777AltHold",
@@ -552,6 +1141,67 @@
               2.0
             ]
           }
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "B742/ovhd_lamps/nacelle_heat_valve_open_lit[0]",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          },
+          "notiz": [
+            "Lampen „OPEN“ der Heizventile (X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG))."
+          ]
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "B742/ovhd_lamps/nacelle_heat_valve_open_lit[1]",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "B742/ovhd_lamps/wing_heat_valve_L",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "PitotHeat",
+          "dataref": "B742/OVHD/probe_heater_L",
+          "mapping": {
+            "art": "DetentTableAb",
+            "werte": [
+              -1.0,
+              [
+                0.0,
+                0.0,
+                1.0
+              ]
+            ]
+          },
+          "notiz": [
+            "-1 TAT TEST, 0 OFF, 1 ON."
+          ]
+        },
+        {
+          "field": "B738LogoLight",
+          "dataref": "B742/ext_light/logo_sw",
+          "mapping": {
+            "art": "Passthrough"
+          }
         }
       ]
     },
@@ -561,10 +1211,8 @@
         "28.10.2026 — FlyJSim Dash 8-400 (Q4XP), P_-Profile v2.0. Kollisions-",
         "licht kommt schon ueber `Q4xpKollisionslicht` (dataref.rs). Hier die",
         "Kippschalter 0/1 fuer Fluegel (WING INSP), Anschnall- und Rauchverbots-",
-        "zeichen (an = ON). Klappen laufen ueber den Standard (im Flug vom",
-        "28.09. belegt). Fuer AP-Modi gibt es keine Quelle: das FGCP hat keine",
-        "Lampen, das FMA (`FJS/Q4XP/FMA/*`) liefert Zahlencodes, deren",
-        "Bedeutung Michel noch misst."
+        "zeichen (an = ON). Klappen laufen ueber den Standard. AP-Modi aus dem",
+        "FMA (seit 23.12.2026, Kennzahlen gemessen)."
       ],
       "title_match": [
         "dash 8",
@@ -600,6 +1248,220 @@
               0.5,
               2.0
             ]
+          }
+        },
+        {
+          "field": "HdgLampe",
+          "dataref": "FJS/Q4XP/FMA/roll_act",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                3.0,
+                0.0
+              ],
+              [
+                4.0,
+                1.0
+              ],
+              [
+                8.0,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ],
+              [
+                17.0,
+                0.0
+              ]
+            ]
+          },
+          "notiz": [
+            "FMA-Kennzahlen, von Michael Damhorst am Flugzeug gemessen und mit honeycomb deckungsgleich: 3 Grundmodus, 4 HDG SEL, 8/9 LOC, 17 LNAV. VOR und BC sind nicht gemessen und bleiben unbekannt."
+          ]
+        },
+        {
+          "field": "Ff777Lnav",
+          "dataref": "FJS/Q4XP/FMA/roll_act",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                3.0,
+                0.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ],
+              [
+                17.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "Ff777Loc",
+          "dataref": "FJS/Q4XP/FMA/roll_act",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                3.0,
+                0.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                8.0,
+                1.0
+              ],
+              [
+                9.0,
+                1.0
+              ],
+              [
+                17.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "Ff777App",
+          "dataref": "FJS/Q4XP/FMA/pitch_act",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                1.0,
+                0.0
+              ],
+              [
+                2.0,
+                0.0
+              ],
+              [
+                3.0,
+                0.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                5.0,
+                0.0
+              ],
+              [
+                7.0,
+                1.0
+              ],
+              [
+                8.0,
+                1.0
+              ],
+              [
+                11.0,
+                0.0
+              ]
+            ]
+          },
+          "notiz": [
+            "1 Grundmodus, 2 IAS, 3 VS, 4 ALT SEL fängt ein, 5 ALT, 7/8 GS, 11 VNAV."
+          ]
+        },
+        {
+          "field": "Ff777AltHold",
+          "dataref": "FJS/Q4XP/FMA/pitch_act",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                1.0,
+                0.0
+              ],
+              [
+                2.0,
+                0.0
+              ],
+              [
+                3.0,
+                0.0
+              ],
+              [
+                4.0,
+                1.0
+              ],
+              [
+                5.0,
+                1.0
+              ],
+              [
+                7.0,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ],
+              [
+                11.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissMasterWarn",
+          "dataref": "FJS/Q4XP/Annunciators/CautWarn_Lit[0]",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          },
+          "notiz": [
+            "Lampen WARNING/CAUTION (honeycomb, X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG))."
+          ]
+        },
+        {
+          "field": "TolissMasterCaut",
+          "dataref": "FJS/Q4XP/Annunciators/CautWarn_Lit[1]",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "B738LogoLight",
+          "dataref": "FJS/Q4XP/Manips/TwoSwitch_Anim[25]",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "PitotHeat",
+          "dataref": "FJS/Q4XP/Manips/TwoSwitch_Anim[9]",
+          "mapping": {
+            "art": "Passthrough"
           }
         }
       ]
@@ -722,6 +1584,1934 @@
             "ATR 72-600 Klappenhebel in Grad → interner Anteil; 30 = Landeklappen",
             "(Landing-Config ab 0.70), 15 nicht."
           ]
+        },
+        {
+          "field": "HdgLampe",
+          "dataref": "DWSim/ATR_Series/afcs/fma_lat_active[2]",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                71.0,
+                1.0
+              ],
+              [
+                65.0,
+                0.0
+              ],
+              [
+                82.0,
+                0.0
+              ],
+              [
+                67.0,
+                0.0
+              ]
+            ]
+          },
+          "notiz": [
+            "Der FMA ist ein Text; gelesen wird sein drittes Zeichen (ASCII): HDG=G, LNAV=A, VOR=R, LOC=C (Modusnamen aus winctrl). Nur das X-Plane-Plugin liest Textfelder; ueber RREF kommt 0, das bleibt unbekannt."
+          ]
+        },
+        {
+          "field": "Ff777Lnav",
+          "dataref": "DWSim/ATR_Series/afcs/fma_lat_active[2]",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                71.0,
+                0.0
+              ],
+              [
+                65.0,
+                1.0
+              ],
+              [
+                82.0,
+                1.0
+              ],
+              [
+                67.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "Ff777Loc",
+          "dataref": "DWSim/ATR_Series/afcs/fma_lat_active[2]",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                71.0,
+                0.0
+              ],
+              [
+                65.0,
+                0.0
+              ],
+              [
+                82.0,
+                0.0
+              ],
+              [
+                67.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "Ff777AltHold",
+          "dataref": "DWSim/ATR_Series/afcs/fma_vert_active[0]",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                65.0,
+                1.0
+              ],
+              [
+                86.0,
+                0.0
+              ],
+              [
+                73.0,
+                0.0
+              ],
+              [
+                71.0,
+                0.0
+              ]
+            ]
+          },
+          "notiz": [
+            "Erstes Zeichen: ALT=A, VS/VNAV/V-FP=V, IAS=I, GS=G."
+          ]
+        },
+        {
+          "field": "TolissMasterWarn",
+          "dataref": "DWSim/ATR_Series/lit/front/133vm/warn/masterWarn",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissMasterCaut",
+          "dataref": "DWSim/ATR_Series/lit/front/133vm/caut/masterCaut",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "DWSim/ATR_Series/lit/overhead/deIcing/airframe/on",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          },
+          "notiz": [
+            "ON-Lampen der Enteisung (X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG))."
+          ]
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "DWSim/ATR_Series/lit/overhead/deIcing/eng1/on",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "DWSim/ATR_Series/lit/overhead/deIcing/eng2/on",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "B738LogoLight",
+          "dataref": "DWSim/ATR_Series/datarefs/overhead/extLt/logoSwitch",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Aerobask Falcon 8X",
+      "notiz": [
+        "Quellen: X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG), AP-Lampen ausserdem winctrl.",
+        "Pitot fehlt bewusst: Es gibt nur eine OFF-Lampe, und die ist ohne Strom auch dunkel."
+      ],
+      "title_match": [],
+      "probe_dataref": "aerobask/otto/lit_ap",
+      "titel_und_probe": false,
+      "overrides": [
+        {
+          "field": "Ff777ApL",
+          "dataref": "aerobask/otto/lit_ap",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777At",
+          "dataref": "aerobask/otto/lit_at",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "HdgLampe",
+          "dataref": "aerobask/otto/lit_hdg_trk",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777Lnav",
+          "dataref": "aerobask/otto/lit_lnav_on",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777App",
+          "dataref": "aerobask/otto/lit_app_on",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777AltHold",
+          "dataref": "aerobask/otto/lit_alt",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "TolissMasterWarn",
+          "dataref": "aerobask/cas/lt_warning",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissMasterCaut",
+          "dataref": "aerobask/cas/lt_caution",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "aerobask/anti_ice/lt_eng1_on",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "aerobask/anti_ice/lt_eng2_on",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "aerobask/anti_ice/lt_wings_on",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "FfAnschnallzeichen",
+          "dataref": "aerobask/lights/lt_fastb_on",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              2.0
+            ]
+          }
+        },
+        {
+          "field": "FfRauchverbot",
+          "dataref": "aerobask/lights/lt_nosmo_on",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              2.0
+            ]
+          }
+        },
+        {
+          "field": "FfFluegellicht",
+          "dataref": "aerobask/lights/wing_lit",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "B738LogoLight",
+          "dataref": "aerobask/lights/nav_logo_lit",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "LightLanding",
+          "dataref": "aerobask/lights/sw_landing_left",
+          "mapping": {
+            "art": "DetentTable",
+            "werte": [
+              0.0,
+              1.0,
+              1.0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "FPS E-Jets",
+      "notiz": [
+        "E170/E175/E190/E195 von FlightPanels Studio (frueher SSG). Quellen: X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG) und winctrl.",
+        "Enteisung fehlt bewusst: Es gibt nur OFF-Lampen (`ice_*_fail`), die ohne Strom auch dunkel sind."
+      ],
+      "title_match": [],
+      "probe_dataref": "SSG/EJET/LIGHTS/nav_lights_sw",
+      "titel_und_probe": false,
+      "overrides": [
+        {
+          "field": "HdgLampe",
+          "dataref": "ssg/B748/MCP/mcp_hdg_ann",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777Lnav",
+          "dataref": "ssg/B748/MCP/mcp_lnav_ann",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777App",
+          "dataref": "ssg/B748/MCP/mcp_app_ann",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777AltHold",
+          "dataref": "ssg/B748/MCP/mcp_alt_hold_ann",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777At",
+          "dataref": "ssg/B748/MCP/mcp_at_arm_act",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "TolissMasterWarn",
+          "dataref": "SSG/EICAS/light_warning_ann",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissMasterCaut",
+          "dataref": "SSG/EICAS/light_caution_ann",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "LightLanding",
+          "dataref": "SSG/EJET/LIGHTS/land_left_lights_sw",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "LightTaxi",
+          "dataref": "SSG/EJET/LIGHTS/taxi_nose_lights_sw",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "B738LogoLight",
+          "dataref": "SSG/EJET/LIGHTS/logo_lights_sw",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "FfFluegellicht",
+          "dataref": "SSG/EJET/LIGHTS/insp_lights_sw",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "FfAnschnallzeichen",
+          "dataref": "SSG/EJET/SIGNS/fasten_belts_sw",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              2.0
+            ]
+          }
+        },
+        {
+          "field": "FfRauchverbot",
+          "dataref": "SSG/EJET/SIGNS/no_smoking_sw",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              2.0
+            ]
+          }
+        },
+        {
+          "field": "FfAutobrake",
+          "dataref": "SSG/GEAR/autobrake_on",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                2.0,
+                8.0
+              ],
+              [
+                3.0,
+                9.0
+              ],
+              [
+                4.0,
+                10.0
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "FPS 747-8",
+      "notiz": [
+        "Quellen: X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG); Probe aus winctrl."
+      ],
+      "title_match": [],
+      "probe_dataref": "FPS/748/simtime",
+      "titel_und_probe": false,
+      "overrides": [
+        {
+          "field": "HdgLampe",
+          "dataref": "FPS/B748/MCP/mcp_hdg_ann",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777Lnav",
+          "dataref": "FPS/B748/MCP/mcp_lnav_ann",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777App",
+          "dataref": "FPS/B748/MCP/mcp_app_ann",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777Loc",
+          "dataref": "FPS/B748/MCP/mcp_vor_loc_ann",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777AltHold",
+          "dataref": "FPS/B748/MCP/mcp_alt_hold_ann",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777At",
+          "dataref": "FPS/B748/MCP/mcp_at_arm_act",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "LightLanding",
+          "dataref": "FPS/LGT/lgt_outL_sw",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "LightTaxi",
+          "dataref": "FPS/LGT/lgt_taxi_sw",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "B738LogoLight",
+          "dataref": "FPS/LGT/lgt_logo_sw",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "FfFluegellicht",
+          "dataref": "FPS/LGT/lgt_wing_sw",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "FfAnschnallzeichen",
+          "dataref": "FPS/PASS/passenger_signal_sw",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "FfAutobrake",
+          "dataref": "FPS/GEAR/autobrake_sel",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "FPS/ICE/ice_eng1_sw",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "FPS/ICE/ice_eng2_sw",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "FPS/ICE/ice_wing_sw",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                1.0
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "X-Crafts E-Jets",
+      "notiz": [
+        "E170/E175/E190/E195 und Lineage. Die ERJ-Familie teilt den Namensraum, kennt diese Probe aber nicht",
+        "(P_-Profile). Kein Titel: Im Flug vom 06.12.2026 hiess er „X-Crafts E170“.",
+        "Lichter und uebrige Modi kommen aus den Standard-Datarefs."
+      ],
+      "title_match": [],
+      "probe_dataref": "XCrafts/ERJ/APPR1_stat",
+      "titel_und_probe": false,
+      "overrides": [
+        {
+          "field": "Ff777App",
+          "dataref": "XCrafts/ERJ/APPR1_stat",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777AltHold",
+          "dataref": "XCrafts/ERJ/ALT_stat",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777At",
+          "dataref": "XCrafts/ERJ/autopilot/autothrottle_system_active",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "B738LogoLight",
+          "dataref": "XCrafts/light/logo_switch",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "FfFluegellicht",
+          "dataref": "XCrafts/light/inspection_switch",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        }
+      ]
+    },
+    {
+      "name": "X-Crafts ERJ",
+      "notiz": [
+        "ERJ-135/140/145 und Legacy. Die E-Jets desselben Herstellers kennen diese Probe nicht."
+      ],
+      "title_match": [],
+      "probe_dataref": "XCrafts/ERJ/ice/wing_anti_ice",
+      "titel_und_probe": false,
+      "overrides": [
+        {
+          "field": "Ff777ApL",
+          "dataref": "XCrafts/ERJ/autopilot/ap_on",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "TolissMasterWarn",
+          "dataref": "XCrafts/ERJ/master_warning_light",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissMasterCaut",
+          "dataref": "XCrafts/ERJ/master_caution_light",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "ParkingBrake",
+          "dataref": "XCrafts/ERJ/parking_brake_ratio",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "XCrafts/ERJ/ice/eng_L_anti_ice",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "XCrafts/ERJ/ice/eng_R_anti_ice",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "XCrafts/ERJ/ice/wing_anti_ice",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Laminar A330-300",
+      "notiz": [
+        "Quellen: winctrl (FCU-Lampen) und X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG)."
+      ],
+      "title_match": [],
+      "probe_dataref": "laminar/A333/annun/autopilot/ap1_mode",
+      "titel_und_probe": false,
+      "overrides": [
+        {
+          "field": "Ff777ApL",
+          "dataref": "laminar/A333/annun/autopilot/ap1_mode",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777ApR",
+          "dataref": "laminar/A333/annun/autopilot/ap2_mode",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777At",
+          "dataref": "laminar/A333/annun/autopilot/a_thr_mode",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777Loc",
+          "dataref": "laminar/A333/annun/autopilot/loc_mode",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777App",
+          "dataref": "laminar/A333/annun/autopilot/appr_mode",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777AltHold",
+          "dataref": "laminar/A333/annun/autopilot/alt_mode",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "TolissMasterWarn",
+          "dataref": "laminar/A333/annun/master_warning",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissMasterCaut",
+          "dataref": "laminar/A333/annun/master_caution",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "laminar/A333/annun/engine1_anti_ice",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "laminar/A333/annun/engine2_anti_ice",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "laminar/A333/annun/wing_anti_ice",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissAutoBrkLo",
+          "dataref": "laminar/A333/annun/auto_brake/lo_on",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissAutoBrkMed",
+          "dataref": "laminar/A333/annun/auto_brake/med_on",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissAutoBrkMax",
+          "dataref": "laminar/A333/annun/auto_brake/max_on",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "FfRauchverbot",
+          "dataref": "laminar/A333/switches/no_smoking",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Laminar 747-400",
+      "notiz": [
+        "Quelle: X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG). HDG, LNAV und APP haben dort keine eigene Taste; sie kommen aus dem Standard."
+      ],
+      "title_match": [],
+      "probe_dataref": "laminar/B747/autopilot/cmd_L_mode/status",
+      "titel_und_probe": false,
+      "overrides": [
+        {
+          "field": "Ff777ApL",
+          "dataref": "laminar/B747/autopilot/cmd_L_mode/status",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777ApR",
+          "dataref": "laminar/B747/autopilot/cmd_R_mode/status",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777At",
+          "dataref": "laminar/B747/toggle_switch/position[29]",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "LightLanding",
+          "dataref": "laminar/B747/toggle_switch/position[1]",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "LightTaxi",
+          "dataref": "laminar/B747/toggle_switch/position[7]",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "LightNav",
+          "dataref": "laminar/B747/toggle_switch/position[9]",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "LightStrobe",
+          "dataref": "laminar/B747/toggle_switch/position[10]",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "FfFluegellicht",
+          "dataref": "laminar/B747/toggle_switch/position[11]",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "B738LogoLight",
+          "dataref": "laminar/B747/toggle_switch/position[12]",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "FfAnschnallzeichen",
+          "dataref": "laminar/B747/safety/seat_belts/sel_dial_pos",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "FfRauchverbot",
+          "dataref": "laminar/B747/safety/no_smoking/sel_dial_pos",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "FfAutobrake",
+          "dataref": "laminar/B747/gear/autobrakes/sel_dial_pos",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                2.0,
+                2.0
+              ],
+              [
+                3.0,
+                3.0
+              ],
+              [
+                4.0,
+                4.0
+              ],
+              [
+                5.0,
+                5.0
+              ],
+              [
+                6.0,
+                6.0
+              ],
+              [
+                7.0,
+                7.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "laminar/B747/button_switch/position[68]",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "laminar/B747/button_switch/position[69]",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "laminar/B747/button_switch/position[72]",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Laminar Citation X",
+      "notiz": [
+        "Quelle: X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG)."
+      ],
+      "title_match": [],
+      "probe_dataref": "laminar/CitX/autopilot/left_ap",
+      "titel_und_probe": false,
+      "overrides": [
+        {
+          "field": "Ff777ApL",
+          "dataref": "laminar/CitX/autopilot/left_ap",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "HdgLampe",
+          "dataref": "laminar/CitX/autopilot/hdg_mode_on",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777Lnav",
+          "dataref": "laminar/CitX/autopilot/nav_mode_on",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777App",
+          "dataref": "laminar/CitX/autopilot/app_mode_on",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777AltHold",
+          "dataref": "laminar/CitX/autopilot/alt_mode_on",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "TolissMasterWarn",
+          "dataref": "laminar/CitX/annunciators/master_warning",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissMasterCaut",
+          "dataref": "laminar/CitX/annunciators/master_caution",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "LightLanding",
+          "dataref": "laminar/CitX/lights/landing_left",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "LightTaxi",
+          "dataref": "laminar/CitX/lights/taxi",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "LightNav",
+          "dataref": "laminar/CitX/lights/navigation",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "FfFluegellicht",
+          "dataref": "laminar/CitX/ice/wing_light",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "FfAnschnallzeichen",
+          "dataref": "laminar/CitX/lights/seat_belt_pass_safety",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                -1.0,
+                2.0
+              ],
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                2.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "laminar/CitX/ice/engine_left",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "laminar/CitX/ice/engine_right",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "PitotHeat",
+          "dataref": "laminar/CitX/ice/pitot_static_left",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        }
+      ]
+    },
+    {
+      "name": "FlightFactor A350",
+      "notiz": [
+        "Quelle: X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG). AP-Modi kommen wie bei ToLiss aus `AirbusFBW/…` (winctrl).",
+        "Enteisung fehlt bewusst: Es gibt nur OFF-Lampen, die ohne Strom auch dunkel sind."
+      ],
+      "title_match": [],
+      "probe_dataref": "1-sim/misc/AP1status",
+      "titel_und_probe": false,
+      "overrides": [
+        {
+          "field": "Ff777ApL",
+          "dataref": "1-sim/misc/AP1status",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777ApR",
+          "dataref": "1-sim/misc/AP2status",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "TolissStrobeSwitch",
+          "dataref": "1-sim/2/switch",
+          "mapping": {
+            "art": "Passthrough"
+          },
+          "notiz": [
+            "0 OFF, 1 AUTO, 2 ON — dreistufig wie bei ToLiss, damit AUTO nicht als aus gilt."
+          ]
+        },
+        {
+          "field": "LightBeacon",
+          "dataref": "1-sim/3/switch",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "LightNav",
+          "dataref": "1-sim/4/switch",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "B738LogoLight",
+          "dataref": "1-sim/5/switch",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "FfFluegellicht",
+          "dataref": "1-sim/9/switch",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "LightLanding",
+          "dataref": "1-sim/10/switch",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "LightTaxi",
+          "dataref": "1-sim/11/switch",
+          "mapping": {
+            "art": "DetentTable",
+            "werte": [
+              1.0,
+              1.0,
+              0.0
+            ]
+          },
+          "notiz": [
+            "NOSE: 0 T.O, 1 TAXI, 2 OFF."
+          ]
+        },
+        {
+          "field": "FfAnschnallzeichen",
+          "dataref": "1-sim/12/switch",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              2.0
+            ]
+          }
+        },
+        {
+          "field": "ParkingBrake",
+          "dataref": "1-sim/parckBrake",
+          "mapping": {
+            "art": "DetentTable",
+            "werte": [
+              1.0,
+              0.0
+            ]
+          },
+          "notiz": [
+            "0 = gesetzt (Schreibweise so im Flugzeug)."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AKD Gulfstream G550/G650",
+      "notiz": [
+        "Quelle: X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG)."
+      ],
+      "title_match": [],
+      "probe_dataref": "AKD/Lamps/AP_ON_switch_lamp",
+      "titel_und_probe": false,
+      "overrides": [
+        {
+          "field": "Ff777ApL",
+          "dataref": "AKD/Lamps/AP_ON_switch_lamp",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777At",
+          "dataref": "AKD/autopilot/autothrottle_status",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "HdgLampe",
+          "dataref": "AKD/Lamps/AP_HDG_switch_lamp",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777Lnav",
+          "dataref": "AKD/Lamps/AP_LNAV_switch_lamp",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777AltHold",
+          "dataref": "AKD/Lamps/AP_ALT_switch_lamp",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "TolissMasterWarn",
+          "dataref": "AKD/Lamps/master_warning_lamp",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissMasterCaut",
+          "dataref": "AKD/Lamps/master_caution_lamp",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "LightNav",
+          "dataref": "AKD/Lights/nav_light_sw",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "LightBeacon",
+          "dataref": "AKD/Lights/bec_light_sw",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "LightStrobe",
+          "dataref": "AKD/Lights/strob_light_sw",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "LightLanding",
+          "dataref": "AKD/Lights/lan_light_sw",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "LightTaxi",
+          "dataref": "AKD/Lights/taxi_sw",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "B738LogoLight",
+          "dataref": "AKD/Lights/logo_light_sw",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "FfAnschnallzeichen",
+          "dataref": "AKD/lights/fasten_seat_belts_light_sw",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              2.0
+            ]
+          }
+        },
+        {
+          "field": "FfRauchverbot",
+          "dataref": "AKD/lights/no_smoking_sw",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              2.0
+            ]
+          }
+        },
+        {
+          "field": "FfAutobrake",
+          "dataref": "AKD/controls/autobrake_switch_pos",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                2.0,
+                8.0
+              ],
+              [
+                3.0,
+                9.0
+              ],
+              [
+                4.0,
+                10.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "AKD/antiice/LCOWL",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "AKD/antiice/RCOWL",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "AKD/antiice/LWING",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "PitotHeat",
+          "dataref": "AKD/antiice/Probe_UPPER",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        }
+      ]
+    },
+    {
+      "name": "CJ525",
+      "notiz": [
+        "Quelle: X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG)."
+      ],
+      "title_match": [],
+      "probe_dataref": "afm/cj/lits/ap_ap",
+      "titel_und_probe": false,
+      "overrides": [
+        {
+          "field": "Ff777ApL",
+          "dataref": "afm/cj/lits/ap_ap",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "HdgLampe",
+          "dataref": "afm/cj/lits/ap_hdg",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777Lnav",
+          "dataref": "afm/cj/lits/ap_nav",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777App",
+          "dataref": "afm/cj/lits/ap_apr",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777AltHold",
+          "dataref": "afm/cj/lits/ap_alt",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "TolissMasterWarn",
+          "dataref": "afm/cj/lits/warn_reset",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissMasterCaut",
+          "dataref": "afm/cj/lits/caution_reset",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "LightNav",
+          "dataref": "afm/cj/switch_panel/light_nav",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "LightBeacon",
+          "dataref": "afm/cj/switch_panel/light_beacon",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "LightStrobe",
+          "dataref": "afm/cj/switch_panel/light_anticol",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "FfFluegellicht",
+          "dataref": "afm/cj/switch_panel/light_wing_insp",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "LightLanding",
+          "dataref": "afm/cj/switch_panel/light_land_l",
+          "mapping": {
+            "art": "DetentTableAb",
+            "werte": [
+              -1.0,
+              [
+                0.0,
+                0.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "PitotHeat",
+          "dataref": "afm/cj/switch_panel/pitot",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        }
+      ]
+    },
+    {
+      "name": "FlyJSim 737-200",
+      "notiz": [
+        "Quelle: X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG)."
+      ],
+      "title_match": [],
+      "probe_dataref": "FJS/732/Autopilot/APRollEngageSwitch",
+      "titel_und_probe": false,
+      "overrides": [
+        {
+          "field": "Ff777ApL",
+          "dataref": "FJS/732/Autopilot/APRollEngageSwitch",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "HdgLampe",
+          "dataref": "FJS/732/Autopilot/APD_L_AP_HDG",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777Loc",
+          "dataref": "FJS/732/Autopilot/APD_L_AP_VORLOC",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777App",
+          "dataref": "FJS/732/Autopilot/APD_L_AP_GS",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777AltHold",
+          "dataref": "FJS/732/Autopilot/APD_L_AP_ALTHLD",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "TolissMasterCaut",
+          "dataref": "FJS/732/Annun/MasterCautionLITL",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.01,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "LightLanding",
+          "dataref": "FJS/732/lights/OutBoundLLightSwitch1",
+          "mapping": {
+            "art": "DetentTable",
+            "werte": [
+              0.0,
+              0.0,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "LightTaxi",
+          "dataref": "FJS/732/lights/TaxiLightSwitch",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "LightBeacon",
+          "dataref": "FJS/732/lights/AntiColLightSwitch",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "LightStrobe",
+          "dataref": "FJS/732/lights/StrobeLightSwitch",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "FfFluegellicht",
+          "dataref": "FJS/732/lights/WingLightSwitch",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "B738LogoLight",
+          "dataref": "FJS/732/lights/LogoLightSwitch",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "FfAnschnallzeichen",
+          "dataref": "FJS/732/lights/FastenBeltsSwitch",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "FfRauchverbot",
+          "dataref": "FJS/732/lights/NoSmokingSwitch",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "FfAutobrake",
+          "dataref": "FJS/732/FltControls/AutoBrakeKnob",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                1.0
+              ],
+              [
+                1.0,
+                11.0
+              ],
+              [
+                2.0,
+                9.0
+              ],
+              [
+                3.0,
+                7.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "ParkingBrake",
+          "dataref": "FJS/732/FltControls/ParkBrakeHandle",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "FJS/732/AntiIce/EngAntiIce1Switch",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "FJS/732/AntiIce/EngAntiIce2Switch",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "FJS/732/AntiIce/WingAntiIceSwitch",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "PitotHeat",
+          "dataref": "FJS/732/AntiIce/PitotStaticSwitchA",
+          "mapping": {
+            "art": "Passthrough"
+          }
         }
       ]
     }

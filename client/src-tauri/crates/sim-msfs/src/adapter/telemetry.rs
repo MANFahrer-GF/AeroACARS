@@ -1262,6 +1262,10 @@ pub const OPTIONALE_FELDER: &[TelemetryField] = &[
     F::f64("TURB ENG REVERSE NOZZLE PERCENT:2", "Percent"),
     F::f64("AUTOPILOT ALTITUDE LOCK VAR", "Feet"),
     F::f64("AUTOPILOT HEADING LOCK DIR", "Degrees"),
+    // TFDi MD-11: Landelicht-Schalter am Rumpf 0 RETRACT, 1 ausgefahren aus,
+    // 2 ON (FlightFabric, 23.12.2026; Namensreihe wie die Anschnallzeichen).
+    F::f64("L:MD11_OVHD_LTS_LDG_L_SW", "Number"),
+    F::f64("L:MD11_OVHD_LTS_LDG_R_SW", "Number"),
 ];
 /// Index von `FUEL TOTAL QUANTITY WEIGHT EX1` in `OPTIONALE_FELDER`.
 pub const OPT_FUEL_EX1: usize = 0;
@@ -1283,6 +1287,8 @@ pub const OPT_MASTER_WARNING: usize = 8;
 pub const OPT_UMKEHRSCHUB: usize = 10;
 /// Index von `AUTOPILOT ALTITUDE LOCK VAR`; `… HEADING LOCK DIR` folgt direkt.
 pub const OPT_FCU_ROH: usize = 12;
+/// Index von `L:MD11_OVHD_LTS_LDG_L_SW`; `…_R_SW` folgt direkt.
+pub const OPT_MD11_LDG: usize = 14;
 
 /// Werte der optionalen Definitionen, je Feld `None`, solange (oder weil)
 /// der Simulator nichts liefert.
@@ -2191,6 +2197,8 @@ pub struct Telemetry {
     pub std_umkehrschub: [Option<f64>; 2],
     /// `AUTOPILOT ALTITUDE LOCK VAR` / `… HEADING LOCK DIR`, nur roh.
     pub std_fcu_roh: [Option<f64>; 2],
+    /// TFDi MD-11 Landelicht-Schalter links/rechts, 2 = ON.
+    pub md11_ldg: [Option<f64>; 2],
     /// Runde 3: `LIGHT LANDING ON:1` / `:2` (Bool). `None`, wenn der Block
     /// vor dem Feld endet — dann zaehlt nur `LIGHT LANDING`.
     pub std_light_landing_on_1: Option<f64>,
@@ -3272,6 +3280,7 @@ pub fn parse_mit_eingaben(
     t.std_master_warning = lampe(OPT_MASTER_WARNING);
     t.std_umkehrschub = [optionale.0[OPT_UMKEHRSCHUB], optionale.0[OPT_UMKEHRSCHUB + 1]];
     t.std_fcu_roh = [optionale.0[OPT_FCU_ROH], optionale.0[OPT_FCU_ROH + 1]];
+    t.md11_ldg = [optionale.0[OPT_MD11_LDG], optionale.0[OPT_MD11_LDG + 1]];
     telemetry_to_snapshot_gesperrt(t, simulator, cfg_pfad, anschnall_sperre)
 }
 
@@ -4606,7 +4615,9 @@ fn telemetry_to_snapshot_gesperrt(
     // Add-on-Wert (Fenix, FSS) hat weiter Vorrang.
     let standard_light_landing = t.light_landing
         || t.std_light_landing_on_1.is_some_and(|v| v != 0.0)
-        || t.std_light_landing_on_2.is_some_and(|v| v != 0.0);
+        || t.std_light_landing_on_2.is_some_and(|v| v != 0.0)
+        // TFDi MD-11: der Standard bleibt per ODER dabei.
+        || (is_md11 && t.md11_ldg.iter().flatten().any(|v| *v > 1.5));
     // Muster, deren Standard-Landelicht auf AN klebt: nur der Schalter zaehlt.
     // Mit PMDG-SDK ersetzt dessen Wert ihn spaeter.
     let landelicht_schalter = match profile {
@@ -11889,6 +11900,16 @@ mod tests {
         );
         assert_eq!(snap.apu_switch, Some(false));
         assert_eq!(runde2_schluessel(&snap), STD_ROH.map(String::from).to_vec());
+    }
+
+    #[test]
+    fn md11_landelicht_schalter() {
+        for seite in ["L:MD11_OVHD_LTS_LDG_L_SW", "L:MD11_OVHD_LTS_LDG_R_SW"] {
+            for (roh, an) in [(0.0, false), (1.0, false), (2.0, true)] {
+                assert_eq!(runde2(MD11.0, MD11.1, &[(seite, roh)]).light_landing, Some(an), "{seite} {roh}");
+            }
+        }
+        assert_eq!(runde2(MD11.0, MD11.1, &[("LIGHT LANDING", 1.0)]).light_landing, Some(true));
     }
 
     #[test]
