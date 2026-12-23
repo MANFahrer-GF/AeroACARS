@@ -905,6 +905,7 @@ impl MsfsAdapter {
             // it via apu_switch so the FSM picks it up.
             if let Some(v) = pmdg.apu_running {
                 snap.apu_switch = Some(v);
+                snap.apu_running = Some(v);
             }
             // Spoilers/autobrake: PMDG has cockpit-exact values for
             // `speedbrake_armed` and `autobrake_label`. Mirror them

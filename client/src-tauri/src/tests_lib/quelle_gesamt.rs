@@ -506,6 +506,8 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// `lib_aufsetz_abtaster.rs` (Slew ergibt keine Flanke, Startwerte vom letzten Abheben vor dem
 /// Flug, auch nach einem Hopser), `startwerte_rasten` aus `latch_takeoff_stats` herausgeloest,
 /// `start_hopser` und `startwerte_vom_letzten_abheben` in `FlightStats`.
+/// — plus APU 23.12.2026: `apu_meldung` in `lib_telemetrie_meldungen.rs` liest `apu_running`
+/// statt der Drehzahl (Fenix, PMDG und A220 liefern keine).
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -516,4 +518,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "9709a93aed9c88957691f06666e8851a22e2844e596cd55e49ac64749160d945";
+const HASH_VOR_DER_ZERLEGUNG: &str = "304592b9409a3ca45154a55d373b4325147a89e7042340ac1d2b51913bc301ec";

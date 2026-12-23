@@ -2947,6 +2947,10 @@ impl XPlaneState {
             // Standard ODER ToLiss-Master (der ToLiss setzt den Standard nie).
             apu_switch: Some(self.apu_switch || self.toliss_apu_master == Some(true)),
             apu_pct_rpm: self.std_apu_n1,
+            apu_running: sim_core::apu_laeuft(
+                Some(self.apu_switch || self.toliss_apu_master == Some(true)),
+                self.std_apu_n1,
+            ),
             battery_master: Some(self.battery_master),
             avionics_master: Some(self.avionics_master),
             // vPilot gibt es nur für MSFS/P3D; X-Plane meldet keinen COM-Strom.
@@ -4137,6 +4141,10 @@ mod a333_und_quellen_tests {
         let x = snap(&s);
         assert_eq!((x.autothrottle_on, x.reverser_deployed, x.cabin_altitude_warning), (Some(true), Some(true), None));
         assert_eq!((x.apu_pct_rpm, x.total_air_temp_c), (Some(98.0), Some(-21.5)));
+        s.apu_switch = true;
+        assert_eq!(snap(&s).apu_running, Some(true));
+        s.apu_switch = false;
+        assert_eq!(snap(&s).apu_running, Some(false));
         let roh = x.cockpit_rohwerte.unwrap().werte;
         assert_eq!(roh.get(ROH_KANDIDATEN[1]), Some(&0.5));
         assert_eq!(roh.len(), 2);

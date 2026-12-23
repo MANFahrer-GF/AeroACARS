@@ -265,6 +265,7 @@ export interface SimSnapshot {
   /** Systems */
   apu_switch: boolean | null;
   apu_pct_rpm: number | null;
+  apu_running: boolean | null;
   battery_master: boolean | null;
   avionics_master: boolean | null;
   pitot_heat: boolean | null;

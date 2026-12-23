@@ -1235,6 +1235,11 @@ pub const TELEMETRY_FIELDS: &[TelemetryField] = &[
     F::f64("L:I_FCU_LOC", "Number"),
     F::f64("L:FSL_FCU_TRKFPA", "Number"),
     F::f64("L:FSL_FCU_VS_DASHED", "Number"),
+    // APU: `APU PCT RPM` steht bei Fenix, PMDG und A220 dauerhaft auf 0
+    // (139 Fluege, 02.-23.12.2026). Fenix: oberes Feld der START-Taste =
+    // AVAIL (HubHop). A220: Skala unbelegt, nur roh.
+    F::f64("L:I_OH_ELEC_APU_START_U", "Number"),
+    F::f64("L:A22X APU RPM", "Number"),
     // Lernpaket vmsACARS (29.09.2026), AP1a: zweiter G-Kanal. vmsACARS 3
     // benotet die Landung unter MSFS aus `SEMIBODY LOADFACTOR Y` statt aus
     // `G FORCE`; unser `G FORCE` laeuft rund 614 ms hinter der Sinkrate
@@ -2033,6 +2038,9 @@ pub struct Telemetry {
     pub zulu_tag_im_jahr: f64,
     pub zulu_jahr: f64,
     /// `AUTO BRAKE SWITCH CB` — nur roh ins Flug-Log.
+    /// Fenix: AVAIL-Lampe der APU; A220: APU-Drehzahl (Rohwert).
+    pub fnx_apu_avail: f64,
+    pub syn_apu_rpm: f64,
     pub roh_std_autobrake_switch_cb: f64,
     /// FBW A32NX `L:A32NX_PARK_BRAKE_LEVER_POS` 1 = gesetzt (gemessen).
     pub fbw_park_brake_lever: f64,
@@ -3256,6 +3264,8 @@ impl Telemetry {
         pull_f64!(t.fnx_fcu_loc_lampe);
         pull_f64!(t.fsl_fcu_track_fpa);
         pull_f64!(t.fsl_fcu_vs_dashed);
+        pull_f64!(t.fnx_apu_avail);
+        pull_f64!(t.syn_apu_rpm);
         // Option: ein abgeschnittener Block bleibt None, nie 0 g.
         pull_opt_f64!(t.semibody_loadfactor_y);
         pull_f64!(t.roh_std_autobrake_switch_cb);
@@ -3323,8 +3333,9 @@ pub struct StandardAnschnallSperre {
     /// ([`RIEGEL_LANDELICHT`]), Baro STD ([`RIEGEL_BARO_STD`]) und
     /// HDG/NAV bei iniBuilds ([`RIEGEL_INI_HDG_NAV`]) und der Strobe-Schalter
     /// des A320neo V2 und des A380 ([`RIEGEL_INI_STROBE`]), dann die beiden
-    /// FCU-Fenster von Fenix und FSLabs ([`RIEGEL_FCU_HDG`], [`RIEGEL_FCU_VS`]).
-    einmal_an: [bool; OPTIONALE_FELDER.len() + 10],
+    /// FCU-Fenster von Fenix und FSLabs ([`RIEGEL_FCU_HDG`], [`RIEGEL_FCU_VS`]),
+    /// APU-Drehzahl und -AVAIL ([`RIEGEL_APU_DREHZAHL`], [`RIEGEL_APU_AVAIL`]).
+    einmal_an: [bool; OPTIONALE_FELDER.len() + 12],
 }
 
 /// Erster von vier Plaetzen (HDG, ALT, NAV, APPR) in
@@ -3342,6 +3353,10 @@ const RIEGEL_INI_STROBE: usize = RIEGEL_MODI + 7;
 const RIEGEL_FCU_HDG: usize = RIEGEL_MODI + 8;
 /// V/S-Fenster von Fenix/FSLabs: ebenso.
 const RIEGEL_FCU_VS: usize = RIEGEL_MODI + 9;
+/// APU-Drehzahl: einmal ueber 0 = das Flugzeug bedient `APU PCT RPM`.
+const RIEGEL_APU_DREHZAHL: usize = RIEGEL_MODI + 10;
+/// Fenix: AVAIL-Lampe der APU einmal an.
+const RIEGEL_APU_AVAIL: usize = RIEGEL_MODI + 11;
 
 impl StandardAnschnallSperre {
     /// Anschnallzeichen ohne Sperre (Einzelaufrufe ohne Verlauf, z. B. `parse`).
@@ -3349,7 +3364,7 @@ impl StandardAnschnallSperre {
         Self {
             an_in_folge: 0,
             frei: true,
-            einmal_an: [false; OPTIONALE_FELDER.len() + 10],
+            einmal_an: [false; OPTIONALE_FELDER.len() + 12],
         }
     }
 
@@ -5024,6 +5039,31 @@ fn telemetry_to_snapshot_gesperrt(
         t.apu_switch || b_wert(&t, "CP_COSIDE_SYS_APU_BUTTON_MASTER").is_some_and(|v| v >= 0.5)
     } else {
         t.apu_switch
+    };
+    // Fenix, PMDG und A220 bedienen `APU PCT RPM` nie (dauerhaft 0): erst
+    // ein Wert ueber 0 belegt die Quelle, vorher unbekannt statt "0 %".
+    let apu_dreht = anschnall_sperre
+        .ab_einmal_an(RIEGEL_APU_DREHZAHL, Some(t.apu_pct_rpm > 0.0))
+        .is_some();
+    let apu_pct_rpm = if !apu_dreht
+        || is_fsr_phenom
+        // iniBuilds: die Drehzahl steht dauerhaft auf 100 — ohne
+        // eingeschalteten Hauptschalter gilt sie nicht.
+        || ((is_a350 || is_a380 || is_a330 || is_a340) && !apu_switch)
+    {
+        None
+    } else {
+        Some(t.apu_pct_rpm as f32)
+    };
+    let apu_running = if is_fsr_phenom {
+        None
+    } else if is_fenix {
+        // Die Lampe leuchtet auch beim Lampentest: nur mit Hauptschalter.
+        let avail = anschnall_sperre
+            .ab_einmal_an(RIEGEL_APU_AVAIL, Some(apu_switch && t.fnx_apu_avail > 0.0));
+        if apu_switch { avail } else { Some(false) }
+    } else {
+        sim_core::apu_laeuft(Some(apu_switch), apu_pct_rpm)
     };
     // v0.19.x FIX: `>= 0.0` is a tautology for a 0/1-valued LVar — both
     // AUTO (0) and ON (1) satisfy it, so this reported pitot heat as
@@ -6740,6 +6780,7 @@ fn telemetry_to_snapshot_gesperrt(
             // ob beide uebereinstimmen (Thomas 27.10.2026).
             roh("L:A22X Nav Lights", t.syn_nav_lights);
             roh("L:A22X Beacon Lights", t.syn_beacon_lights);
+            roh("L:A22X APU RPM", t.syn_apu_rpm.round());
             roh("L:A22X Strobe Lights", t.syn_strobe_lights);
             roh("L:A22X Logo Lights", t.syn_logo_lights);
             roh("L:A22X Taxi Lights", t.syn_taxi_lights);
@@ -7016,15 +7057,8 @@ fn telemetry_to_snapshot_gesperrt(
         } else {
             Some(apu_switch)
         },
-        apu_pct_rpm: if is_fsr_phenom
-            // iniBuilds: die Drehzahl steht dauerhaft auf 100 — ohne
-            // eingeschalteten Hauptschalter gilt sie nicht.
-            || ((is_a350 || is_a380 || is_a330 || is_a340) && !apu_switch)
-        {
-            None
-        } else {
-            Some(t.apu_pct_rpm as f32)
-        },
+        apu_pct_rpm,
+        apu_running,
         battery_master: Some(battery_master),
         avionics_master: Some(t.avionics_master),
         com_strom: com_strom(is_fenix, t.fenix_rmp1_aktiv_khz, t.std_navcom1_strom),
@@ -7770,8 +7804,8 @@ mod tests {
         // VATSIM-Funkfeld (08.12.2026): +48 (COM STANDBY/TRANSMIT/RECEIVE je
         // :1/:2). Fenix-RMP (09.12.2026): +32 (vier N_PED_RMP-LVars).
         // 22.12.2026: +608 (76 LVars HubHop-Abgleich); 23.12.2026: +40 (5 LVars),
-        // dritte Runde +128 (16 LVars).
-        assert_eq!(buf.len(), 5096, "total block size");
+        // dritte Runde +128 (16 LVars). APU (23.12.2026): +16 (2 LVars).
+        assert_eq!(buf.len(), 5112, "total block size");
         let t = Telemetry::from_block(&buf);
 
         // Identity / head sentinels.
@@ -8264,20 +8298,22 @@ mod tests {
         assert_eq!(t.fnx_fcu_loc_lampe, 1548.0); // idx 548
         assert_eq!(t.fsl_fcu_track_fpa, 1549.0); // idx 549
         assert_eq!(t.fsl_fcu_vs_dashed, 1550.0); // idx 550
-        assert_eq!(t.semibody_loadfactor_y, Some(1551.0)); // idx 551, Lernpaket
-        assert_eq!(t.roh_std_autobrake_switch_cb, 1552.0); // idx 552
-        assert_eq!(t.std_cabin_seatbelts_alert, Some(1553.0)); // idx 553
-        assert_eq!(t.std_light_landing_on_1, Some(1554.0)); // idx 554
-        assert_eq!(t.std_light_landing_on_2, Some(1555.0)); // idx 555
-        assert_eq!(t.design_vs0, Some(1556.0)); // idx 556
-        assert_eq!(t.com1_standby_mhz, Some(1557.0)); // idx 557
-        assert_eq!(t.com2_standby_mhz, Some(1558.0)); // idx 558
-        assert_eq!(t.com1_transmit, Some(1559.0)); // idx 559
-        assert_eq!(t.com2_transmit, Some(1560.0)); // idx 560
-        assert_eq!(t.com1_receive, Some(1561.0)); // idx 561
-        assert_eq!(t.com2_receive, Some(1562.0)); // idx 562
+        assert_eq!(t.fnx_apu_avail, 1551.0); // idx 551
+        assert_eq!(t.syn_apu_rpm, 1552.0); // idx 552
+        assert_eq!(t.semibody_loadfactor_y, Some(1553.0)); // idx 553, Lernpaket
+        assert_eq!(t.roh_std_autobrake_switch_cb, 1554.0); // idx 554
+        assert_eq!(t.std_cabin_seatbelts_alert, Some(1555.0)); // idx 555
+        assert_eq!(t.std_light_landing_on_1, Some(1556.0)); // idx 556
+        assert_eq!(t.std_light_landing_on_2, Some(1557.0)); // idx 557
+        assert_eq!(t.design_vs0, Some(1558.0)); // idx 558
+        assert_eq!(t.com1_standby_mhz, Some(1559.0)); // idx 559
+        assert_eq!(t.com2_standby_mhz, Some(1560.0)); // idx 560
+        assert_eq!(t.com1_transmit, Some(1561.0)); // idx 561
+        assert_eq!(t.com2_transmit, Some(1562.0)); // idx 562
+        assert_eq!(t.com1_receive, Some(1563.0)); // idx 563
+        assert_eq!(t.com2_receive, Some(1564.0)); // idx 564
         assert_eq!(t.std_transponder_state, None); // → OPTIONALE_FELDER
-        assert_eq!(TELEMETRY_FIELDS.len(), 563, "letzter Index 562");
+        assert_eq!(TELEMETRY_FIELDS.len(), 565, "letzter Index 564");
     }
 
     #[test]
@@ -8354,7 +8390,8 @@ mod tests {
         // BlueBird 757 (26.10.2026): 23 LVars dazu → 93 * 8 = 744.
         // Synaptic-A220-Gegenprobe (27.10.2026): 9 LVars dazu → 102 * 8 = 816.
         // VATSIM-Funkfeld (08.12.2026) 6 + Fenix-RMP (09.12.2026) 4 → 112 * 8 = 896.
-        buf.truncate(buf.len() - 1944);
+        // APU (23.12.2026): Fenix-AVAIL und A220-Drehzahl dazu → + 16.
+        buf.truncate(buf.len() - 1960);
         let t = Telemetry::from_block(&buf);
         assert!(t.eng4_combustion_state, "ENG COMBUSTION intakt");
         assert_eq!(
@@ -15767,6 +15804,52 @@ mod tests {
                 &[],
                 sperre,
             )
+        }
+
+        /// 23.12.2026 (EWG 579, ACH 13): `APU PCT RPM` steht bei Fenix, PMDG
+        /// und A220 dauerhaft auf 0 — unbekannt statt "0 %".
+        #[test]
+        fn apu_drehzahl_nur_wenn_das_flugzeug_sie_liefert() {
+            const N: &str = "APU PCT RPM";
+            let apu = |x: &SimSnapshot| (x.apu_switch, x.apu_pct_rpm, x.apu_running);
+            for (m, schalter, laeuft) in [
+                (FENIX, "L:S_OH_ELEC_APU_MASTER", None),
+                (PMDG737, "APU SWITCH", None),
+                (PMDG777, "APU SWITCH", None),
+                (A220, "L:A22X APU Switch", None),
+            ] {
+                let mut sperre = StandardAnschnallSperre::default();
+                assert_eq!(apu(&lauf(m, &mut sperre, &[])), (Some(false), None, Some(false)), "{}", m.0);
+                assert_eq!(apu(&lauf(m, &mut sperre, &[(schalter, 1.0)])), (Some(true), None, laeuft), "{}", m.0);
+            }
+            // Muster mit Drehzahl: Anlassen, laeuft, Nachlauf, steht.
+            let mut sperre = StandardAnschnallSperre::default();
+            let mut std = |an: f64, n: f64| apu(&lauf(ASOBO, &mut sperre, &[("APU SWITCH", an), (N, n)]));
+            assert_eq!(std(0.0, 0.0), (Some(false), None, Some(false)));
+            assert_eq!(std(1.0, 0.0), (Some(true), None, None));
+            assert_eq!(std(1.0, 40.0), (Some(true), Some(40.0), Some(false)));
+            assert_eq!(std(1.0, 100.0), (Some(true), Some(100.0), Some(true)));
+            assert_eq!(std(0.0, 100.0), (Some(false), Some(100.0), Some(false)));
+            assert_eq!(std(0.0, 0.0), (Some(false), Some(0.0), Some(false)));
+        }
+
+        #[test]
+        fn fenix_apu_laeuft_aus_der_avail_lampe() {
+            const M: &str = "L:S_OH_ELEC_APU_MASTER";
+            const AVAIL: &str = "L:I_OH_ELEC_APU_START_U";
+            let mut sperre = StandardAnschnallSperre::default();
+            let mut l = |an: f64, avail: f64| lauf(FENIX, &mut sperre, &[(M, an), (AVAIL, avail)]).apu_running;
+            assert_eq!(l(0.0, 1.0), Some(false), "Lampentest zaehlt nicht");
+            assert_eq!(l(1.0, 0.0), None, "Lampe noch nie gesehen");
+            assert_eq!(l(1.0, 1.0), Some(true));
+            assert_eq!(l(0.0, 0.0), Some(false));
+            assert_eq!(l(1.0, 0.0), Some(false), "zweiter Anlauf, Quelle belegt");
+        }
+
+        #[test]
+        fn a220_apu_drehzahl_laeuft_roh_mit() {
+            let roh = s(A220, &[("L:A22X APU RPM", 99.6)]).cockpit_rohwerte.unwrap().werte;
+            assert_eq!(roh.get("L:A22X APU RPM"), Some(&100.0));
         }
 
         #[test]

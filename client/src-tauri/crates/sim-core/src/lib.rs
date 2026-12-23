@@ -21,6 +21,16 @@ pub mod process_probe;
 /// signals can be disambiguated from one shared, cross-platform place.
 pub mod szenerie;
 
+/// APU laeuft, aus Hauptschalter und Drehzahl. Schalter an ohne Drehzahl
+/// bleibt unbekannt.
+pub fn apu_laeuft(schalter: Option<bool>, drehzahl: Option<f32>) -> Option<bool> {
+    if schalter? {
+        drehzahl.map(|n| n >= 95.0)
+    } else {
+        Some(false)
+    }
+}
+
 /// One sample of simulator telemetry.
 ///
 /// Field set tracks the requirements spec §8 ("Simulator-Daten und Telemetrie").
@@ -307,7 +317,11 @@ pub struct SimSnapshot {
     // ---- Systems ----
     pub apu_switch: Option<bool>,
     /// 0..100. Useful to tell "starting" (rising) from "running" (~95).
+    /// `None`, solange das Flugzeug keine Drehzahl liefert (Fenix, PMDG).
     pub apu_pct_rpm: Option<f32>,
+    /// APU laeuft: aus der Drehzahl ([`apu_laeuft`]) oder einer eigenen
+    /// Anzeige (Fenix AVAIL-Lampe, PMDG-SDK). `None` = nicht messbar.
+    pub apu_running: Option<bool>,
     pub battery_master: Option<bool>,
     pub avionics_master: Option<bool>,
     /// Funkgerät COM1 hat Strom (MSFS: `CIRCUIT NAVCOM1 ON`, beim Fenix das
@@ -1055,6 +1069,7 @@ impl Default for SimSnapshot {
             pushback_state: None,
             apu_switch: None,
             apu_pct_rpm: None,
+            apu_running: None,
             battery_master: None,
             avionics_master: None,
             com_strom: None,
