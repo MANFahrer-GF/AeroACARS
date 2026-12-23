@@ -1916,7 +1916,7 @@
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
     "neu_verstanden": "Ho capito",
-    "neu_text": "AeroACARS legge ora gli interruttori e le spie reali su molti più aerei, per esempio Rotate MD-11, Felis 747, Q400, ATR 72 e Falcon 8X: autopilota, automanetta, spie di avviso, antighiaccio e luci. Ciò che un aereo non segnala con chiarezza appare come sconosciuto e non più come spento."
+    "neu_text": "AeroACARS mostra ora i modi dell’autopilota come testo su molti più aerei, per esempio iniBuilds A300, Boeing 787, ATR 72, ToLiss, Zibo e Q400. Si aggiungono altri interruttori e spie. Ciò che un aereo non segnala con chiarezza resta vuoto."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",

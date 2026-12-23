@@ -1228,6 +1228,13 @@ pub const TELEMETRY_FIELDS: &[TelemetryField] = &[
     F::f64("L:INI_FCU_VS_DASHED", "Number"),
     F::f64("AUTOPILOT VERTICAL HOLD", "Bool"),
     F::f64("L:INI_SIGNS_NO_MOBILE", "Number"),
+    // Fenix und FSLabs: Bedienfeld fuer die Betriebsart (Mode-S-Plugin,
+    // dort an A320 CFM und A321neo PW geprueft; I_FCU_LOC: FlightFabric).
+    F::f64("L:B_FCU_TRACK_FPA_MODE", "Number"),
+    F::f64("L:B_FCU_VERTICALSPEED_DASHED", "Number"),
+    F::f64("L:I_FCU_LOC", "Number"),
+    F::f64("L:FSL_FCU_TRKFPA", "Number"),
+    F::f64("L:FSL_FCU_VS_DASHED", "Number"),
     // Lernpaket vmsACARS (29.09.2026), AP1a: zweiter G-Kanal. vmsACARS 3
     // benotet die Landung unter MSFS aus `SEMIBODY LOADFACTOR Y` statt aus
     // `G FORCE`; unser `G FORCE` laeuft rund 614 ms hinter der Sinkrate
@@ -2285,6 +2292,11 @@ pub struct Telemetry {
     pub ini_fcu_vs_dashed: f64,
     pub std_vertical_hold: f64,
     pub ini_no_mobile_sw: f64,
+    pub fnx_fcu_track_fpa: f64,
+    pub fnx_fcu_vs_dashed: f64,
+    pub fnx_fcu_loc_lampe: f64,
+    pub fsl_fcu_track_fpa: f64,
+    pub fsl_fcu_vs_dashed: f64,
     /// Fenix-RMP-Frequenzen in kHz (siehe Feldliste); `None` wie oben.
     pub fenix_rmp1_aktiv_khz: Option<f64>,
     pub fenix_rmp1_standby_khz: Option<f64>,
@@ -3239,6 +3251,11 @@ impl Telemetry {
         pull_f64!(t.ini_fcu_vs_dashed);
         pull_f64!(t.std_vertical_hold);
         pull_f64!(t.ini_no_mobile_sw);
+        pull_f64!(t.fnx_fcu_track_fpa);
+        pull_f64!(t.fnx_fcu_vs_dashed);
+        pull_f64!(t.fnx_fcu_loc_lampe);
+        pull_f64!(t.fsl_fcu_track_fpa);
+        pull_f64!(t.fsl_fcu_vs_dashed);
         // Option: ein abgeschnittener Block bleibt None, nie 0 g.
         pull_opt_f64!(t.semibody_loadfactor_y);
         pull_f64!(t.roh_std_autobrake_switch_cb);
@@ -3305,8 +3322,9 @@ pub struct StandardAnschnallSperre {
     /// Dahinter: vier Autopilotmodi ([`RIEGEL_MODI`]), das Landelicht
     /// ([`RIEGEL_LANDELICHT`]), Baro STD ([`RIEGEL_BARO_STD`]) und
     /// HDG/NAV bei iniBuilds ([`RIEGEL_INI_HDG_NAV`]) und der Strobe-Schalter
-    /// des A320neo V2 und des A380 ([`RIEGEL_INI_STROBE`]).
-    einmal_an: [bool; OPTIONALE_FELDER.len() + 8],
+    /// des A320neo V2 und des A380 ([`RIEGEL_INI_STROBE`]), dann die beiden
+    /// FCU-Fenster von Fenix und FSLabs ([`RIEGEL_FCU_HDG`], [`RIEGEL_FCU_VS`]).
+    einmal_an: [bool; OPTIONALE_FELDER.len() + 10],
 }
 
 /// Erster von vier Plaetzen (HDG, ALT, NAV, APPR) in
@@ -3320,6 +3338,10 @@ const RIEGEL_BARO_STD: usize = RIEGEL_MODI + 5;
 const RIEGEL_INI_HDG_NAV: usize = RIEGEL_MODI + 6;
 /// Platz fuer den Strobe-Schalter von A320neo V2/A321LR und A380.
 const RIEGEL_INI_STROBE: usize = RIEGEL_MODI + 7;
+/// Kursfenster von Fenix/FSLabs: einmal gestrichelt (managed) = Quelle lebt.
+const RIEGEL_FCU_HDG: usize = RIEGEL_MODI + 8;
+/// V/S-Fenster von Fenix/FSLabs: ebenso.
+const RIEGEL_FCU_VS: usize = RIEGEL_MODI + 9;
 
 impl StandardAnschnallSperre {
     /// Anschnallzeichen ohne Sperre (Einzelaufrufe ohne Verlauf, z. B. `parse`).
@@ -3327,7 +3349,7 @@ impl StandardAnschnallSperre {
         Self {
             an_in_folge: 0,
             frei: true,
-            einmal_an: [false; OPTIONALE_FELDER.len() + 8],
+            einmal_an: [false; OPTIONALE_FELDER.len() + 10],
         }
     }
 
@@ -3554,21 +3576,23 @@ fn ini_a350_label(v: f64, belegt: &[(i32, &str)]) -> Option<String> {
     belegt.iter().find(|(nr, _)| *nr == n).map(|(_, text)| text.to_string())
 }
 
-/// iniBuilds-FCU → seitliche Betriebsart: Kursfenster gestrichelt = NAV,
+/// Airbus-FCU → seitliche Betriebsart: Kursfenster gestrichelt = NAV,
 /// sonst HDG oder TRK. LOC und APPR leuchten schon „scharf“, dann ist offen,
 /// was gerade fuehrt.
-fn ini_fcu_quer(t: &Telemetry, ap: bool, anflug: bool) -> Option<String> {
-    if !ap || (anflug && t.ini_fcu_hdg_dashed != 0.0) {
-        return None;
-    }
-    let text = if t.ini_fcu_hdg_dashed != 0.0 {
-        "NAV"
-    } else if t.ini_track_fpa != 0.0 {
-        "TRK"
-    } else {
-        "HDG"
+fn fcu_quer(ap: bool, anflug: bool, gestrichelt: bool, trk_fpa: bool) -> Option<String> {
+    let text = match (gestrichelt, trk_fpa) {
+        (true, _) if anflug => return None,
+        (true, _) => "NAV",
+        (false, true) => "TRK",
+        (false, false) => "HDG",
     };
-    Some(text.to_string())
+    ap.then(|| text.to_string())
+}
+
+/// Airbus-FCU → V/S oder FPA, solange das Fenster eine Zahl zeigt. Alle
+/// anderen Betriebsarten stricheln es, welche davon laeuft, bleibt offen.
+fn fcu_senkrecht(ap: bool, gestrichelt: bool, trk_fpa: bool) -> Option<String> {
+    (ap && !gestrichelt).then(|| if trk_fpa { "FPA" } else { "V/S" }.to_string())
 }
 
 /// TFDi MD-11: HDG- und SPD-Fenster zeigen Striche, genau bei −999
@@ -5772,6 +5796,27 @@ fn telemetry_to_snapshot_gesperrt(
 
     // FMA-Spalten. FBW: dokumentierte Enums → PFD-Labels. INI: Enum-
     // Belegung unbekannt → Roh-Wert "#{n}" (Decode beim Live-Flug).
+    let ini_quer = || fcu_quer(ap_master, ap_appr, t.ini_fcu_hdg_dashed != 0.0, t.ini_track_fpa != 0.0);
+    // Fenix und FSLabs: (Kurs gestrichelt, V/S gestrichelt, TRK/FPA, Anflug).
+    // Beide Fenster zaehlen erst, wenn sie einmal gestrichelt waren.
+    let fcu = if is_fenix {
+        Some((t.fnx_fcu_hdg_dashed, t.fnx_fcu_vs_dashed, t.fnx_fcu_track_fpa, ap_appr || t.fnx_fcu_loc_lampe >= 0.5))
+    } else if is_fsl {
+        Some((t.fsl_fcu_hdg_dashed, t.fsl_fcu_vs_dashed, t.fsl_fcu_track_fpa, ap_appr))
+    } else {
+        None
+    };
+    let (fcu_lateral, fcu_vertical) = fcu.map_or((None, None), |(kurs, vs, trk, anflug)| {
+        let trk = trk != 0.0;
+        (
+            anschnall_sperre
+                .ab_einmal_an(RIEGEL_FCU_HDG, Some(kurs != 0.0))
+                .and_then(|strich| fcu_quer(ap_master, anflug, strich, trk)),
+            anschnall_sperre
+                .ab_einmal_an(RIEGEL_FCU_VS, Some(vs != 0.0))
+                .and_then(|strich| fcu_senkrecht(ap_master, strich, trk)),
+        )
+    });
     let fma_lateral_mode = if is_fbw {
         fbw_fma_lateral_label(t.fbw_fma_lateral.round() as i32)
     } else if is_a350 {
@@ -5780,9 +5825,11 @@ fn telemetry_to_snapshot_gesperrt(
         // 2 am A330-200 gemessen (DougMissionControl); die uebrigen Zahlen roh.
         // HDG, TRK und NAV auch aus der FCU, sobald deren Anzeige lebt.
         ini_a350_label(t.ini_roll_mode, &[(2, "HDG")])
-            .or_else(|| ini_hdg_nav_lebt.then(|| ini_fcu_quer(&t, ap_master, ap_appr)).flatten())
+            .or_else(|| ini_hdg_nav_lebt.then(ini_quer).flatten())
     } else if is_a380 || is_ini_a32x {
-        ini_fcu_quer(&t, ap_master, ap_appr)
+        ini_quer()
+    } else if fcu.is_some() {
+        fcu_lateral
     } else if is_md11 {
         // Das HDG-Fenster zeigt Striche, sobald das FMS den Kurs fuehrt.
         md11_nav.then(|| "NAV".to_string())
@@ -5852,8 +5899,9 @@ fn telemetry_to_snapshot_gesperrt(
     } else if is_a380 {
         // Beides zusammen, sonst nichts: Bei gefuehrtem V/S strichelt das
         // Fenster, waehrend der Standard an bleibt (Mode-S-Plugin, live).
-        (ap_master && t.std_vertical_hold != 0.0 && t.ini_fcu_vs_dashed == 0.0)
-            .then(|| if t.ini_track_fpa != 0.0 { "FPA" } else { "V/S" }.to_string())
+        fcu_senkrecht(ap_master && t.std_vertical_hold != 0.0, t.ini_fcu_vs_dashed != 0.0, t.ini_track_fpa != 0.0)
+    } else if fcu.is_some() {
+        fcu_vertical
     } else if is_md11 {
         // Das V/S-Fenster ist nur bei V/S oder FPA beschriftet; 0 kann auch
         // eine noch nicht geschriebene LVar sein.
@@ -7723,7 +7771,7 @@ mod tests {
         // :1/:2). Fenix-RMP (09.12.2026): +32 (vier N_PED_RMP-LVars).
         // 22.12.2026: +608 (76 LVars HubHop-Abgleich); 23.12.2026: +40 (5 LVars),
         // dritte Runde +128 (16 LVars).
-        assert_eq!(buf.len(), 5056, "total block size");
+        assert_eq!(buf.len(), 5096, "total block size");
         let t = Telemetry::from_block(&buf);
 
         // Identity / head sentinels.
@@ -8211,20 +8259,25 @@ mod tests {
         assert_eq!(t.ini_fcu_vs_dashed, 1543.0); // idx 543
         assert_eq!(t.std_vertical_hold, 1544.0); // idx 544
         assert_eq!(t.ini_no_mobile_sw, 1545.0); // idx 545
-        assert_eq!(t.semibody_loadfactor_y, Some(1546.0)); // idx 546, Lernpaket
-        assert_eq!(t.roh_std_autobrake_switch_cb, 1547.0); // idx 547
-        assert_eq!(t.std_cabin_seatbelts_alert, Some(1548.0)); // idx 548
-        assert_eq!(t.std_light_landing_on_1, Some(1549.0)); // idx 549
-        assert_eq!(t.std_light_landing_on_2, Some(1550.0)); // idx 550
-        assert_eq!(t.design_vs0, Some(1551.0)); // idx 551
-        assert_eq!(t.com1_standby_mhz, Some(1552.0)); // idx 552
-        assert_eq!(t.com2_standby_mhz, Some(1553.0)); // idx 553
-        assert_eq!(t.com1_transmit, Some(1554.0)); // idx 554
-        assert_eq!(t.com2_transmit, Some(1555.0)); // idx 555
-        assert_eq!(t.com1_receive, Some(1556.0)); // idx 556
-        assert_eq!(t.com2_receive, Some(1557.0)); // idx 557
+        assert_eq!(t.fnx_fcu_track_fpa, 1546.0); // idx 546
+        assert_eq!(t.fnx_fcu_vs_dashed, 1547.0); // idx 547
+        assert_eq!(t.fnx_fcu_loc_lampe, 1548.0); // idx 548
+        assert_eq!(t.fsl_fcu_track_fpa, 1549.0); // idx 549
+        assert_eq!(t.fsl_fcu_vs_dashed, 1550.0); // idx 550
+        assert_eq!(t.semibody_loadfactor_y, Some(1551.0)); // idx 551, Lernpaket
+        assert_eq!(t.roh_std_autobrake_switch_cb, 1552.0); // idx 552
+        assert_eq!(t.std_cabin_seatbelts_alert, Some(1553.0)); // idx 553
+        assert_eq!(t.std_light_landing_on_1, Some(1554.0)); // idx 554
+        assert_eq!(t.std_light_landing_on_2, Some(1555.0)); // idx 555
+        assert_eq!(t.design_vs0, Some(1556.0)); // idx 556
+        assert_eq!(t.com1_standby_mhz, Some(1557.0)); // idx 557
+        assert_eq!(t.com2_standby_mhz, Some(1558.0)); // idx 558
+        assert_eq!(t.com1_transmit, Some(1559.0)); // idx 559
+        assert_eq!(t.com2_transmit, Some(1560.0)); // idx 560
+        assert_eq!(t.com1_receive, Some(1561.0)); // idx 561
+        assert_eq!(t.com2_receive, Some(1562.0)); // idx 562
         assert_eq!(t.std_transponder_state, None); // → OPTIONALE_FELDER
-        assert_eq!(TELEMETRY_FIELDS.len(), 558, "letzter Index 557");
+        assert_eq!(TELEMETRY_FIELDS.len(), 563, "letzter Index 562");
     }
 
     #[test]
@@ -8301,7 +8354,7 @@ mod tests {
         // BlueBird 757 (26.10.2026): 23 LVars dazu → 93 * 8 = 744.
         // Synaptic-A220-Gegenprobe (27.10.2026): 9 LVars dazu → 102 * 8 = 816.
         // VATSIM-Funkfeld (08.12.2026) 6 + Fenix-RMP (09.12.2026) 4 → 112 * 8 = 896.
-        buf.truncate(buf.len() - 1904);
+        buf.truncate(buf.len() - 1944);
         let t = Telemetry::from_block(&buf);
         assert!(t.eng4_combustion_state, "ENG COMBUSTION intakt");
         assert_eq!(
@@ -15174,7 +15227,11 @@ mod tests {
 
         #[test]
         fn s4_133_fenix_ap_wahrheitstabelle() {
-            assert!(!hat_feld("L:B_FCU_VERTICALSPEED_DASHED"));
+            // Das gestrichelte V/S-Fenster ist kein Beleg fuer ALT.
+            assert_ne!(
+                s(FENIX, &[("L:I_FCU_AP1", 1.0), ("L:B_FCU_VERTICALSPEED_DASHED", 1.0)]).autopilot_altitude,
+                Some(true)
+            );
             let f = |w: &[(&str, f64)]| {
                 let snap = s(FENIX, w);
                 (
@@ -15628,6 +15685,28 @@ mod tests {
             assert_eq!(folge(0.0, 0.0), (None, None));
             assert_eq!(folge(1.0, 1.0), (Some(true), Some(1)));
             assert_eq!(folge(0.0, 0.0), (Some(false), Some(2)));
+            // Fenix und FSLabs: Betriebsart aus dem Bedienfeld.
+            const FNX: (&str, &str) = ("FenixA320 CFM WF", "A320");
+            const FSLABS: (&str, &str) = ("FSLabs A321-NEO LEAP DLH D-AIOA", "A21N");
+            for (m, ap, kurs, vs, trk, loc) in [
+                (FNX, ("L:I_FCU_AP1", 1.0), "L:B_FCU_HEADING_DASHED", "L:B_FCU_VERTICALSPEED_DASHED", "L:B_FCU_TRACK_FPA_MODE", ("L:I_FCU_LOC", 1.0)),
+                (FSLABS, ("L:VC_GSLD_FCU_AP1_Brt_Lt", 80.0), "L:FSL_FCU_HDG_DASHED", "L:FSL_FCU_VS_DASHED", "L:FSL_FCU_TRKFPA", ("L:VC_GSLD_FCU_LOC_Brt_Lt", 80.0)),
+            ] {
+                let mut sperre = StandardAnschnallSperre::default();
+                let mut modus = |w: &[(&str, f64)]| {
+                    let x = lauf(m, &mut sperre, w);
+                    (x.fma_lateral_mode, x.fma_vertical_mode)
+                };
+                assert_eq!(modus(&[ap]), (None, None), "{}: tote Quelle", m.0);
+                assert_eq!(modus(&[ap, (kurs, 1.0), (vs, 1.0)]), (t("NAV"), None), "{}", m.0);
+                assert_eq!(modus(&[ap]), (t("HDG"), t("V/S")), "{}", m.0);
+                assert_eq!(modus(&[ap, (trk, 1.0)]), (t("TRK"), t("FPA")), "{}", m.0);
+                // Der Managed-Punkt allein ist kein NAV, das Fenster zaehlt.
+                assert_eq!(modus(&[ap, ("L:FSL_FCU_HDG_MANAGED", 1.0)]).0, t("HDG"), "{}", m.0);
+                assert_eq!(modus(&[ap, loc, (vs, 1.0)]), (t("HDG"), None), "{}: LOC nur scharf", m.0);
+                assert_eq!(modus(&[ap, loc, (kurs, 1.0), (vs, 1.0)]), (None, None), "{}: LOC", m.0);
+                assert_eq!(modus(&[]), (None, None), "{}: ohne Autopilot", m.0);
+            }
             // iniBuilds A330: senkrecht aus `FMGS_vertical_mode`, quer nur HDG belegt.
             for (roh, want) in [(10.0, Some("ALT")), (13.0, Some("LVL CHG")), (14.0, Some("V/S")), (20.0, None), (0.0, None)] {
                 assert_eq!(s(A330, &[("L:FMGS_vertical_mode", roh)]).fma_vertical_mode.as_deref(), want, "A330 {roh}");

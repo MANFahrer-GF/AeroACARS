@@ -1916,7 +1916,7 @@
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
     "neu_verstanden": "Verstanden",
-    "neu_text": "AeroACARS liest jetzt bei viel mehr Flugzeugen die echten Schalter und Lampen, zum Beispiel bei Rotate MD-11, Felis 747, Q400, ATR 72 und Falcon 8X: Autopilot, Schubautomatik, Warnlampen, Enteisung und Lichter. Was ein Flugzeug nicht eindeutig meldet, steht als unbekannt da und nicht mehr als aus."
+    "neu_text": "AeroACARS zeigt die Autopilot-Betriebsarten jetzt bei viel mehr Flugzeugen als Text, zum Beispiel bei iniBuilds A300, Boeing 787, ATR 72, ToLiss, Zibo und Q400. Dazu kommen weitere Schalter und Lampen. Was ein Flugzeug nicht eindeutig meldet, bleibt leer."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",
