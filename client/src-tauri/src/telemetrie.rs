@@ -379,9 +379,19 @@ fn slew(k: &Kontext) -> Option<f64> {
 fn soll_ist_mach(k: &Kontext) -> bool {
     k.z("soll_ist_mach").is_some_and(|v| v >= 0.5)
 }
+/// Fenix, FSLabs und TFDi MD-11 melden ihr Bedienfeld selbst. Ein leeres
+/// Fenster (gestrichelt, Mach, FPA, ohne Strom) bleibt leer: Der Standard-
+/// Autopilotwert des Kanals ist nicht das, was dort steht.
+fn fcu(k: &Kontext, v: Option<i32>) -> Option<f64> {
+    let p = k.s.aircraft_profile;
+    let eigenes_fenster =
+        p.is_fenix() || matches!(p, AircraftProfile::FsLabsA321 | AircraftProfile::TfdiMd11);
+    v.map(|x| x as f64)
+        .or(if ist_msfs(k) && eigenes_fenster { KEIN_WERT_OHNE_RUECKFALL } else { None })
+}
 fn soll_fahrt(k: &Kontext) -> Option<f64> {
-    if let Some(v) = k.s.fcu_selected_speed_kt {
-        return Some(v as f64);
+    if let Some(v) = fcu(k, k.s.fcu_selected_speed_kt) {
+        return Some(v);
     }
     if soll_ist_mach(k) {
         return None;
@@ -1631,7 +1641,7 @@ pub static KATALOG: &[Kanal] = &[
         .q(Quelle::Addon)
         .text(|k| k.s.fma_thrust_mode.clone()),
     k("soll_hoehe", Gruppe::Autopilot, "ft", 0)
-        .zahl(|k| k.s.fcu_selected_altitude_ft.map(|v| v as f64))
+        .zahl(|k| fcu(k, k.s.fcu_selected_altitude_ft))
         .msfs("AUTOPILOT ALTITUDE LOCK VAR", "feet", 1.0)
         .xp("sim/cockpit2/autopilot/altitude_dial_ft", 1.0),
     k("soll_fahrt", Gruppe::Autopilot, "kt", 0)
@@ -1647,11 +1657,11 @@ pub static KATALOG: &[Kanal] = &[
         .intern()
         .xp("sim/cockpit2/autopilot/airspeed_is_mach", 1.0),
     k("soll_vs", Gruppe::Autopilot, "fpm", 0)
-        .zahl(|k| k.s.fcu_selected_vs_fpm.map(|v| v as f64))
+        .zahl(|k| fcu(k, k.s.fcu_selected_vs_fpm))
         .msfs("AUTOPILOT VERTICAL HOLD VAR", "feet per minute", 1.0)
         .xp("sim/cockpit2/autopilot/vvi_dial_fpm", 1.0),
     k("soll_kurs", Gruppe::Autopilot, "°", 0)
-        .zahl(|k| k.s.fcu_selected_heading_deg.map(|v| v as f64))
+        .zahl(|k| fcu(k, k.s.fcu_selected_heading_deg))
         .msfs("AUTOPILOT HEADING LOCK DIR", "degrees", 1.0)
         .xp("sim/cockpit2/autopilot/heading_dial_deg_mag_pilot", 1.0),
     k("v1", Gruppe::Autopilot, "kt", 0)
@@ -2272,6 +2282,37 @@ mod tests {
         let z = zusatz_umrechnen(vec![("soll_hoehe".into(), 3000.0)], false);
         assert_eq!(wert(&frame(&s, &z), "soll_hoehe"), Some(5000.0));
         assert_eq!(wert(&frame(&snap(), &z), "soll_hoehe"), Some(3000.0));
+    }
+
+    /// Eigenes Bedienfeld: leeres Fenster bleibt leer, kein Standardwert.
+    #[test]
+    fn leeres_fcu_fenster_faellt_nicht_auf_den_standard_zurueck() {
+        const SOLL: [&str; 4] = ["soll_hoehe", "soll_fahrt", "soll_vs", "soll_kurs"];
+        let z = zusatz_umrechnen(SOLL.map(|id| (id.to_string(), 210.0)).to_vec(), false);
+        let werte = |s: &SimSnapshot| {
+            let f = frame(s, &z);
+            SOLL.map(|id| wert(&f, id))
+        };
+        for p in [
+            AircraftProfile::FenixA319,
+            AircraftProfile::FenixA320,
+            AircraftProfile::FenixA321,
+            AircraftProfile::FsLabsA321,
+            AircraftProfile::TfdiMd11,
+        ] {
+            let leer = SimSnapshot { simulator: Simulator::Msfs2024, aircraft_profile: p, ..snap() };
+            assert_eq!(werte(&leer), [None; 4], "{p:?}");
+            let voll = SimSnapshot {
+                fcu_selected_altitude_ft: Some(32000),
+                fcu_selected_speed_kt: Some(250),
+                fcu_selected_vs_fpm: Some(-2000),
+                fcu_selected_heading_deg: Some(0),
+                ..leer
+            };
+            assert_eq!(werte(&voll), [Some(32000.0), Some(250.0), Some(-2000.0), Some(0.0)], "{p:?}");
+        }
+        let standard = SimSnapshot { simulator: Simulator::Msfs2024, ..snap() };
+        assert_eq!(werte(&standard), [Some(210.0); 4]);
     }
 
     #[test]
