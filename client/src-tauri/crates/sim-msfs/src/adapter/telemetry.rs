@@ -241,7 +241,9 @@ pub const TELEMETRY_FIELDS: &[TelemetryField] = &[
     // Naming convention (from Fenix's `Cockpit_Behavior.xml`):
     //   * `L:S_OH_*` — overhead switch *state* (instantaneous position)
     //   * `L:S_FCU_*` — FCU button *state* (push state)
-    //   * `L:E_FCU_*` — FCU encoder *display value* (selected ALT/HDG/…)
+    //   * `L:N_FCU_*` — FCU-Fenster, der angezeigte Wert (ALT/HDG/SPD/VS).
+    //     `L:E_FCU_*` zaehlt nur die Raststellungen des Drehknopfs (Flug
+    //     pEZAwWyvvOlq92rO 23.12.2026: „ALT“ 32, „VS“ -84 bei -2000 ft/min).
     //   * `L:I_MIP_*` — MIP indicator *lamp* (Autobrake LO/MED/MAX)
     //   * `L:S_MIP_*` — MIP switch *state*
     //
@@ -285,13 +287,13 @@ pub const TELEMETRY_FIELDS: &[TelemetryField] = &[
     F::f64("L:S_FCU_AP2", "Number"),
     F::f64("L:S_FCU_APPR", "Number"),
     F::f64("L:S_FCU_ATHR", "Number"),
-    // FCU encoder displays — what the pilot has selected on the
+    // FCU windows — what the pilot has selected on the
     // glareshield. Used to log "Selected ALT 36000" / "Selected
     // HDG 280" / etc. as the pilot tunes them.
-    F::f64("L:E_FCU_ALTITUDE", "Number"),
-    F::f64("L:E_FCU_HEADING", "Number"),
-    F::f64("L:E_FCU_SPEED", "Number"),
-    F::f64("L:E_FCU_VS", "Number"),
+    F::f64("L:N_FCU_ALTITUDE", "Number"),
+    F::f64("L:N_FCU_HEADING", "Number"),
+    F::f64("L:N_FCU_SPEED", "Number"),
+    F::f64("L:N_FCU_VS", "Number"),
     // Autobrake setting indicators (lamp LVars on the MIP).
     F::f64("L:I_MIP_AUTOBRAKE_LO_L", "Number"),
     F::f64("L:I_MIP_AUTOBRAKE_MED_L", "Number"),
@@ -5351,11 +5353,17 @@ fn telemetry_to_snapshot_gesperrt(
     // AUTOPILOT ALTITUDE LOCK VAR) exist but aren't subscribed yet,
     // so for now FCU values stay None outside Fenix.
     let (fcu_alt, fcu_hdg, fcu_spd, fcu_vs) = if is_fenix {
+        // Gestricheltes Fenster (gefuehrt) = kein gewaehlter Wert. Die Hoehe
+        // hat keine Striche und ist nie 0: 0 = Bedienfeld ohne Strom.
+        // Fahrt unter 100 ist Mach, V/S im FPA-Modus der Winkel mal 1000
+        // (HubHop „A320 FCU VERTICAL SPEED“) — beides sind keine kt bzw. ft/min.
+        let an = t.fnx_fcu_alt >= 1.0;
+        let wert = |v: f64, gilt: bool| (an && gilt).then(|| v.round() as i32);
         (
-            Some(t.fnx_fcu_alt.round() as i32),
-            Some(t.fnx_fcu_hdg.round() as i32),
-            Some(t.fnx_fcu_spd.round() as i32),
-            Some(t.fnx_fcu_vs.round() as i32),
+            wert(t.fnx_fcu_alt, true),
+            wert(t.fnx_fcu_hdg, t.fnx_fcu_hdg_dashed < 0.5 && (0.0..=360.0).contains(&t.fnx_fcu_hdg)),
+            wert(t.fnx_fcu_spd, t.fnx_fcu_spd_managed < 0.5 && t.fnx_fcu_spd >= 100.0),
+            wert(t.fnx_fcu_vs, t.fnx_fcu_vs_dashed < 0.5 && t.fnx_fcu_track_fpa < 0.5),
         )
     } else if is_md11 {
         // TFDi MD-11 (v0.16.10 #Premium): AFS-Glareshield-Targets aus
@@ -5403,11 +5411,10 @@ fn telemetry_to_snapshot_gesperrt(
         // Fenster zeigt "---" (managed) → None statt eines gestalten
         // Restwerts. ALT kennt kein Dash — nur > 0 ist plausibel
         // (0 = LVar uninitialisiert). `FSL_FCU_VS` traegt je nach
-        // FCU-Modus V/S (fpm) ODER FPA (Grad) — wir mappen den
-        // Roh-Wert ohne Umrechnung; ein dediziertes VS-Dashed-Flag
-        // ist nicht katalogisiert → nur != 0 mappen (0 = dashed/
-        // Level-off/uninitialisiert, besser ehrlich None als ein
-        // Phantom-"V/S 0").
+        // FCU-Modus V/S (fpm) ODER FPA (Grad, `FSL_FCU_TRKFPA`) —
+        // nur V/S ist hier ein Wert, gestrichelt (`FSL_FCU_VS_DASHED`)
+        // keiner. 0 bleibt None (Level-off/uninitialisiert, besser ehrlich
+        // None als ein Phantom-"V/S 0").
         (
             if t.fsl_fcu_alt > 0.0 {
                 Some(t.fsl_fcu_alt.round() as i32)
@@ -5419,12 +5426,13 @@ fn telemetry_to_snapshot_gesperrt(
             } else {
                 None
             },
-            if t.fsl_fcu_spd_dashed == 0.0 && t.fsl_fcu_spd > 0.0 {
+            // Unter 100 zeigt das Fenster Mach, keine Knoten.
+            if t.fsl_fcu_spd_dashed == 0.0 && t.fsl_fcu_spd >= 100.0 {
                 Some(t.fsl_fcu_spd.round() as i32)
             } else {
                 None
             },
-            if t.fsl_fcu_vs != 0.0 {
+            if t.fsl_fcu_vs != 0.0 && t.fsl_fcu_vs_dashed < 0.5 && t.fsl_fcu_track_fpa < 0.5 {
                 Some(t.fsl_fcu_vs.round() as i32)
             } else {
                 None
@@ -10175,6 +10183,18 @@ mod tests {
         assert_eq!(snap.fcu_selected_heading_deg, Some(180));
         assert_eq!(snap.fcu_selected_altitude_ft, Some(35000));
         assert_eq!(snap.fcu_selected_vs_fpm, Some(-1500));
+        for mach in [0.78, 78.0] {
+            let mut t = fsl_telemetry();
+            t.fsl_fcu_spd = mach;
+            assert_eq!(telemetry_to_snapshot(t, Simulator::Msfs2024).fcu_selected_speed_kt, None);
+        }
+        for (dashed, fpa) in [(1.0, 0.0), (0.0, 1.0)] {
+            let mut t = fsl_telemetry();
+            t.fsl_fcu_vs = -3.0;
+            t.fsl_fcu_vs_dashed = dashed;
+            t.fsl_fcu_track_fpa = fpa;
+            assert_eq!(telemetry_to_snapshot(t, Simulator::Msfs2024).fcu_selected_vs_fpm, None);
+        }
 
         // Dash-Flags gesetzt (Fenster zeigt "---"/managed) → None,
         // auch wenn der Werte-LVar noch einen Restwert traegt.
@@ -10191,8 +10211,7 @@ mod tests {
         assert_eq!(snap.fcu_selected_altitude_ft, Some(35000));
 
         // Uninitialisiert (alles 0): ALT 0 → None, V/S 0 → None
-        // (kein dediziertes VS-Dash-Flag katalogisiert — 0 ist
-        // dashed/Level-off/uninitialisiert, ehrlich None).
+        // (0 ist Level-off/uninitialisiert, ehrlich None).
         let t = fsl_telemetry();
         let snap = telemetry_to_snapshot(t, Simulator::Msfs2024);
         assert_eq!(snap.fcu_selected_speed_kt, None);
@@ -15746,6 +15765,24 @@ mod tests {
                 assert_eq!(modus(&[ap, loc, (kurs, 1.0), (vs, 1.0)]), (None, None), "{}: LOC", m.0);
                 assert_eq!(modus(&[]), (None, None), "{}: ohne Autopilot", m.0);
             }
+            // Fenix: FCU-Fenster (`N_`), nicht der Knopfzaehler (`E_`).
+            let fcu = |w: &[(&str, f64)]| {
+                let mut alle = vec![("L:N_FCU_ALTITUDE", 32000.0), ("L:N_FCU_HEADING", 0.0), ("L:N_FCU_SPEED", 250.0), ("L:N_FCU_VS", -2000.0)];
+                alle.extend_from_slice(w);
+                let x = s(FNX, &alle);
+                (x.fcu_selected_altitude_ft, x.fcu_selected_heading_deg, x.fcu_selected_speed_kt, x.fcu_selected_vs_fpm)
+            };
+            let (alt, hdg, spd, vs) = (Some(32000), Some(0), Some(250), Some(-2000));
+            assert_eq!(fcu(&[]), (alt, hdg, spd, vs));
+            assert_eq!(fcu(&[("L:N_FCU_VS", 0.0)]), (alt, hdg, spd, Some(0)), "V/S 0 ist eine Wahl");
+            assert_eq!(fcu(&[("L:B_FCU_HEADING_DASHED", 1.0)]), (alt, None, spd, vs));
+            assert_eq!(fcu(&[("L:I_FCU_SPEED_MANAGED", 1.0)]), (alt, hdg, None, vs));
+            assert_eq!(fcu(&[("L:B_FCU_VERTICALSPEED_DASHED", 1.0)]), (alt, hdg, spd, None));
+            assert_eq!(fcu(&[("L:B_FCU_TRACK_FPA_MODE", 1.0), ("L:N_FCU_VS", -3000.0)]), (alt, hdg, spd, None), "FPA");
+            for mach in [0.78, 78.0] {
+                assert_eq!(fcu(&[("L:N_FCU_SPEED", mach)]).2, None, "Mach {mach}");
+            }
+            assert_eq!(fcu(&[("L:N_FCU_ALTITUDE", 0.0)]), (None, None, None, None), "ohne Strom");
             // iniBuilds A330: senkrecht aus `FMGS_vertical_mode`, quer nur HDG belegt.
             for (roh, want) in [(10.0, Some("ALT")), (13.0, Some("LVL CHG")), (14.0, Some("V/S")), (20.0, None), (0.0, None)] {
                 assert_eq!(s(A330, &[("L:FMGS_vertical_mode", roh)]).fma_vertical_mode.as_deref(), want, "A330 {roh}");
