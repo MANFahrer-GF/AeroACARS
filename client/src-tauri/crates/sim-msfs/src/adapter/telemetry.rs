@@ -5386,7 +5386,8 @@ fn telemetry_to_snapshot_gesperrt(
             } else {
                 None
             },
-            if t.fsl_fcu_spd_dashed == 0.0 && t.fsl_fcu_spd > 0.0 {
+            // Unter 100 zeigt das Fenster Mach, keine Knoten.
+            if t.fsl_fcu_spd_dashed == 0.0 && t.fsl_fcu_spd >= 100.0 {
                 Some(t.fsl_fcu_spd.round() as i32)
             } else {
                 None
@@ -10143,6 +10144,11 @@ mod tests {
         assert_eq!(snap.fcu_selected_heading_deg, Some(180));
         assert_eq!(snap.fcu_selected_altitude_ft, Some(35000));
         assert_eq!(snap.fcu_selected_vs_fpm, Some(-1500));
+        for mach in [0.78, 78.0] {
+            let mut t = fsl_telemetry();
+            t.fsl_fcu_spd = mach;
+            assert_eq!(telemetry_to_snapshot(t, Simulator::Msfs2024).fcu_selected_speed_kt, None);
+        }
         for (dashed, fpa) in [(1.0, 0.0), (0.0, 1.0)] {
             let mut t = fsl_telemetry();
             t.fsl_fcu_vs = -3.0;
