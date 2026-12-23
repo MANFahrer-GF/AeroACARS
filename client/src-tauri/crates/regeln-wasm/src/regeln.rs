@@ -7,7 +7,7 @@ use sim_core::apu_laeuft;
 
 use crate::bau::*;
 
-pub static ALLE: &[Regel] = &[INIBUILDS_APU, A220_APU, PMDG737_RAUCHZEICHEN];
+pub static ALLE: &[Regel] = &[INIBUILDS_APU, A220_APU];
 
 /// Dauer, die ein Wert halten bzw. fehlen darf, bevor er etwas belegt.
 const WARTEN_MS: i64 = 15_000;
@@ -61,23 +61,6 @@ const A220_APU: Regel = Regel {
             let schalter = t.feld_an("apu_switch");
             t.setze("apu_pct_rpm", n);
             t.setze("apu_running", apu_laeuft(schalter, n));
-        }
-    },
-};
-
-/// PMDG 737: `COMM_NoSmokingSelector` stand in beiden Fluegen mit 3.3.10
-/// durchgehend auf 0, waehrend der Anschnallschalter daneben lief. „Aus“ gilt
-/// erst, wenn der Schalter in diesem Flugzeug einmal woanders stand.
-const PMDG737_RAUCHZEICHEN: Regel = Regel {
-    name: "PMDG 737 Rauchzeichen",
-    passt: |e| e.flugzeug.profil == "pmdg737",
-    quellen: Vec::new,
-    braucht: &["no_smoking_sign"],
-    anzeigen: keine_anzeigen,
-    rechnen: |t| {
-        let stand = t.feld_z("no_smoking_sign");
-        if !t.war_einmal("bewegt", stand.is_some_and(|v| v != 0.0)) {
-            t.setze::<u8>("no_smoking_sign", None);
         }
     },
 };

@@ -1916,7 +1916,7 @@
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
     "neu_verstanden": "Verstanden",
-    "neu_text": "AeroACARS liest die Hilfsturbine (APU) jetzt bei iniBuilds A330, A340, A350 und A380 und beim Airbus A220 aus der eigenen Quelle des Flugzeugs. Das Rauchzeichen der PMDG 737 bleibt leer, bis der Schalter einmal bewegt wurde. Dafür brauchst du AeroACARS 3.3.12. Neue Flugzeuge und Schalter kommen ab dieser Version meist ohne Programm-Update zu dir."
+    "neu_text": "AeroACARS liest die Hilfsturbine (APU) jetzt bei iniBuilds A330, A340, A350 und A380 und beim Airbus A220 aus der eigenen Quelle des Flugzeugs, sobald sie dort brauchbare Werte liefert. Dafür brauchst du AeroACARS 3.3.12. Neue Flugzeuge und Schalter kommen ab dieser Version meist ohne Programm-Update zu dir."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",

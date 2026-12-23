@@ -1916,7 +1916,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "AeroACARS now reads the auxiliary power unit (APU) of the iniBuilds A330, A340, A350 and A380 and the Airbus A220 from the aircraft’s own source. The no-smoking sign of the PMDG 737 stays empty until the switch has been moved once. You need AeroACARS 3.3.12 for this. From that version on, new aircraft and switches usually reach you without a program update."
+    "neu_text": "AeroACARS now reads the auxiliary power unit (APU) of the iniBuilds A330, A340, A350 and A380 and the Airbus A220 from the aircraft’s own source as soon as it delivers usable values. You need AeroACARS 3.3.12 for this. From that version on, new aircraft and switches usually reach you without a program update."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",

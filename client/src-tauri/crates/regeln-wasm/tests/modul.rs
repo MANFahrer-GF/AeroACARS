@@ -134,10 +134,11 @@ fn a220_apu_drehzahl_belegt_ihre_skala_selbst() {
     assert_eq!(felder(&faelle()[5]), vec![json!({}); 4]);
 }
 
+/// Der Wahlschalter der PMDG 737 meldet richtig (Flug Avo40YRp11w7DoPR vom
+/// 23.12.2026: 1, 0, 1 bei laufendem SDK). Auch ein „aus“ vor der ersten Bewegung bleibt stehen.
 #[test]
-fn pmdg737_rauchzeichen_aus_erst_nach_bewegung() {
-    let unbekannt = || json!({"no_smoking_sign": null});
-    assert_eq!(felder(&faelle()[6]), [unbekannt(), unbekannt(), json!({}), json!({})]);
+fn pmdg737_rauchzeichen_bleibt_unangetastet() {
+    assert_eq!(felder(&faelle()[6]), vec![json!({}); 4]);
 }
 
 #[test]
