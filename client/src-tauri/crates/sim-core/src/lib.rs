@@ -1702,6 +1702,24 @@ impl AircraftProfile {
         if ist_fbw_a380_pfad(&p) && (modell == "A388" || t.contains("a380") || t.contains("fbw")) {
             return Self::FbwA32nx;
         }
+        // Fenix (23.12.2026): Lackierungen ohne „Fenix“ im Titel („LEAV
+        // D-ADDY“, 8 Fluege) liefen als `Default`. Der Ordner heisst immer
+        // `FNX_320_CFM…`. Die ICAO entscheidet, nicht der Ordner — der kann
+        // noch vom vorigen Flugzeug stammen; ein iniBuilds-A321 („A321“,
+        // ICAO A20N) faellt darum nie hinein.
+        if p.split('/').any(|teil| teil.starts_with("fnx_3")) {
+            match modell.as_str() {
+                "A319" => return Self::FenixA319,
+                "A320" => return Self::FenixA320,
+                "A321" => return Self::FenixA321,
+                _ => {}
+            }
+        }
+        // FBW A320neo ohne Marker im Titel, ICAO A20N, Ordner
+        // `FlyByWire_A320_NEO`.
+        if p.contains("flybywire_a320_neo") && modell == "A20N" {
+            return Self::FbwA32nx;
+        }
         // FSS E-Jets (Paket `fss-aircraft-e17x`; ein E190-Paket heißt
         // vermutlich `fss-aircraft-e19x`, nicht belegt — das Muster deckt
         // beides). Titel oder ICAO muss nach Embraer-E-Jet aussehen.
@@ -3892,6 +3910,27 @@ mod msfs2024_cockpit_tests {
             AircraftProfile::detect_mit_pfad("D-AIMK", "A388", Some(pfad)),
             AircraftProfile::IniA380
         );
+    }
+
+    /// 23.12.2026: Titel, ICAO und Ordner aus aufgezeichneten Fluegen.
+    #[test]
+    fn fenix_und_fbw_am_ordner() {
+        let p = |titel: &str, icao: &str, ordner: &str| {
+            AircraftProfile::detect_mit_pfad(titel, icao, Some(&format!("SimObjects\\Airplanes\\{ordner}\\aircraft.cfg")))
+        };
+        assert_eq!(p("LEAV D-ADDY", "A320", "FNX_320_CFM_SL"), AircraftProfile::FenixA320);
+        assert_eq!(p("LEAV D-ANDI", "A320", "FNX_320_IAE"), AircraftProfile::FenixA320);
+        assert_eq!(p("LEAV D-ADDY", "A321", "FNX_321_IAE_SL"), AircraftProfile::FenixA321);
+        assert_eq!(p("Lufthansa", "A20N", "FlyByWire_A320_NEO"), AircraftProfile::FbwA32nx);
+        // Rest-Ordner des vorigen Flugzeugs: kein Treffer.
+        for (titel, icao, ordner) in [
+            ("Airbus A330-900neo Condor", "A330", "FNX_321_CFM_SL"),
+            ("A321", "A20N", "FNX_320_CFM_SL"),
+            ("Cessna Skyhawk", "C172", "FlyByWire_A320_NEO"),
+            ("LEAV D-ADDY", "A320", "Asobo_CJ4"),
+        ] {
+            assert_eq!(p(titel, icao, ordner), AircraftProfile::Default, "{titel} / {ordner}");
+        }
     }
 
     #[test]

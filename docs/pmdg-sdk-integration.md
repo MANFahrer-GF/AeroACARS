@@ -83,18 +83,28 @@ Beide Subscriptions laufen **parallel**. Wenn der Pilot ein non-PMDG-Aircraft fl
 
 ## 4. SDK aktivieren (User-Workflow)
 
-PMDG sendet die ClientData NICHT standardmäßig. Pilot muss in der Aircraft-Options-Datei eine Zeile ergänzen:
+PMDG sendet die ClientData NICHT standardmäßig. Pilot muss in der Aircraft-Options-Datei eine Zeile ergänzen.
+Die Datei liegt **nicht im Community-Ordner**, sondern im WASM-Ordner des Simulators, je Variante eigens
+(736/737/738/739, 77er/77w/77l/77f), und entsteht erst nach dem ersten Laden des Flugzeugs. MSFS muss beim
+Ändern beendet sein, sonst schreibt PMDG die alte Fassung zurück (berichtigt 23.12.2026):
+
+- MSFS 2024 Store: `%LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalState\WASM\MSFS2024`
+- MSFS 2024 Steam: `%APPDATA%\Microsoft Flight Simulator 2024\WASM\MSFS2024`
+- MSFS 2020 Store: `%LOCALAPPDATA%\Packages\Microsoft.FlightSimulator_8wekyb3d8bbwe\LocalState\packages`
+- MSFS 2020 Steam: `%APPDATA%\Microsoft Flight Simulator\Packages`
+
+Ältere Fassungen nennen die Datei `737NG3_Options.ini` bzw. `777X_Options.ini`.
 
 **Für 737:**
 ```ini
-# E:\MSFS24_Community\Community\pmdg-aircraft-738\work\737NG3_Options.ini
+# <WASM-Ordner>\pmdg-aircraft-738\work\737_Options.ini
 [SDK]
 EnableDataBroadcast=1
 ```
 
 **Für 777:**
 ```ini
-# E:\MSFS24_Community\Community\pmdg-aircraft-77er\work\777X_Options.ini
+# <WASM-Ordner>\pmdg-aircraft-77er\work\777_Options.ini
 [SDK]
 EnableDataBroadcast=1
 ```
@@ -270,7 +280,7 @@ pub enum FmaMode {
 > Du fliegst eine PMDG 737/777, aber AeroACARS bekommt keine erweiterten Cockpit-Daten. Aktiviere den PMDG SDK:
 >
 > 1. Schließe MSFS
-> 2. Öffne diese Datei: `<auto-detected path>\737NG3_Options.ini`
+> 2. Öffne diese Datei: `<WASM-Ordner>\pmdg-aircraft-738\work\737_Options.ini`
 > 3. Füge am Ende ein:
 >    ```
 >    [SDK]

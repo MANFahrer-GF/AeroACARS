@@ -507,8 +507,9 @@ pub const TELEMETRY_FIELDS: &[TelemetryField] = &[
     // woertlich bestaetigt) → Mapping unter is_a350 ODER is_a340.
     // FMA-Mode-Enums: Belegung UNBEKANNT — Mapping reicht Roh-Werte
     // als "#{n}" durch (Decode beim ersten Live-Flug).
-    F::f64("L:INI_ROLL_MODE_ACTIVE", "Number"),
-    F::f64("L:INI_PITCH_MODE_ACTIVE", "Number"),
+    // 23.12.2026: ohne `_ACTIVE` — der Name mit Endung blieb in allen Fluegen 0.
+    F::f64("L:INI_ROLL_MODE", "Number"),
+    F::f64("L:INI_PITCH_MODE", "Number"),
     F::f64("L:INI_THROTTLE_MODE_ACTIVE", "Number"),
     F::f64("L:INI_V1", "Number"),
     F::f64("L:INI_VR", "Number"),
@@ -1189,6 +1190,17 @@ pub const TELEMETRY_FIELDS: &[TelemetryField] = &[
     F::f64("L:LIGHTING_WING_1", "Number"),
     F::f64("L:DEICE_Pitot_1", "Number"),
     F::f64("L:XMLVAR_Autopilot_1_Status", "Number"),
+    // 23.12.2026, zweite Suchrunde. A350 (HubHop): 0=AUTO 1=ON.
+    F::f64("L:INI_PROBE_WINDOW_HEAT1_STATE", "Number"),
+    // iniBuilds A320neo/A321LR (HubHop „FCU LOC/APPR Button Annunciator“).
+    F::f64("L:INI_LOCALIZER_BUTTON", "Number"),
+    F::f64("L:INI_APPROACH_BUTTON", "Number"),
+    // BlueBird 757: MASTER-Lampen (msfs-blind-assist, Bbs757LightTable).
+    F::f64("L:BBS_CA_MASTER_WARNING", "Number"),
+    F::f64("L:BBS_CA_MASTER_CAUTION", "Number"),
+    // Aerosoft A340-600 (HubHop): Fluegellicht 0/1, Strobe 0 OFF 1 AUTO 2 ON.
+    F::f64("L:AB_VC_OVH_EXTLIGHT_WING_SW", "Number"),
+    F::f64("L:AB_VC_OVH_EXTLIGHT_STROBE_SW", "Number"),
     // Lernpaket vmsACARS (29.09.2026), AP1a: zweiter G-Kanal. vmsACARS 3
     // benotet die Landung unter MSFS aus `SEMIBODY LOADFACTOR Y` statt aus
     // `G FORCE`; unser `G FORCE` laeuft rund 614 ms hinter der Sinkrate
@@ -2213,6 +2225,16 @@ pub struct Telemetry {
     pub com2_transmit: Option<f64>,
     pub com1_receive: Option<f64>,
     pub com2_receive: Option<f64>,
+    /// iniBuilds A350 PROBE/WINDOW HEAT: 0=AUTO 1=ON.
+    pub ini_probe_window_heat: f64,
+    /// iniBuilds A320neo/A321LR: LOC- und APPR-Tastenlampe.
+    pub ini_loc_taste: f64,
+    pub ini_appr_taste: f64,
+    /// BlueBird 757: MASTER WARNING / CAUTION.
+    pub bbs_master_warning: f64,
+    pub bbs_master_caution: f64,
+    pub a346_wing_schalter: f64,
+    pub a346_strobe_schalter: f64,
     /// Fenix-RMP-Frequenzen in kHz (siehe Feldliste); `None` wie oben.
     pub fenix_rmp1_aktiv_khz: Option<f64>,
     pub fenix_rmp1_standby_khz: Option<f64>,
@@ -3138,6 +3160,13 @@ impl Telemetry {
         pull_f64!(t.asobo_wing_1);
         pull_f64!(t.asobo_pitot_1);
         pull_f64!(t.asobo_ap1_status);
+        pull_f64!(t.ini_probe_window_heat);
+        pull_f64!(t.ini_loc_taste);
+        pull_f64!(t.ini_appr_taste);
+        pull_f64!(t.bbs_master_warning);
+        pull_f64!(t.bbs_master_caution);
+        pull_f64!(t.a346_wing_schalter);
+        pull_f64!(t.a346_strobe_schalter);
         // Option: ein abgeschnittener Block bleibt None, nie 0 g.
         pull_opt_f64!(t.semibody_loadfactor_y);
         pull_f64!(t.roh_std_autobrake_switch_cb);
@@ -3202,8 +3231,9 @@ pub struct StandardAnschnallSperre {
     /// Weitere Standard-SimVars (Index = `OPT_*`), die in diesem Flugzeug
     /// schon einmal AN waren — gleiche Regel, siehe [`Self::ab_einmal_an`].
     /// Dahinter: vier Autopilotmodi ([`RIEGEL_MODI`]), das Landelicht
-    /// ([`RIEGEL_LANDELICHT`]) und Baro STD ([`RIEGEL_BARO_STD`]).
-    einmal_an: [bool; OPTIONALE_FELDER.len() + 6],
+    /// ([`RIEGEL_LANDELICHT`]), Baro STD ([`RIEGEL_BARO_STD`]) und
+    /// HDG/NAV bei iniBuilds ([`RIEGEL_INI_HDG_NAV`]).
+    einmal_an: [bool; OPTIONALE_FELDER.len() + 7],
 }
 
 /// Erster von vier Plaetzen (HDG, ALT, NAV, APPR) in
@@ -3213,6 +3243,8 @@ const RIEGEL_MODI: usize = OPTIONALE_FELDER.len();
 const RIEGEL_LANDELICHT: usize = RIEGEL_MODI + 4;
 /// Platz fuer Baro STD aus den Asobo-Bausteinen.
 const RIEGEL_BARO_STD: usize = RIEGEL_MODI + 5;
+/// Platz fuer die iniBuilds-Quelle von HDG/NAV (einmal ungleich 0 = lebt).
+const RIEGEL_INI_HDG_NAV: usize = RIEGEL_MODI + 6;
 
 impl StandardAnschnallSperre {
     /// Anschnallzeichen ohne Sperre (Einzelaufrufe ohne Verlauf, z. B. `parse`).
@@ -3220,7 +3252,7 @@ impl StandardAnschnallSperre {
         Self {
             an_in_folge: 0,
             frei: true,
-            einmal_an: [false; OPTIONALE_FELDER.len() + 6],
+            einmal_an: [false; OPTIONALE_FELDER.len() + 7],
         }
     }
 
@@ -3434,6 +3466,22 @@ fn positive_f64_or_none(v: f64) -> Option<f64> {
         Some(v)
     } else {
         None
+    }
+}
+
+/// iniBuilds A350: belegte Modi (msfs-blind-assist, im Flug gemessen) als
+/// Text; andere Nummern bleiben leer und stehen nur in den Rohwerten.
+fn ini_a350_label(v: f64, belegt: &[(i32, &str)]) -> Option<String> {
+    let n = v.round() as i32;
+    belegt.iter().find(|(nr, _)| *nr == n).map(|(_, text)| text.to_string())
+}
+
+/// Standardwert, dazu eine Lampe, die ihn auf AN hebt.
+fn mit_lampe(standard: Option<bool>, lampe: bool) -> Option<bool> {
+    if lampe {
+        Some(true)
+    } else {
+        standard
     }
 }
 
@@ -3924,6 +3972,32 @@ fn telemetry_to_snapshot_gesperrt(
     // nicht gemessen: kein Beleg, kein Override).
     let fbw_a32nx_gemessen = is_fbw && !is_fbw_a380x && !is_headwind_a339;
     let is_default_profile = matches!(profile, AircraftProfile::Default);
+    // HDG/NAV bei iniBuilds: die Standard-SimVars gehen nicht mit. A350 aus
+    // `L:INI_ROLL_MODE` (1 NAV, 2 HDG, 11 TRK — im Flug gemessen von
+    // msfs-blind-assist, A350ButtonStates.cs), A330 und A320neo/A321LR aus
+    // `L:INI_FCU_HDG_DASHED` wie am A380 gemessen. Eine tote LVar (0) hiesse
+    // dort „HDG“ → erst gueltig, wenn sie einmal ungleich 0 war.
+    let modell_a32x = matches!(
+        sim_core::clean_atc_model(&t.atc_model).as_deref(),
+        Some("A319" | "A19N" | "A320" | "A20N" | "A321" | "A21N")
+    );
+    let ini_hdg_nav_lebt = {
+        let roh = if is_a350 {
+            t.ini_roll_mode
+        } else if is_a330 || (is_default_profile && modell_a32x) {
+            t.ini_fcu_hdg_dashed
+        } else {
+            0.0
+        };
+        anschnall_sperre.ab_einmal_an(RIEGEL_INI_HDG_NAV, Some(roh != 0.0)).is_some()
+    };
+    let ini_ap_an = t.a350_ap1_on as i32 != 0 || t.a350_ap2_on as i32 != 0;
+    // Microsoft/iniBuilds A320neo V2 und A321LR laufen als `Default`; die
+    // `INI_`-LVars gibt es nur bei iniBuilds.
+    let is_ini_a32x = is_default_profile && modell_a32x && ini_hdg_nav_lebt;
+    // iniBuilds A300: Enteisung heisst wie am A330 (HubHop, Output-Lampen); alles
+    // andere kommt aus `profile/msfs.json`, das Format kennt keine Enteisung.
+    let is_ini_a300 = is_default_profile && t.title.to_lowercase().contains("a300");
     // Microsoft ATR: Modi/Schilder kommen aus `profile/msfs.json`; Warnlampen
     // kennt das Paketformat nicht, darum hier.
     let is_ms_atr = is_default_profile && {
@@ -3933,6 +4007,14 @@ fn telemetry_to_snapshot_gesperrt(
     // Runde 2 (Paketanalyse): welche Muster die Standard-SimVars
     // `CABIN SEATBELTS ALERT SWITCH` / `TRANSPONDER STATE:1` wirklich
     // bedienen. Nur dort dienen sie als Rueckfall.
+    // Muster mit Profil, aber ohne eigene Quelle fuer Warnlampen, Rauchverbot
+    // und Schubautomatik: dieselben Standard-SimVars wie ohne Profil, auch hier
+    // erst ab einmal AN. Der iniBuilds A340 hat eigene Warnlampen (`INI_MASTER_*`,
+    // in sechs Fluegen an und aus gesehen) und braucht hier nur die anderen beiden.
+    let standard_lampen = is_default_profile
+        || matches!(profile, AircraftProfile::FsrPhenom300e)
+        || is_headwind_a339
+        || is_a340;
     let standard_seatbelts_bedient = is_default_profile || is_fbw_a380x || is_headwind_a339;
     // FSS E-Jets: keine Transponder-LVar, `fss.wasm` enthaelt den String
     // `TRANSPONDER STATE` → Standard-Rueckfall erlaubt.
@@ -4304,19 +4386,22 @@ fn telemetry_to_snapshot_gesperrt(
     } else if is_a350 {
         // iniBuilds A350 (v0.16.8): FCU-LED-LVars aus der HubHop-DB —
         // INI_ap1_on/INI_ap2_on sind die AP1/AP2-LEDs (engaged),
-        // APPR/LOC analog zur A346-Semantik. HDG/NAV konservativ auf den
-        // Standard-SimVars; Standard gewinnt per ODER.
+        // APPR/LOC analog zur A346-Semantik. Standard gewinnt per ODER.
         //
         // 22.12.2026: ALT nur aus der FCU-Lampe `L:INI_LEVEL_OFF_LIGHT`
         // (gemessen am A350-1000: ALT 1, V/S 0, ALT 1). Der Standard
         // `AUTOPILOT ALTITUDE LOCK` ist hier irrefuehrend: in 80 Fluegen
         // stand er bei 91 % des Horizontalflugs auf aus und war
         // ueberwiegend im Steigen und Sinken an.
+        //
+        // 23.12.2026: HDG/NAV aus `L:INI_ROLL_MODE`.
+        let master = ini_ap_an || t.ap_master;
+        let quer = t.ini_roll_mode.round() as i32;
         (
-            t.a350_ap1_on as i32 != 0 || t.a350_ap2_on as i32 != 0 || t.ap_master,
-            t.ap_heading,
+            master,
+            (master && matches!(quer, 2 | 11)) || t.ap_heading,
             t.ini_level_off_lampe != 0.0,
-            t.ap_nav,
+            (master && quer == 1) || t.ap_nav,
             t.a350_appr_light as i32 != 0 || t.a350_loc_light as i32 != 0 || t.ap_approach,
         )
     } else if is_a380 {
@@ -4379,13 +4464,30 @@ fn telemetry_to_snapshot_gesperrt(
     } else if is_a330 {
         // iniBuilds A330: AP1/AP2-Lampen heissen in der ganzen iniBuilds-
         // Familie gleich (A300/A320/A350 in HubHop, A380 gemessen). Per
-        // ODER; am A330 selbst noch nicht bestaetigt.
+        // ODER; am A330 selbst noch nicht bestaetigt. HDG/NAV/APPR ebenso.
+        let master = ini_ap_an || t.ap_master;
+        let appr = t.a350_appr_light as i32 != 0 || t.a350_loc_light as i32 != 0 || t.ap_approach;
+        let nav = t.ini_fcu_hdg_dashed >= 0.5;
         (
-            t.a350_ap1_on as i32 != 0 || t.a350_ap2_on as i32 != 0 || t.ap_master,
-            t.ap_heading,
+            master,
+            (master && ini_hdg_nav_lebt && !appr && !nav) || t.ap_heading,
             t.ap_altitude,
-            t.ap_nav,
-            t.ap_approach,
+            (master && !appr && nav) || t.ap_nav,
+            appr,
+        )
+    } else if is_default_profile && modell_a32x {
+        // Microsoft/iniBuilds A320neo V2 und A321LR: FCU-Lampen aus HubHop
+        // („IniBuilds A320“, Output). In fuenf Fluegen standen die Standard-
+        // Modi durchgehend auf aus. Bei anderen A32x sind die LVars 0.
+        let master = ini_ap_an || t.ap_master;
+        let appr = t.ini_loc_taste != 0.0 || t.ini_appr_taste != 0.0 || t.ap_approach;
+        let nav = t.ini_fcu_hdg_dashed >= 0.5;
+        (
+            master,
+            (master && is_ini_a32x && !appr && !nav) || t.ap_heading,
+            t.ap_altitude,
+            (master && !appr && nav) || t.ap_nav,
+            appr,
         )
     } else if is_fsl {
         // FSLabs A321 (v0.16.14): FCU-LED-Helligkeits-LVars
@@ -4513,6 +4615,8 @@ fn telemetry_to_snapshot_gesperrt(
     };
     let strobe_state = if is_fenix {
         Some(t.fnx_strobe.round().clamp(0.0, 2.0) as u8)
+    } else if is_a346 {
+        Some(t.a346_strobe_schalter.round().clamp(0.0, 2.0) as u8)
     } else if is_fsl {
         // FSLabs `L:VC_OVHD_EXTLT_Strobe_Switch` 0=OFF 10=AUTO 20=ON
         // (Paket-Template ANIM_LENGTH 20). Nur Werte auf einer Raste.
@@ -4644,6 +4748,8 @@ fn telemetry_to_snapshot_gesperrt(
     } else if is_ifly {
         // iFly `L:VC_Wing_Light_SW_VAL` 0=aus 10=an.
         Some(t.ifly_wing_light_sw >= 5.0)
+    } else if is_a346 {
+        Some(t.a346_wing_schalter != 0.0)
     } else if is_default_profile || is_fsr_phenom {
         // Standard-SimVar; der Phenom 300E schaltet sie laut HubHop ueber
         // `K:WING_LIGHTS_SET`.
@@ -4711,7 +4817,8 @@ fn telemetry_to_snapshot_gesperrt(
         // fest. Frueher fiel eine 0 auf die SimVar zurueck ("abgelehnt
         // oder Off") — genau dieser Rueckfall hielt den Haenger am Leben.
         t.syn_apu_switch >= 0.5
-    } else if is_a350 || is_a380 || is_a330 || is_a340 {
+    } else if is_a350 || is_a380 || is_a330 || is_a340 || is_ini_a32x {
+        // A320neo V2/A321LR: der Standard stand in fuenf Fluegen auf an.
         // A340: dieselbe LVar (HubHop); der Standard stand in beiden
         // Fluegen durchgehend auf an.
         // A330 (gemessen 26.09.2026): `L:INI_APU_MASTER_SWITCH` 0/1, gleich
@@ -4772,6 +4879,10 @@ fn telemetry_to_snapshot_gesperrt(
         // wie der Fenix PROBE/WINDOW-HEAT-Pushbutton (0=AUTO, 1=ON).
         let probewindow = t.a346_antiice_probewindow as i32;
         probewindow == 1 || (probewindow == 0 && engines_running > 0)
+    } else if is_a350 {
+        // iniBuilds A350 `L:INI_PROBE_WINDOW_HEAT1_STATE` (HubHop): dieselbe
+        // Taste, 0=AUTO 1=ON.
+        t.ini_probe_window_heat != 0.0 || engines_running > 0 || t.pitot_heat
     } else {
         t.pitot_heat
     };
@@ -4819,7 +4930,7 @@ fn telemetry_to_snapshot_gesperrt(
                 || t.ini_eng_anti_ice2 != 0.0
                 || t.ini_eng_anti_ice3 != 0.0
                 || t.ini_eng_anti_ice4 != 0.0
-        } else if is_a330 {
+        } else if is_a330 || is_ini_a300 {
             t.ini_a330_eng1_anti_ice != 0.0 || t.ini_a330_eng2_anti_ice != 0.0
         } else if is_bbs757 {
             t.bbs_anti_ice_l != 0.0 || t.bbs_anti_ice_r != 0.0
@@ -4844,7 +4955,7 @@ fn telemetry_to_snapshot_gesperrt(
     } else {
         let addon = if is_a350 || is_a380 {
             t.ini_wing_anti_ice1 != 0.0
-        } else if is_a330 {
+        } else if is_a330 || is_ini_a300 {
             t.ini_a330_wing_anti_ice != 0.0
         } else if is_bbs757 {
             t.bbs_anti_ice_wing != 0.0
@@ -5015,7 +5126,12 @@ fn telemetry_to_snapshot_gesperrt(
         // TFDi MD-11 `L:MD11_CAB_NOSMOKE_LT`: das Schild in der Kabine,
         // zweistufig (leuchtet = ON).
         Some(if t.md11_no_smoking_schild != 0.0 { 2 } else { 0 })
-    } else if is_default_profile {
+    } else if is_fss {
+        // FSS E-Jets: Schildlampe in der Kabine, zweistufig; erst ab einmal AN.
+        anschnall_sperre
+            .ab_einmal_an(OPT_NO_SMOKING, Some(t.fss_nosmoking_schild != 0.0))
+            .map(|an| if an { 2 } else { 0 })
+    } else if standard_lampen {
         // Standard-SimVar (Bool): an = ON (2), aus = OFF (0).
         anschnall_sperre
             .ab_einmal_an(OPT_NO_SMOKING, t.std_no_smoking)
@@ -5388,7 +5504,8 @@ fn telemetry_to_snapshot_gesperrt(
     } else if is_a350 {
         // iniBuilds A350: A/THR-LED (INI_ATHR_LIGHT, HubHop-Output-Preset).
         Some(t.a350_athr_light as i32 != 0)
-    } else if is_a380 {
+    } else if is_a380 || is_a330 {
+        // A330 (23.12.2026): Lampe heisst in der Familie gleich (HubHop A320/A350).
         // A380: derselbe Name im Paket, am Flugzeug nicht gemessen. Leuchtet
         // sie, ist A/THR an; eine 0 bleibt None (kein Phantom-OFF, wie FBW).
         (t.a350_athr_light as i32 != 0).then_some(true)
@@ -5457,10 +5574,14 @@ fn telemetry_to_snapshot_gesperrt(
         // FSS E-Jet: A/T-Lampe neben den belegten AP-Lampen (Name aus dem
         // Paket, gleiches Schema `FSS_EXX_FGC_LT_*`).
         Some(t.fss_at_lampe != 0.0)
-    } else if is_default_profile {
+    } else if standard_lampen {
         // Standard-SimVar: A/T scharf, kein Engagement (siehe
         // `autothrottle_is_arm`).
-        anschnall_sperre.ab_einmal_an(OPT_AT_ARM, t.std_at_arm)
+        anschnall_sperre.ab_einmal_an(
+            OPT_AT_ARM,
+            // iniBuilds A320neo V2/A321LR: A/THR-Lampe (HubHop).
+            mit_lampe(t.std_at_arm, is_ini_a32x && t.a350_athr_light != 0.0),
+        )
     } else {
         None
     };
@@ -5485,9 +5606,13 @@ fn telemetry_to_snapshot_gesperrt(
     } else {
         ap_alt
     };
-    let autopilot_heading = ap_modus(0, ap_hdg, is_md11);
+    // Solange die iniBuilds-Quelle nie etwas gemeldet hat: unbekannt statt aus.
+    // A320neo V2/A321LR verraten sich am eigenen AP-Knopf (`INI_ap*_on`).
+    let ini_hdg_nav_tot =
+        (is_a350 || is_a330 || (is_default_profile && modell_a32x && ini_ap_an)) && !ini_hdg_nav_lebt;
+    let autopilot_heading = ap_modus(0, ap_hdg, is_md11).filter(|an| *an || !ini_hdg_nav_tot);
     let autopilot_altitude = ap_modus(1, alt_quelle, is_a380 || is_a346 || is_fenix || is_fsl || is_md11);
-    let autopilot_nav = ap_modus(2, ap_nav, is_md11);
+    let autopilot_nav = ap_modus(2, ap_nav, is_md11).filter(|an| *an || !ini_hdg_nav_tot);
     let autopilot_approach = ap_modus(3, ap_appr, is_md11);
 
     // ================================================================
@@ -5503,6 +5628,8 @@ fn telemetry_to_snapshot_gesperrt(
     // Belegung unbekannt → Roh-Wert "#{n}" (Decode beim Live-Flug).
     let fma_lateral_mode = if is_fbw {
         fbw_fma_lateral_label(t.fbw_fma_lateral.round() as i32)
+    } else if is_a350 {
+        ini_a350_label(t.ini_roll_mode, &[(1, "NAV"), (2, "HDG"), (11, "TRK")])
     } else if is_ini {
         raw_enum_label(t.ini_roll_mode)
     } else if is_contrail_fa50 {
@@ -5544,6 +5671,8 @@ fn telemetry_to_snapshot_gesperrt(
     };
     let fma_vertical_mode = if is_fbw {
         fbw_fma_vertical_label(t.fbw_fma_vertical.round() as i32)
+    } else if is_a350 {
+        ini_a350_label(t.ini_pitch_mode, &[(8, "V/S"), (9, "ALT*"), (11, "FPA"), (12, "ALT")])
     } else if is_ini {
         raw_enum_label(t.ini_pitch_mode)
     } else if is_contrail_fa50 {
@@ -5739,6 +5868,14 @@ fn telemetry_to_snapshot_gesperrt(
     } else if is_ms_atr {
         // Titel allein ist kein Beleg fuer genau dieses Add-on → erst ab einmal AN.
         anschnall_sperre.ab_einmal_an(OPT_MASTER_CAUTION, Some(t.msatr_master_caution != 0.0))
+    } else if is_a330 {
+        // Lampenname der iniBuilds-Familie (HubHop A320); am A330 nicht
+        // gemessen → erst ab einmal AN. Ebenso BlueBird 757 und FSS.
+        anschnall_sperre.ab_einmal_an(OPT_MASTER_CAUTION, Some(t.ini_master_caution != 0.0))
+    } else if is_bbs757 {
+        anschnall_sperre.ab_einmal_an(OPT_MASTER_CAUTION, Some(t.bbs_master_caution != 0.0))
+    } else if is_fss {
+        anschnall_sperre.ab_einmal_an(OPT_MASTER_CAUTION, Some(t.fss_master_caut != 0.0))
     } else if is_pmdg737 {
         Some(t.pmdg737_master_caution != 0.0)
     } else if is_pmdg777 {
@@ -5755,8 +5892,9 @@ fn telemetry_to_snapshot_gesperrt(
         // `L:A22X Caution PBA` — sauberes Bool laut Doku ("whether the
         // master caution annunciator is illuminated").
         Some(t.syn_caution_pba != 0.0)
-    } else if is_default_profile {
-        anschnall_sperre.ab_einmal_an(OPT_MASTER_CAUTION, t.std_master_caution)
+    } else if standard_lampen {
+        anschnall_sperre
+            .ab_einmal_an(OPT_MASTER_CAUTION, mit_lampe(t.std_master_caution, is_ini_a32x && t.ini_master_caution != 0.0))
     } else {
         None
     };
@@ -5772,6 +5910,14 @@ fn telemetry_to_snapshot_gesperrt(
         Some(t.md11_master_warning != 0.0)
     } else if is_ms_atr {
         anschnall_sperre.ab_einmal_an(OPT_MASTER_WARNING, Some(t.msatr_master_warning != 0.0))
+    } else if is_a330 {
+        // Lampenname der iniBuilds-Familie (HubHop A320); am A330 nicht
+        // gemessen → erst ab einmal AN. Ebenso BlueBird 757 und FSS.
+        anschnall_sperre.ab_einmal_an(OPT_MASTER_WARNING, Some(t.ini_master_warning != 0.0))
+    } else if is_bbs757 {
+        anschnall_sperre.ab_einmal_an(OPT_MASTER_WARNING, Some(t.bbs_master_warning != 0.0))
+    } else if is_fss {
+        anschnall_sperre.ab_einmal_an(OPT_MASTER_WARNING, Some(t.fss_master_warn != 0.0))
     } else if is_pmdg737 {
         Some(t.pmdg737_fire_warn != 0.0)
     } else if is_pmdg777 {
@@ -5806,8 +5952,9 @@ fn telemetry_to_snapshot_gesperrt(
         // `L:A22X Warning PBA` — sauberes Bool laut Doku ("whether the
         // master warning annunciator is illuminated").
         Some(t.syn_warning_pba != 0.0)
-    } else if is_default_profile {
-        anschnall_sperre.ab_einmal_an(OPT_MASTER_WARNING, t.std_master_warning)
+    } else if standard_lampen {
+        anschnall_sperre
+            .ab_einmal_an(OPT_MASTER_WARNING, mit_lampe(t.std_master_warning, is_ini_a32x && t.ini_master_warning != 0.0))
     } else {
         None
     };
@@ -6310,6 +6457,16 @@ fn telemetry_to_snapshot_gesperrt(
             roh("L:BBS757_PASS_SEAT_BELT_SIGNS_CABIN", t.bbs_gurt_lampe_kabine);
             roh("L:AT_ARM_SWITCH", t.bbs_at_arm_switch);
         }
+        if is_ini_a32x || is_a330 {
+            // Richtung der Schilder widerspricht sich in der Familie (A330
+            // Gurt 0=OFF, A350/A380 0=ON) → am A320/A321 nur roh, am A330
+            // nur das Rauchverbot.
+            if is_ini_a32x {
+                roh("L:INI_SEATBELTS_SWITCH", t.ini_seatbelts_switch);
+            }
+            roh("L:INI_NO_SMOKING_SWITCH", t.ini_no_smoking_sw);
+            roh("L:INI_FCU_HDG_DASHED", t.ini_fcu_hdg_dashed);
+        }
         if is_fss {
             // Namen aus Paket/HubHop, Bedeutung am Flugzeug unbestaetigt
             // (die Enteisungstasten koennen auch „AUTO“ heissen).
@@ -6352,7 +6509,8 @@ fn telemetry_to_snapshot_gesperrt(
             // zur Gegenprobe weiter roh mit — die iniBuilds-LVar-PDF
             // "A350 LVARs-FEB2025" nennt die umgekehrte Richtung (0=OFF).
             roh("L:INI_SEATBELTS_SWITCH", t.ini_seatbelts_switch);
-            // HDG/NAV-Kandidat: am A380 gemessen, am A350 noch nicht.
+            roh("L:INI_ROLL_MODE", t.ini_roll_mode);
+            roh("L:INI_PITCH_MODE", t.ini_pitch_mode);
             roh("L:INI_FCU_HDG_DASHED", t.ini_fcu_hdg_dashed);
             roh("L:INI_LIGHTS_STROBE", t.ini_lights_strobe);
             // Stufe und Zusatzzustaende der Autobrake: Namen belegt (WASM-
@@ -6572,7 +6730,7 @@ fn telemetry_to_snapshot_gesperrt(
         // iFly: die Quelle ist der A/T-ARM-Schalter, kein Engagement —
         // die Logzeile textet dann "ARMED" (Thomas' Protokoll 11.08.).
         // Gleiches gilt fuer die Standard-SimVar `AUTOPILOT THROTTLE ARM`.
-        autothrottle_is_arm: is_ifly || (is_default_profile && autothrottle_on.is_some()),
+        autothrottle_is_arm: is_ifly || (standard_lampen && !is_headwind_a339 && autothrottle_on.is_some()),
         fuel_flow_kg_per_h,
         // Spoilers-Handle: bleibt fuer ALLE Profile die analoge
         // Standard-SimVar — auch beim Fenix (dessen `L:A_FC_SPEEDBRAKE`
@@ -7344,8 +7502,8 @@ mod tests {
         // (23 LVars). Synaptic-A220-Gegenprobe (27.10.2026): +72 (9 LVars).
         // VATSIM-Funkfeld (08.12.2026): +48 (COM STANDBY/TRANSMIT/RECEIVE je
         // :1/:2). Fenix-RMP (09.12.2026): +32 (vier N_PED_RMP-LVars).
-        // 22.12.2026: +608 (76 LVars HubHop-Abgleich).
-        assert_eq!(buf.len(), 4824, "total block size");
+        // 22.12.2026: +608 (76 LVars HubHop-Abgleich); 23.12.2026: +40 (5 LVars).
+        assert_eq!(buf.len(), 4880, "total block size");
         let t = Telemetry::from_block(&buf);
 
         // Identity / head sentinels.
@@ -7804,20 +7962,27 @@ mod tests {
         assert_eq!(t.asobo_wing_1, 1514.0); // idx 514
         assert_eq!(t.asobo_pitot_1, 1515.0); // idx 515
         assert_eq!(t.asobo_ap1_status, 1516.0); // idx 516
-        assert_eq!(t.semibody_loadfactor_y, Some(1517.0)); // idx 517, Lernpaket
-        assert_eq!(t.roh_std_autobrake_switch_cb, 1518.0); // idx 518
-        assert_eq!(t.std_cabin_seatbelts_alert, Some(1519.0)); // idx 519
-        assert_eq!(t.std_light_landing_on_1, Some(1520.0)); // idx 520
-        assert_eq!(t.std_light_landing_on_2, Some(1521.0)); // idx 521
-        assert_eq!(t.design_vs0, Some(1522.0)); // idx 522
-        assert_eq!(t.com1_standby_mhz, Some(1523.0)); // idx 523
-        assert_eq!(t.com2_standby_mhz, Some(1524.0)); // idx 524
-        assert_eq!(t.com1_transmit, Some(1525.0)); // idx 525
-        assert_eq!(t.com2_transmit, Some(1526.0)); // idx 526
-        assert_eq!(t.com1_receive, Some(1527.0)); // idx 527
-        assert_eq!(t.com2_receive, Some(1528.0)); // idx 528, zuletzt
+        assert_eq!(t.ini_probe_window_heat, 1517.0); // idx 517
+        assert_eq!(t.ini_loc_taste, 1518.0); // idx 518
+        assert_eq!(t.ini_appr_taste, 1519.0); // idx 519
+        assert_eq!(t.bbs_master_warning, 1520.0); // idx 520
+        assert_eq!(t.bbs_master_caution, 1521.0); // idx 521
+        assert_eq!(t.a346_wing_schalter, 1522.0); // idx 522
+        assert_eq!(t.a346_strobe_schalter, 1523.0); // idx 523
+        assert_eq!(t.semibody_loadfactor_y, Some(1524.0)); // idx 524, Lernpaket
+        assert_eq!(t.roh_std_autobrake_switch_cb, 1525.0); // idx 525
+        assert_eq!(t.std_cabin_seatbelts_alert, Some(1526.0)); // idx 526
+        assert_eq!(t.std_light_landing_on_1, Some(1527.0)); // idx 527
+        assert_eq!(t.std_light_landing_on_2, Some(1528.0)); // idx 528
+        assert_eq!(t.design_vs0, Some(1529.0)); // idx 529
+        assert_eq!(t.com1_standby_mhz, Some(1530.0)); // idx 530
+        assert_eq!(t.com2_standby_mhz, Some(1531.0)); // idx 531
+        assert_eq!(t.com1_transmit, Some(1532.0)); // idx 532
+        assert_eq!(t.com2_transmit, Some(1533.0)); // idx 533
+        assert_eq!(t.com1_receive, Some(1534.0)); // idx 534
+        assert_eq!(t.com2_receive, Some(1535.0)); // idx 535
         assert_eq!(t.std_transponder_state, None); // → OPTIONALE_FELDER
-        assert_eq!(TELEMETRY_FIELDS.len(), 529, "letzter Index 528");
+        assert_eq!(TELEMETRY_FIELDS.len(), 536, "letzter Index 535");
     }
 
     #[test]
@@ -7894,7 +8059,7 @@ mod tests {
         // BlueBird 757 (26.10.2026): 23 LVars dazu → 93 * 8 = 744.
         // Synaptic-A220-Gegenprobe (27.10.2026): 9 LVars dazu → 102 * 8 = 816.
         // VATSIM-Funkfeld (08.12.2026) 6 + Fenix-RMP (09.12.2026) 4 → 112 * 8 = 896.
-        buf.truncate(buf.len() - 1672);
+        buf.truncate(buf.len() - 1728);
         let t = Telemetry::from_block(&buf);
         assert!(t.eng4_combustion_state, "ENG COMBUSTION intakt");
         assert_eq!(
@@ -8818,9 +8983,9 @@ mod tests {
 
     #[test]
     fn ini_raw_fma_passthrough_as_hash_labels() {
-        // Enum-Belegung unbekannt → Roh-Wert "#{n}", 0 → None. Gilt
-        // fuer BEIDE INI-Profile (A350 + A340, gleiche LVars).
-        for make in [ini_a350_telemetry, ini_a340_telemetry] {
+        // Enum-Belegung unbekannt → Roh-Wert "#{n}", 0 → None (A340; die
+        // A350 zeigt nur belegte Nummern, siehe s4_135).
+        for make in [ini_a340_telemetry] {
             let mut t = make();
             t.ini_roll_mode = 3.0;
             t.ini_pitch_mode = 7.0;
@@ -11835,6 +12000,8 @@ mod tests {
                 "L:INI_LIGHTS_STROBE",
                 "L:INI_LIGHTS_WING",
                 "L:INI_NO_SMOKING_SWITCH",
+                "L:INI_PITCH_MODE",
+                "L:INI_ROLL_MODE",
                 "L:INI_SEATBELTS_SWITCH",
             ]
             .map(String::from),
@@ -13277,9 +13444,9 @@ mod tests {
 
         #[test]
         fn s4_099_unbekannte_modus_lvar_roh_als_raute() {
-            let snap = s(A350, &[("L:INI_ROLL_MODE_ACTIVE", 7.0)]);
+            let snap = s(A340, &[("L:INI_ROLL_MODE", 7.0)]);
             assert_eq!(snap.fma_lateral_mode.as_deref(), Some("#7"));
-            assert_eq!(s(A350, &[("L:INI_ROLL_MODE_ACTIVE", 0.0)]).fma_lateral_mode, None);
+            assert_eq!(s(A340, &[("L:INI_ROLL_MODE", 0.0)]).fma_lateral_mode, None);
         }
 
         #[test]
@@ -13616,13 +13783,14 @@ mod tests {
                 let snap = s(
                     m,
                     &[
-                        ("L:INI_ROLL_MODE_ACTIVE", 4.0),
+                        ("L:INI_ROLL_MODE", 4.0),
                         ("L:INI_LEVER_IN_TOGA", 1.0),
                         ("L:INI_LEVER_IN_CL", 1.0),
                         ("L:INI_V1", 140.0),
                     ],
                 );
-                assert_eq!(snap.fma_lateral_mode.as_deref(), Some("#4"), "{}", m.0);
+                // A350: nur belegte Nummern; A340: Rohwert.
+                assert_eq!(snap.fma_lateral_mode.as_deref(), (m.0 == A340.0).then_some("#4"), "{}", m.0);
                 assert_eq!(snap.thrust_gate.as_deref(), Some("TOGA"));
                 assert_eq!(snap.v1_kt, Some(140.0));
             }
@@ -14812,9 +14980,85 @@ mod tests {
             let snap = s(A380, &[("L:INI_ap1_on", 1.0), ("L:INI_FCU_HDG_DASHED", 1.0), ("L:INI_LEVEL_OFF_LIGHT", 1.0)]);
             assert_eq!(snap.autopilot_nav, Some(true));
             assert_eq!(snap.autopilot_altitude, Some(true));
-            // A350 deutet das HDG-Fenster nicht.
+            // A350: das HDG-Fenster zaehlt nicht, `INI_ROLL_MODE` schon.
             let a350 = s(A350, &[("L:INI_ap1_on", 1.0), ("L:INI_FCU_HDG_DASHED", 1.0)]);
-            assert_eq!(a350.autopilot_nav, Some(false));
+            assert_eq!((a350.autopilot_heading, a350.autopilot_nav), (None, None), "Quelle lebt nicht: unbekannt");
+            for (roh, hdg, nav, text) in [
+                (1.0, false, true, Some("NAV")),
+                (2.0, true, false, Some("HDG")),
+                (11.0, true, false, Some("TRK")),
+                (33.0, false, false, None),
+            ] {
+                let a = s(A350, &[("L:INI_ap1_on", 1.0), ("L:INI_ROLL_MODE", roh)]);
+                assert_eq!((a.autopilot_heading, a.autopilot_nav), (Some(hdg), Some(nav)), "roh={roh}");
+                assert_eq!(a.fma_lateral_mode.as_deref(), text);
+            }
+            // Ohne Autopilot kein Modus (nur Flight Director).
+            let fd = s(A350, &[("L:INI_ROLL_MODE", 1.0)]);
+            assert_eq!(fd.autopilot_nav, Some(false));
+            assert_eq!(s(A350, &[("L:INI_PITCH_MODE", 12.0)]).fma_vertical_mode.as_deref(), Some("ALT"));
+        }
+
+        /// 23.12.2026: iniBuilds A330 sowie A320neo V2/A321LR (laufen als
+        /// `Default`) aus den Familien-LVars.
+        #[test]
+        fn ini_a330_und_a32x_modi_und_lampen() {
+            const A321LR: (&str, &str) = ("A321", "A20N");
+            for m in [A330, A321LR] {
+                let modi = |w: &[(&str, f64)]| {
+                    let x = s(m, w);
+                    (x.autopilot_master, x.autopilot_heading, x.autopilot_nav, x.autopilot_approach)
+                };
+                let (t, f) = (Some(true), Some(false));
+                assert_eq!(modi(&[("L:INI_ap2_on", 1.0), ("L:INI_FCU_HDG_DASHED", 1.0)]), (t, f, t, f), "{}", m.0);
+                // Nie gestrichelt gesehen: AP an darf nicht „HDG“ heissen.
+                assert_ne!(modi(&[("L:INI_ap1_on", 1.0)]).1, t, "{}", m.0);
+                let x = s(m, &[("L:INI_FCU_HDG_DASHED", 1.0), ("L:INI_ATHR_LIGHT", 1.0), ("L:INI_MASTER_CAUTION_CAPT_TOP", 1.0), ("L:INI_MASTER_WARNING_CAPT_TOP", 1.0)]);
+                assert_eq!((x.autothrottle_on, x.master_caution, x.master_warning), (t, t, t), "{}", m.0);
+            }
+            let x = s(A321LR, &[("L:INI_ap1_on", 1.0), ("L:INI_FCU_HDG_DASHED", 1.0), ("L:INI_LOCALIZER_BUTTON", 1.0)]);
+            assert_eq!((x.autopilot_approach, x.autopilot_nav), (Some(true), Some(false)));
+            let x = s(("A300 Freighter (PW)", "A300"), &[("L:INI_ENG2_ANTI_ICE", 1.0), ("L:INI_WING_ANTI_ICE", 1.0)]);
+            assert_eq!((x.engine_anti_ice, x.wing_anti_ice), (Some(true), Some(true)));
+            // APU: Schalter statt des haengenden Standards.
+            assert_eq!(s(A321LR, &[("L:INI_FCU_HDG_DASHED", 1.0), ("APU SWITCH", 1.0)]).apu_switch, Some(false));
+            assert_eq!(s(A321LR, &[("APU SWITCH", 1.0)]).apu_switch, Some(true), "anderes A32x: Standard bleibt");
+            // Pruefbefund: AP im HDG-Modus, NAV noch nie gewaehlt — unbekannt, nicht aus.
+            let x = s(A321LR, &[("L:INI_ap1_on", 1.0)]);
+            assert_eq!((x.autopilot_master, x.autopilot_heading, x.autopilot_nav), (Some(true), None, None));
+            // Verlauf: einmal gestrichelt gesehen, danach heisst 0 „HDG“.
+            let mut sperre = StandardAnschnallSperre::offen();
+            let mut hdg = |dash: f64| {
+                let mut t = Telemetry { title: "A330-300 (RR)".into(), ..Default::default() };
+                t.a350_ap1_on = 1.0;
+                t.ini_fcu_hdg_dashed = dash;
+                telemetry_to_snapshot_gesperrt(t, Simulator::Msfs2024, None, &mut sperre).autopilot_heading
+            };
+            assert_eq!((hdg(0.0), hdg(1.0), hdg(0.0)), (None, Some(false), Some(true)));
+        }
+
+        /// 23.12.2026: BlueBird 757 und FSS — erst ab einmal AN.
+        #[test]
+        fn warnlampen_bluebird_und_fss() {
+            for (m, c, w) in [
+                (("BlueBird 757-200 RR LTU D-AMUZ", "B752"), "L:BBS_CA_MASTER_CAUTION", "L:BBS_CA_MASTER_WARNING"),
+                (FSS_E190, "L:FSS_EXX_MASTER_CAUT", "L:FSS_EXX_MASTER_WARN"),
+            ] {
+                let aus = s(m, &[]);
+                assert_eq!((aus.master_caution, aus.master_warning), (None, None), "{}", m.0);
+                assert_eq!(s(m, &[(c, 1.0)]).master_caution, Some(true));
+                assert_eq!(s(m, &[(w, 1.0)]).master_warning, Some(true));
+            }
+            assert_eq!(s(FSS_E190, &[]).no_smoking_sign, None);
+            assert_eq!(s(FSS_E190, &[("L:FSS_EXX_SIGNLIGHT_NOSMOKING", 1.0)]).no_smoking_sign, Some(2));
+        }
+
+        /// A350 PROBE/WINDOW HEAT: AUTO heizt mit laufendem Triebwerk.
+        #[test]
+        fn a350_pitot_auto_und_an() {
+            assert_eq!(s(A350, &[]).pitot_heat, Some(false));
+            assert_eq!(s(A350, &[("L:INI_PROBE_WINDOW_HEAT1_STATE", 1.0)]).pitot_heat, Some(true));
+            assert_eq!(s(A350, &[("GENERAL ENG COMBUSTION:1", 1.0)]).pitot_heat, Some(true));
         }
 
         #[test]
@@ -15209,6 +15453,25 @@ mod tests {
             assert_eq!(fbw.light_wing, None);
             assert_eq!(fbw.master_caution, s(A32NX, &[]).master_caution);
             assert_eq!(lauf(PHENOM, &mut StandardAnschnallSperre::default(), &alle).light_wing, Some(true));
+            // Profil ohne eigene Quelle: Standard, aber erst ab einmal AN.
+            for m in [PHENOM, HEADWIND] {
+                let lampen = |x: &SimSnapshot| (x.no_smoking_sign, x.master_caution, x.master_warning);
+                let mut sp = StandardAnschnallSperre::default();
+                assert_eq!(lampen(&lauf(m, &mut sp, &[])), (None, None, None), "{}", m.0);
+                assert_eq!(lampen(&lauf(m, &mut sp, &alle)), (Some(2), Some(true), Some(true)), "{}", m.0);
+                assert_eq!(lampen(&lauf(m, &mut sp, &[])), (Some(0), Some(false), Some(false)), "{}", m.0);
+            }
+            for m in [PHENOM, A340] {
+                let x = lauf(m, &mut StandardAnschnallSperre::default(), &alle);
+                assert_eq!((x.autothrottle_on, x.autothrottle_is_arm), (Some(true), true), "{}", m.0);
+                assert_eq!(x.no_smoking_sign, Some(2), "{}", m.0);
+            }
+            // Aerosoft A340-600: eigene Schalter.
+            for (roh, stufe) in [(0.0, 0), (1.0, 1), (2.0, 2)] {
+                assert_eq!(s(A346, &[("L:AB_VC_OVH_EXTLIGHT_STROBE_SW", roh)]).strobe_state, Some(stufe));
+            }
+            assert_eq!(s(A346, &[("L:AB_VC_OVH_EXTLIGHT_WING_SW", 1.0)]).light_wing, Some(true));
+            assert_eq!(s(A346, &[]).light_wing, Some(false));
         }
 
         #[test]
@@ -15548,9 +15811,11 @@ mod tests {
             assert_eq!(s(A346, &[("L:AB_AP_ATHR_LIGHT_ON", 1.0)]).autothrottle_on, Some(true));
             assert_eq!(s(A350, &[("L:INI_ATHR_LIGHT", 0.0)]).autothrottle_on, Some(false));
             assert_eq!(s(FENIX, &[("L:S_FCU_ATHR", 1.0)]).autothrottle_on, Some(false));
-            for m in [ASOBO, BARON, A330] {
+            for m in [ASOBO, BARON] {
                 assert_eq!(s(m, &[("L:INI_ATHR_LIGHT", 1.0)]).autothrottle_on, None, "{}", m.0);
             }
+            assert_eq!(s(A330, &[("L:INI_ATHR_LIGHT", 1.0)]).autothrottle_on, Some(true));
+            assert_eq!(s(A330, &[]).autothrottle_on, None);
             // A380: nur ein leuchtendes AN zaehlt, kein Phantom-OFF.
             assert_eq!(s(A380, &[("L:INI_ATHR_LIGHT", 1.0)]).autothrottle_on, Some(true));
             assert_eq!(s(A380, &[]).autothrottle_on, None);
@@ -15580,7 +15845,7 @@ mod tests {
         #[test]
         fn s4_169_fma_quellen_je_profil() {
             assert_eq!(s(A32NX, &[("L:A32NX_FMA_LATERAL_MODE", 20.0)]).fma_lateral_mode.as_deref(), Some("NAV"));
-            assert_eq!(s(A340, &[("L:INI_PITCH_MODE_ACTIVE", 3.0)]).fma_vertical_mode.as_deref(), Some("#3"));
+            assert_eq!(s(A340, &[("L:INI_PITCH_MODE", 3.0)]).fma_vertical_mode.as_deref(), Some("#3"));
             let fa50 = s(FA50, &[("L:EFIS_C86C_FMA_SLOT_LAT_ACTIVE", 4.0), ("L:EFIS_C86C_FMA_SLOT_LAT_ARMED", 3.0)]);
             assert_eq!(fa50.fma_lateral_mode.as_deref(), Some("HDG (arm LOC)"));
             assert_eq!(s(A220, &[("L:A22X FG Altitude", 1.0)]).fma_vertical_mode.as_deref(), Some("ALT"));

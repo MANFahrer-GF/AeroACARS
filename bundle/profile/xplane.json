@@ -510,6 +510,34 @@
           "notiz": [
             "0 OFF, 1 MIN/LO, 2 MED, 3 MAX (winctrl). Die Stellung T.O. ist nicht belegt und bleibt unbekannt."
           ]
+        },
+        {
+          "field": "Ff777AltHold",
+          "dataref": "Rotate/aircraft/systems/afs_pitch_mode",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                6.0,
+                1.0
+              ],
+              [
+                7.0,
+                1.0
+              ]
+            ]
+          },
+          "notiz": [
+            "6/7 = Hoehe halten, 4 = V/S (honeycomb, kpcrew). Andere Werte sind nicht belegt und bleiben unbekannt."
+          ]
         }
       ]
     },
@@ -1762,7 +1790,7 @@
       "name": "Aerobask Falcon 8X",
       "notiz": [
         "Quellen: X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG), AP-Lampen ausserdem winctrl.",
-        "Pitot fehlt bewusst: Es gibt nur eine OFF-Lampe, und die ist ohne Strom auch dunkel."
+        "Pitot: nur eine OFF-Lampe. Leuchtet sie = aus; dunkel = an, solange ein Triebwerk laeuft, sonst unbekannt (ohne Strom ist sie auch dunkel)."
       ],
       "title_match": [],
       "probe_dataref": "aerobask/otto/lit_ap",
@@ -1920,6 +1948,30 @@
               1.0
             ]
           }
+        },
+        {
+          "field": "AddonPitot",
+          "dataref": "aerobask/anti_ice/lt_probe12",
+          "mapping": {
+            "art": "DegreeTable",
+            "werte": [
+              [
+                0.0,
+                -1.0
+              ],
+              [
+                0.02,
+                0.0
+              ],
+              [
+                1.0,
+                0.0
+              ]
+            ]
+          },
+          "notiz": [
+            "-1 = an, solange ein Triebwerk laeuft."
+          ]
         }
       ]
     },
@@ -1927,7 +1979,7 @@
       "name": "FPS E-Jets",
       "notiz": [
         "E170/E175/E190/E195 von FlightPanels Studio (frueher SSG). Quellen: X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG) und winctrl.",
-        "Enteisung fehlt bewusst: Es gibt nur OFF-Lampen (`ice_*_fail`), die ohne Strom auch dunkel sind."
+        "Enteisung: Die Tasten kennen nur AUTO (dunkel) und OFF (Lampe `ice_*_fail`). OFF = aus, AUTO bleibt unbekannt."
       ],
       "title_match": [],
       "probe_dataref": "SSG/EJET/LIGHTS/nav_lights_sw",
@@ -2065,6 +2117,45 @@
               [
                 4.0,
                 10.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "SSG/EJET/ANTICE/ice_eng1_fail",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                1.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "SSG/EJET/ANTICE/ice_eng2_fail",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                1.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "SSG/EJET/ANTICE/ice_wing_fail",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                1.0,
+                0.0
               ]
             ]
           }
@@ -2261,6 +2352,60 @@
           "dataref": "XCrafts/light/inspection_switch",
           "mapping": {
             "art": "Passthrough"
+          }
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "sim/cockpit2/ice/cowling_thermal_anti_ice_per_engine[0]",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          },
+          "notiz": [
+            "Drei unabhaengige Panel-Profile (E195/E-Jets): ungleich 1 = OFF-Lampe an."
+          ]
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "sim/cockpit2/ice/cowling_thermal_anti_ice_per_engine[1]",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "sim/cockpit2/ice/ice_surface_hot_bleed_air_on",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
           }
         }
       ]
@@ -2853,7 +2998,7 @@
       "name": "FlightFactor A350",
       "notiz": [
         "Quelle: X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG). AP-Modi kommen wie bei ToLiss aus `AirbusFBW/…` (winctrl).",
-        "Enteisung fehlt bewusst: Es gibt nur OFF-Lampen, die ohne Strom auch dunkel sind."
+        "Enteisung: Tasten 117/119/120/121 (kpcrew). Gedrueckt = an. 0 heisst bei Triebwerk und Fluegel nur „nicht von Hand“ (die Automatik kann trotzdem enteisen) und bleibt unbekannt; bei den Sonden ist 0 = AUTO, also an, solange ein Triebwerk laeuft."
       ],
       "title_match": [],
       "probe_dataref": "1-sim/misc/AP1status",
@@ -2967,6 +3112,62 @@
           "notiz": [
             "0 = gesetzt (Schreibweise so im Flugzeug)."
           ]
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "1-sim/119/button",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "1-sim/120/button",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "1-sim/117/button",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "AddonPitot",
+          "dataref": "1-sim/121/button",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                -1.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
         }
       ]
     },
@@ -3511,6 +3712,184 @@
           "dataref": "FJS/732/AntiIce/PitotStaticSwitchA",
           "mapping": {
             "art": "Passthrough"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Aerobask Phenom 300",
+      "notiz": [
+        "Schalter aus dem Honeycomb-Profil fuer die E55P (xa-honeycomb): Triebwerke 1 = an, WINGSTAB 2 = an. Mittelstellung WINGSTAB und der Sonden-Drehknopf sind nicht belegt.",
+        "Autopilot und Lichter kommen aus den Standard-Datarefs."
+      ],
+      "title_match": [],
+      "probe_dataref": "aerobask/iceprot/sw_eng1",
+      "titel_und_probe": false,
+      "overrides": [
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "aerobask/iceprot/sw_eng1",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "aerobask/iceprot/sw_eng2",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "aerobask/iceprot/sw_wingstab",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                1.0
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sukhoi Superjet 100",
+      "notiz": [
+        "Datarefs aus dem oeffentlichen Quelltext des Flugzeugs (ssj100-xp12). Ein Schalter bedient beide Kabinenschilder, ein Schalter beide Triebwerkseinlaeufe."
+      ],
+      "title_match": [],
+      "probe_dataref": "but/ice/pitot",
+      "titel_und_probe": false,
+      "overrides": [
+        {
+          "field": "HdgLampe",
+          "dataref": "AP/hdg",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777Lnav",
+          "dataref": "AP/lnav",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "FfAnschnallzeichen",
+          "dataref": "info/seatbelts",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              2.0
+            ]
+          }
+        },
+        {
+          "field": "FfRauchverbot",
+          "dataref": "info/nosmoke",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              2.0
+            ]
+          }
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "but/ice/inlet",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "but/ice/inlet",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "but/ice/wing",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "AddonPitot",
+          "dataref": "but/ice/pitot",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
           }
         }
       ]

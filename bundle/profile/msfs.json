@@ -54,6 +54,60 @@
     {"feld": "anschnallzeichen", "quellen": ["L:TOGGLE_PAX_BELTS"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 2}, {"roh": 1, "stufe": 0}, {"roh": 2, "stufe": 1}]}},
     {"feld": "rauchverbot", "quellen": ["L:TOGGLE_PAX_SMKG"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 2}, {"roh": 1, "stufe": 0}, {"roh": 2, "stufe": 1}]}}
    ]
+  },
+  {
+   "name": "iniBuilds A300-600",
+   "notiz": ["Lampen und Schalter aus HubHop (IniBuilds A300), 23.12.2026. In 9 Fluegen standen AP, NAV, Anflug und Gurt im Standard durchgehend auf aus. V/L-Lampe zaehlt als Anflug wie bei den anderen Mustern. Gurt 0=OFF 1=ON, Rauchverbot 0=ON 1=AUTO 2=OFF (beide Richtungen so belegt); eine 0 gilt erst, wenn der Schalter einmal anders stand."],
+   "erkennung": {"titel_enthaelt_alle": ["a300"]},
+   "regeln": [
+    {"feld": "ap_master", "quellen": ["L:INI_ap1_on", "L:INI_ap2_on"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "ap_heading", "quellen": ["L:INI_MCU_HDG_SEL_LIGHT"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "ap_altitude", "quellen": ["L:INI_MCU_ALTTUDE_HOLD_LIGHT"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "ap_nav", "quellen": ["L:INI_MCU_NAV_LIGHT"], "abbildung": {"art": "ungleich_null"}},
+    {"feld": "ap_approach", "quellen": ["L:INI_MCU_LOC_LIGHT", "L:INI_MCU_LAND_LIGHT"], "abbildung": {"art": "ungleich_null"}},
+    {"feld": "licht_wing", "quellen": ["L:INI_WING_LIGHT_SWITCH"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "anschnallzeichen", "quellen": ["L:INI_SEATBELTS_SWITCH"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 0}, {"roh": 1, "stufe": 2}]}},
+    {"feld": "rauchverbot", "quellen": ["L:INI_NO_SMOKING_SWITCH"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 2}, {"roh": 1, "stufe": 1}, {"roh": 2, "stufe": 0}]}},
+    {"feld": "xpdr_modus", "quellen": ["L:INI_tcas_mode_pedestal"], "abbildung": {"art": "beschriftung", "tabelle": [{"roh": 0, "text": "STBY"}, {"roh": 1, "text": "ALT"}, {"roh": 2, "text": "TA-RA"}, {"roh": 3, "text": "TA"}]}}
+   ]
+  },
+  {
+   "name": "iniBuilds L-1011",
+   "notiz": ["Tastenlampen aus HubHop (IniBuilds L-1011, Output „Button Light“), 23.12.2026. Im Flug vom 14.05.2026 waren alle fuenf Standardwerte tot. VOR und INS zaehlen als NAV, ILS als Anflug."],
+   "erkennung": {"titel_enthaelt_alle": ["l1011"]},
+   "regeln": [
+    {"feld": "ap_master", "quellen": ["L:SWITCH_AFCS_AP_A"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "ap_heading", "quellen": ["L:SWITCH_AFCS_HDG"], "abbildung": {"art": "ungleich_null"}},
+    {"feld": "ap_altitude", "quellen": ["L:SWITCH_AFCS_ALT"], "abbildung": {"art": "ungleich_null"}},
+    {"feld": "ap_nav", "quellen": ["L:SWITCH_AFCS_VOR", "L:SWITCH_AFCS_INS"], "abbildung": {"art": "ungleich_null"}},
+    {"feld": "ap_approach", "quellen": ["L:SWITCH_AFCS_ILS"], "abbildung": {"art": "ungleich_null"}},
+    {"feld": "anschnallzeichen", "quellen": ["L:SWITCH_SEATBELT_LIGHT"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 0}, {"roh": 1, "stufe": 2}]}},
+    {"feld": "rauchverbot", "quellen": ["L:SWITCH_SMOKING_LIGHT"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 0}, {"roh": 1, "stufe": 2}]}}
+   ]
+  },
+  {
+   "name": "Just Flight Avro RJ",
+   "notiz": ["Lampen aus HubHop (Just Flight Avro RJ und BAE146, gleiche Namensfamilie), 23.12.2026. HDG/ALT/LNAV nur am BAE146 belegt, darum mit Standard; NAV war im Standard tot und bleibt unbekannt, bis die Lampe einmal leuchtet."],
+   "erkennung": {"titel_enthaelt_alle": ["just flight", "rj"]},
+   "regeln": [
+    {"feld": "ap_master", "quellen": ["L:MCP_Mode_NAV1_il1", "L:MCP_Mode_AP_iL"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "ap_heading", "quellen": ["L:MCP_Mode_HDG_iL"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "ap_altitude", "quellen": ["L:MCP_Mode_ALT_iL"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "ap_nav", "quellen": ["L:MCP_Mode_LNAV_iL"], "abbildung": {"art": "ungleich_null"}},
+    {"feld": "ap_approach", "quellen": ["L:MCP_Mode_APP_il", "L:MCP_Mode_VL_il"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true}
+   ]
+  },
+  {
+   "name": "Just Flight BAe 146",
+   "notiz": ["Lampen aus HubHop (Just Flight BAE146, Output), 23.12.2026. V/L und GSL (Gleitpfad) zaehlen als Anflug."],
+   "erkennung": {"titel_enthaelt_alle": ["just flight", "146"]},
+   "regeln": [
+    {"feld": "ap_master", "quellen": ["L:MCP_Mode_AP_iL"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "ap_heading", "quellen": ["L:MCP_Mode_HDG_iL"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "ap_altitude", "quellen": ["L:MCP_Mode_ALT_iL"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "ap_nav", "quellen": ["L:MCP_Mode_LNAV_iL"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "ap_approach", "quellen": ["L:MCP_Mode_VL_il", "L:MCP_Mode_GSL_il"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true}
+   ]
   }
  ]
 }

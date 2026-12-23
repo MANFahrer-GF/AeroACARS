@@ -964,7 +964,7 @@ impl MsfsAdapter {
     }
 
     /// Latest PMDG 777X cockpit state, if a PMDG 777 is loaded
-    /// AND the SDK is enabled in `777X_Options.ini`. Same on-
+    /// AND the SDK is enabled in `777_Options.ini`. Same on-
     /// demand decoding semantics as the NG3 variant.
     pub fn pmdg_x777_snapshot(&self) -> Option<crate::pmdg::x777::Pmdg777XSnapshot> {
         let g = self.shared.pmdg.lock();
@@ -974,7 +974,7 @@ impl MsfsAdapter {
     }
 
     /// Latest PMDG NG3 cockpit state, if a PMDG 737 is loaded AND
-    /// the SDK is enabled in `737NG3_Options.ini`. Returns the
+    /// the SDK is enabled in `737_Options.ini`. Returns the
     /// "useful subset" view (`Pmdg738Snapshot`), not the raw 916-
     /// byte struct — so callers don't have to know about layout.
     /// `None` when no PMDG NG3 is loaded or no data has arrived yet.
@@ -1486,6 +1486,7 @@ fn run_dispatch(
     // zusammenfassen, bevor der 3-s-Streamer sie abtastet (sim_core::lampen).
     let mut halter_warning = sim_core::lampen::LampenHalter::default();
     let mut halter_caution = sim_core::lampen::LampenHalter::default();
+    let mut titel_waechter = crate::flugzeugwechsel::TitelWaechter::default();
     // 26.10.2026: Standard-Anschnallzeichen erst nach einmal AN gueltig.
     let mut anschnall_sperre = telemetry::StandardAnschnallSperre::default();
     let simulator = kind.as_simulator();
@@ -2396,6 +2397,19 @@ fn run_dispatch(
                                     &mut z,
                                 );
                             }
+                            // 23.12.2026: Flugzeugwechsel ohne `SimStart` — sonst
+                            // bleibt der Ordner des vorigen Flugzeugs stehen.
+                            let schritt =
+                                titel_waechter.melden(snap.aircraft_title.as_deref(), Instant::now());
+                            if schritt == crate::flugzeugwechsel::Schritt::Gewechselt {
+                                shared.pmdg.lock().air_path = None;
+                                anschnall_sperre = telemetry::StandardAnschnallSperre::default();
+                            }
+                            if schritt != crate::flugzeugwechsel::Schritt::Nichts {
+                                if let Err(e) = conn.request_aircraft_loaded() {
+                                    tracing::warn!(error = %e, "re-request AircraftLoaded failed");
+                                }
+                            }
                             *shared.snapshot.lock() = Some(snap);
                         }
                         TOUCHDOWN_REQUEST_ID => {
@@ -2707,7 +2721,7 @@ fn run_dispatch(
                         pmdg_sperre = Some((Instant::now() + Duration::from_secs(5), variant));
                         tracing::warn!(
                             error = %e,
-                            "PMDG NG3 ClientData subscription failed (SDK probably not enabled in 737NG3_Options.ini)"
+                            "PMDG NG3 ClientData subscription failed (SDK probably not enabled in 737_Options.ini)"
                         );
                     } else {
                         tracing::info!("PMDG NG3 ClientData subscription registered");
@@ -2719,7 +2733,7 @@ fn run_dispatch(
                         pmdg_sperre = Some((Instant::now() + Duration::from_secs(5), variant));
                         tracing::warn!(
                             error = %e,
-                            "PMDG 777X ClientData subscription failed (SDK probably not enabled in 777X_Options.ini)"
+                            "PMDG 777X ClientData subscription failed (SDK probably not enabled in 777_Options.ini)"
                         );
                     } else {
                         tracing::info!("PMDG 777X ClientData subscription registered");

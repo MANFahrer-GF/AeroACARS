@@ -380,6 +380,38 @@ mod tests {
         assert_eq!(belts(0.0), Some(2));
     }
 
+    /// Zweite Suchrunde 23.12.2026: Titel aus echten Fluegen (ausser 146).
+    #[test]
+    fn eingebaute_profile_a300_l1011_rj_146() {
+        let d = lesen(EINGEBAUT).unwrap();
+        let p = |titel: &str| erkennen(&d.profile, titel, "", None).unwrap_or_else(|| panic!("{titel}"));
+        for (titel, name) in [
+            ("A300 Freighter (PW)", "iniBuilds A300-600"),
+            ("L1011-500 Standard Cabin", "iniBuilds L-1011"),
+            ("Just Flight RJ85 Lufthansa", "Just Flight Avro RJ"),
+            ("Just Flight 146-200 Flybe", "Just Flight BAe 146"),
+        ] {
+            assert_eq!(crate::AircraftProfile::detect_mit_pfad(titel, "", None), crate::AircraftProfile::Default, "{titel}");
+            assert_eq!(p(titel).name, name);
+        }
+        for fremd in ["A330-300 (RR)", "A321", "Boeing 747 Supertanker"] {
+            assert!(erkennen(&d.profile, fremd, "", None).is_none(), "{fremd}");
+        }
+        let mut lauf = Lauf::default();
+        let mut a300 = |werte: &[(&str, f64)]| {
+            let mut s = SimSnapshot { autopilot_nav: Some(false), autopilot_approach: Some(false), ..Default::default() };
+            lauf.anwenden(p("A300 Freighter (PW)"), &w(werte), &mut s);
+            s
+        };
+        let still = a300(&[("L:INI_SEATBELTS_SWITCH", 0.0), ("L:INI_NO_SMOKING_SWITCH", 0.0)]);
+        assert_eq!((still.autopilot_nav, still.autopilot_approach, still.seatbelts_sign, still.no_smoking_sign), (None, None, None, None));
+        let an = a300(&[("L:INI_ap2_on", 1.0), ("L:INI_MCU_NAV_LIGHT", 1.0), ("L:INI_MCU_LOC_LIGHT", 1.0), ("L:INI_SEATBELTS_SWITCH", 1.0), ("L:INI_NO_SMOKING_SWITCH", 1.0), ("L:INI_tcas_mode_pedestal", 2.0)]);
+        assert_eq!((an.autopilot_master, an.autopilot_nav, an.autopilot_approach), (Some(true), Some(true), Some(true)));
+        assert_eq!((an.seatbelts_sign, an.no_smoking_sign, an.xpdr_mode_label.as_deref()), (Some(2), Some(1), Some("TA-RA")));
+        let aus = a300(&[("L:INI_SEATBELTS_SWITCH", 0.0), ("L:INI_NO_SMOKING_SWITCH", 0.0), ("L:INI_MCU_NAV_LIGHT", 0.0)]);
+        assert_eq!((aus.seatbelts_sign, aus.no_smoking_sign, aus.autopilot_nav), (Some(0), Some(2), Some(false)));
+    }
+
     #[test]
     fn erkennung_titel_icao_pfad() {
         let d = lesen(PROBE).unwrap();

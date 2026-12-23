@@ -279,6 +279,9 @@ pub enum FieldId {
     TolissWingAntiIce,
     TolissEng1AntiIce,
     TolissEng2AntiIce,
+    /// Sondenheizung eines Add-ons (nur aus Profilen): 1 an, 0 aus,
+    /// [`AN_WENN_TRIEBWERK`] = AUTO oder dunkle OFF-Lampe.
+    AddonPitot,
     /// `1-sim/ckpt/lampsGlow/cptCAUTION` — FF777, gemessen 0/1.
     Ff777MasterCaution,
     /// `sim/cockpit2/annunciators/master_warning|master_caution` — Standard;
@@ -1050,6 +1053,10 @@ pub const CATALOG: &[DatarefEntry] = &[
         field: FieldId::TolissEng2AntiIce,
     },
     DatarefEntry {
+        name: "but/ice/pitot",
+        field: FieldId::AddonPitot,
+    },
+    DatarefEntry {
         name: "1-sim/ckpt/lampsGlow/cptCAUTION",
         field: FieldId::Ff777MasterCaution,
     },
@@ -1588,6 +1595,7 @@ pub struct XPlaneState {
     pub toliss_wing_anti_ice: Option<bool>,
     pub toliss_eng1_anti_ice: Option<bool>,
     pub toliss_eng2_anti_ice: Option<bool>,
+    pub addon_pitot: Option<f32>,
     pub ff777_master_caution: Option<bool>,
     /// HDG/ALT/NAV/APPR der Standard-Datarefs: schon einmal AN in diesem
     /// Flugzeug? Add-ons mit eigenem Autopiloten lassen sie dauerhaft auf 0.
@@ -1855,6 +1863,10 @@ fn toliss_autobrake_label(
     })
 }
 
+/// Profilwert fuer [`FieldId::AddonPitot`]: an, solange ein Triebwerk laeuft,
+/// sonst unbekannt (ohne Strom ist auch eine OFF-Lampe dunkel).
+pub const AN_WENN_TRIEBWERK: f32 = -1.0;
+
 /// Add-on-Quelle: ein Dataref, den nur bestimmte Flugzeuge haben.
 ///
 /// Befund 27.09.2026 (X-Plane-12-Demo, gemessen): RREF liefert fuer JEDEN
@@ -1914,6 +1926,7 @@ pub fn addon_quelle(field: FieldId) -> bool {
             | FieldId::TolissWingAntiIce
             | FieldId::TolissEng1AntiIce
             | FieldId::TolissEng2AntiIce
+            | FieldId::AddonPitot
             | FieldId::Ff777MasterCaution
             | FieldId::Ff777ApL
             | FieldId::Ff777ApR
@@ -2062,6 +2075,7 @@ impl XPlaneState {
             FieldId::TolissWingAntiIce => self.toliss_wing_anti_ice = None,
             FieldId::TolissEng1AntiIce => self.toliss_eng1_anti_ice = None,
             FieldId::TolissEng2AntiIce => self.toliss_eng2_anti_ice = None,
+            FieldId::AddonPitot => self.addon_pitot = None,
             FieldId::Ff777MasterCaution => self.ff777_master_caution = None,
             FieldId::Ff777ApL => self.ff777_ap_l = None,
             FieldId::Ff777ApR => self.ff777_ap_r = None,
@@ -2262,6 +2276,7 @@ impl XPlaneState {
             FieldId::TolissWingAntiIce => self.toliss_wing_anti_ice = Some(value > 0.5),
             FieldId::TolissEng1AntiIce => self.toliss_eng1_anti_ice = Some(value > 0.5),
             FieldId::TolissEng2AntiIce => self.toliss_eng2_anti_ice = Some(value > 0.5),
+            FieldId::AddonPitot => self.addon_pitot = Some(value),
             FieldId::Ff777MasterCaution => self.ff777_master_caution = Some(value > 0.5),
             FieldId::StdMasterWarning => {
                 if value > 0.5 || self.std_master_warning.is_some() {
@@ -2798,7 +2813,14 @@ impl XPlaneState {
             avionics_master: Some(self.avionics_master),
             // vPilot gibt es nur für MSFS/P3D; X-Plane meldet keinen COM-Strom.
             com_strom: None,
-            pitot_heat: Some(self.pitot_heat),
+            pitot_heat: match self.addon_pitot {
+                None => Some(self.pitot_heat),
+                Some(v) if v < 0.0 => {
+                    (self.eng1_running || self.eng2_running || self.eng3_running || self.eng4_running)
+                        .then_some(true)
+                }
+                Some(v) => Some(v > 0.5),
+            },
             // Zibo/Laminar-737 (Doku „ANTI ICE SWITCHES“) und ToLiss, sonst der
             // Standard-Schalter ab dem ersten Einschalten.
             engine_anti_ice: match (

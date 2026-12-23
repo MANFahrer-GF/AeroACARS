@@ -40,6 +40,8 @@ mod adapter;
 /// MSFS-2024-Input-Events (B:-Variablen): Deutung + Ablauf, plattformunabhaengig.
 pub mod eingabe_events;
 pub mod facility;
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+mod flugzeugwechsel;
 /// Frist fuer einen Handle ohne Lebenszeichen — plattformunabhaengig.
 pub(crate) mod handle_frist;
 /// „Flugzeug vermessen": Messkanal fuer L:/A:-Variablen, plattformunabhaengig.

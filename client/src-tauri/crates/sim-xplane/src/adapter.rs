@@ -2100,6 +2100,7 @@ mod plugin2_loopback_tests {
             || name.starts_with("XCrafts/")
             || name.starts_with("AKD/")
             || name.starts_with("afm/cj/")
+            || name.starts_with("but/ice/")
             || name == "1-sim/misc/AP1status"
             || name.starts_with("DWSim/")
             || name == "AirbusFBW/AP1Engage"
