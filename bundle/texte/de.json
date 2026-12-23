@@ -1916,7 +1916,7 @@
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
     "neu_verstanden": "Verstanden",
-    "neu_text": "AeroACARS liest jetzt bei viel mehr Flugzeugen die echten Schalter und Lampen, zum Beispiel bei Rotate MD-11, Felis 747, Q400, ATR 72 und Falcon 8X: Autopilot, Schubautomatik, Warnlampen, Enteisung und Lichter. Was ein Flugzeug nicht eindeutig meldet, steht als unbekannt da und nicht mehr als aus."
+    "neu_text": "AeroACARS zeigt die Autopilot-Betriebsarten jetzt bei viel mehr Flugzeugen als Text, zum Beispiel bei iniBuilds A300, Boeing 787, ATR 72, ToLiss, Zibo und Q400. Dazu kommen weitere Schalter und Lampen. Was ein Flugzeug nicht eindeutig meldet, bleibt leer."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",
@@ -2688,10 +2688,13 @@
     "inactive_hint": "Lade ein PMDG-Flugzeug (737 / 777), dann erscheinen hier Live-Cockpit-Daten direkt aus der PMDG-SDK.",
     "sdk_disabled_title": "PMDG erkannt, aber SDK noch nicht aktiviert",
     "sdk_disabled_explanation": "Damit AeroACARS FMA, MCP-Werte, V-Speeds und FMC-Daten direkt aus dem Cockpit lesen kann, muss in der PMDG-Options-Datei eine Zeile ergänzt werden. Dauert 30 Sekunden:",
-    "step_close_msfs": "MSFS schließen.",
-    "step_open_options_ini": "Diese Datei mit Notepad öffnen:",
-    "step_add_lines": "Diese zwei Zeilen am Ende einfügen:",
-    "step_save_restart": "Speichern, MSFS neu starten, Flug neu laden — fertig.",
+    "step_close_msfs": "Das PMDG-Flugzeug einmal in MSFS laden (erst dann gibt es die Datei), danach MSFS ganz beenden. Bei offenem Simulator überschreibt PMDG die Änderung.",
+    "step_open_options_ini": "Den Ordner deiner MSFS-Version öffnen (Pfad in die Adresszeile des Explorers kopieren):",
+    "step_file": "Darin den Ordner deiner Variante öffnen und im Unterordner „work“ diese Datei mit Notepad öffnen:",
+    "step_file_alt": "ältere Fassungen: {{datei}}",
+    "guide_title": "So schaltest du die PMDG-Daten frei",
+    "step_add_lines": "Diese zwei Zeilen am Ende einfügen. Gibt es [SDK] schon, nur die zweite Zeile darunter ergänzen:",
+    "step_save_restart": "Speichern, MSFS starten, Flugzeug laden. Hier steht dann „live“. Für jede Variante, die du fliegst, einmal wiederholen.",
     "last_packet": "Letztes Datenpaket",
     "subscription": "Subscription",
     "active_hint": "Premium-Cockpit-Daten fließen — FMA, MCP, V-Speeds und FMC-Werte werden im Activity-Log angezeigt und im PIREP gespeichert.",

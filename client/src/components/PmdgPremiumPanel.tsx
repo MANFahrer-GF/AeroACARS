@@ -135,6 +135,15 @@ export function PmdgPremiumPanel({ simState, simSnapshot }: Props) {
         </p>
       )}
 
+      {/* Anleitung immer erreichbar, solange noch keine Daten kommen —
+          nicht erst, wenn die Warnung greift. */}
+      {!showSdkWarning && !status.ever_received && (
+        <details className="pmdg-panel__guide">
+          <summary>{t("pmdg_panel.guide_title")}</summary>
+          <SdkSchritte variante={status.variant} />
+        </details>
+      )}
+
       {/* PMDG loaded but SDK probably not enabled */}
       {variantLabel && showSdkWarning && (
         <div className="pmdg-panel__warning">
@@ -142,25 +151,7 @@ export function PmdgPremiumPanel({ simState, simSnapshot }: Props) {
             ⚠️ {t("pmdg_panel.sdk_disabled_title")}
           </p>
           <p>{t("pmdg_panel.sdk_disabled_explanation")}</p>
-          <ol className="pmdg-panel__steps">
-            <li>{t("pmdg_panel.step_close_msfs")}</li>
-            <li>
-              {t("pmdg_panel.step_open_options_ini")}{" "}
-              <code className="pmdg-panel__code">
-                {status.variant === "ng3"
-                  ? "pmdg-aircraft-738\\work\\737NG3_Options.ini"
-                  : "pmdg-aircraft-77er\\work\\777X_Options.ini"}
-              </code>
-            </li>
-            <li>
-              {t("pmdg_panel.step_add_lines")}
-              <pre className="pmdg-panel__code-block">
-{`[SDK]
-EnableDataBroadcast=1`}
-              </pre>
-            </li>
-            <li>{t("pmdg_panel.step_save_restart")}</li>
-          </ol>
+          <SdkSchritte variante={status.variant} />
         </div>
       )}
 
@@ -228,5 +219,54 @@ EnableDataBroadcast=1`}
           </p>
         )}
     </section>
+  );
+}
+
+/** Ordner, in denen PMDG seine Optionen ablegt (nicht der Community-Ordner). */
+const PMDG_ORDNER = [
+  ["MSFS 2024 (Microsoft Store)", "%LOCALAPPDATA%\\Packages\\Microsoft.Limitless_8wekyb3d8bbwe\\LocalState\\WASM\\MSFS2024"],
+  ["MSFS 2024 (Steam)", "%APPDATA%\\Microsoft Flight Simulator 2024\\WASM\\MSFS2024"],
+  ["MSFS 2020 (Microsoft Store)", "%LOCALAPPDATA%\\Packages\\Microsoft.FlightSimulator_8wekyb3d8bbwe\\LocalState\\packages"],
+  ["MSFS 2020 (Steam)", "%APPDATA%\\Microsoft Flight Simulator\\Packages"],
+] as const;
+
+const PMDG_DATEIEN = [
+  { variante: "ng3", name: "737", ordner: "pmdg-aircraft-736 / 737 / 738 / 739", datei: "737_Options.ini", alt: "737NG3_Options.ini" },
+  { variante: "x777", name: "777", ordner: "pmdg-aircraft-77er / 77w / 77l / 77f", datei: "777_Options.ini", alt: "777X_Options.ini" },
+] as const;
+
+function SdkSchritte({ variante }: { variante: PmdgStatus["variant"] }) {
+  const { t } = useTranslation();
+  const passend = PMDG_DATEIEN.filter((d) => d.variante === variante);
+  return (
+    <ol className="pmdg-panel__steps">
+      <li>{t("pmdg_panel.step_close_msfs")}</li>
+      <li>
+        {t("pmdg_panel.step_open_options_ini")}
+        {PMDG_ORDNER.map(([sim, pfad]) => (
+          <div key={sim}>
+            {sim}: <code className="pmdg-panel__code">{pfad}</code>
+          </div>
+        ))}
+      </li>
+      <li>
+        {t("pmdg_panel.step_file")}
+        {(passend.length > 0 ? passend : PMDG_DATEIEN).map((d) => (
+          <div key={d.name}>
+            {d.name}: <code className="pmdg-panel__code">{d.ordner}</code>{" "}
+            <code className="pmdg-panel__code">{d.datei}</code>{" "}
+            ({t("pmdg_panel.step_file_alt", { datei: d.alt })})
+          </div>
+        ))}
+      </li>
+      <li>
+        {t("pmdg_panel.step_add_lines")}
+        <pre className="pmdg-panel__code-block">
+{`[SDK]
+EnableDataBroadcast=1`}
+        </pre>
+      </li>
+      <li>{t("pmdg_panel.step_save_restart")}</li>
+    </ol>
   );
 }

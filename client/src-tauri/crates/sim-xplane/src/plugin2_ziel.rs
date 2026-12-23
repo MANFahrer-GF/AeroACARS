@@ -469,9 +469,7 @@ impl AdapterShared {
                             if Some(pi) != profil {
                                 continue;
                             }
-                            if let Some(m) = mapping.map(x as f32) {
-                                parsed.profilwert(CATALOG[ci].field, m);
-                            }
+                            parsed.profil_rohwert(CATALOG[ci].field, &mapping, x as f32);
                             ci
                         }
                         Rolle::Probe(_) => continue,

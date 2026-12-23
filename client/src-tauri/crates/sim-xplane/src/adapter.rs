@@ -1008,9 +1008,7 @@ fn run_listener(shared: Arc<AdapterShared>, xplane_addr: std::net::SocketAddr) {
                             &ungleich_null,
                         );
                         if gilt {
-                            if let Some(mapped) = entry.mapping.map(p.value) {
-                                parsed.profilwert(entry.field, mapped);
-                            }
+                            parsed.profil_rohwert(entry.field, &entry.mapping, p.value);
                         }
                         // seen/last reflect the RAW value X-Plane sent.
                         if let Some(slot) = seen.get_mut(p.index as usize) {
@@ -2100,6 +2098,7 @@ mod plugin2_loopback_tests {
             || name.starts_with("XCrafts/")
             || name.starts_with("AKD/")
             || name.starts_with("afm/cj/")
+            || name.starts_with("but/ice/")
             || name == "1-sim/misc/AP1status"
             || name.starts_with("DWSim/")
             || name == "AirbusFBW/AP1Engage"

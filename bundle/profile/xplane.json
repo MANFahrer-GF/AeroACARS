@@ -490,6 +490,10 @@
             "art": "Stufen",
             "werte": [
               [
+                -1.0,
+                0.0
+              ],
+              [
                 0.0,
                 1.0
               ],
@@ -508,8 +512,75 @@
             ]
           },
           "notiz": [
-            "0 OFF, 1 MIN/LO, 2 MED, 3 MAX (winctrl). Die Stellung T.O. ist nicht belegt und bleibt unbekannt."
+            "0 OFF, 1 MIN/LO, 2 MED, 3 MAX (winctrl). Die Stellung T.O. ist nicht belegt und bleibt unbekannt.",
+            "-1 = T.O. (XMidiCtrl-Profil von pilsnerish), angezeigt als RTO."
           ]
+        },
+        {
+          "field": "Ff777AltHold",
+          "dataref": "Rotate/aircraft/systems/afs_pitch_mode",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                6.0,
+                1.0
+              ],
+              [
+                7.0,
+                1.0
+              ]
+            ]
+          },
+          "notiz": [
+            "6/7 = Hoehe halten, 4 = V/S (honeycomb, kpcrew). Andere Werte sind nicht belegt und bleiben unbekannt."
+          ]
+        },
+        {
+          "field": "FmaQuer",
+          "dataref": "Rotate/aircraft/systems/afs_roll_mode",
+          "mapping": {
+            "art": "Texte",
+            "werte": [
+              [
+                1.0,
+                "NAV"
+              ],
+              [
+                4.0,
+                "HDG"
+              ]
+            ]
+          }
+        },
+        {
+          "field": "FmaSenkrecht",
+          "dataref": "Rotate/aircraft/systems/afs_pitch_mode",
+          "mapping": {
+            "art": "Texte",
+            "werte": [
+              [
+                4.0,
+                "V/S"
+              ],
+              [
+                6.0,
+                "ALT"
+              ],
+              [
+                7.0,
+                "ALT"
+              ]
+            ]
+          }
         }
       ]
     },
@@ -608,6 +679,142 @@
           "mapping": {
             "art": "Passthrough"
           }
+        },
+        {
+          "field": "FmaQuer",
+          "dataref": "laminar/B738/autopilot/pfd_hdg_mode[0]",
+          "mapping": {
+            "art": "Texte",
+            "werte": [
+              [
+                1.0,
+                "HDG SEL"
+              ],
+              [
+                2.0,
+                "VOR/LOC"
+              ],
+              [
+                3.0,
+                "LNAV"
+              ],
+              [
+                4.0,
+                "ROLLOUT"
+              ],
+              [
+                5.0,
+                "FAC"
+              ],
+              [
+                6.0,
+                "BC"
+              ]
+            ]
+          },
+          "notiz": [
+            "PFD-Zahlen aus zhsi und kpcrew; Feld mit zwei Werten, [0] = Kapitän (xpcockpit)."
+          ]
+        },
+        {
+          "field": "FmaSenkrecht",
+          "dataref": "laminar/B738/autopilot/pfd_alt_mode[0]",
+          "mapping": {
+            "art": "Texte",
+            "werte": [
+              [
+                1.0,
+                "V/S"
+              ],
+              [
+                2.0,
+                "MCP SPD"
+              ],
+              [
+                3.0,
+                "ALT ACQ"
+              ],
+              [
+                4.0,
+                "ALT HOLD"
+              ],
+              [
+                5.0,
+                "G/S"
+              ],
+              [
+                6.0,
+                "FLARE"
+              ],
+              [
+                7.0,
+                "G/P"
+              ],
+              [
+                8.0,
+                "VNAV SPD"
+              ],
+              [
+                9.0,
+                "VNAV PTH"
+              ],
+              [
+                10.0,
+                "VNAV ALT"
+              ],
+              [
+                11.0,
+                "TO/GA"
+              ]
+            ]
+          }
+        },
+        {
+          "field": "FmaSchub",
+          "dataref": "laminar/B738/autopilot/pfd_spd_mode[0]",
+          "mapping": {
+            "art": "Texte",
+            "werte": [
+              [
+                1.0,
+                "ARM"
+              ],
+              [
+                2.0,
+                "N1"
+              ],
+              [
+                3.0,
+                "MCP SPD"
+              ],
+              [
+                4.0,
+                "FMC SPD"
+              ],
+              [
+                5.0,
+                "GA"
+              ],
+              [
+                6.0,
+                "THR HLD"
+              ],
+              [
+                7.0,
+                "RETARD"
+              ]
+            ]
+          }
+        },
+        {
+          "field": "FfRauchverbot",
+          "dataref": "laminar/B738/toggle_switch/no_smoking_pos",
+          "mapping": {
+            "art": "Passthrough"
+          },
+          "notiz": [
+            "0 = aus, 1 = Auto, 2 = an (drei Quellen)."
+          ]
         }
       ]
     },
@@ -1463,6 +1670,91 @@
           "mapping": {
             "art": "Passthrough"
           }
+        },
+        {
+          "field": "FmaQuer",
+          "dataref": "FJS/Q4XP/FMA/roll_act",
+          "mapping": {
+            "art": "Texte",
+            "werte": [
+              [
+                4.0,
+                "HDG SEL"
+              ],
+              [
+                8.0,
+                "LOC"
+              ],
+              [
+                9.0,
+                "LOC"
+              ],
+              [
+                17.0,
+                "LNAV"
+              ]
+            ]
+          },
+          "notiz": [
+            "Kennzahlen wie bei HdgLampe/Ff777App oben."
+          ]
+        },
+        {
+          "field": "FmaSenkrecht",
+          "dataref": "FJS/Q4XP/FMA/pitch_act",
+          "mapping": {
+            "art": "Texte",
+            "werte": [
+              [
+                2.0,
+                "IAS"
+              ],
+              [
+                3.0,
+                "VS"
+              ],
+              [
+                4.0,
+                "ALT*"
+              ],
+              [
+                5.0,
+                "ALT"
+              ],
+              [
+                7.0,
+                "GS"
+              ],
+              [
+                8.0,
+                "GS"
+              ],
+              [
+                11.0,
+                "VNAV"
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "FJS/Q4XP/Manips/KnobWDetent_Anim[0]",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                1.0
+              ]
+            ]
+          },
+          "notiz": [
+            "Zellenenteisung: 0 = aus, 2 = heizt (fwl_q4.lua); uebrige Stellungen offen."
+          ]
         }
       ]
     },
@@ -1755,6 +2047,54 @@
           "mapping": {
             "art": "Passthrough"
           }
+        },
+        {
+          "field": "FmaQuer",
+          "dataref": "DWSim/ATR_Series/afcs/fma_lat_active[2]",
+          "mapping": {
+            "art": "Texte",
+            "werte": [
+              [
+                71.0,
+                "HDG"
+              ],
+              [
+                65.0,
+                "LNAV"
+              ],
+              [
+                82.0,
+                "VOR"
+              ],
+              [
+                67.0,
+                "LOC"
+              ]
+            ]
+          },
+          "notiz": [
+            "Drittes Zeichen des Texts wie bei HdgLampe; G steht für HDG SEL und HDG HOLD."
+          ]
+        },
+        {
+          "field": "FmaSenkrecht",
+          "dataref": "DWSim/ATR_Series/afcs/fma_vert_active[0]",
+          "mapping": {
+            "art": "Texte",
+            "werte": [
+              [
+                65.0,
+                "ALT"
+              ],
+              [
+                73.0,
+                "IAS"
+              ]
+            ]
+          },
+          "notiz": [
+            "Erstes Zeichen; V (VS/VNAV), G (GS/GA) und P sind mehrdeutig."
+          ]
         }
       ]
     },
@@ -1762,7 +2102,7 @@
       "name": "Aerobask Falcon 8X",
       "notiz": [
         "Quellen: X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG), AP-Lampen ausserdem winctrl.",
-        "Pitot fehlt bewusst: Es gibt nur eine OFF-Lampe, und die ist ohne Strom auch dunkel."
+        "Pitot: nur eine OFF-Lampe. Leuchtet sie = aus; dunkel = an, solange ein Triebwerk laeuft, sonst unbekannt (ohne Strom ist sie auch dunkel)."
       ],
       "title_match": [],
       "probe_dataref": "aerobask/otto/lit_ap",
@@ -1920,6 +2260,30 @@
               1.0
             ]
           }
+        },
+        {
+          "field": "AddonPitot",
+          "dataref": "aerobask/anti_ice/lt_probe12",
+          "mapping": {
+            "art": "DegreeTable",
+            "werte": [
+              [
+                0.0,
+                -1.0
+              ],
+              [
+                0.02,
+                0.0
+              ],
+              [
+                1.0,
+                0.0
+              ]
+            ]
+          },
+          "notiz": [
+            "-1 = an, solange ein Triebwerk laeuft."
+          ]
         }
       ]
     },
@@ -1927,7 +2291,7 @@
       "name": "FPS E-Jets",
       "notiz": [
         "E170/E175/E190/E195 von FlightPanels Studio (frueher SSG). Quellen: X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG) und winctrl.",
-        "Enteisung fehlt bewusst: Es gibt nur OFF-Lampen (`ice_*_fail`), die ohne Strom auch dunkel sind."
+        "Enteisung: Die Tasten kennen nur AUTO (dunkel) und OFF (Lampe `ice_*_fail`). OFF = aus, AUTO bleibt unbekannt."
       ],
       "title_match": [],
       "probe_dataref": "SSG/EJET/LIGHTS/nav_lights_sw",
@@ -2065,6 +2429,45 @@
               [
                 4.0,
                 10.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "SSG/EJET/ANTICE/ice_eng1_fail",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                1.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "SSG/EJET/ANTICE/ice_eng2_fail",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                1.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "SSG/EJET/ANTICE/ice_wing_fail",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                1.0,
+                0.0
               ]
             ]
           }
@@ -2262,6 +2665,76 @@
           "mapping": {
             "art": "Passthrough"
           }
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "sim/cockpit2/ice/cowling_thermal_anti_ice_per_engine[0]",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          },
+          "notiz": [
+            "Drei unabhaengige Panel-Profile (E195/E-Jets): ungleich 1 = OFF-Lampe an."
+          ]
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "sim/cockpit2/ice/cowling_thermal_anti_ice_per_engine[1]",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "sim/cockpit2/ice/ice_surface_hot_bleed_air_on",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "Ff777Lnav",
+          "dataref": "XCrafts/ERJ/autopilot/mode_hnav",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                22.0,
+                1.0
+              ]
+            ]
+          },
+          "notiz": [
+            "22 = LNAV aktiv (TouchPortal-Profil E195), sonst gilt der Standard."
+          ]
         }
       ]
     },
@@ -2853,7 +3326,7 @@
       "name": "FlightFactor A350",
       "notiz": [
         "Quelle: X-KeyPad-Profile „P_“ 4.3 (Michael Damhorst, GSG). AP-Modi kommen wie bei ToLiss aus `AirbusFBW/…` (winctrl).",
-        "Enteisung fehlt bewusst: Es gibt nur OFF-Lampen, die ohne Strom auch dunkel sind."
+        "Enteisung: Tasten 117/119/120/121 (kpcrew). Gedrueckt = an. 0 heisst bei Triebwerk und Fluegel nur „nicht von Hand“ (die Automatik kann trotzdem enteisen) und bleibt unbekannt; bei den Sonden ist 0 = AUTO, also an, solange ein Triebwerk laeuft."
       ],
       "title_match": [],
       "probe_dataref": "1-sim/misc/AP1status",
@@ -2967,6 +3440,62 @@
           "notiz": [
             "0 = gesetzt (Schreibweise so im Flugzeug)."
           ]
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "1-sim/119/button",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "1-sim/120/button",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "1-sim/117/button",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "AddonPitot",
+          "dataref": "1-sim/121/button",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                -1.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
         }
       ]
     },
@@ -3511,6 +4040,371 @@
           "dataref": "FJS/732/AntiIce/PitotStaticSwitchA",
           "mapping": {
             "art": "Passthrough"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Aerobask Phenom 300",
+      "notiz": [
+        "Schalter aus dem Honeycomb-Profil fuer die E55P (xa-honeycomb): Triebwerke 1 = an, WINGSTAB 2 = an. Mittelstellung WINGSTAB ist nicht belegt.",
+        "Autopilot und Lichter kommen aus den Standard-Datarefs."
+      ],
+      "title_match": [],
+      "probe_dataref": "aerobask/iceprot/sw_eng1",
+      "titel_und_probe": false,
+      "overrides": [
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "aerobask/iceprot/sw_eng1",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "aerobask/iceprot/sw_eng2",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "aerobask/iceprot/sw_wingstab",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "AddonPitot",
+          "dataref": "aerobask/iceprot/knob_ads_probes",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                -1.0
+              ],
+              [
+                2.0,
+                1.0
+              ]
+            ]
+          },
+          "notiz": [
+            "Drehknopf 0 = aus (kpcrew), 1 = Normalstellung, 2 heizt (X-KeyPad-Profil „P_“ 4.3)."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sukhoi Superjet 100",
+      "notiz": [
+        "Datarefs aus dem oeffentlichen Quelltext des Flugzeugs (ssj100-xp12). Ein Schalter bedient beide Kabinenschilder, ein Schalter beide Triebwerkseinlaeufe."
+      ],
+      "title_match": [],
+      "probe_dataref": "but/ice/pitot",
+      "titel_und_probe": false,
+      "overrides": [
+        {
+          "field": "HdgLampe",
+          "dataref": "AP/hdg",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "Ff777Lnav",
+          "dataref": "AP/lnav",
+          "mapping": {
+            "art": "Passthrough"
+          }
+        },
+        {
+          "field": "FfAnschnallzeichen",
+          "dataref": "info/seatbelts",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              2.0
+            ]
+          }
+        },
+        {
+          "field": "FfRauchverbot",
+          "dataref": "info/nosmoke",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              2.0
+            ]
+          }
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "but/ice/inlet",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "but/ice/inlet",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "but/ice/wing",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "AddonPitot",
+          "dataref": "but/ice/pitot",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "field": "FmaSchub",
+          "dataref": "ssj100/at/thrust_mode",
+          "mapping": {
+            "art": "Texte",
+            "werte": [
+              [
+                1.0,
+                "SPEED/MACH"
+              ],
+              [
+                2.0,
+                "CLB THRUST"
+              ],
+              [
+                3.0,
+                "DES IDLE"
+              ],
+              [
+                4.0,
+                "GA"
+              ],
+              [
+                5.0,
+                "RETARD"
+              ],
+              [
+                6.0,
+                "A.FLOOR"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Just Flight BAe 146",
+      "notiz": [
+        "Schalter aus dem X-KeyPad-Profil „P_B146“ 4.3 (Michael Damhorst, GSG), dort am",
+        "Flugzeug geprueft. `thranda/Switch` haben auch andere Thranda-Flugzeuge, darum",
+        "Titel und Probe. Im Flug vom 04.10.2026 waren Taxi- und Blitzlicht im Standard tot."
+      ],
+      "title_match": [
+        "bae",
+        "146"
+      ],
+      "probe_dataref": "thranda/Switch[43]",
+      "titel_und_probe": true,
+      "overrides": [
+        {
+          "field": "FfAnschnallzeichen",
+          "dataref": "thranda/Switch[43]",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              2.0
+            ]
+          }
+        },
+        {
+          "field": "FfRauchverbot",
+          "dataref": "thranda/Switch[86]",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              2.0
+            ]
+          }
+        },
+        {
+          "field": "FfFluegellicht",
+          "dataref": "thranda/Switch[89]",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "B738LogoLight",
+          "dataref": "thranda/Switch[90]",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "LightStrobe",
+          "dataref": "thranda/Switch[84]",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "AddonTaxi",
+          "dataref": "thranda/Switch[109]",
+          "mapping": {
+            "art": "DetentTable",
+            "werte": [
+              1.0,
+              0.0,
+              0.0
+            ]
+          },
+          "notiz": [
+            "0 = TAXI, 1 = aus, 2 = LAND."
+          ]
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "thranda/Switch[44]",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "thranda/Switch[45]",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "thranda/Switch[61]",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "AddonPitot",
+          "dataref": "thranda/Switch[60]",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              1.0
+            ]
           }
         }
       ]

@@ -46,6 +46,16 @@ pub enum Feld {
     Rauchverbot,
     Autobrake,
     XpdrModus,
+    /// Schubautomatik scharf oder an.
+    Schubautomatik,
+    MasterCaution,
+    MasterWarning,
+    /// Fluegelenteisung 0 = aus, 1 = auto (Zustand unbekannt), 2 = an.
+    FluegelEnteisung,
+    /// FMA-Spalten als Klartext.
+    FmaQuer,
+    FmaSenkrecht,
+    FmaSchub,
 }
 
 /// Wie die Rohwerte zum Feldwert werden.
@@ -61,6 +71,9 @@ pub enum Art {
     Stufen { tabelle: Vec<RohStufe> },
     /// Beschriftung aus der ersten Quelle: `roh` → `text`.
     Beschriftung { tabelle: Vec<RohText> },
+    /// Beschriftung der ersten leuchtenden Lampe; `texte` in der Reihenfolge
+    /// der `quellen`. Leuchtet keine, bleibt das Feld leer.
+    Lampen { texte: Vec<String> },
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Deserialize)]
@@ -113,6 +126,10 @@ pub struct Profil {
     pub name: String,
     pub erkennung: Erkennung,
     pub regeln: Vec<Regel>,
+    /// `L:`-Variablen, deren Bedeutung noch offen ist: laufen nur roh ins
+    /// Flug-Log (`cockpit_rohwerte`), damit echte Fluege sie klaeren.
+    #[serde(default)]
+    pub roh: Vec<String>,
     #[serde(default)]
     #[allow(dead_code)]
     notiz: Vec<String>,
@@ -145,14 +162,23 @@ pub fn lesen(json: &str) -> Result<Datei, String> {
         if e.titel_enthaelt_alle.is_empty() && e.icao.is_empty() && e.pfad_enthaelt.is_empty() {
             return Err(format!("profile/msfs.json: {} ohne Erkennung", p.name));
         }
+        let keine_lvar = |q: &String| !q.starts_with("L:") || q.len() < 3;
+        if p.roh.iter().any(keine_lvar) {
+            return Err(format!("profile/msfs.json: {} roh: nur L:-Variablen", p.name));
+        }
         for r in &p.regeln {
-            if r.quellen.is_empty() || r.quellen.iter().any(|q| !q.starts_with("L:") || q.len() < 3) {
+            if r.quellen.is_empty() || r.quellen.iter().any(keine_lvar) {
                 return Err(format!("profile/msfs.json: {} {:?}: nur L:-Variablen", p.name, r.feld));
             }
             let ja_nein = matches!(r.abbildung, Art::UngleichNull | Art::Schwelle { .. });
             let passt = match r.feld {
-                Feld::Anschnallzeichen | Feld::Rauchverbot => matches!(&r.abbildung, Art::Stufen { tabelle } if !tabelle.is_empty()),
+                Feld::Anschnallzeichen | Feld::Rauchverbot | Feld::FluegelEnteisung => matches!(&r.abbildung, Art::Stufen { tabelle } if !tabelle.is_empty()),
                 Feld::Autobrake | Feld::XpdrModus => matches!(&r.abbildung, Art::Beschriftung { tabelle } if !tabelle.is_empty()),
+                Feld::FmaQuer | Feld::FmaSenkrecht | Feld::FmaSchub => match &r.abbildung {
+                    Art::Lampen { texte } => texte.len() == r.quellen.len(),
+                    Art::Beschriftung { tabelle } => !tabelle.is_empty(),
+                    _ => false,
+                },
                 _ => ja_nein,
             };
             if !passt || (r.standard_oder && !ja_nein) {
@@ -207,7 +233,7 @@ pub fn erkennen<'a>(profile: &'a [Profil], titel: &str, icao: &str, pfad: Option
 /// die Datendefinition des Adapters.
 pub fn variablen(p: &Profil) -> Vec<&str> {
     let mut v: Vec<&str> = Vec::new();
-    for q in p.regeln.iter().flat_map(|r| &r.quellen) {
+    for q in p.regeln.iter().flat_map(|r| &r.quellen).chain(&p.roh) {
         if !v.contains(&q.as_str()) {
             v.push(q);
         }
@@ -230,6 +256,11 @@ impl Lauf {
         for (name, v) in werte {
             if *v != 0.0 && v.is_finite() {
                 self.belebt.insert(name.clone());
+            }
+        }
+        for q in &p.roh {
+            if let Some(v) = werte.get(q) {
+                s.cockpit_rohwerte.get_or_insert_with(Default::default).werte.insert(q.clone(), *v);
             }
         }
         for r in &p.regeln {
@@ -264,6 +295,8 @@ impl Lauf {
                         match r.feld {
                             Feld::Anschnallzeichen => s.seatbelts_sign = Some(t.stufe),
                             Feld::Rauchverbot => s.no_smoking_sign = Some(t.stufe),
+                            // AUTO sagt nicht, ob gerade geheizt wird.
+                            Feld::FluegelEnteisung => s.wing_anti_ice = (t.stufe != 1).then_some(t.stufe == 2),
                             _ => {}
                         }
                     }
@@ -273,12 +306,25 @@ impl Lauf {
                         match r.feld {
                             Feld::Autobrake => s.autobrake = Some(t.text.clone()),
                             Feld::XpdrModus => s.xpdr_mode_label = Some(t.text.clone()),
-                            _ => {}
+                            _ => fma_setzen(s, r.feld, Some(t.text.clone())),
                         }
                     }
                 }
+                Art::Lampen { texte } => {
+                    let an = r.quellen.iter().zip(texte).find(|(q, _)| werte.get(*q).is_some_and(|v| *v != 0.0));
+                    fma_setzen(s, r.feld, an.map(|(_, t)| t.clone()));
+                }
             }
         }
+    }
+}
+
+fn fma_setzen(s: &mut SimSnapshot, feld: Feld, text: Option<String>) {
+    match feld {
+        Feld::FmaQuer => s.fma_lateral_mode = text,
+        Feld::FmaSenkrecht => s.fma_vertical_mode = text,
+        Feld::FmaSchub => s.fma_thrust_mode = text,
+        _ => {}
     }
 }
 
@@ -299,7 +345,21 @@ fn ja_nein_setzen(s: &mut SimSnapshot, feld: Feld, an: bool, standard_oder: bool
         Feld::ApNav => s.autopilot_nav = oder(s.autopilot_nav),
         Feld::ApApproach => s.autopilot_approach = oder(s.autopilot_approach),
         Feld::ApuSchalter => s.apu_switch = oder(s.apu_switch),
-        Feld::Anschnallzeichen | Feld::Rauchverbot | Feld::Autobrake | Feld::XpdrModus => {}
+        Feld::Schubautomatik => {
+            s.autothrottle_on = oder(s.autothrottle_on);
+            // Quelle ist Schalter oder Lampe, kein Eingriffszustand.
+            s.autothrottle_is_arm = true;
+        }
+        Feld::MasterCaution => s.master_caution = oder(s.master_caution),
+        Feld::MasterWarning => s.master_warning = oder(s.master_warning),
+        Feld::Anschnallzeichen
+        | Feld::Rauchverbot
+        | Feld::Autobrake
+        | Feld::XpdrModus
+        | Feld::FluegelEnteisung
+        | Feld::FmaQuer
+        | Feld::FmaSenkrecht
+        | Feld::FmaSchub => {}
     }
 }
 
@@ -380,6 +440,132 @@ mod tests {
         assert_eq!(belts(0.0), Some(2));
     }
 
+    /// Zweite Suchrunde 23.12.2026: Titel aus echten Fluegen (ausser 146).
+    #[test]
+    fn eingebaute_profile_a300_l1011_rj_146() {
+        let d = lesen(EINGEBAUT).unwrap();
+        let p = |titel: &str| erkennen(&d.profile, titel, "", None).unwrap_or_else(|| panic!("{titel}"));
+        for (titel, name) in [
+            ("A300 Freighter (PW)", "iniBuilds A300-600"),
+            ("L1011-500 Standard Cabin", "iniBuilds L-1011"),
+            ("Just Flight RJ85 Lufthansa", "Just Flight Avro RJ"),
+            ("Just Flight 146-200 Flybe", "Just Flight BAe 146"),
+        ] {
+            assert_eq!(crate::AircraftProfile::detect_mit_pfad(titel, "", None), crate::AircraftProfile::Default, "{titel}");
+            assert_eq!(p(titel).name, name);
+        }
+        for fremd in ["A330-300 (RR)", "A321"] {
+            assert!(erkennen(&d.profile, fremd, "", None).is_none(), "{fremd}");
+        }
+        let mut lauf = Lauf::default();
+        let mut a300 = |werte: &[(&str, f64)]| {
+            let mut s = SimSnapshot { autopilot_nav: Some(false), autopilot_approach: Some(false), ..Default::default() };
+            lauf.anwenden(p("A300 Freighter (PW)"), &w(werte), &mut s);
+            s
+        };
+        let still = a300(&[("L:INI_SEATBELTS_SWITCH", 0.0), ("L:INI_NO_SMOKING_SWITCH", 0.0)]);
+        assert_eq!((still.autopilot_nav, still.autopilot_approach, still.seatbelts_sign, still.no_smoking_sign), (None, None, None, None));
+        let an = a300(&[("L:INI_ap2_on", 1.0), ("L:INI_MCU_NAV_LIGHT", 1.0), ("L:INI_MCU_LOC_LIGHT", 1.0), ("L:INI_SEATBELTS_SWITCH", 1.0), ("L:INI_NO_SMOKING_SWITCH", 1.0), ("L:INI_tcas_mode_pedestal", 2.0)]);
+        assert_eq!((an.autopilot_master, an.autopilot_nav, an.autopilot_approach), (Some(true), Some(true), Some(true)));
+        assert_eq!((an.seatbelts_sign, an.no_smoking_sign, an.xpdr_mode_label.as_deref()), (Some(2), Some(1), Some("TA-RA")));
+        let aus = a300(&[("L:INI_SEATBELTS_SWITCH", 0.0), ("L:INI_NO_SMOKING_SWITCH", 0.0), ("L:INI_MCU_NAV_LIGHT", 0.0)]);
+        assert_eq!((aus.seatbelts_sign, aus.no_smoking_sign, aus.autopilot_nav), (Some(0), Some(2), Some(false)));
+    }
+
+    /// Dritte Suchrunde 23.12.2026: Titel aus echten Fluegen.
+    #[test]
+    fn eingebaute_profile_dritte_runde() {
+        let d = lesen(EINGEBAUT).unwrap();
+        let p = |titel: &str, icao: &str| erkennen(&d.profile, titel, icao, None).unwrap_or_else(|| panic!("{titel}"));
+        for (titel, icao, name) in [
+            ("Boeing 747-8i Asobo", "B748", "Microsoft Boeing 747-8"),
+            ("Boeing 747 Supertanker", "B744", "Boeing 747 Supertanker"),
+            ("DCDesigns_Concorde", "", "DC Designs Concorde"),
+            ("A400M Cargo", "A400M", "iniBuilds A400M"),
+            ("mg hjet ha420 [Preset Default]", "HA420", "HondaJet HA420"),
+            ("Citation X Winglets", "C750", "FlightFX Citation X"),
+            ("N15TZ", "C750", "FlightFX Citation X"),
+            ("Cessna C680: HB-SOV", "C680+", "Skyward Citation Sovereign"),
+            ("LEARJET 35A MEDEVAC", "35A", "Learjet 35A"),
+            ("Black Square B60 Duke D-IWEL", "BE60", "Black Square Duke"),
+            ("Cessna 414AW N110VE Clean GTN 750Xi", "414AW", "Flysimware Cessna 414A"),
+            ("Boeing 787-10 Vietnam Airlines", "B78X", "Boeing 787"),
+            ("Boeing 787-9 (RR) Scoot ", "B789", "Boeing 787"),
+            ("Fly The Maddog X MD-88 20th", "MD88", "Fly the Maddog X"),
+        ] {
+            assert_eq!(crate::AircraftProfile::detect_mit_pfad(titel, icao, None), crate::AircraftProfile::Default, "{titel}");
+            assert_eq!(p(titel, icao).name, name);
+        }
+        let mit = |titel: &str, icao: &str, werte: &[(&str, f64)]| {
+            let mut s = SimSnapshot::default();
+            Lauf::default().anwenden(p(titel, icao), &w(werte), &mut s);
+            s
+        };
+        let fma = |s: &SimSnapshot| {
+            (s.fma_lateral_mode.clone().unwrap_or_default(), s.fma_vertical_mode.clone().unwrap_or_default())
+        };
+        let t = |a: &str, b: &str| (a.to_string(), b.to_string());
+
+        let s = mit("Boeing 747-8i Asobo", "B748", &[("L:AP_LNAV_ACTIVE", 1.0), ("L:AP_VNAV_ACTIVE", 1.0), ("L:AP_SPD_ACTIVE", 1.0), ("L:Generic_Master_Caution_Active", 1.0), ("L:AP_APP_ARMED", 1.0)]);
+        assert_eq!(fma(&s), t("LNAV", "VNAV"));
+        assert_eq!((s.fma_thrust_mode.as_deref(), s.master_caution, s.autopilot_nav), (Some("SPD"), Some(true), Some(true)));
+        assert_eq!(s.cockpit_rohwerte.unwrap().werte.get("L:AP_APP_ARMED"), Some(&1.0));
+        let s = mit("ATR 72-600 Passenger", "", &[("L:MSATR_FGCP_STAT_HDG_SEL", 1.0), ("L:MSATR_FGCP_STAT_IAS", 1.0), ("L:MSATR_ELTS_WING", 1.0)]);
+        assert_eq!((fma(&s), s.light_wing), (t("HDG SEL", "IAS"), Some(true)));
+        let s = mit("A300 Freighter (PW)", "", &[("L:INI_MCU_NAV_LIGHT", 1.0), ("L:INI_MCU_LEVEL_CHANGE_LIGHT", 1.0)]);
+        assert_eq!(fma(&s), t("NAV", "LVL CHG"));
+        let s = mit("L1011-500 Standard Cabin", "", &[("L:SWITCH_AFCS_INS", 1.0), ("L:SWITCH_AFCS_ALT", 1.0), ("L:SWITCH_AFCS_AT", 1.0)]);
+        assert_eq!((fma(&s), s.autothrottle_on, s.autothrottle_is_arm), (t("INS", "ALT"), Some(true), true));
+        let s = mit("Just Flight RJ85 Lufthansa", "", &[("L:L_COAMING_MWS_Red_il", 1.0), ("L:MCP_Mode_VS_iL", 1.0), ("L:OVHD_CTR_LWR_FastenBelts", 2.0)]);
+        assert_eq!((s.master_warning, fma(&s), s.seatbelts_sign), (Some(true), t("", "V/S"), None));
+        assert_eq!(s.cockpit_rohwerte.unwrap().werte.get("L:OVHD_CTR_LWR_FastenBelts"), Some(&2.0));
+        let s = mit("Citation X", "C750", &[("L:ATS_IS_ON", 1.0)]);
+        assert_eq!(s.autothrottle_on, Some(true));
+        let s = mit("Citation X", "C750", &[("L:switch_seatBelt", 1.0)]);
+        assert_eq!(s.seatbelts_sign, Some(0), "0 = an, 1 = aus");
+        let s = mit("DCDesigns_Concorde", "", &[("L:AP_LAT_MODE", 8.0), ("L:AP_VERT_MODE", 6.0), ("L:AP_LONG_MODE", 3.0)]);
+        assert_eq!((fma(&s), s.fma_thrust_mode.as_deref()), (t("VOR/LOC", "MAX CRUISE"), Some("MACH HOLD")));
+        let s = mit("Fly The Maddog X MD-88 20th", "MD88", &[("L:md_ipc_fma_roll_mode", 16.0), ("L:md_ipc_fma_pitch_mode", 18.0), ("L:md_ipc_fma_at_mode", 5.0)]);
+        assert_eq!((fma(&s), s.fma_thrust_mode), (t("NAV TRK", "VNAV DES"), None), "5 ist nicht belegt");
+        // 787: „scharf“ bleibt roh und schaltet keinen Modus.
+        let s = mit("Boeing 787-9 (RR) Scoot ", "B789", &[("L:AP_LNAV_ARMED", 1.0), ("L:AP_HEADING_SELECT_ACTIVE", 1.0), ("L:AP_FLCH_ACTIVE", 1.0), ("L:AP_THR_ACTIVE", 1.0), ("L:WT_SEAT_BELTS_MODE", 2.0), ("L:XMLVAR_NO_SMOKING_MODE", 1.0), ("L:B787_Wing_AntiIce_Knob_State", 1.0), ("L:Generic_Master_Warning_Active", 1.0)]);
+        assert_eq!((fma(&s), s.fma_thrust_mode.as_deref()), (t("HDG SEL", "FLCH"), Some("THR")));
+        assert_eq!((s.autopilot_heading, s.autopilot_nav, s.master_warning), (Some(true), None, Some(true)));
+        assert_eq!((s.seatbelts_sign, s.no_smoking_sign, s.wing_anti_ice), (Some(2), Some(1), None), "AUTO: unbekannt");
+        assert_eq!(s.cockpit_rohwerte.unwrap().werte.get("L:AP_LNAV_ARMED"), Some(&1.0));
+        let s = mit("Cessna C680: OK-JRS", "C680", &[("L:SW_SOV_LIGHTS_WING", 1.0), ("L:SW_SOV_PASSENGER_SEAT_BELT", 1.0)]);
+        assert_eq!((s.light_wing, s.seatbelts_sign), (Some(true), Some(2)));
+
+        // Supertanker: dieselben Namen nur roh, bis ein Flug sie zeigt.
+        let s = mit("Boeing 747 Supertanker", "B744", &[("L:AP_LNAV_ACTIVE", 1.0), ("L:Generic_Master_Caution_Active", 1.0)]);
+        assert_eq!((s.fma_lateral_mode.as_ref(), s.autopilot_nav, s.master_caution), (None, None, None));
+        assert_eq!(s.cockpit_rohwerte.unwrap().werte.get("L:AP_LNAV_ACTIVE"), Some(&1.0));
+        for (titel, icao) in [("Black Square Baron 58P Professional", "BE58"), ("Black Square Commander 114TC", "AC11"), ("Black Square A36TC Bonanza Professional", "BE36"), ("PMDG 747-400", "B744")] {
+            assert!(erkennen(&d.profile, titel, icao, None).is_none(), "{titel}");
+        }
+        // Lampe geht aus → FMA leer statt alter Text; vorher bleibt alles unberuehrt.
+        let duke = p("Black Square B60 Duke D-IWEL", "BE60");
+        let mut lauf = Lauf::default();
+        let mut schritt = |v: f64| {
+            let mut s = SimSnapshot::default();
+            lauf.anwenden(duke, &w(&[("L:var_APModes_Nav_EM_readonly", v), ("L:var_MasterCaution_EM_readonly", v)]), &mut s);
+            (s.fma_lateral_mode, s.master_caution)
+        };
+        assert_eq!(schritt(0.0), (None, None));
+        assert_eq!(schritt(1.0), (Some("NAV".into()), Some(true)));
+        assert_eq!(schritt(0.0), (None, Some(false)));
+
+        // Global Jet: Knopf auf AUTO sagt nicht, ob geheizt wird.
+        let g = p("iniBuilds Global Jet", "GLEX");
+        let mut lauf = Lauf::default();
+        let mut eis = |v: f64| {
+            let mut s = SimSnapshot { wing_anti_ice: Some(false), ..Default::default() };
+            lauf.anwenden(g, &w(&[("L:KNOB_ICE_WING", v)]), &mut s);
+            s.wing_anti_ice
+        };
+        assert_eq!([eis(2.0), eis(1.0), eis(0.0)], [Some(true), None, Some(false)]);
+    }
+
     #[test]
     fn erkennung_titel_icao_pfad() {
         let d = lesen(PROBE).unwrap();
@@ -446,6 +632,12 @@ mod tests {
         let mut falsche_art = gut.clone();
         falsche_art["profile"][0]["regeln"][3]["abbildung"] = serde_json::json!({"art": "ungleich_null"});
         assert!(lesen(&falsche_art.to_string()).is_err());
+        let mut roh = gut.clone();
+        roh["profile"][0]["roh"] = serde_json::json!(["A:LIGHT WING"]);
+        assert!(lesen(&roh.to_string()).is_err());
+        let mut lampen = gut.clone();
+        lampen["profile"][0]["regeln"][4] = serde_json::json!({"feld": "fma_quer", "quellen": ["L:P_A", "L:P_B"], "abbildung": {"art": "lampen", "texte": ["A"]}});
+        assert!(lesen(&lampen.to_string()).is_err(), "je Lampe ein Text");
         let mut ohne_erkennung = gut.clone();
         ohne_erkennung["profile"][0]["erkennung"] = serde_json::json!({});
         assert!(lesen(&ohne_erkennung.to_string()).is_err());

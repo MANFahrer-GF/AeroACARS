@@ -1916,7 +1916,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "AeroACARS now reads the real switches and lights on many more aircraft, for example Rotate MD-11, Felis 747, Q400, ATR 72 and Falcon 8X: autopilot, autothrottle, warning lights, anti-ice and lights. Whatever an aircraft does not report clearly is shown as unknown instead of off."
+    "neu_text": "AeroACARS now shows the autopilot modes as text on many more aircraft, for example iniBuilds A300, Boeing 787, ATR 72, ToLiss, Zibo and Q400. More switches and lights were added as well. Whatever an aircraft does not report clearly stays empty."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",
@@ -2688,10 +2688,13 @@
     "inactive_hint": "Load a PMDG aircraft (737 / 777) and live cockpit data straight from the PMDG SDK will show up here.",
     "sdk_disabled_title": "PMDG detected, but SDK not enabled yet",
     "sdk_disabled_explanation": "For AeroACARS to read FMA, MCP values, V-speeds and FMC data straight from the cockpit, one line needs to go into the PMDG options file. Takes 30 seconds:",
-    "step_close_msfs": "Close MSFS.",
-    "step_open_options_ini": "Open this file in Notepad:",
-    "step_add_lines": "Add these two lines at the end:",
-    "step_save_restart": "Save, restart MSFS, reload the flight — done.",
+    "step_close_msfs": "Load the PMDG aircraft in MSFS once (the file only exists after that), then quit MSFS completely. While the simulator is running, PMDG overwrites the change.",
+    "step_open_options_ini": "Open the folder for your MSFS version (paste the path into the Explorer address bar):",
+    "step_file": "Open the folder of your variant there, and in its “work” subfolder open this file in Notepad:",
+    "step_file_alt": "older versions: {{datei}}",
+    "guide_title": "How to enable the PMDG data",
+    "step_add_lines": "Add these two lines at the end. If [SDK] is already there, only add the second line below it:",
+    "step_save_restart": "Save, start MSFS, load the aircraft. This card then shows “live”. Repeat once for every variant you fly.",
     "last_packet": "Last packet",
     "subscription": "Subscription",
     "active_hint": "Premium cockpit data flowing — FMA, MCP, V-speeds and FMC values appear in the activity log and get recorded in the PIREP.",

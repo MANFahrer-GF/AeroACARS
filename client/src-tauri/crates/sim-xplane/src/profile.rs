@@ -60,6 +60,10 @@ pub enum ValueMapping {
     /// wieder unbekannt ([`UNBEKANNT`]), statt „aus" zu behaupten. Nur fuer
     /// Add-on-Felder.
     Stufen(&'static [(f32, f32)]),
+    /// 23.12.2026: Betriebsart als Zahl `(Rohwert, Klartext)`, nur fuer die
+    /// FMA-Felder. Unbelegte Zahlen lassen das Feld leer. Den Text setzt
+    /// `XPlaneState::profil_rohwert`.
+    Texte(&'static [(f32, &'static str)]),
 }
 
 /// „Diese Stellung sagt nichts" — siehe `XPlaneState::profilwert`.
@@ -129,6 +133,7 @@ impl ValueMapping {
                 }
                 Some(stufen.iter().find(|(r, _)| *r == raw.round()).map_or(UNBEKANNT, |(_, w)| *w))
             }
+            ValueMapping::Texte(_) => None,
         }
     }
 }
@@ -239,6 +244,9 @@ pub fn profile_lesen(json: &str) -> Result<&'static [XplaneAircraftProfile], Str
                             AbbildungDatei::DetentTableAb(a, t) => ValueMapping::DetentTableAb(a, Box::leak(t.into())),
                             AbbildungDatei::Schwelle(a, b) => ValueMapping::Schwelle(a, b),
                             AbbildungDatei::Stufen(t) => ValueMapping::Stufen(Box::leak(t.into())),
+                            AbbildungDatei::Texte(t) => {
+                                ValueMapping::Texte(Box::leak(t.into_iter().map(|(n, x)| (n, s(x))).collect()))
+                            }
                         },
                     })
                     .collect(),
@@ -288,12 +296,19 @@ enum AbbildungDatei {
     DetentTableAb(f32, Vec<f32>),
     Schwelle(f32, f32),
     Stufen(Vec<(f32, f32)>),
+    Texte(Vec<(f32, String)>),
 }
 
 fn datei_lesen(json: &str) -> Result<Datei, String> {
     let d: Datei = serde_json::from_str(json).map_err(|e| format!("profile/xplane.json: {e}"))?;
     if d.format != 1 {
         return Err(format!("profile/xplane.json: Format {} unbekannt", d.format));
+    }
+    for (p, o) in d.profile.iter().flat_map(|p| p.overrides.iter().map(move |o| (p, o))) {
+        let fma = matches!(o.field, FieldId::FmaQuer | FieldId::FmaSenkrecht | FieldId::FmaSchub);
+        if fma != matches!(o.mapping, AbbildungDatei::Texte(_)) {
+            return Err(format!("profile/xplane.json: {} {:?}: Abbildung passt nicht zum Feld", p.name, o.field));
+        }
     }
     Ok(d)
 }
@@ -391,8 +406,11 @@ mod tests {
             h = (h ^ b as u64).wrapping_mul(0x100000001b3);
         }
         // 23.12.2026: belegte Modi, Enteisung, Warnlampen und zwoelf neue Muster
-        // aus den Hardware-Profilen (docs: HubHop-Abgleich).
-        assert_eq!((h, text.len()), (0x3541ea7f12babb2b, 36633));
+        // aus den Hardware-Profilen (docs: HubHop-Abgleich); zweite Runde: Pitot,
+        // Enteisung FPS/X-Crafts/A350, MD-11 ALT, Phenom 300, Superjet; dritte
+        // Runde: FMA-Texte (Q400, Zibo, ATR, MD-11, Superjet), BAe 146, Sonden
+        // der Phenom 300, Zibo-Rauchverbot, X-Crafts LNAV.
+        assert_eq!((h, text.len()), (0x6e07059c7379dfa4, 43234));
     }
 
     #[test]
@@ -773,9 +791,7 @@ mod tests {
             assert!(aktiv.iter().any(|e| e.name == *dataref), "{dataref}");
             // Eine Dataref darf mehrere Felder speisen (FMA-Kennzahlen).
             for e in aktiv.iter().filter(|e| e.name == *dataref) {
-                if let Some(v) = e.mapping.map(*roh) {
-                    s.profilwert(e.field, v);
-                }
+                s.profil_rohwert(e.field, &e.mapping, *roh);
             }
         }
         s.to_snapshot(sim_core::Simulator::XPlane12)
@@ -808,6 +824,54 @@ mod tests {
             modi(snapshot_mit("Felis 747-200", &[("B742/front_lamps/AP_alt_hold_lit", 0.8)])),
             [None, Some(true), None, None]
         );
+    }
+
+    /// Zweite Suchrunde 23.12.2026.
+    #[test]
+    fn pitot_und_enteisung_aus_lampen_und_tasten() {
+        use crate::dataref::AN_WENN_TRIEBWERK;
+        let pitot = |name: &str, dataref: &str, roh: f32, laeuft: bool| {
+            let mut s = crate::dataref::XPlaneState::default();
+            for e in build_active_catalog(Some(profil(name))).iter().filter(|e| e.name == dataref) {
+                s.profilwert(e.field, e.mapping.map(roh).unwrap());
+            }
+            assert!(s.addon_pitot.is_some(), "{name}");
+            s.eng1_running = laeuft;
+            s.to_snapshot(sim_core::Simulator::XPlane12).pitot_heat
+        };
+        let falcon = ("Aerobask Falcon 8X", "aerobask/anti_ice/lt_probe12");
+        assert_eq!(pitot(falcon.0, falcon.1, 0.0, true), JA);
+        assert_eq!(pitot(falcon.0, falcon.1, 0.0, false), None, "ohne Strom auch dunkel");
+        for hell in [0.05, 0.4, 1.0] {
+            assert_eq!(pitot(falcon.0, falcon.1, hell, true), NEIN, "{hell}");
+        }
+        let a350 = ("FlightFactor A350", "1-sim/121/button");
+        assert_eq!([pitot(a350.0, a350.1, 0.0, true), pitot(a350.0, a350.1, 0.0, false), pitot(a350.0, a350.1, 1.0, false)], [JA, None, JA]);
+        let ssj = ("Sukhoi Superjet 100", "but/ice/pitot");
+        assert_eq!([pitot(ssj.0, ssj.1, 0.0, true), pitot(ssj.0, ssj.1, 1.0, false)], [NEIN, JA]);
+        // Flugzeugwechsel: wieder der Standard.
+        let mut s = crate::dataref::XPlaneState::default();
+        s.profilwert(FieldId::AddonPitot, AN_WENN_TRIEBWERK);
+        s.addon_leeren(FieldId::AddonPitot);
+        assert_eq!(s.to_snapshot(sim_core::Simulator::XPlane12).pitot_heat, NEIN);
+
+        let eis = |name: &str, w: &[(&str, f32)]| {
+            let x = snapshot_mit(name, w);
+            (x.engine_anti_ice, x.wing_anti_ice)
+        };
+        let fps = |v: f32| eis("FPS E-Jets", &[("SSG/EJET/ANTICE/ice_eng1_fail", v), ("SSG/EJET/ANTICE/ice_eng2_fail", v), ("SSG/EJET/ANTICE/ice_wing_fail", v)]);
+        assert_eq!((fps(1.0), fps(0.0)), ((NEIN, NEIN), (None, None)));
+        let ff = |v: f32| eis("FlightFactor A350", &[("1-sim/119/button", v), ("1-sim/120/button", v), ("1-sim/117/button", v)]);
+        assert_eq!((ff(1.0), ff(0.0)), ((JA, JA), (None, None)));
+        let ph = |e: f32, w: f32| eis("Aerobask Phenom 300", &[("aerobask/iceprot/sw_eng1", e), ("aerobask/iceprot/sw_eng2", e), ("aerobask/iceprot/sw_wingstab", w)]);
+        assert_eq!((ph(1.0, 2.0), ph(0.0, 0.0), ph(0.0, 1.0)), ((JA, JA), (NEIN, NEIN), (NEIN, None)));
+        let xc = |v: f32| eis("X-Crafts E-Jets", &[("sim/cockpit2/ice/cowling_thermal_anti_ice_per_engine[0]", v), ("sim/cockpit2/ice/cowling_thermal_anti_ice_per_engine[1]", v), ("sim/cockpit2/ice/ice_surface_hot_bleed_air_on", v)]);
+        assert_eq!((xc(1.0), xc(0.0)), ((JA, JA), (NEIN, NEIN)));
+        assert_eq!(eis("Sukhoi Superjet 100", &[("but/ice/inlet", 1.0), ("but/ice/wing", 0.0)]), (JA, NEIN));
+        let schild = snapshot_mit("Sukhoi Superjet 100", &[("info/seatbelts", 1.0), ("info/nosmoke", 0.0), ("AP/lnav", 1.0)]);
+        assert_eq!((schild.seatbelts_sign, schild.no_smoking_sign, schild.autopilot_nav), (Some(2), Some(0), JA));
+        let alt = |v: f32| snapshot_mit("Rotate MD-11", &[("Rotate/aircraft/systems/afs_pitch_mode", v)]).autopilot_altitude;
+        assert_eq!([alt(0.0), alt(4.0), alt(5.0), alt(6.0), alt(7.0)], [NEIN, NEIN, None, JA, JA]);
     }
 
     /// [HDG, ALT, NAV, APPR]
@@ -882,6 +946,93 @@ mod tests {
         assert_eq!(s(17.0, 11.0), [NEIN, NEIN, JA, NEIN]);
         assert_eq!(s(9.0, 8.0), [NEIN, NEIN, NEIN, JA]);
         assert_eq!(s(12.0, 3.0), [None, NEIN, None, NEIN], "nie gemessener Quermodus");
+    }
+
+    /// Dritte Runde 23.12.2026: Betriebsarten als Klartext, BAe 146,
+    /// Sonden-Drehknopf der Phenom 300.
+    #[test]
+    fn dritte_runde_fma_text_bae146_phenom() {
+        let fma = |roll: f32, pitch: f32| {
+            let x = snapshot_mit("FlyJSim Q4XP", &[("FJS/Q4XP/FMA/roll_act", roll), ("FJS/Q4XP/FMA/pitch_act", pitch)]);
+            (x.fma_lateral_mode, x.fma_vertical_mode)
+        };
+        let t = |a: &str, b: &str| (Some(a.to_string()), Some(b.to_string()));
+        assert_eq!(fma(4.0, 5.0), t("HDG SEL", "ALT"));
+        assert_eq!(fma(17.0, 11.0), t("LNAV", "VNAV"));
+        assert_eq!(fma(9.0, 8.0), t("LOC", "GS"));
+        assert_eq!(fma(12.0, 6.0), (None, None), "nie gemessen");
+        assert_eq!(fma(f32::NAN, 5.0).0, None);
+        // Betriebsart endet: der alte Text bleibt nicht stehen.
+        let texte = abbildung("FlyJSim Q4XP", FieldId::FmaQuer);
+        let mut s = crate::dataref::XPlaneState::default();
+        s.profil_rohwert(FieldId::FmaQuer, &texte, 4.0);
+        s.profil_rohwert(FieldId::FmaQuer, &texte, 3.0);
+        assert_eq!(s.to_snapshot(sim_core::Simulator::XPlane12).fma_lateral_mode, None);
+        // Flugzeugwechsel leert ihn ebenfalls.
+        s.profil_rohwert(FieldId::FmaQuer, &texte, 4.0);
+        let q4 = profile().iter().position(|p| p.name == "FlyJSim Q4XP");
+        profil_ersetzungen_leeren(&mut s, q4, None);
+        assert_eq!(s.to_snapshot(sim_core::Simulator::XPlane12).fma_lateral_mode, None);
+        // Texte gehoeren nur in FMA-Felder und umgekehrt.
+        for (feld, art) in [("FmaQuer", r#"{"art":"Passthrough"}"#), ("HdgLampe", r#"{"art":"Texte","werte":[[1.0,"X"]]}"#)] {
+            let mut v: serde_json::Value = serde_json::from_str(EINGEBAUT).unwrap();
+            v["profile"][0]["overrides"][0]["field"] = feld.into();
+            v["profile"][0]["overrides"][0]["mapping"] = serde_json::from_str(art).unwrap();
+            assert!(profile_lesen(&v.to_string()).is_err(), "{feld}");
+        }
+
+        let bae = |an: bool| {
+            let v = |x: f32| if an { x } else { 0.0 };
+            let x = snapshot_mit("Just Flight BAe 146", &[("thranda/Switch[43]", v(2.0)), ("thranda/Switch[86]", v(1.0)), ("thranda/Switch[89]", v(1.0)), ("thranda/Switch[90]", v(1.0)), ("thranda/Switch[84]", v(1.0)), ("thranda/Switch[44]", v(1.0)), ("thranda/Switch[45]", v(1.0)), ("thranda/Switch[61]", v(1.0)), ("thranda/Switch[60]", v(1.0))]);
+            assert_eq!((x.seatbelts_sign, x.no_smoking_sign), if an { (Some(2), Some(2)) } else { (Some(0), Some(0)) });
+            [x.light_wing, x.light_logo, x.light_strobe, x.engine_anti_ice, x.wing_anti_ice, x.pitot_heat]
+        };
+        assert_eq!((bae(true), bae(false)), ([JA; 6], [NEIN; 6]));
+        let taxi = |v: &[f32]| snapshot_mit("Just Flight BAe 146", &v.iter().map(|v| ("thranda/Switch[109]", *v)).collect::<Vec<_>>()).light_taxi;
+        assert_eq!([taxi(&[1.0]), taxi(&[2.0]), taxi(&[1.0, 0.0])], [NEIN, NEIN, JA], "0 = TAXI");
+        assert_eq!(taxi(&[0.0, 0.0]), NEIN, "fehlende Stelle liefert nur 0");
+        // `thranda/Switch` allein (anderes Thranda-Flugzeug) reicht nicht.
+        let i = profile().iter().position(|p| p.name == "Just Flight BAe 146").unwrap();
+        let mut probe = vec![false; profile().len()];
+        assert_eq!(crate::adapter::desired_profile(Some("JF12_BAe_146 200"), &probe, &probe), None);
+        probe[i] = true;
+        assert_eq!(crate::adapter::desired_profile(Some("JF12_BAe_146 200"), &probe, &probe), Some(i));
+        assert_ne!(crate::adapter::desired_profile(Some("Thranda DHC-2 Beaver"), &probe, &probe), Some(i));
+
+        // Laufendes Triebwerk: Normalstellung heizt dann; 0 ist nicht belegt.
+        let sonden = |v: f32| snapshot_mit("Aerobask Phenom 300", &[("aerobask/iceprot/knob_ads_probes", v)]).pitot_heat;
+        assert_eq!((sonden(2.0), sonden(1.0), sonden(0.0)), (JA, None, NEIN));
+
+        // Zibo: Zahlen des PFD (zhsi, kpcrew), Rauchverbot 0/1/2.
+        let zibo = |hdg: f32, alt: f32, spd: f32, rauch: f32| {
+            let x = snapshot_mit("Laminar/Zibo 737-800", &[("laminar/B738/autopilot/pfd_hdg_mode[0]", hdg), ("laminar/B738/autopilot/pfd_alt_mode[0]", alt), ("laminar/B738/autopilot/pfd_spd_mode[0]", spd), ("laminar/B738/toggle_switch/no_smoking_pos", rauch)]);
+            ([x.fma_lateral_mode, x.fma_vertical_mode, x.fma_thrust_mode].map(Option::unwrap_or_default), x.no_smoking_sign)
+        };
+        assert_eq!(zibo(3.0, 9.0, 4.0, 1.0), (["LNAV", "VNAV PTH", "FMC SPD"].map(String::from), Some(1)));
+        assert_eq!(zibo(2.0, 5.0, 3.0, 2.0), (["VOR/LOC", "G/S", "MCP SPD"].map(String::from), Some(2)));
+        assert_eq!(zibo(2.6, f32::INFINITY, 4.4, 1.0).0, [""; 3].map(String::from), "Zwischenwert");
+        // Q400: Zellenenteisung 0 = aus, 2 = heizt, andere Stellungen offen.
+        let q4 = |v: f32| snapshot_mit("FlyJSim Q4XP", &[("FJS/Q4XP/Manips/KnobWDetent_Anim[0]", v)]).wing_anti_ice;
+        assert_eq!([0.0, 1.0, 2.0].map(q4), [NEIN, None, JA]);
+        assert_eq!(zibo(0.0, 0.0, 0.0, 0.0), ([""; 3].map(String::from), Some(0)));
+        // ATR: ein Zeichen des Texts, mehrdeutige Anfaenge bleiben leer.
+        let atr = |lat: char, vert: char| {
+            let x = snapshot_mit("DeltaWing ATR 72-600", &[("DWSim/ATR_Series/afcs/fma_lat_active[2]", lat as u32 as f32), ("DWSim/ATR_Series/afcs/fma_vert_active[0]", vert as u32 as f32)]);
+            (x.fma_lateral_mode, x.fma_vertical_mode)
+        };
+        assert_eq!((atr('G', 'A'), atr('C', 'I'), atr('L', 'V')), (t("HDG", "ALT"), t("LOC", "IAS"), (None, None)));
+        let md = |roll: f32, pitch: f32, brems: f32| {
+            let x = snapshot_mit("Rotate MD-11", &[("Rotate/aircraft/systems/afs_roll_mode", roll), ("Rotate/aircraft/systems/afs_pitch_mode", pitch), ("Rotate/aircraft/controls/auto_brake", brems)]);
+            ((x.fma_lateral_mode, x.fma_vertical_mode), x.autobrake.unwrap())
+        };
+        assert_eq!(md(1.0, 4.0, -1.0), (t("NAV", "V/S"), "RTO".into()), "T.O.");
+        assert_eq!(md(4.0, 6.0, 0.0), (t("HDG", "ALT"), "OFF".into()));
+        assert_eq!(md(2.0, 5.0, 3.0), ((None, None), "MAX".into()), "Quellen uneins");
+        let ssj = |v: f32| snapshot_mit("Sukhoi Superjet 100", &[("ssj100/at/thrust_mode", v)]).fma_thrust_mode;
+        assert_eq!((ssj(1.0).as_deref(), ssj(0.0)), (Some("SPEED/MACH"), None));
+        // X-Crafts: 22 = LNAV; sonst entscheidet der Standard.
+        let xc = |v: f32| snapshot_mit("X-Crafts E-Jets", &[("XCrafts/ERJ/autopilot/mode_hnav", v)]).autopilot_nav;
+        assert_eq!((xc(22.0), xc(3.0)), (JA, None), "Standard noch nie an");
     }
 
     /// Drittes Zeichen des FMA-Texts. RREF liefert fuer Textfelder 0: Dann

@@ -90,3 +90,38 @@ describe("PmdgPremiumPanel — packet-age label follows the active locale", () =
     expect(screen.getByText("📡 live")).toBeInTheDocument();
   });
 });
+
+describe("PmdgPremiumPanel — Anleitung zum Freischalten", () => {
+  const ohneDaten = { ever_received: false, stale_secs: null } as const;
+
+  it("ist ohne geladenes PMDG-Flugzeug da und nennt 737 und 777", async () => {
+    invokeMock.mockResolvedValue(status({ ...ohneDaten, variant: null, subscribed: false }));
+    const { container } = render(<PmdgPremiumPanel simState="disconnected" simSnapshot={null} />);
+    await flush();
+    expect(screen.getByText("So schaltest du die PMDG-Daten frei")).toBeInTheDocument();
+    const text = container.textContent ?? "";
+    for (const teil of [
+      "737_Options.ini",
+      "777_Options.ini",
+      "Microsoft.Limitless_8wekyb3d8bbwe\\LocalState\\WASM\\MSFS2024",
+      "EnableDataBroadcast=1",
+    ]) {
+      expect(text).toContain(teil);
+    }
+  });
+
+  it("nennt mit geladener 737 nur die 737-Datei", async () => {
+    invokeMock.mockResolvedValue(status(ohneDaten));
+    const { container } = render(<PmdgPremiumPanel simState="connected" simSnapshot={null} />);
+    await flush();
+    expect(container.textContent).toContain("737_Options.ini");
+    expect(container.textContent).not.toContain("777_Options.ini");
+  });
+
+  it("verschwindet, sobald Daten fließen", async () => {
+    invokeMock.mockResolvedValue(status());
+    render(<PmdgPremiumPanel simState="connected" simSnapshot={null} />);
+    await flush();
+    expect(screen.queryByText("So schaltest du die PMDG-Daten frei")).not.toBeInTheDocument();
+  });
+});

@@ -66,6 +66,10 @@ const PRUEFSCHLUESSEL: &[&str] = match option_env!("AEROACARS_OHNE_PAKETE") {
 /// `xplane-profile-2` (23.12.2026): `profile/xplane.json` nutzt die Abbildung
 /// `Stufen` und neue Felder; ein aelteres Programm kann die Datei nicht lesen
 /// und uebergeht das Paket. `-1` bleibt fuer Pakete aus der Zeit davor.
+/// `xplane-profile-3` (23.12.2026): neue Felder `AddonPitot`,
+/// `FmaQuer`, `FmaSenkrecht`, `FmaSchub` und Abbildung `Texte`, gleiche Folge.
+/// `msfs-profile-2` (23.12.2026): `profile/msfs.json` nutzt FMA-Spalten,
+/// Warnlampen, Schubautomatik, die Abbildung `lampen` und `roh`, gleiche Folge.
 /// `kabine-lage-1` (Analyse V2): Der Kabinenplaner bekommt je Takt das
 /// Flugbild `Tick::lage` (Snapshot, Plan, Ist-Zeiten, Bahn). Ein
 /// `kabine.wasm`, dessen Regeln darauf bauen, verlangt die Faehigkeit; ein
@@ -94,7 +98,7 @@ const PRUEFSCHLUESSEL: &[&str] = match option_env!("AEROACARS_OHNE_PAKETE") {
 /// `vatsim-1` (vPilot-Bruecke): Befehle `vatsim_*` fuer die VATSIM-Seite. Nicht in
 /// `requires`: Die Oberflaeche zeigt die Seite nur mit der Faehigkeit UND wenn
 /// `vatsim_status.unterstuetzt` (Windows-Host) meldet.
-const FAEHIGKEITEN: &[&str] = &["ourairports-1", "grenzwerte-2", "xplane-profile-1", "xplane-profile-2", "cpdlc-1", "flotte-1", "texte-1", "spurweiten-1", "vref-1", "hoehengruppen-1", "klappen-1", "kabine-1", "endpunkte-1", "msfs-profile-1", "bewertung-1", "kabine-modul-1", "ui-befehle-3", "ui-befehle-4", "hilfe-formular-1", "kabine-lage-1", "zusatz-1", "bilder-1", "abgabe-ankunft-1", "modul-api-1", "sc-landung-1", "vatsim-1", "airlines-1"];
+const FAEHIGKEITEN: &[&str] = &["ourairports-1", "grenzwerte-2", "xplane-profile-1", "xplane-profile-2", "xplane-profile-3", "cpdlc-1", "flotte-1", "texte-1", "spurweiten-1", "vref-1", "hoehengruppen-1", "klappen-1", "kabine-1", "endpunkte-1", "msfs-profile-1", "msfs-profile-2", "bewertung-1", "kabine-modul-1", "ui-befehle-3", "ui-befehle-4", "hilfe-formular-1", "kabine-lage-1", "zusatz-1", "bilder-1", "abgabe-ankunft-1", "modul-api-1", "sc-landung-1", "vatsim-1", "airlines-1"];
 
 const RUNWAYS: &str = "ourairports/runways.csv";
 const AIRPORTS: &str = "ourairports/airports.csv";

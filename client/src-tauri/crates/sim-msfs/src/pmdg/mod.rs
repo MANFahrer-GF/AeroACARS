@@ -24,10 +24,11 @@
 //! EnableDataBroadcast=1
 //! ```
 //!
-//! Files (auto-detected from the aircraft's installation path):
+//! Files (in the simulator's WASM folder, not Community; one per variant,
+//! see `docs/pmdg-sdk-integration.md`):
 //!
-//! * 737NG3: `<MSFS_Community>/pmdg-aircraft-738/work/737NG3_Options.ini`
-//! * 777X:   `<MSFS_Community>/pmdg-aircraft-77er/work/777X_Options.ini`
+//! * 737NG3: `<WASM>/pmdg-aircraft-738/work/737_Options.ini`
+//! * 777X:   `<WASM>/pmdg-aircraft-77er/work/777_Options.ini`
 //!
 //! AeroACARS detects "PMDG aircraft loaded but no data flowing" and
 //! surfaces a Settings-tab modal with the exact path and the lines
