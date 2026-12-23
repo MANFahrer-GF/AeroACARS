@@ -283,6 +283,16 @@ impl<'a> AufgeschobeneMeldungen<'a> {
         self.meldungen.push((level, message.into(), detail, true, Some(text)));
     }
 
+    /// Zeile aus dem Regelmodul der Generation, wie `ohne_meldung`.
+    fn regel(&mut self, m: sim_core::regelschicht::Meldung) {
+        let level = if m.warnung { ActivityLevel::Warn } else { ActivityLevel::Info };
+        let text = m.schluessel.map(|schluessel| AktivitaetText {
+            zeile: AktivitaetTeil { schluessel, werte: m.werte },
+            detail: Vec::new(),
+        });
+        self.meldungen.push((level, m.text, m.detail, false, text));
+    }
+
     /// Ohne GlitchTip-Meldung — fuer Ereignisse im Flugzeug (Cockpit-Lampen),
     /// die der Pilot sehen soll, die aber kein Fehler der Software sind.
     /// Log-Durchsicht 26.09.2026: eine blinkende Fenix-MASTER-WARNING
@@ -403,6 +413,11 @@ fn detect_telemetry_changes(app: &AppHandle, flight: &ActiveFlight, snap: &SimSn
                 snap.simulator, profile_label
             )),
         );
+    }
+
+    // ---- Zeilen der Flugzeugregeln (Generation)
+    for m in regelwerk::meldungen_holen(&regelwerk::kennung(&stats.phase)) {
+        aufgeschoben.regel(m);
     }
 
     // ---- Profile change (after first tick) — pilot swapped airframes

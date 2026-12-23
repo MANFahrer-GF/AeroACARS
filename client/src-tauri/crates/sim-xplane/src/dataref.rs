@@ -2731,7 +2731,7 @@ impl XPlaneState {
         });
 
         SimSnapshot {
-            timestamp: chrono::Utc::now(),
+            timestamp: sim_core::uhr::jetzt(),
             lat: self.lat,
             lon: self.lon,
             altitude_msl_ft: self.altitude_msl_m / M_PER_FT,
@@ -3073,7 +3073,7 @@ impl XPlaneState {
             sim_zeit_utc: sim_zeit_aus(
                 self.zulu_time_sec,
                 self.local_date_days,
-                chrono::Utc::now(),
+                sim_core::uhr::jetzt(),
             ),
             aircraft_profile: sim_core::AircraftProfile::default(),
             // PMDG SDK is MSFS-only; X-Plane never fills this.
@@ -3138,6 +3138,8 @@ impl XPlaneState {
             shadow_segment: None,
             engine_signals,
             // Standardprofil, Stufe 2.
+            freie_anzeigen: None,
+            regelstand: None,
             cockpit_rohwerte: self.roh_kandidaten.iter().any(|v| v.is_some()).then(|| sim_core::CockpitRohwerte {
                 werte: ROH_KANDIDATEN
                     .iter()

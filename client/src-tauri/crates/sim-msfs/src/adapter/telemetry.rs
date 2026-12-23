@@ -6851,7 +6851,7 @@ fn telemetry_to_snapshot_gesperrt(
     };
 
     SimSnapshot {
-        timestamp: Utc::now(),
+        timestamp: sim_core::uhr::jetzt(),
         lat: t.lat,
         lon: t.lon,
         altitude_msl_ft: t.altitude_msl_ft,
@@ -7181,6 +7181,8 @@ fn telemetry_to_snapshot_gesperrt(
             },
         }),
         cockpit_rohwerte,
+        freie_anzeigen: None,
+        regelstand: None,
     }
 }
 

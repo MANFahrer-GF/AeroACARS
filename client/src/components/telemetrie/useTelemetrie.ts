@@ -132,6 +132,15 @@ export function useTelemetrie(quelle?: Datenquelle): Telemetrie {
     // Luecke im Strom (Tablet: Abo noch nicht aktiv, Verbindung kurz weg):
     // Verlauf des Sim-PCs nachladen und zeitrichtig einfuegen.
     let letztesNachladen = 0;
+    const katalogSetzen = (k: Katalog) => {
+      indexRef.current = new Map(k.zahlen.map((x, i) => [x.id, i]));
+      groesse = { z: k.zahlen.length, s: k.texte.length };
+      setKatalog(k);
+    };
+    // Die Flugzeugregeln der Generation haengen eigene Anzeigen hinten an,
+    // sobald ein Flugzeug sie braucht: Der Frame ist dann laenger als der
+    // Katalog, den dieses Fenster kennt.
+    let groesse = { z: 0, s: 0 };
     const nachladen = () => {
       const jetzt = Date.now();
       if (jetzt - letztesNachladen < NACHLADEN_ABSTAND_MS) return;
@@ -139,6 +148,7 @@ export function useTelemetrie(quelle?: Datenquelle): Telemetrie {
       q.start()
         .then((antwort) => {
           if (aus) return;
+          katalogSetzen(antwort.katalog);
           frames.current = zusammenfuehren(frames.current, antwort.verlauf, PUFFER_MS);
           // Ereignisse aus der Luecke gab es bisher nicht (oder mit falscher
           // Uhrzeit am ersten Frame danach) — ueber die ganze Liste neu.
@@ -163,7 +173,8 @@ export function useTelemetrie(quelle?: Datenquelle): Telemetrie {
             return;
           }
           const liste = frames.current;
-          if (hatLuecke(liste.length ? liste[liste.length - 1] : null, f)) nachladen();
+          const neueAnzeigen = f.z.length > groesse.z || f.s.length > groesse.s;
+          if (neueAnzeigen || hatLuecke(liste.length ? liste[liste.length - 1] : null, f)) nachladen();
           aufnehmen(f);
           neuZeichnen();
         });
@@ -175,10 +186,7 @@ export function useTelemetrie(quelle?: Datenquelle): Telemetrie {
         }
         const antwort = await q.start();
         if (aus) return;
-        const idx = new Map<string, number>();
-        antwort.katalog.zahlen.forEach((k, i) => idx.set(k.id, i));
-        indexRef.current = idx;
-        setKatalog(antwort.katalog);
+        katalogSetzen(antwort.katalog);
         frames.current = [];
         ereignisse.current = [];
         for (const f of antwort.verlauf) aufnehmen(f);

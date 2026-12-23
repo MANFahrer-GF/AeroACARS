@@ -14,7 +14,7 @@ import { csvText } from "./csv";
 import { mitVorzeichen, nichtVerlaesslich, wertMitEinheit, wertText } from "./format";
 import { Anflugfenster, Envelope, Fahrwerk, Systeme, TankSumme, Tanks, Triebwerke } from "./Tafeln";
 import { tankAnsicht } from "./tanks";
-import { GRUPPEN, type Kanal } from "./typen";
+import { GRUPPEN, kanalGruppe, kanalName, type Kanal } from "./typen";
 import { useTelemetrie, type Datenquelle, type Telemetrie } from "./useTelemetrie";
 import { ZeitDiagramm, type Band, type Hilfslinie, type Reihe } from "./ZeitDiagramm";
 import "./telemetrie.css";
@@ -188,9 +188,9 @@ function WerteListe({ tm, watch, umschalten }: { tm: Telemetrie; watch: string[]
   const passt = (k: Kanal) => {
     if (!q) return true;
     return (
-      t(`telemetrie.kanal.${k.id}`).toLowerCase().includes(q) ||
+      kanalName(k, t, i18n.language).toLowerCase().includes(q) ||
       k.id.includes(q) ||
-      t(`telemetrie.gruppe.${k.gruppe}`).toLowerCase().includes(q)
+      t(`telemetrie.gruppe.${kanalGruppe(k)}`).toLowerCase().includes(q)
     );
   };
   const wertVon = (k: Kanal) => (k.art === "text" ? tm.text(k.id) : tm.wert(k.id));
@@ -223,7 +223,7 @@ function WerteListe({ tm, watch, umschalten }: { tm: Telemetrie; watch: string[]
       </div>
       <div className="tele-gruppen">
         {GRUPPEN.map((g) => {
-          const zeilen = sichtbar.filter((k) => k.gruppe === g);
+          const zeilen = sichtbar.filter((k) => kanalGruppe(k) === g);
           if (zeilen.length === 0) return null;
           return (
             <div key={g}>
@@ -243,7 +243,7 @@ function WerteListe({ tm, watch, umschalten }: { tm: Telemetrie; watch: string[]
                     aria-pressed={gewaehlt}
                     title={fraglich ? t("telemetrie.nicht_verlaesslich_hinweis") : t("telemetrie.zeile_hinweis")}
                   >
-                    <span className="tele-zeile-name">{t(`telemetrie.kanal.${k.id}`)}</span>
+                    <span className="tele-zeile-name">{kanalName(k, t, i18n.language)}</span>
                     <span className="tele-zeile-wert">{wertMitEinheit(k, wertVon(k), t, i18n.language)}</span>
                     {fraglich ? (
                       <span className="tele-quelle tele-quelle--unsicher">{t("telemetrie.nicht_verlaesslich")}</span>
@@ -629,7 +629,7 @@ function WatchPanel({
                 const z = (x: number | undefined) => (x === undefined ? "–" : wertText(k, x, t, i18n.language));
                 return (
                   <tr key={id}>
-                    <td>{t(`telemetrie.kanal.${id}`)}</td>
+                    <td>{kanalName(k, t, i18n.language)}</td>
                     <td>
                       <span className={`tele-quelle tele-quelle--${k.quelle}`}>{t(`telemetrie.quelle.${k.quelle}`)}</span>
                     </td>

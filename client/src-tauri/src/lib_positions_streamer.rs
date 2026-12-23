@@ -316,6 +316,8 @@ fn spawn_position_streamer(app: AppHandle, flight: Arc<ActiveFlight>, client: Cl
         // `SimSnapshot::cockpit_rohwerte_nur_bei_aenderung`) — sonst kaemen
         // sie mit jedem Tick erneut mit.
         let mut letzte_cockpit_rohwerte: Option<sim_core::CockpitRohwerte> = None;
+        // Ebenso Name und Anzeigenliste der Flugzeugregeln.
+        let mut letzter_regelstand: Option<sim_core::regelschicht::Regelstand> = None;
         // One warning per "sim is loading" episode, not one per tick.
         let mut null_island_logged = false;
         // Heartbeat tracker: ensures `POST /pireps/{id}/update` fires at
@@ -2908,6 +2910,7 @@ fn spawn_position_streamer(app: AppHandle, flight: Arc<ActiveFlight>, client: Cl
             // bei vermutlich -350 fpm war.
             let mut log_snap = snap.clone();
             log_snap.cockpit_rohwerte_nur_bei_aenderung(&mut letzte_cockpit_rohwerte);
+            log_snap.regelstand_nur_bei_aenderung(&mut letzter_regelstand);
             record_event(
                 &app,
                 &flight.pirep_id,

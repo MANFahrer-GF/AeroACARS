@@ -307,6 +307,8 @@ export interface SimSnapshot {
   aircraft_ui_name?: string | null;
   /** Diagnose-Rohwerte; hier nur `cfg_pfad` = aircraft.cfg-Pfad aus MSFS
    *  `AircraftLoaded` (Ordner-Abgleich in „Flugzeug vermessen“). */
+  /** Anzeigen der Flugzeugregeln (Generation): Kennung → Wert. */
+  freie_anzeigen?: Record<string, boolean | number | string> | null;
   cockpit_rohwerte?: { cfg_pfad?: string | null } | null;
   aircraft_icao: string | null;
   aircraft_registration: string | null;

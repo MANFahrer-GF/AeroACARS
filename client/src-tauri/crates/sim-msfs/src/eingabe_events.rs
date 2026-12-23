@@ -141,6 +141,11 @@ pub fn abo_deuten(roh: &[u8]) -> Option<(u64, Option<f64>)> {
     Some((hash, w))
 }
 
+/// Textwert aus Abo-Meldung (Wert ab Byte 24) oder Get-Antwort (ab 20).
+fn text_deuten(roh: &[u8], typ_bei: usize, wert_bei: usize) -> Option<String> {
+    (u32_bei(roh, typ_bei)? == TYP_STRING).then(|| roh.get(wert_bei..).map(text)).flatten()
+}
+
 /// Sammelt die stückweise gelieferte Liste, bis alle `OutOf` Teile da sind.
 #[derive(Debug, Default)]
 struct ListenSammler {
@@ -149,8 +154,10 @@ struct ListenSammler {
     hashes: HashSet<u64>,
     treffer: Vec<Deskriptor>,
     /// Messmodus „Flugzeug vermessen": alle Zahlen-Events, nicht nur die
-    /// Positivliste.
+    /// Positivliste und die Regelschicht.
     alle: bool,
+    /// Zusätzlich gewünschte Events der Regelschicht (auch mit Textwert).
+    regel: BTreeSet<String>,
 }
 
 impl ListenSammler {
@@ -160,10 +167,11 @@ impl ListenSammler {
             return; // Teil doppelt geliefert
         }
         for x in d {
-            if x.typ != TYP_DOUBLE || x.name.is_empty() || !self.hashes.insert(x.hash) {
+            let regel = self.regel.contains(&x.name);
+            if (x.typ != TYP_DOUBLE && !regel) || x.name.is_empty() || !self.hashes.insert(x.hash) {
                 continue;
             }
-            if self.alle || POSITIVLISTE.contains(&x.name.as_str()) {
+            if self.alle || regel || POSITIVLISTE.contains(&x.name.as_str()) {
                 self.treffer.push(x);
             }
         }
@@ -208,6 +216,11 @@ pub struct EingabeState {
     /// Abos, die der Adapter im naechsten Durchlauf abmelden soll (Ende des
     /// Messmodus — Aufruf kommt aus einem Faden ohne SimConnect-Griff).
     abmelden_offen: Vec<u64>,
+    /// Regelschicht: Events, die das Regelmodul der Generation zusätzlich
+    /// zur [`POSITIVLISTE`] lesen will.
+    regel: BTreeSet<String>,
+    /// Letzte Textwerte (nur Events der Regelschicht).
+    texte: BTreeMap<String, String>,
 }
 
 impl EingabeState {
@@ -218,6 +231,7 @@ impl EingabeState {
         self.abonniert.clear();
         self.get_anfragen.clear();
         self.werte.clear();
+        self.texte.clear();
         self.laufend = None;
         self.versuche = 0;
         if !self.nicht_verfuegbar {
@@ -242,6 +256,7 @@ impl EingabeState {
         let req = self.generation;
         let sammler = ListenSammler {
             alle: self.alle,
+            regel: self.regel.clone(),
             ..ListenSammler::default()
         };
         self.laufend = Some((req, sammler, jetzt));
@@ -312,7 +327,8 @@ impl EingabeState {
             self.get_anfragen.insert(get_req, d.name.clone());
             neu.push((d.hash, d.name, get_req));
         }
-        if neu.is_empty() {
+        let fehlt = self.regel.iter().any(|r| !self.abonniert.values().any(|n| n == r));
+        if neu.is_empty() || fehlt {
             // Flugzeug ohne diese Events — oder es hat sie noch nicht
             // angemeldet. Ein paar Mal nachfragen, dann Ruhe.
             self.nochmal(jetzt);
@@ -329,6 +345,10 @@ impl EingabeState {
                     self.werte.insert(name.clone(), w);
                 }
             }
+        } else if let Some(t) = text_deuten(roh, 20, 24) {
+            if let Some(name) = u64_bei(roh, KOPF).and_then(|h| self.abonniert.get(&h)) {
+                self.texte.insert(name.clone(), t);
+            }
         }
     }
 
@@ -340,6 +360,8 @@ impl EingabeState {
                     // Ein Abo-Wert, der schon da ist, ist mindestens so
                     // frisch — nicht überschreiben.
                     self.werte.entry(name).or_insert(w);
+                } else if let Some(t) = text_deuten(roh, 16, 20) {
+                    self.texte.entry(name).or_insert(t);
                 }
             }
         }
@@ -348,6 +370,46 @@ impl EingabeState {
     /// Aktuelle Werte (Name ohne `B:`-Präfix → Wert).
     pub fn werte(&self) -> &BTreeMap<String, f64> {
         &self.werte
+    }
+
+    /// Textwerte der Regel-Events.
+    pub fn texte(&self) -> &BTreeMap<String, String> {
+        &self.texte
+    }
+
+    /// Bleibt dieses Event außerhalb des Messmodus abonniert?
+    fn gewollt(&self, name: &str) -> bool {
+        self.regel.contains(name) || POSITIVLISTE.contains(&name)
+    }
+
+    /// Events der Regelschicht setzen. Neue Namen lösen eine Aufzählung aus,
+    /// weggefallene werden abgemeldet.
+    pub fn regel_setzen(&mut self, namen: BTreeSet<String>, jetzt: Instant) {
+        if namen == self.regel {
+            return;
+        }
+        self.regel = namen;
+        if !self.alle {
+            self.ungewollte_abmelden();
+        }
+        let neue = self.regel.iter().any(|r| !self.abonniert.values().any(|n| n == r));
+        if neue && !self.nicht_verfuegbar {
+            // Ein späterer Termin (Anlauf nach dem Flugzeugwechsel) bleibt.
+            self.laufend = None;
+            self.versuche = 0;
+            self.faellig_ab = Some(self.faellig_ab.unwrap_or(jetzt));
+        }
+    }
+
+    fn ungewollte_abmelden(&mut self) {
+        let weg: Vec<u64> = self.abonniert.iter().filter(|(_, n)| !self.gewollt(n)).map(|(h, _)| *h).collect();
+        for h in &weg {
+            if let Some(n) = self.abonniert.remove(h) {
+                self.werte.remove(&n);
+                self.texte.remove(&n);
+            }
+        }
+        self.abmelden_offen.extend(weg);
     }
 
     /// Messmodus an/aus. An: sofort neu aufzählen und dann ALLE Events
@@ -374,27 +436,18 @@ impl EingabeState {
                     self.faellig_ab = Some(jetzt);
                 }
             }
+            let regel = &self.regel;
             self.get_anfragen
-                .retain(|_, n| POSITIVLISTE.contains(&n.as_str()));
-            let weg: Vec<u64> = self
-                .abonniert
-                .iter()
-                .filter(|(_, n)| !POSITIVLISTE.contains(&n.as_str()))
-                .map(|(h, _)| *h)
-                .collect();
-            for h in &weg {
-                if let Some(n) = self.abonniert.remove(h) {
-                    self.werte.remove(&n);
-                }
-            }
-            self.abmelden_offen.extend(weg);
+                .retain(|_, n| regel.contains(n) || POSITIVLISTE.contains(&n.as_str()));
+            self.ungewollte_abmelden();
         }
     }
 
     /// Neue Verbindung: alles verwerfen, ein laufender Messmodus bleibt an.
     pub fn neue_verbindung(&mut self, jetzt: Instant) {
         let alle = self.alle;
-        *self = Self::default();
+        let regel = std::mem::take(&mut self.regel);
+        *self = Self { regel, ..Self::default() };
         if alle {
             self.alle_setzen(true, jetzt);
         }
@@ -454,7 +507,7 @@ impl AbmeldePakete {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// Ablehnungen eigener Abmeldungen sind erwartet — aber NUR genau die.

@@ -4165,6 +4165,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "regeln-wasm"
+version = "3.3.11"
+dependencies = [
+ "bewertung-host",
+ "chrono",
+ "serde",
+ "serde_json",
+ "sim-core",
+ "sim-msfs",
+ "thiserror 2.0.18",
+ "tracing",
+]
+
+[[package]]
 name = "regex"
 version = "1.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

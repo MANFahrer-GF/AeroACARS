@@ -15,6 +15,8 @@ pub mod lampen;
 pub mod msfs_paketprofil;
 pub mod pause;
 pub mod process_probe;
+pub mod regelschicht;
+pub mod uhr;
 /// v0.20 (Process-Integrity): cross-platform "is the sim's OS process
 /// still alive?" probe, keyed off `SimKind`. Lives here (not in
 /// `sim-msfs`/`sim-xplane`) so both adapters' heterogeneous disconnect
@@ -554,6 +556,15 @@ pub struct SimSnapshot {
     /// füllen, und im Flug-Log bei jedem Tick ohne Änderung.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cockpit_rohwerte: Option<CockpitRohwerte>,
+
+    /// Regelschicht (`regelschicht.rs`): Werte der Anzeigen, die erst eine
+    /// Generation angelegt hat, Kennung → Wert.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub freie_anzeigen: Option<BTreeMap<String, regelschicht::Wert>>,
+    /// Dazu Name der Regeln und Beschreibung der Anzeigen; im Flug-Log nur
+    /// bei Aenderung ([`Self::regelstand_nur_bei_aenderung`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub regelstand: Option<regelschicht::Regelstand>,
 }
 
 /// PMDG aircraft "premium telemetry" — generic across 737 NG3 and
@@ -823,6 +834,15 @@ impl SimSnapshot {
             self.cockpit_rohwerte = None;
         } else {
             letzte.clone_from(&self.cockpit_rohwerte);
+        }
+    }
+
+    /// Dasselbe fuer den [`regelschicht::Regelstand`].
+    pub fn regelstand_nur_bei_aenderung(&mut self, letzter: &mut Option<regelschicht::Regelstand>) {
+        if self.regelstand == *letzter {
+            self.regelstand = None;
+        } else if self.regelstand.is_some() {
+            letzter.clone_from(&self.regelstand);
         }
     }
 
@@ -1134,6 +1154,8 @@ impl Default for SimSnapshot {
             shadow_segment: None,
             engine_signals: None,
             cockpit_rohwerte: None,
+            freie_anzeigen: None,
+            regelstand: None,
         }
     }
 }

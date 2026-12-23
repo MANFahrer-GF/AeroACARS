@@ -508,6 +508,8 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// `start_hopser` und `startwerte_vom_letzten_abheben` in `FlightStats`.
 /// — plus APU 23.12.2026: `apu_meldung` in `lib_telemetrie_meldungen.rs` liest `apu_running`
 /// statt der Drehzahl (Fenix, PMDG und A220 liefern keine).
+/// — plus Regelschicht 23.12.2026: `mod regelwerk`, `detect_telemetry_changes` schreibt die
+/// Zeilen des Regelmoduls ins Protokoll, der Streamer `regelstand` nur bei Aenderung ins Flug-Log.
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -518,4 +520,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "304592b9409a3ca45154a55d373b4325147a89e7042340ac1d2b51913bc301ec";
+const HASH_VOR_DER_ZERLEGUNG: &str = "e74e9c8b9271b5b14f99d9826271e3680ba315f7eafe2314c0b3a8cbb4f94b56";

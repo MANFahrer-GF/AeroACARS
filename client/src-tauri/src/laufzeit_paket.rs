@@ -98,7 +98,11 @@ const PRUEFSCHLUESSEL: &[&str] = match option_env!("AEROACARS_OHNE_PAKETE") {
 /// `vatsim-1` (vPilot-Bruecke): Befehle `vatsim_*` fuer die VATSIM-Seite. Nicht in
 /// `requires`: Die Oberflaeche zeigt die Seite nur mit der Faehigkeit UND wenn
 /// `vatsim_status.unterstuetzt` (Windows-Host) meldet.
-const FAEHIGKEITEN: &[&str] = &["ourairports-1", "grenzwerte-2", "xplane-profile-1", "xplane-profile-2", "xplane-profile-3", "cpdlc-1", "flotte-1", "texte-1", "spurweiten-1", "vref-1", "hoehengruppen-1", "klappen-1", "kabine-1", "endpunkte-1", "msfs-profile-1", "msfs-profile-2", "bewertung-1", "kabine-modul-1", "ui-befehle-3", "ui-befehle-4", "hilfe-formular-1", "kabine-lage-1", "zusatz-1", "bilder-1", "abgabe-ankunft-1", "modul-api-1", "sc-landung-1", "vatsim-1", "airlines-1"];
+/// `flugzeugregeln-1`: Flugzeugprofile, Schalter und Anzeigen aus
+/// `module/regeln.wasm` (`sim_core::regelschicht`). Nicht in `requires`:
+/// Aeltere Clients uebergehen die Datei, und fehlt sie im Paket, gilt das
+/// eingebaute Modul.
+const FAEHIGKEITEN: &[&str] = &["ourairports-1", "grenzwerte-2", "xplane-profile-1", "xplane-profile-2", "xplane-profile-3", "cpdlc-1", "flotte-1", "texte-1", "spurweiten-1", "vref-1", "hoehengruppen-1", "klappen-1", "kabine-1", "endpunkte-1", "msfs-profile-1", "msfs-profile-2", "bewertung-1", "kabine-modul-1", "ui-befehle-3", "ui-befehle-4", "hilfe-formular-1", "kabine-lage-1", "zusatz-1", "bilder-1", "abgabe-ankunft-1", "modul-api-1", "sc-landung-1", "vatsim-1", "airlines-1", "flugzeugregeln-1"];
 
 const RUNWAYS: &str = "ourairports/runways.csv";
 const AIRPORTS: &str = "ourairports/airports.csv";
@@ -124,11 +128,13 @@ const AIRLINES: &str = "tabellen/airlines.json";
 
 /// Fehlt diese Datei im Paket und darf sie fehlen?
 fn darf_fehlen(p: &Paket, pfad: &str) -> bool {
-    (pfad == HILFE_FORMULAR || pfad == MODUL_API || pfad == AIRLINES) && p.manifest.datei(pfad).is_none()
+    (pfad == HILFE_FORMULAR || pfad == MODUL_API || pfad == AIRLINES || pfad == REGELN_MODUL) && p.manifest.datei(pfad).is_none()
 }
 const MSFS_PROFILE: &str = "profile/msfs.json";
 const BEWERTUNG: &str = "module/bewertung.wasm";
 const KABINE_MODUL: &str = "module/kabine.wasm";
+/// Flugzeugregeln (`flugzeugregeln-1`). Optional wie [`AIRLINES`].
+const REGELN_MODUL: &str = "module/regeln.wasm";
 /// Referenzfaelle des Bewertungsmoduls (P-3.21, P-13.02).
 const SELBSTTEST: &str = "selftest.json";
 
@@ -192,6 +198,8 @@ pub(crate) struct AktiverStand {
     pub bewertung: &'static [u8],
     /// Kabinenplaner (WASM, P-3.58) dieses Stands.
     pub kabine_modul: &'static [u8],
+    /// Flugzeugregeln (WASM) dieses Stands; `None`: Das Paket hat keine.
+    pub regeln_modul: Option<&'static [u8]>,
     /// Das Paket dieses Stands; `None` beim eingebauten Stand (dessen
     /// Dateien liegen statisch im Programm, [`eingebaute_datei`]).
     pub paket: Option<Paket>,
@@ -308,6 +316,11 @@ fn stand_aus_paket(p: Paket) -> Result<AktiverStand, String> {
         msfs_profile: sim_core::msfs_paketprofil::lesen(text(MSFS_PROFILE)?)?,
         bewertung: Box::leak(p.datei(BEWERTUNG).map_err(|e| e.to_string())?.into_boxed_slice()),
         kabine_modul: Box::leak(p.datei(KABINE_MODUL).map_err(|e| e.to_string())?.into_boxed_slice()),
+        regeln_modul: if darf_fehlen(&p, REGELN_MODUL) {
+            None
+        } else {
+            Some(Box::leak(p.datei(REGELN_MODUL).map_err(|e| e.to_string())?.into_boxed_slice()))
+        },
         vref: landing_scoring::vref::lesen(text(VREF)?)?,
         ourairports_commit: p.manifest.quelle.ourairports_commit.clone(),
         manifest: p.manifest.clone(),
@@ -337,6 +350,8 @@ fn eingebauter_stand() -> Result<AktiverStand, String> {
         msfs_profile: sim_core::msfs_paketprofil::lesen(eingebauter_text(MSFS_PROFILE)?)?,
         bewertung: eingebaute_datei(BEWERTUNG).ok_or(BEWERTUNG)?,
         kabine_modul: eingebaute_datei(KABINE_MODUL).ok_or(KABINE_MODUL)?,
+        // Laeuft schon als „eingebaut“.
+        regeln_modul: None,
         vref: landing_scoring::vref::lesen(eingebauter_text(VREF)?)?,
         ourairports_commit: None,
         manifest: p.manifest,
@@ -763,6 +778,7 @@ fn starten_einmal(app_daten: &Path, hilfe: Option<StartHilfe>) {
         }
     }
     let wirksam = stand().id.clone();
+    crate::regelwerk::starten(stand().regeln_modul, eingebaute_datei(REGELN_MODUL));
     // Herkunft dessen, was WIRKLICH gilt: Galt schon ein Stand oder war das
     // Paket nicht anwendbar, ist es der eingebaute.
     let _ = HERKUNFT.set(if aus_paket && wirksam == paket_id { herkunft } else { Herkunft::Eingebaut });
@@ -1445,6 +1461,10 @@ fn selbsttest(p: &Paket) -> Result<(), String> {
     let tabelle = p.datei(KABINE).map_err(|e| e.to_string())?;
     crate::kabinenplaner::pruefen(&modul, std::str::from_utf8(&tabelle).map_err(|e| format!("{KABINE}: {e}"))?)
         .map_err(|e| format!("{KABINE_MODUL}: {e}"))?;
+    if !darf_fehlen(p, REGELN_MODUL) {
+        let modul = p.datei(REGELN_MODUL).map_err(|e| e.to_string())?;
+        crate::regelwerk::pruefen(&modul).map_err(|e| format!("{REGELN_MODUL}: {e}"))?;
+    }
     for d in UI_DATEIEN.iter().filter(|&&d| !darf_fehlen(p, d)) {
         p.datei(d).map_err(|e| e.to_string())?;
     }
@@ -1783,7 +1803,7 @@ aEu/MqmKECj2KRoMCUN4vPp/tna5e5vMHgCJUby+H4hRcGGSg0YLQtsc+uMfQ5bBhOmKm/UsiuqF+IkK
         assert_eq!(paket_datei(CPDLC.into()).unwrap().as_bytes(), eingebaute_datei(CPDLC).unwrap());
         assert!(paket_datei("grenzwerte/landung.json".into()).is_ok());
         for gesperrt in [
-            BEWERTUNG, KABINE_MODUL, SELBSTTEST, ENDPUNKTE, XPLANE_PROFILE, MSFS_PROFILE, RUNWAYS, AIRPORTS,
+            BEWERTUNG, KABINE_MODUL, REGELN_MODUL, SELBSTTEST, ENDPUNKTE, XPLANE_PROFILE, MSFS_PROFILE, RUNWAYS, AIRPORTS,
             "../geheim", "tabellen/../endpunkte.json", "tabellen/..json", "tabellen/.json", "tabellen/x/y.json",
             "texte/de.json/", "/texte/de.json", "tabellen\\flotte.json", "ui/index.html", "tabellen/fehlt.json",
         ] {
@@ -1846,6 +1866,23 @@ aEu/MqmKECj2KRoMCUN4vPp/tna5e5vMHgCJUby+H4hRcGGSg0YLQtsc+uMfQ5bBhOmKm/UsiuqF+IkK
         assert!(!stand_aus_paket(alt).unwrap().modul_api.erlaubt(briefing));
         let fehler = selbsttest(&eingebaut_mit(&[(MODUL_API, br#"{"format":1,"pfade":["/api/pireps"]}"#)]).paket().unwrap()).unwrap_err();
         assert!(fehler.contains("modul-api.json"), "{fehler}");
+    }
+
+    /// `flugzeugregeln-1`: Das Regelmodul kommt aus dem Paket; ein Paket ohne
+    /// die Datei gilt weiter (dann laeuft das eingebaute), ein kaputtes Modul
+    /// verwirft das Paket.
+    #[test]
+    fn regelmodul_kommt_aus_dem_paket() {
+        let abnahme: &[u8] = include_bytes!("../crates/regeln-wasm/tests/abnahme.wasm");
+        let p = eingebaut_mit(&[(REGELN_MODUL, abnahme)]).paket().unwrap();
+        assert_eq!(selbsttest(&p), Ok(()));
+        assert_eq!(stand_aus_paket(p).unwrap().regeln_modul, Some(abnahme));
+        let alt = eingebaut_mit_ohne(&[], &[REGELN_MODUL]).paket().unwrap();
+        assert_eq!(selbsttest(&alt), Ok(()));
+        assert_eq!(stand_aus_paket(alt).unwrap().regeln_modul, None);
+        assert!(eingebaute_datei(REGELN_MODUL).is_some(), "Rueckfall liegt im Programm");
+        let kaputt = eingebaut_mit(&[(REGELN_MODUL, b"kein wasm")]).paket().unwrap();
+        assert!(selbsttest(&kaputt).unwrap_err().contains("regeln.wasm"));
     }
 
     /// Mehr-Airline: Die Airline-Liste kommt aus dem Paket; ein Paket von vor

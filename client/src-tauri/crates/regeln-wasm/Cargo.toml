@@ -1,0 +1,42 @@
+[package]
+name = "regeln-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "AeroACARS 3.0: Flugzeugregeln (Schalter, Anzeigen, Profile) als WASM-Modul der Generation — Exporte alloc/regeln."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+# Tests stehen in tests/; die eingebundenen Client-Quellen bringen eigene mit.
+test = false
+
+[[test]]
+name = "modul"
+
+[[test]]
+name = "abnahme"
+required-features = ["abnahme"]
+
+[features]
+# Abnahmemodul der Regelschicht (tests/abnahme.wasm), nie im Paket.
+abnahme = ["dep:chrono", "dep:serde", "dep:thiserror", "dep:tracing"]
+
+[dependencies]
+sim-core.workspace = true
+# Wie kabine-wasm: ohne `float_roundtrip` saehe das Modul Zahlen in der
+# letzten Binaerstelle anders als der Client.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+# Nur fuer das Abnahmemodul (Auswertung des Clients).
+chrono = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }
+
+[dev-dependencies]
+bewertung-host.workspace = true
+sim-msfs.workspace = true
+
+[lints]
+workspace = true
