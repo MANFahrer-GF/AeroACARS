@@ -7,7 +7,7 @@
  "profile": [
   {
    "name": "Microsoft ATR 72-600",
-   "notiz": ["Namen und Werte aus HubHop (Microsoft ATR 42-600 / 72-600), 22.12.2026. NAV-Lampe zaehlt auch im VOR-Betrieb. Modi nur aus den Lampen: der Standard meldete HDG in 4 Fluegen dauernd an."],
+   "notiz": ["23.12.2026: FMA aus den Statuslampen am FGCP (HubHop); Fluegellicht laut flow-first-officer 1 = an.", "Namen und Werte aus HubHop (Microsoft ATR 42-600 / 72-600), 22.12.2026. NAV-Lampe zaehlt auch im VOR-Betrieb. Modi nur aus den Lampen: der Standard meldete HDG in 4 Fluegen dauernd an."],
    "erkennung": {"titel_enthaelt_alle": ["atr 72-600"]},
    "regeln": [
     {"feld": "ap_master", "quellen": ["L:MSATR_FGCP_STAT_AP"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
@@ -17,12 +17,15 @@
     {"feld": "ap_approach", "quellen": ["L:MSATR_FGCP_STAT_APP_L"], "abbildung": {"art": "ungleich_null"}},
     {"feld": "licht_beacon", "quellen": ["L:MSATR_ELTS_BEACON"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
     {"feld": "licht_strobe", "quellen": ["L:MSATR_ELTS_STROBE"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
-    {"feld": "anschnallzeichen", "quellen": ["L:MSATR_CABS_SEAT_BELTS"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 0}, {"roh": 1, "stufe": 2}]}}
+    {"feld": "anschnallzeichen", "quellen": ["L:MSATR_CABS_SEAT_BELTS"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 0}, {"roh": 1, "stufe": 2}]}},
+    {"feld": "licht_wing", "quellen": ["L:MSATR_ELTS_WING"], "abbildung": {"art": "ungleich_null"}},
+    {"feld": "fma_quer", "quellen": ["L:MSATR_FGCP_STAT_APP_L", "L:MSATR_FGCP_STAT_BC", "L:MSATR_FGCP_STAT_NAV", "L:MSATR_FGCP_STAT_HDG_SEL", "L:MSATR_FGCP_STAT_HDG_HLD"], "abbildung": {"art": "lampen", "texte": ["APP", "BC", "NAV", "HDG SEL", "HDG HOLD"]}},
+    {"feld": "fma_senkrecht", "quellen": ["L:MSATR_FGCP_STAT_VNAV_ALT", "L:MSATR_FGCP_STAT_ALT", "L:MSATR_FGCP_STAT_VNAV", "L:MSATR_FGCP_STAT_VS", "L:MSATR_FGCP_STAT_IAS"], "abbildung": {"art": "lampen", "texte": ["VNAV ALT", "ALT", "VNAV", "V/S", "IAS"]}}
    ]
   },
   {
    "name": "Microsoft ATR 42-600",
-   "notiz": ["Namen und Werte aus HubHop (Microsoft ATR 42-600 / 72-600), 22.12.2026. NAV-Lampe zaehlt auch im VOR-Betrieb. Modi nur aus den Lampen: der Standard meldete HDG in 4 Fluegen dauernd an."],
+   "notiz": ["23.12.2026: FMA aus den Statuslampen am FGCP (HubHop); Fluegellicht laut flow-first-officer 1 = an.", "Namen und Werte aus HubHop (Microsoft ATR 42-600 / 72-600), 22.12.2026. NAV-Lampe zaehlt auch im VOR-Betrieb. Modi nur aus den Lampen: der Standard meldete HDG in 4 Fluegen dauernd an."],
    "erkennung": {"titel_enthaelt_alle": ["atr 42-600"]},
    "regeln": [
     {"feld": "ap_master", "quellen": ["L:MSATR_FGCP_STAT_AP"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
@@ -32,7 +35,10 @@
     {"feld": "ap_approach", "quellen": ["L:MSATR_FGCP_STAT_APP_L"], "abbildung": {"art": "ungleich_null"}},
     {"feld": "licht_beacon", "quellen": ["L:MSATR_ELTS_BEACON"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
     {"feld": "licht_strobe", "quellen": ["L:MSATR_ELTS_STROBE"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
-    {"feld": "anschnallzeichen", "quellen": ["L:MSATR_CABS_SEAT_BELTS"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 0}, {"roh": 1, "stufe": 2}]}}
+    {"feld": "anschnallzeichen", "quellen": ["L:MSATR_CABS_SEAT_BELTS"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 0}, {"roh": 1, "stufe": 2}]}},
+    {"feld": "licht_wing", "quellen": ["L:MSATR_ELTS_WING"], "abbildung": {"art": "ungleich_null"}},
+    {"feld": "fma_quer", "quellen": ["L:MSATR_FGCP_STAT_APP_L", "L:MSATR_FGCP_STAT_BC", "L:MSATR_FGCP_STAT_NAV", "L:MSATR_FGCP_STAT_HDG_SEL", "L:MSATR_FGCP_STAT_HDG_HLD"], "abbildung": {"art": "lampen", "texte": ["APP", "BC", "NAV", "HDG SEL", "HDG HOLD"]}},
+    {"feld": "fma_senkrecht", "quellen": ["L:MSATR_FGCP_STAT_VNAV_ALT", "L:MSATR_FGCP_STAT_ALT", "L:MSATR_FGCP_STAT_VNAV", "L:MSATR_FGCP_STAT_VS", "L:MSATR_FGCP_STAT_IAS"], "abbildung": {"art": "lampen", "texte": ["VNAV ALT", "ALT", "VNAV", "V/S", "IAS"]}}
    ]
   },
   {
@@ -48,16 +54,17 @@
   },
   {
    "name": "iniBuilds Global Jet",
-   "notiz": ["Schalter 0=ON 1=OFF 2=AUTO aus HubHop (iniBuilds Global Jet), 22.12.2026. Bis der Schalter einmal nicht auf ON stand, bleibt das Zeichen unbekannt (Schutz gegen Tippfehler)."],
+   "notiz": ["23.12.2026: KNOB_ICE_WING 0 = aus, 1 = Auto, 2 = an (HubHop).", "Schalter 0=ON 1=OFF 2=AUTO aus HubHop (iniBuilds Global Jet), 22.12.2026. Bis der Schalter einmal nicht auf ON stand, bleibt das Zeichen unbekannt (Schutz gegen Tippfehler)."],
    "erkennung": {"titel_enthaelt_alle": ["inibuilds global"]},
    "regeln": [
     {"feld": "anschnallzeichen", "quellen": ["L:TOGGLE_PAX_BELTS"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 2}, {"roh": 1, "stufe": 0}, {"roh": 2, "stufe": 1}]}},
-    {"feld": "rauchverbot", "quellen": ["L:TOGGLE_PAX_SMKG"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 2}, {"roh": 1, "stufe": 0}, {"roh": 2, "stufe": 1}]}}
+    {"feld": "rauchverbot", "quellen": ["L:TOGGLE_PAX_SMKG"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 2}, {"roh": 1, "stufe": 0}, {"roh": 2, "stufe": 1}]}},
+    {"feld": "fluegel_enteisung", "quellen": ["L:KNOB_ICE_WING"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 0}, {"roh": 1, "stufe": 1}, {"roh": 2, "stufe": 2}]}}
    ]
   },
   {
    "name": "iniBuilds A300-600",
-   "notiz": ["Lampen und Schalter aus HubHop (IniBuilds A300), 23.12.2026. In 9 Fluegen standen AP, NAV, Anflug und Gurt im Standard durchgehend auf aus. V/L-Lampe zaehlt als Anflug wie bei den anderen Mustern. Gurt 0=OFF 1=ON, Rauchverbot 0=ON 1=AUTO 2=OFF (beide Richtungen so belegt); eine 0 gilt erst, wenn der Schalter einmal anders stand."],
+   "notiz": ["FMA aus den Tastenlampen; ein FMA-Klartext ist nicht bekannt.", "Lampen und Schalter aus HubHop (IniBuilds A300), 23.12.2026. In 9 Fluegen standen AP, NAV, Anflug und Gurt im Standard durchgehend auf aus. V/L-Lampe zaehlt als Anflug wie bei den anderen Mustern. Gurt 0=OFF 1=ON, Rauchverbot 0=ON 1=AUTO 2=OFF (beide Richtungen so belegt); eine 0 gilt erst, wenn der Schalter einmal anders stand."],
    "erkennung": {"titel_enthaelt_alle": ["a300"]},
    "regeln": [
     {"feld": "ap_master", "quellen": ["L:INI_ap1_on", "L:INI_ap2_on"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
@@ -68,12 +75,15 @@
     {"feld": "licht_wing", "quellen": ["L:INI_WING_LIGHT_SWITCH"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
     {"feld": "anschnallzeichen", "quellen": ["L:INI_SEATBELTS_SWITCH"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 0}, {"roh": 1, "stufe": 2}]}},
     {"feld": "rauchverbot", "quellen": ["L:INI_NO_SMOKING_SWITCH"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 2}, {"roh": 1, "stufe": 1}, {"roh": 2, "stufe": 0}]}},
-    {"feld": "xpdr_modus", "quellen": ["L:INI_tcas_mode_pedestal"], "abbildung": {"art": "beschriftung", "tabelle": [{"roh": 0, "text": "STBY"}, {"roh": 1, "text": "ALT"}, {"roh": 2, "text": "TA-RA"}, {"roh": 3, "text": "TA"}]}}
-   ]
+    {"feld": "xpdr_modus", "quellen": ["L:INI_tcas_mode_pedestal"], "abbildung": {"art": "beschriftung", "tabelle": [{"roh": 0, "text": "STBY"}, {"roh": 1, "text": "ALT"}, {"roh": 2, "text": "TA-RA"}, {"roh": 3, "text": "TA"}]}},
+    {"feld": "fma_quer", "quellen": ["L:INI_MCU_LAND_LIGHT", "L:INI_MCU_LOC_LIGHT", "L:INI_MCU_NAV_LIGHT", "L:INI_MCU_HDG_SEL_LIGHT"], "abbildung": {"art": "lampen", "texte": ["LAND", "V/L", "NAV", "HDG SEL"]}},
+    {"feld": "fma_senkrecht", "quellen": ["L:INI_MCU_PROFILE_LIGHT", "L:INI_MCU_LEVEL_CHANGE_LIGHT", "L:INI_MCU_ALTTUDE_HOLD_LIGHT"], "abbildung": {"art": "lampen", "texte": ["PROFILE", "LVL CHG", "ALT HOLD"]}}
+   ],
+   "roh": ["L:INI_STROBE_LIGHT_SWITCH", "L:INI_TRP_MODE", "L:INI_AUTOTHROTTLE_ARMED"]
   },
   {
    "name": "iniBuilds L-1011",
-   "notiz": ["Tastenlampen aus HubHop (IniBuilds L-1011, Output „Button Light“), 23.12.2026. Im Flug vom 14.05.2026 waren alle fuenf Standardwerte tot. VOR und INS zaehlen als NAV, ILS als Anflug."],
+   "notiz": ["FMA aus den Tastenlampen. SWITCH_FLOOD_LIGHT heisst in HubHop „Wing Light“.", "Tastenlampen aus HubHop (IniBuilds L-1011, Output „Button Light“), 23.12.2026. Im Flug vom 14.05.2026 waren alle fuenf Standardwerte tot. VOR und INS zaehlen als NAV, ILS als Anflug."],
    "erkennung": {"titel_enthaelt_alle": ["l1011"]},
    "regeln": [
     {"feld": "ap_master", "quellen": ["L:SWITCH_AFCS_AP_A"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
@@ -82,32 +92,175 @@
     {"feld": "ap_nav", "quellen": ["L:SWITCH_AFCS_VOR", "L:SWITCH_AFCS_INS"], "abbildung": {"art": "ungleich_null"}},
     {"feld": "ap_approach", "quellen": ["L:SWITCH_AFCS_ILS"], "abbildung": {"art": "ungleich_null"}},
     {"feld": "anschnallzeichen", "quellen": ["L:SWITCH_SEATBELT_LIGHT"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 0}, {"roh": 1, "stufe": 2}]}},
-    {"feld": "rauchverbot", "quellen": ["L:SWITCH_SMOKING_LIGHT"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 0}, {"roh": 1, "stufe": 2}]}}
+    {"feld": "rauchverbot", "quellen": ["L:SWITCH_SMOKING_LIGHT"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 0}, {"roh": 1, "stufe": 2}]}},
+    {"feld": "licht_wing", "quellen": ["L:SWITCH_FLOOD_LIGHT"], "abbildung": {"art": "ungleich_null"}},
+    {"feld": "schubautomatik", "quellen": ["L:SWITCH_AFCS_AT"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "fma_quer", "quellen": ["L:SWITCH_AFCS_ILS", "L:SWITCH_AFCS_INS", "L:SWITCH_AFCS_VOR", "L:SWITCH_AFCS_HDG"], "abbildung": {"art": "lampen", "texte": ["ILS", "INS", "VOR", "HDG"]}},
+    {"feld": "fma_senkrecht", "quellen": ["L:SWITCH_AFCS_VNAV", "L:SWITCH_AFCS_ALT", "L:SWITCH_AFCS_IAS", "L:SWITCH_AFCS_VS"], "abbildung": {"art": "lampen", "texte": ["VNAV", "ALT", "IAS", "V/S"]}}
    ]
   },
   {
    "name": "Just Flight Avro RJ",
-   "notiz": ["Lampen aus HubHop (Just Flight Avro RJ und BAE146, gleiche Namensfamilie), 23.12.2026. HDG/ALT/LNAV nur am BAE146 belegt, darum mit Standard; NAV war im Standard tot und bleibt unbekannt, bis die Lampe einmal leuchtet."],
+   "notiz": ["Gurtschalter nur roh: Stellungen nicht dokumentiert.", "Lampen aus HubHop (Just Flight Avro RJ und BAE146, gleiche Namensfamilie), 23.12.2026. HDG/ALT/LNAV nur am BAE146 belegt, darum mit Standard; NAV war im Standard tot und bleibt unbekannt, bis die Lampe einmal leuchtet."],
    "erkennung": {"titel_enthaelt_alle": ["just flight", "rj"]},
    "regeln": [
     {"feld": "ap_master", "quellen": ["L:MCP_Mode_NAV1_il1", "L:MCP_Mode_AP_iL"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
     {"feld": "ap_heading", "quellen": ["L:MCP_Mode_HDG_iL"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
     {"feld": "ap_altitude", "quellen": ["L:MCP_Mode_ALT_iL"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
     {"feld": "ap_nav", "quellen": ["L:MCP_Mode_LNAV_iL"], "abbildung": {"art": "ungleich_null"}},
-    {"feld": "ap_approach", "quellen": ["L:MCP_Mode_APP_il", "L:MCP_Mode_VL_il"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true}
-   ]
+    {"feld": "ap_approach", "quellen": ["L:MCP_Mode_APP_il", "L:MCP_Mode_VL_il"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "master_warning", "quellen": ["L:L_COAMING_MWS_Red_il"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "master_caution", "quellen": ["L:L_COAMING_MWS_Amber_il"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "schubautomatik", "quellen": ["L:MCP_Mode_AT_il1"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "fma_quer", "quellen": ["L:MCP_Mode_APP_il", "L:MCP_Mode_VL_il", "L:MCP_Mode_LNAV_iL", "L:MCP_Mode_HDG_iL"], "abbildung": {"art": "lampen", "texte": ["APP", "V/L", "LNAV", "HDG"]}},
+    {"feld": "fma_senkrecht", "quellen": ["L:MCP_Mode_VNAV_i", "L:MCP_Mode_LvlChg_il", "L:MCP_Mode_ALT_iL", "L:MCP_Mode_VS_iL"], "abbildung": {"art": "lampen", "texte": ["VNAV", "LVL CHG", "ALT", "V/S"]}}
+   ],
+   "roh": ["L:OVHD_CTR_LWR_FastenBelts"]
   },
   {
    "name": "Just Flight BAe 146",
-   "notiz": ["Lampen aus HubHop (Just Flight BAE146, Output), 23.12.2026. V/L und GSL (Gleitpfad) zaehlen als Anflug."],
+   "notiz": ["Gurtschalter nur roh: Stellungen nicht dokumentiert.", "Lampen aus HubHop (Just Flight BAE146, Output), 23.12.2026. V/L und GSL (Gleitpfad) zaehlen als Anflug."],
    "erkennung": {"titel_enthaelt_alle": ["just flight", "146"]},
    "regeln": [
     {"feld": "ap_master", "quellen": ["L:MCP_Mode_AP_iL"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
     {"feld": "ap_heading", "quellen": ["L:MCP_Mode_HDG_iL"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
     {"feld": "ap_altitude", "quellen": ["L:MCP_Mode_ALT_iL"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
     {"feld": "ap_nav", "quellen": ["L:MCP_Mode_LNAV_iL"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
-    {"feld": "ap_approach", "quellen": ["L:MCP_Mode_VL_il", "L:MCP_Mode_GSL_il"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true}
+    {"feld": "ap_approach", "quellen": ["L:MCP_Mode_VL_il", "L:MCP_Mode_GSL_il"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "master_warning", "quellen": ["L:L_COAMING_MWS_Red_il"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "master_caution", "quellen": ["L:L_COAMING_MWS_Amber_il"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "fma_quer", "quellen": ["L:MCP_Mode_BLOC_il", "L:MCP_Mode_VL_il", "L:MCP_Mode_LNAV_iL", "L:MCP_Mode_HDG_iL"], "abbildung": {"art": "lampen", "texte": ["B LOC", "V/L", "LNAV", "HDG"]}},
+    {"feld": "fma_senkrecht", "quellen": ["L:MCP_Mode_GSL_il", "L:MCP_Mode_VNAV_i", "L:MCP_Mode_ALT_iL", "L:MCP_Mode_VS_iL", "L:MCP_Mode_IAS_iL", "L:MCP_Mode_MACH_iL"], "abbildung": {"art": "lampen", "texte": ["GSL", "VNAV", "ALT", "V/S", "IAS", "MACH"]}}
+   ],
+   "roh": ["L:OVHD_CTR_LWR_FastenBelts"]
+  },
+  {
+   "name": "Microsoft Boeing 747-8",
+   "notiz": ["Lampen aus HubHop (Microsoft und Salty 747-8i, Output), 23.12.2026."],
+   "erkennung": {"titel_enthaelt_alle": ["747-8"]},
+   "regeln": [
+    {"feld": "ap_heading", "quellen": ["L:AP_HEADING_HOLD_ACTIVE"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "ap_altitude", "quellen": ["L:AP_ALT_HOLD_ACTIVE"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "ap_nav", "quellen": ["L:AP_LNAV_ACTIVE"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "master_caution", "quellen": ["L:Generic_Master_Caution_Active"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "fma_quer", "quellen": ["L:AP_LNAV_ACTIVE", "L:AP_HEADING_HOLD_ACTIVE"], "abbildung": {"art": "lampen", "texte": ["LNAV", "HDG HOLD"]}},
+    {"feld": "fma_senkrecht", "quellen": ["L:AP_VNAV_ACTIVE", "L:AP_FLCH_ACTIVE", "L:AP_ALT_HOLD_ACTIVE", "L:AP_VS_ACTIVE"], "abbildung": {"art": "lampen", "texte": ["VNAV", "FLCH", "ALT HOLD", "V/S"]}},
+    {"feld": "fma_schub", "quellen": ["L:AP_SPD_ACTIVE"], "abbildung": {"art": "lampen", "texte": ["SPD"]}}
+   ],
+   "roh": ["L:AP_APP_ARMED", "L:AP_LOC_ARMED"]
+  },
+  {
+   "name": "Boeing 747 Supertanker",
+   "notiz": ["747-400: ob sie die Lampen der 747-8 hat, ist nicht belegt, darum nur roh."],
+   "erkennung": {"titel_enthaelt_alle": ["747 supertanker"]},
+   "regeln": [],
+   "roh": ["L:AP_LNAV_ACTIVE", "L:AP_VNAV_ACTIVE", "L:AP_HEADING_HOLD_ACTIVE", "L:AP_FLCH_ACTIVE", "L:AP_ALT_HOLD_ACTIVE", "L:AP_VS_ACTIVE", "L:AP_SPD_ACTIVE", "L:Generic_Master_Caution_Active"]
+  },
+  {
+   "name": "DC Designs Concorde",
+   "notiz": ["FMA-Zahlen aus dem Circuit-Avionics-Profil, AP-Status aus HubHop, 23.12.2026."],
+   "erkennung": {"titel_enthaelt_alle": ["concorde"]},
+   "regeln": [
+    {"feld": "ap_master", "quellen": ["L:XMLVAR_Autopilot_1_Status", "L:XMLVAR_Autopilot_2_Status"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "fma_quer", "quellen": ["L:AP_LAT_MODE"], "abbildung": {"art": "beschriftung", "tabelle": [{"roh": 2, "text": "HDG"}, {"roh": 8, "text": "VOR/LOC"}]}},
+    {"feld": "fma_senkrecht", "quellen": ["L:AP_VERT_MODE"], "abbildung": {"art": "beschriftung", "tabelle": [{"roh": 1, "text": "ALT HOLD"}, {"roh": 2, "text": "ALT ACQ"}, {"roh": 3, "text": "IAS HOLD"}, {"roh": 5, "text": "MAX CLIMB"}, {"roh": 6, "text": "MAX CRUISE"}, {"roh": 7, "text": "V/S"}]}},
+    {"feld": "fma_schub", "quellen": ["L:AP_LONG_MODE"], "abbildung": {"art": "beschriftung", "tabelle": [{"roh": 1, "text": "IAS HOLD"}, {"roh": 2, "text": "IAS ACQ"}, {"roh": 3, "text": "MACH HOLD"}]}}
+   ],
+   "roh": ["L:AUTOLAND", "L:AP_PANEL_HEADING_HOLD", "L:ALT_ACQ", "L:MAX CRUISE", "L:MAX CLIMB", "L:IAS_ACQ"]
+  },
+  {
+   "name": "iniBuilds A400M",
+   "notiz": ["Nur Namen bekannt (YourControls), Stellungen nicht: alles roh, bis Fluege sie zeigen."],
+   "erkennung": {"titel_enthaelt_alle": ["a400m"]},
+   "regeln": [],
+   "roh": ["L:INI_AP1_BUTTON", "L:INI_ap1_on", "L:INI_ap2_on", "L:INI_LOCALIZER_BUTTON", "L:INI_APPROACH_BUTTON", "L:INI_AUTOTHROTTLE_ARMED", "L:INI_SEATBELTS_SWITCH", "L:INI_NO_SMOKING_SWITCH", "L:INI_STROBE_LIGHT_SWITCH", "L:INI_WING_LIGHT_SWITCH", "L:INI_OVH_PROBE_SWITCH", "L:FMGS_vertical_mode"]
+  },
+  {
+   "name": "HondaJet HA420",
+   "notiz": ["Namen aus YourControls, 23.12.2026. Schildschalter roh: Stellungen nicht dokumentiert."],
+   "erkennung": {"titel_enthaelt_alle": ["ha420"]},
+   "regeln": [
+    {"feld": "master_caution", "quellen": ["L:HJET_Master_Caution_Active"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "master_warning", "quellen": ["L:HJET_Master_Warning_Active"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true}
+   ],
+   "roh": ["L:HJET_INTLTS_SEATBELT", "L:HJET_INTLTS_NOSMOKING", "L:HJET_WingAI_ON"]
+  },
+  {
+   "name": "FlightFX Citation X",
+   "notiz": ["ATS_IS_ON ist die Anzeige „Auto Throttle System ON“ (HubHop). Gurtschalter 0 = an, 1 = aus (KestrelAir, im Simulator geprueft)."],
+   "erkennung": {"icao": ["C750"]},
+   "regeln": [
+    {"feld": "schubautomatik", "quellen": ["L:ATS_IS_ON"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "anschnallzeichen", "quellen": ["L:switch_seatBelt"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 2}, {"roh": 1, "stufe": 0}]}}
+   ],
+   "roh": ["L:switch_wing_inspection_light"]
+  },
+  {
+   "name": "Skyward Citation Sovereign",
+   "notiz": ["Schalter 0/1 aus HubHop (Skyward Sim C680 Sovereign), 23.12.2026."],
+   "erkennung": {"titel_enthaelt_alle": ["c680"]},
+   "regeln": [
+    {"feld": "licht_strobe", "quellen": ["L:SW_SOV_LIGHTS_STROBE"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "licht_wing", "quellen": ["L:SW_SOV_LIGHTS_WING"], "abbildung": {"art": "ungleich_null"}},
+    {"feld": "anschnallzeichen", "quellen": ["L:SW_SOV_PASSENGER_SEAT_BELT"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 0}, {"roh": 1, "stufe": 2}]}}
+   ],
+   "roh": ["L:SW_SOV_PASSENGER_SAFETY_PUSH"]
+  },
+  {
+   "name": "Learjet 35A",
+   "notiz": ["Namen aus zwei Projekten, ob Taste oder Lampe ist offen: roh."],
+   "erkennung": {"titel_enthaelt_alle": ["learjet 35a"]},
+   "regeln": [],
+   "roh": ["L:GENERIC_LEAR_AP_HDG_1", "L:GENERIC_LEAR_AP_NAV_1", "L:GENERIC_LEAR_AP_ALTSEL_1", "L:GENERIC_LEAR_AP_GS_1", "L:GENERIC_LEAR_AP_VS_1", "L:GENERIC_LEAR_AP_BC_1", "L:GENERIC_LEAR_AP_LVL_1", "L:GENERIC_WING_INSPECTION_SWITCH"]
+  },
+  {
+   "name": "Black Square Duke",
+   "notiz": ["Lampen des Autopiloten und Warnlampen aus HubHop (Black Square Duke, Output)."],
+   "erkennung": {"titel_enthaelt_alle": ["black square", "duke"]},
+   "regeln": [
+    {"feld": "master_warning", "quellen": ["L:var_MasterWarning_EM_readonly"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "master_caution", "quellen": ["L:var_MasterCaution_EM_readonly"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "fma_quer", "quellen": ["L:var_APModes_Approach_EM_readonly", "L:var_APModes_Backcourse_EM_readonly", "L:var_APModes_Nav_EM_readonly", "L:var_APModes_Heading_EM_readonly"], "abbildung": {"art": "lampen", "texte": ["APPR", "REV", "NAV", "HDG"]}},
+    {"feld": "fma_senkrecht", "quellen": ["L:var_APModes_GoAround_EM_readonly", "L:var_APModes_Glideslope_EM_readonly", "L:var_APModes_Altitude_EM_readonly", "L:var_APModes_Attitude_EM_readonly"], "abbildung": {"art": "lampen", "texte": ["GA", "GS", "ALT", "ATT"]}}
    ]
+  },
+  {
+   "name": "Flysimware Cessna 414A",
+   "notiz": ["Betriebsarten des Autopiloten aus HubHop (Flysimware Cessna 414A), 23.12.2026."],
+   "erkennung": {"titel_enthaelt_alle": ["cessna 414a"]},
+   "regeln": [
+    {"feld": "fma_quer", "quellen": ["L:APR_MODE", "L:NAV_MODE", "L:HDG_MODE"], "abbildung": {"art": "lampen", "texte": ["APR", "NAV", "HDG"]}},
+    {"feld": "fma_senkrecht", "quellen": ["L:ALT_MODE", "L:VS_MODE", "L:IAS_MODE"], "abbildung": {"art": "lampen", "texte": ["ALT", "V/S", "IAS"]}}
+   ]
+  },
+  {
+   "name": "Boeing 787",
+   "notiz": ["Namen und Stellungen aus msfs-blind-assist (787, im Simulator ausgelesen), 23.12.2026.", "LNAV, VNAV, LOC und APP melden auch „scharf“ und laufen darum nur roh mit."],
+   "erkennung": {"titel_enthaelt_alle": ["787-"]},
+   "regeln": [
+    {"feld": "ap_heading", "quellen": ["L:AP_HEADING_SELECT_ACTIVE", "L:AP_HEADING_LOCK_ACTIVE"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "schubautomatik", "quellen": ["L:AS01B_AUTO_THROTTLE_ARM_STATE"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "master_caution", "quellen": ["L:Generic_Master_Caution_Active"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "master_warning", "quellen": ["L:Generic_Master_Warning_Active"], "abbildung": {"art": "ungleich_null"}, "standard_oder": true},
+    {"feld": "anschnallzeichen", "quellen": ["L:WT_SEAT_BELTS_MODE"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 0}, {"roh": 1, "stufe": 1}, {"roh": 2, "stufe": 2}]}},
+    {"feld": "rauchverbot", "quellen": ["L:XMLVAR_NO_SMOKING_MODE"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 0}, {"roh": 1, "stufe": 1}, {"roh": 2, "stufe": 2}]}},
+    {"feld": "fluegel_enteisung", "quellen": ["L:B787_Wing_AntiIce_Knob_State"], "abbildung": {"art": "stufen", "tabelle": [{"roh": 0, "stufe": 0}, {"roh": 1, "stufe": 1}, {"roh": 2, "stufe": 2}]}},
+    {"feld": "fma_quer", "quellen": ["L:AP_HEADING_SELECT_ACTIVE", "L:AP_HEADING_LOCK_ACTIVE"], "abbildung": {"art": "lampen", "texte": ["HDG SEL", "HDG HOLD"]}},
+    {"feld": "fma_senkrecht", "quellen": ["L:AP_ALT_HOLD_ACTIVE", "L:AP_VS_ACTIVE", "L:AP_FLCH_ACTIVE"], "abbildung": {"art": "lampen", "texte": ["ALT HOLD", "V/S", "FLCH"]}},
+    {"feld": "fma_schub", "quellen": ["L:AP_SPD_ACTIVE", "L:AP_THR_ACTIVE"], "abbildung": {"art": "lampen", "texte": ["SPD", "THR"]}}
+   ],
+   "roh": ["L:AP_LNAV_ARMED", "L:AP_VNAV_ARMED", "L:AP_LOC_ARMED", "L:AP_APR_ARMED"]
+  },
+  {
+   "name": "Fly the Maddog X",
+   "notiz": ["FMA-Zahlen aus dem Circuit-Avionics-Profil, 23.12.2026."],
+   "erkennung": {"titel_enthaelt_alle": ["maddog"]},
+   "regeln": [
+    {"feld": "fma_quer", "quellen": ["L:md_ipc_fma_roll_mode"], "abbildung": {"art": "beschriftung", "tabelle": [{"roh": 2, "text": "HDG SEL"}, {"roh": 3, "text": "VOR CAP"}, {"roh": 4, "text": "VOR TRK"}, {"roh": 6, "text": "LOC CAP"}, {"roh": 7, "text": "LOC TRK"}, {"roh": 8, "text": "TAKE OFF"}, {"roh": 15, "text": "NAV CAP"}, {"roh": 16, "text": "NAV TRK"}]}},
+    {"feld": "fma_senkrecht", "quellen": ["L:md_ipc_fma_pitch_mode"], "abbildung": {"art": "beschriftung", "tabelle": [{"roh": 1, "text": "VERT SPD"}, {"roh": 2, "text": "ALT CAP"}, {"roh": 3, "text": "ALT HLD"}, {"roh": 4, "text": "IAS"}, {"roh": 5, "text": "MACH"}, {"roh": 7, "text": "TAKE OFF"}, {"roh": 8, "text": "G/S CAP"}, {"roh": 9, "text": "G/S TRK"}, {"roh": 15, "text": "SPD LOW"}, {"roh": 16, "text": "VNAV CLIMB"}, {"roh": 17, "text": "VNAV CAP"}, {"roh": 18, "text": "VNAV DES"}, {"roh": 19, "text": "VNAV LVL"}]}},
+    {"feld": "fma_schub", "quellen": ["L:md_ipc_fma_at_mode"], "abbildung": {"art": "beschriftung", "tabelle": [{"roh": 2, "text": "CLMP"}, {"roh": 4, "text": "ALFA SPEED"}, {"roh": 6, "text": "SPD SEL"}, {"roh": 7, "text": "FLAP LIM"}, {"roh": 8, "text": "SLAT LIM"}, {"roh": 9, "text": "VMO LIM"}, {"roh": 11, "text": "SPD ATL"}, {"roh": 12, "text": "MACH SEL"}, {"roh": 18, "text": "EPR CL"}, {"roh": 20, "text": "FMS EPR"}, {"roh": 22, "text": "FMS SPD"}]}}
+   ],
+   "roh": ["L:md_ipc_fma_arm_roll_mode"]
   }
  ]
 }

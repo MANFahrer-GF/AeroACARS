@@ -490,6 +490,10 @@
             "art": "Stufen",
             "werte": [
               [
+                -1.0,
+                0.0
+              ],
+              [
                 0.0,
                 1.0
               ],
@@ -508,7 +512,8 @@
             ]
           },
           "notiz": [
-            "0 OFF, 1 MIN/LO, 2 MED, 3 MAX (winctrl). Die Stellung T.O. ist nicht belegt und bleibt unbekannt."
+            "0 OFF, 1 MIN/LO, 2 MED, 3 MAX (winctrl). Die Stellung T.O. ist nicht belegt und bleibt unbekannt.",
+            "-1 = T.O. (XMidiCtrl-Profil von pilsnerish), angezeigt als RTO."
           ]
         },
         {
@@ -538,6 +543,44 @@
           "notiz": [
             "6/7 = Hoehe halten, 4 = V/S (honeycomb, kpcrew). Andere Werte sind nicht belegt und bleiben unbekannt."
           ]
+        },
+        {
+          "field": "FmaQuer",
+          "dataref": "Rotate/aircraft/systems/afs_roll_mode",
+          "mapping": {
+            "art": "Texte",
+            "werte": [
+              [
+                1.0,
+                "NAV"
+              ],
+              [
+                4.0,
+                "HDG"
+              ]
+            ]
+          }
+        },
+        {
+          "field": "FmaSenkrecht",
+          "dataref": "Rotate/aircraft/systems/afs_pitch_mode",
+          "mapping": {
+            "art": "Texte",
+            "werte": [
+              [
+                4.0,
+                "V/S"
+              ],
+              [
+                6.0,
+                "ALT"
+              ],
+              [
+                7.0,
+                "ALT"
+              ]
+            ]
+          }
         }
       ]
     },
@@ -636,6 +679,142 @@
           "mapping": {
             "art": "Passthrough"
           }
+        },
+        {
+          "field": "FmaQuer",
+          "dataref": "laminar/B738/autopilot/pfd_hdg_mode[0]",
+          "mapping": {
+            "art": "Texte",
+            "werte": [
+              [
+                1.0,
+                "HDG SEL"
+              ],
+              [
+                2.0,
+                "VOR/LOC"
+              ],
+              [
+                3.0,
+                "LNAV"
+              ],
+              [
+                4.0,
+                "ROLLOUT"
+              ],
+              [
+                5.0,
+                "FAC"
+              ],
+              [
+                6.0,
+                "BC"
+              ]
+            ]
+          },
+          "notiz": [
+            "PFD-Zahlen aus zhsi und kpcrew; Feld mit zwei Werten, [0] = Kapitän (xpcockpit)."
+          ]
+        },
+        {
+          "field": "FmaSenkrecht",
+          "dataref": "laminar/B738/autopilot/pfd_alt_mode[0]",
+          "mapping": {
+            "art": "Texte",
+            "werte": [
+              [
+                1.0,
+                "V/S"
+              ],
+              [
+                2.0,
+                "MCP SPD"
+              ],
+              [
+                3.0,
+                "ALT ACQ"
+              ],
+              [
+                4.0,
+                "ALT HOLD"
+              ],
+              [
+                5.0,
+                "G/S"
+              ],
+              [
+                6.0,
+                "FLARE"
+              ],
+              [
+                7.0,
+                "G/P"
+              ],
+              [
+                8.0,
+                "VNAV SPD"
+              ],
+              [
+                9.0,
+                "VNAV PTH"
+              ],
+              [
+                10.0,
+                "VNAV ALT"
+              ],
+              [
+                11.0,
+                "TO/GA"
+              ]
+            ]
+          }
+        },
+        {
+          "field": "FmaSchub",
+          "dataref": "laminar/B738/autopilot/pfd_spd_mode[0]",
+          "mapping": {
+            "art": "Texte",
+            "werte": [
+              [
+                1.0,
+                "ARM"
+              ],
+              [
+                2.0,
+                "N1"
+              ],
+              [
+                3.0,
+                "MCP SPD"
+              ],
+              [
+                4.0,
+                "FMC SPD"
+              ],
+              [
+                5.0,
+                "GA"
+              ],
+              [
+                6.0,
+                "THR HLD"
+              ],
+              [
+                7.0,
+                "RETARD"
+              ]
+            ]
+          }
+        },
+        {
+          "field": "FfRauchverbot",
+          "dataref": "laminar/B738/toggle_switch/no_smoking_pos",
+          "mapping": {
+            "art": "Passthrough"
+          },
+          "notiz": [
+            "0 = aus, 1 = Auto, 2 = an (drei Quellen)."
+          ]
         }
       ]
     },
@@ -1491,6 +1670,91 @@
           "mapping": {
             "art": "Passthrough"
           }
+        },
+        {
+          "field": "FmaQuer",
+          "dataref": "FJS/Q4XP/FMA/roll_act",
+          "mapping": {
+            "art": "Texte",
+            "werte": [
+              [
+                4.0,
+                "HDG SEL"
+              ],
+              [
+                8.0,
+                "LOC"
+              ],
+              [
+                9.0,
+                "LOC"
+              ],
+              [
+                17.0,
+                "LNAV"
+              ]
+            ]
+          },
+          "notiz": [
+            "Kennzahlen wie bei HdgLampe/Ff777App oben."
+          ]
+        },
+        {
+          "field": "FmaSenkrecht",
+          "dataref": "FJS/Q4XP/FMA/pitch_act",
+          "mapping": {
+            "art": "Texte",
+            "werte": [
+              [
+                2.0,
+                "IAS"
+              ],
+              [
+                3.0,
+                "VS"
+              ],
+              [
+                4.0,
+                "ALT*"
+              ],
+              [
+                5.0,
+                "ALT"
+              ],
+              [
+                7.0,
+                "GS"
+              ],
+              [
+                8.0,
+                "GS"
+              ],
+              [
+                11.0,
+                "VNAV"
+              ]
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "FJS/Q4XP/Manips/KnobWDetent_Anim[0]",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                1.0
+              ]
+            ]
+          },
+          "notiz": [
+            "Zellenenteisung: 0 = aus, 2 = heizt (fwl_q4.lua); uebrige Stellungen offen."
+          ]
         }
       ]
     },
@@ -1783,6 +2047,54 @@
           "mapping": {
             "art": "Passthrough"
           }
+        },
+        {
+          "field": "FmaQuer",
+          "dataref": "DWSim/ATR_Series/afcs/fma_lat_active[2]",
+          "mapping": {
+            "art": "Texte",
+            "werte": [
+              [
+                71.0,
+                "HDG"
+              ],
+              [
+                65.0,
+                "LNAV"
+              ],
+              [
+                82.0,
+                "VOR"
+              ],
+              [
+                67.0,
+                "LOC"
+              ]
+            ]
+          },
+          "notiz": [
+            "Drittes Zeichen des Texts wie bei HdgLampe; G steht für HDG SEL und HDG HOLD."
+          ]
+        },
+        {
+          "field": "FmaSenkrecht",
+          "dataref": "DWSim/ATR_Series/afcs/fma_vert_active[0]",
+          "mapping": {
+            "art": "Texte",
+            "werte": [
+              [
+                65.0,
+                "ALT"
+              ],
+              [
+                73.0,
+                "IAS"
+              ]
+            ]
+          },
+          "notiz": [
+            "Erstes Zeichen; V (VS/VNAV), G (GS/GA) und P sind mehrdeutig."
+          ]
         }
       ]
     },
@@ -2407,6 +2719,22 @@
               ]
             ]
           }
+        },
+        {
+          "field": "Ff777Lnav",
+          "dataref": "XCrafts/ERJ/autopilot/mode_hnav",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                22.0,
+                1.0
+              ]
+            ]
+          },
+          "notiz": [
+            "22 = LNAV aktiv (TouchPortal-Profil E195), sonst gilt der Standard."
+          ]
         }
       ]
     },
@@ -3719,7 +4047,7 @@
     {
       "name": "Aerobask Phenom 300",
       "notiz": [
-        "Schalter aus dem Honeycomb-Profil fuer die E55P (xa-honeycomb): Triebwerke 1 = an, WINGSTAB 2 = an. Mittelstellung WINGSTAB und der Sonden-Drehknopf sind nicht belegt.",
+        "Schalter aus dem Honeycomb-Profil fuer die E55P (xa-honeycomb): Triebwerke 1 = an, WINGSTAB 2 = an. Mittelstellung WINGSTAB ist nicht belegt.",
         "Autopilot und Lichter kommen aus den Standard-Datarefs."
       ],
       "title_match": [],
@@ -3776,6 +4104,30 @@
               ]
             ]
           }
+        },
+        {
+          "field": "AddonPitot",
+          "dataref": "aerobask/iceprot/knob_ads_probes",
+          "mapping": {
+            "art": "Stufen",
+            "werte": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                -1.0
+              ],
+              [
+                2.0,
+                1.0
+              ]
+            ]
+          },
+          "notiz": [
+            "Drehknopf 0 = aus (kpcrew), 1 = Normalstellung, 2 heizt (X-KeyPad-Profil „P_“ 4.3)."
+          ]
         }
       ]
     },
@@ -3889,6 +4241,169 @@
                 1.0,
                 1.0
               ]
+            ]
+          }
+        },
+        {
+          "field": "FmaSchub",
+          "dataref": "ssj100/at/thrust_mode",
+          "mapping": {
+            "art": "Texte",
+            "werte": [
+              [
+                1.0,
+                "SPEED/MACH"
+              ],
+              [
+                2.0,
+                "CLB THRUST"
+              ],
+              [
+                3.0,
+                "DES IDLE"
+              ],
+              [
+                4.0,
+                "GA"
+              ],
+              [
+                5.0,
+                "RETARD"
+              ],
+              [
+                6.0,
+                "A.FLOOR"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Just Flight BAe 146",
+      "notiz": [
+        "Schalter aus dem X-KeyPad-Profil „P_B146“ 4.3 (Michael Damhorst, GSG), dort am",
+        "Flugzeug geprueft. `thranda/Switch` haben auch andere Thranda-Flugzeuge, darum",
+        "Titel und Probe. Im Flug vom 04.10.2026 waren Taxi- und Blitzlicht im Standard tot."
+      ],
+      "title_match": [
+        "bae",
+        "146"
+      ],
+      "probe_dataref": "thranda/Switch[43]",
+      "titel_und_probe": true,
+      "overrides": [
+        {
+          "field": "FfAnschnallzeichen",
+          "dataref": "thranda/Switch[43]",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              2.0
+            ]
+          }
+        },
+        {
+          "field": "FfRauchverbot",
+          "dataref": "thranda/Switch[86]",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              2.0
+            ]
+          }
+        },
+        {
+          "field": "FfFluegellicht",
+          "dataref": "thranda/Switch[89]",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "B738LogoLight",
+          "dataref": "thranda/Switch[90]",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "LightStrobe",
+          "dataref": "thranda/Switch[84]",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "AddonTaxi",
+          "dataref": "thranda/Switch[109]",
+          "mapping": {
+            "art": "DetentTable",
+            "werte": [
+              1.0,
+              0.0,
+              0.0
+            ]
+          },
+          "notiz": [
+            "0 = TAXI, 1 = aus, 2 = LAND."
+          ]
+        },
+        {
+          "field": "TolissEng1AntiIce",
+          "dataref": "thranda/Switch[44]",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissEng2AntiIce",
+          "dataref": "thranda/Switch[45]",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "TolissWingAntiIce",
+          "dataref": "thranda/Switch[61]",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              1.0
+            ]
+          }
+        },
+        {
+          "field": "AddonPitot",
+          "dataref": "thranda/Switch[60]",
+          "mapping": {
+            "art": "Schwelle",
+            "werte": [
+              0.5,
+              1.0
             ]
           }
         }

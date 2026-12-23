@@ -220,6 +220,9 @@ pub enum FieldId {
     /// Flug-Log 28.09.2026).
     TolissApLateralMode,
     TolissApVerticalMode,
+    /// `AirbusFBW/ATHRmode2` — aktive Schub-Betriebsart, gueltig nur bei
+    /// `ATHRmode` 2 (XHSI `FMA_A320.java`).
+    TolissAthrMode2,
     TolissApprIlluminated,
     TolissLocIlluminated,
     /// `AirbusFBW/AutoBrkLo` / `AutoBrkMed` / `AutoBrkMax` — je 0/1,
@@ -282,6 +285,15 @@ pub enum FieldId {
     /// Sondenheizung eines Add-ons (nur aus Profilen): 1 an, 0 aus,
     /// [`AN_WENN_TRIEBWERK`] = AUTO oder dunkle OFF-Lampe.
     AddonPitot,
+    /// Taxilicht eines Add-ons, dessen Schalter bei 0 AN bedeutet. Eine 0
+    /// gilt erst nach einem anderen Wert (`profil_rohwert`), sonst meldet
+    /// ein fehlender Dataref AN.
+    AddonTaxi,
+    /// Aktive FMA-Betriebsart als Klartext (nur aus Profilen, Abbildung
+    /// `Texte`): seitlich / senkrecht / Schub.
+    FmaQuer,
+    FmaSenkrecht,
+    FmaSchub,
     /// `1-sim/ckpt/lampsGlow/cptCAUTION` — FF777, gemessen 0/1.
     Ff777MasterCaution,
     /// `sim/cockpit2/annunciators/master_warning|master_caution` — Standard;
@@ -973,6 +985,10 @@ pub const CATALOG: &[DatarefEntry] = &[
         field: FieldId::TolissApVerticalMode,
     },
     DatarefEntry {
+        name: "AirbusFBW/ATHRmode2",
+        field: FieldId::TolissAthrMode2,
+    },
+    DatarefEntry {
         name: "AirbusFBW/APPRilluminated",
         field: FieldId::TolissApprIlluminated,
     },
@@ -1055,6 +1071,22 @@ pub const CATALOG: &[DatarefEntry] = &[
     DatarefEntry {
         name: "but/ice/pitot",
         field: FieldId::AddonPitot,
+    },
+    DatarefEntry {
+        name: "DWSim/ATR_Series/datarefs/overhead/extLt/taxiToSwitch",
+        field: FieldId::AddonTaxi,
+    },
+    DatarefEntry {
+        name: "FJS/Q4XP/FMA/roll_act",
+        field: FieldId::FmaQuer,
+    },
+    DatarefEntry {
+        name: "FJS/Q4XP/FMA/pitch_act",
+        field: FieldId::FmaSenkrecht,
+    },
+    DatarefEntry {
+        name: "laminar/B738/autopilot/pfd_spd_mode[0]",
+        field: FieldId::FmaSchub,
     },
     DatarefEntry {
         name: "1-sim/ckpt/lampsGlow/cptCAUTION",
@@ -1575,6 +1607,7 @@ pub struct XPlaneState {
     pub toliss_apu_master: Option<bool>,
     pub toliss_ap_lateral_mode: Option<f32>,
     pub toliss_ap_vertical_mode: Option<f32>,
+    pub toliss_athr_mode2: Option<f32>,
     pub toliss_appr_lampe: Option<bool>,
     pub toliss_loc_lampe: Option<bool>,
     pub toliss_autobrk_lo: Option<bool>,
@@ -1596,6 +1629,10 @@ pub struct XPlaneState {
     pub toliss_eng1_anti_ice: Option<bool>,
     pub toliss_eng2_anti_ice: Option<bool>,
     pub addon_pitot: Option<f32>,
+    pub addon_taxi: Option<bool>,
+    pub fma_quer: Option<&'static str>,
+    pub fma_senkrecht: Option<&'static str>,
+    pub fma_schub: Option<&'static str>,
     pub ff777_master_caution: Option<bool>,
     /// HDG/ALT/NAV/APPR der Standard-Datarefs: schon einmal AN in diesem
     /// Flugzeug? Add-ons mit eigenem Autopiloten lassen sie dauerhaft auf 0.
@@ -1906,6 +1943,7 @@ pub fn addon_quelle(field: FieldId) -> bool {
             | FieldId::TolissApuMaster
             | FieldId::TolissApLateralMode
             | FieldId::TolissApVerticalMode
+            | FieldId::TolissAthrMode2
             | FieldId::TolissApprIlluminated
             | FieldId::TolissLocIlluminated
             | FieldId::TolissAutoBrkLo
@@ -1927,6 +1965,10 @@ pub fn addon_quelle(field: FieldId) -> bool {
             | FieldId::TolissEng1AntiIce
             | FieldId::TolissEng2AntiIce
             | FieldId::AddonPitot
+            | FieldId::AddonTaxi
+            | FieldId::FmaQuer
+            | FieldId::FmaSenkrecht
+            | FieldId::FmaSchub
             | FieldId::Ff777MasterCaution
             | FieldId::Ff777ApL
             | FieldId::Ff777ApR
@@ -1945,6 +1987,11 @@ pub fn addon_quelle(field: FieldId) -> bool {
             | FieldId::FfRauchverbot
             | FieldId::FfAutobrake
     )
+}
+
+/// Ganzzahlige Raste; Zwischenwerte und Unendlich sind keine.
+fn ganze_raste(roh: f32) -> Option<f32> {
+    (roh.is_finite() && (roh - roh.round()).abs() <= crate::profile::DETENT_TOLERANCE).then(|| roh.round())
 }
 
 /// 3-Stufen-Schalter aus einem Animations-Dataref: Schwellen wie in den
@@ -2055,6 +2102,7 @@ impl XPlaneState {
             FieldId::TolissApuMaster => self.toliss_apu_master = None,
             FieldId::TolissApLateralMode => self.toliss_ap_lateral_mode = None,
             FieldId::TolissApVerticalMode => self.toliss_ap_vertical_mode = None,
+            FieldId::TolissAthrMode2 => self.toliss_athr_mode2 = None,
             FieldId::TolissApprIlluminated => self.toliss_appr_lampe = None,
             FieldId::TolissLocIlluminated => self.toliss_loc_lampe = None,
             FieldId::TolissAutoBrkLo => self.toliss_autobrk_lo = None,
@@ -2076,6 +2124,10 @@ impl XPlaneState {
             FieldId::TolissEng1AntiIce => self.toliss_eng1_anti_ice = None,
             FieldId::TolissEng2AntiIce => self.toliss_eng2_anti_ice = None,
             FieldId::AddonPitot => self.addon_pitot = None,
+            FieldId::AddonTaxi => self.addon_taxi = None,
+            FieldId::FmaQuer => self.fma_quer = None,
+            FieldId::FmaSenkrecht => self.fma_senkrecht = None,
+            FieldId::FmaSchub => self.fma_schub = None,
             FieldId::Ff777MasterCaution => self.ff777_master_caution = None,
             FieldId::Ff777ApL => self.ff777_ap_l = None,
             FieldId::Ff777ApR => self.ff777_ap_r = None,
@@ -2256,6 +2308,7 @@ impl XPlaneState {
             FieldId::TolissApuMaster => self.toliss_apu_master = Some(value > 0.5),
             FieldId::TolissApLateralMode => self.toliss_ap_lateral_mode = Some(value),
             FieldId::TolissApVerticalMode => self.toliss_ap_vertical_mode = Some(value),
+            FieldId::TolissAthrMode2 => self.toliss_athr_mode2 = Some(value),
             FieldId::TolissApprIlluminated => self.toliss_appr_lampe = Some(value > 0.5),
             FieldId::TolissLocIlluminated => self.toliss_loc_lampe = Some(value > 0.5),
             FieldId::TolissAutoBrkLo => self.toliss_autobrk_lo = Some(value > 0.5),
@@ -2277,6 +2330,9 @@ impl XPlaneState {
             FieldId::TolissEng1AntiIce => self.toliss_eng1_anti_ice = Some(value > 0.5),
             FieldId::TolissEng2AntiIce => self.toliss_eng2_anti_ice = Some(value > 0.5),
             FieldId::AddonPitot => self.addon_pitot = Some(value),
+            FieldId::AddonTaxi => self.addon_taxi = Some(value > 0.5),
+            // Ohne Profil fehlt die Uebersetzung der Zahl.
+            FieldId::FmaQuer | FieldId::FmaSenkrecht | FieldId::FmaSchub => {}
             FieldId::Ff777MasterCaution => self.ff777_master_caution = Some(value > 0.5),
             FieldId::StdMasterWarning => {
                 if value > 0.5 || self.std_master_warning.is_some() {
@@ -2461,6 +2517,24 @@ impl XPlaneState {
             || self.ff777_lampe(self.ff777_ap_r)
     }
 
+    /// Rohwert eines Profilfelds: abbilden und uebernehmen.
+    pub(crate) fn profil_rohwert(&mut self, field: FieldId, abbildung: &crate::profile::ValueMapping, roh: f32) {
+        if let crate::profile::ValueMapping::Texte(texte) = abbildung {
+            let text = ganze_raste(roh).and_then(|r| texte.iter().find(|(n, _)| *n == r)).map(|(_, t)| *t);
+            match field {
+                FieldId::FmaQuer => self.fma_quer = text,
+                FieldId::FmaSenkrecht => self.fma_senkrecht = text,
+                FieldId::FmaSchub => self.fma_schub = text,
+                _ => {}
+            }
+        } else if field == FieldId::AddonTaxi && roh == 0.0 && self.addon_taxi.is_none() {
+            // 0 ist auch der Wert einer fehlenden Stelle im Feld: gilt erst,
+            // wenn genau dieser Schalter schon einmal anders stand.
+        } else if let Some(v) = abbildung.map(roh) {
+            self.profilwert(field, v);
+        }
+    }
+
     /// Wert aus einem Profil: NaN heisst „diese Stellung sagt nichts"
     /// ([`crate::profile::UNBEKANNT`]) — das Feld wird wieder unbekannt.
     pub(crate) fn profilwert(&mut self, field: FieldId, value: f32) {
@@ -2488,6 +2562,69 @@ impl XPlaneState {
         (hdg, nav, alt, appr)
     }
 
+    /// ToLiss-FMA als Text (seitlich, senkrecht, Schub) nach XHSI
+    /// `FMA_A320.java`. HDG/TRK und V/S/FPA teilen sich je eine Zahl; andere
+    /// Zahlen bleiben leer.
+    fn toliss_fma(&self) -> [Option<&'static str>; 3] {
+        let text = |v: Option<f32>, t: &[(i32, &'static str)]| {
+            let n = ganze_raste(v?)? as i32;
+            t.iter().find(|(z, _)| *z == n).map(|(_, x)| *x)
+        };
+        [
+            text(
+                self.toliss_ap_lateral_mode,
+                &[
+                    (0, "RWY"),
+                    (1, "RWY TRK"),
+                    (2, "NAV"),
+                    (6, "LOC*"),
+                    (7, "LOC"),
+                    (9, "APP NAV"),
+                    (10, "ROLL OUT"),
+                    (12, "GA TRK"),
+                    (101, "HDG/TRK"),
+                ],
+            ),
+            text(
+                self.toliss_ap_vertical_mode,
+                &[
+                    (0, "SRS"),
+                    (1, "CLB"),
+                    (2, "DES"),
+                    (3, "ALT CST*"),
+                    (4, "ALT CST"),
+                    (6, "G/S*"),
+                    (7, "G/S"),
+                    (8, "F-G/S"),
+                    (10, "FLARE"),
+                    (11, "LAND"),
+                    (101, "OP CLB"),
+                    (102, "OP DES"),
+                    (103, "ALT*"),
+                    (104, "ALT"),
+                    (105, "ALT"),
+                    (107, "V/S/FPA"),
+                    (112, "EXP CLB"),
+                    (113, "EXP DES"),
+                ],
+            ),
+            // `ATHRmode` 2 = aktiv, 1 = nur scharf.
+            text(
+                self.toliss_athr_mode2.filter(|_| ganze_raste(self.toliss_athr_mode) == Some(2.0)),
+                &[
+                    (0, "THR MCT"),
+                    (1, "THR CLB"),
+                    (2, "THR IDLE"),
+                    (3, "THR IDLE"),
+                    (4, "SPEED"),
+                    (5, "MACH"),
+                    (11, "A.FLOOR"),
+                    (12, "TOGA LK"),
+                ],
+            ),
+        ]
+    }
+
     /// Convert the accumulated state to a fresh `SimSnapshot`. The
     /// timestamp is stamped at conversion time (UTC now). Fields
     /// without an X-Plane equivalent stay at SimSnapshot's `Default`
@@ -2495,6 +2632,7 @@ impl XPlaneState {
     pub fn to_snapshot(&self, simulator: Simulator) -> SimSnapshot {
         const M_PER_FT: f64 = 0.3048;
         const KT_PER_MS: f32 = 1.9438445; // 1 m/s = 1.9438 knots
+        let toliss_fma = self.toliss_fma();
 
         // Derive payload from ZFW-OEW like we do on the MSFS side.
         // ZFW = total weight - fuel.
@@ -2747,7 +2885,7 @@ impl XPlaneState {
                     || self.q4xp_kollisionslicht == Some(true),
             ),
             light_strobe: Some(self.light_strobe),
-            light_taxi: Some(self.light_taxi),
+            light_taxi: Some(self.addon_taxi.unwrap_or(self.light_taxi)),
             light_nav: Some(self.light_nav),
             // X-Plane's nav-light DataRef covers logo on most payware.
             // Zibo/Laminar-737: eigener Logo-Schalter; sonst wie bisher die
@@ -2955,9 +3093,9 @@ impl XPlaneState {
             // braucht Addon-Datarefs wie AirbusFBW/ToLiss + In-Sim-
             // Verifikation). None = "Quelle liefert es nicht"; Ausnahme
             // seit 2.0.6: `vref_kt` aus dem Zibo-FMC (siehe B738FmsVref).
-            fma_lateral_mode: None,
-            fma_vertical_mode: None,
-            fma_thrust_mode: None,
+            fma_lateral_mode: self.fma_quer.or(toliss_fma[0]).map(String::from),
+            fma_vertical_mode: self.fma_senkrecht.or(toliss_fma[1]).map(String::from),
+            fma_thrust_mode: self.fma_schub.or(toliss_fma[2]).map(String::from),
             flight_phase_aircraft: None,
             v1_kt: None,
             vr_kt: None,
@@ -4043,6 +4181,29 @@ mod a333_und_quellen_tests {
         ff777.apply_field(FieldId::Ff777AltHold, 0.0);
         // HDG und APPR ohne eigene Lampe: dort gilt weiter der Standard.
         assert_eq!(modi(&ff777), [Some(true), Some(false), Some(true), Some(true)]);
+    }
+
+    #[test]
+    fn toliss_fma_text_nur_belegte_zahlen() {
+        let fma = |lat: f32, vert: f32, athr: f32, schub: f32| {
+            let mut s = XPlaneState::default();
+            s.apply_field(FieldId::TolissApLateralMode, lat);
+            s.apply_field(FieldId::TolissApVerticalMode, vert);
+            s.apply_field(FieldId::TolissAthrMode, athr);
+            s.apply_field(FieldId::TolissAthrMode2, schub);
+            let x = s.to_snapshot(Simulator::XPlane12);
+            [x.fma_lateral_mode, x.fma_vertical_mode, x.fma_thrust_mode].map(Option::unwrap_or_default)
+        };
+        assert_eq!(fma(2.0, 105.0, 2.0, 5.0), ["NAV", "ALT", "MACH"]);
+        assert_eq!(fma(7.0, 7.0, 2.0, 4.0), ["LOC", "G/S", "SPEED"]);
+        assert_eq!(fma(101.0, 107.0, 1.0, 4.0), ["HDG/TRK", "V/S/FPA", ""], "A/THR nur scharf");
+        assert_eq!(fma(-1.0, -1.0, 0.0, 0.0), ["", "", ""]);
+        assert_eq!(fma(55.0, 55.0, 2.0, 55.0), ["", "", ""], "unbelegt");
+        assert_eq!(fma(6.6, 6.6, 2.0, 4.4), ["", "", ""], "Zwischenwert");
+        assert_eq!(fma(2.0, 105.0, 1.6, 4.0)[2], "", "A/THR-Zwischenwert");
+        assert_eq!(fma(f32::INFINITY, f32::NAN, 2.0, f32::NEG_INFINITY), ["", "", ""]);
+        let ohne = XPlaneState::default().to_snapshot(Simulator::XPlane12);
+        assert_eq!((ohne.fma_lateral_mode, ohne.fma_vertical_mode, ohne.fma_thrust_mode), (None, None, None));
     }
 
     #[test]
