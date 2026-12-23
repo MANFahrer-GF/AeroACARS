@@ -19,6 +19,8 @@ members = [
     "crates/bewertung-host",
     # v3 Etappe 4 (P-3.58): Kabinenplaner als WASM-Modul
     "crates/kabine-wasm",
+    # Regelschicht (flugzeugregeln-1): Schalter, Anzeigen, Profile als WASM-Modul
+    "crates/regeln-wasm",
     # v0.9.0 (#Discord-RPC) — Pilot-Flugstatus im Discord-Profil
     "crates/discord-presence",
     # v1.3.0 (#Hoppie-PDC-CPDLC) — Hoppie-ACARS-Netzwerk-Protokoll +
@@ -40,7 +42,7 @@ exclude = ["vendor/rumqttc"]
 resolver = "2"
 
 [workspace.package]
-version = "3.3.11"
+version = "3.3.12"
 edition = "2021"
 # Proprietaer seit 29.09.2026 — siehe LICENSE im Repo-Wurzelordner.
 license = "LicenseRef-AeroACARS-Proprietary"

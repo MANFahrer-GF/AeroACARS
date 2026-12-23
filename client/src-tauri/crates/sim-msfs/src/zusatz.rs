@@ -22,14 +22,35 @@
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
+use sim_core::regelschicht::{text_bis_null, Wert};
+
 /// Anlaufzeit nach einer (Neu-)Registrierung.
 pub const ANLAUF: Duration = Duration::from_millis(600);
+
+/// Einheit eines Textfelds: SimConnect liefert dafuer 256 Byte statt einer
+/// Zahl (Regelschicht).
+pub const TEXT: &str = "string";
+const TEXT_BYTES: usize = 256;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ZusatzFeld {
     pub kanal: String,
     pub simvar: String,
     pub einheit: String,
+}
+
+impl ZusatzFeld {
+    pub fn ist_text(&self) -> bool {
+        self.einheit == TEXT
+    }
+    /// Einheit fuer `AddToDataDefinition`: bei Text leer, wie `TITLE` in der
+    /// Hauptdefinition.
+    pub fn sim_einheit(&self) -> &str {
+        if self.ist_text() { "" } else { &self.einheit }
+    }
+    fn breite(&self) -> usize {
+        if self.ist_text() { TEXT_BYTES } else { 8 }
+    }
 }
 
 #[derive(Debug, Default)]
@@ -43,7 +64,7 @@ pub struct ZusatzState {
     registriert: Vec<usize>,
     /// (Paketkennung, Index in `gewuenscht`) je AddToDataDefinition.
     paketkennungen: Vec<(u32, usize)>,
-    werte: Vec<Option<f64>>,
+    werte: Vec<Option<Wert>>,
     /// Definition muss neu angelegt (oder geloescht) werden.
     pub dirty: bool,
     gueltig_ab: Option<Instant>,
@@ -125,29 +146,42 @@ impl ZusatzState {
         if !self.gueltig_ab.is_some_and(|t| jetzt >= t) {
             return;
         }
-        if bytes.len() < self.registriert.len() * 8 {
+        let gesamt: usize = self.registriert.iter().filter_map(|i| self.gewuenscht.get(*i)).map(ZusatzFeld::breite).sum();
+        if bytes.len() < gesamt {
             // Kuerzer als erwartet: ein Feld fehlt, die Ausnahme ist
             // unterwegs. Lieber nichts als verrutschte Werte.
             return;
         }
-        for (pos, idx) in self.registriert.iter().enumerate() {
-            let off = pos * 8;
-            let mut b = [0u8; 8];
-            b.copy_from_slice(&bytes[off..off + 8]);
-            let v = f64::from_le_bytes(b);
-            if let Some(slot) = self.werte.get_mut(*idx) {
-                *slot = v.is_finite().then_some(v);
-            }
+        let mut off = 0;
+        for idx in &self.registriert {
+            let (Some(feld), Some(slot)) = (self.gewuenscht.get(*idx), self.werte.get_mut(*idx)) else {
+                continue;
+            };
+            let roh = &bytes[off..off + feld.breite()];
+            off += feld.breite();
+            *slot = if feld.ist_text() {
+                Some(Wert::Text(text_bis_null(roh)))
+            } else {
+                let mut b = [0u8; 8];
+                b.copy_from_slice(roh);
+                Some(f64::from_le_bytes(b)).filter(|v| v.is_finite()).map(Wert::Zahl)
+            };
         }
     }
 
-    /// Aktuelle Werte: (Kanal-ID, Rohwert in der angeforderten Einheit).
+    /// Aktuelle Zahlen: (Kanal-ID, Rohwert in der angeforderten Einheit).
     pub fn werte(&self) -> Vec<(String, f64)> {
-        self.gewuenscht
-            .iter()
-            .zip(&self.werte)
-            .filter_map(|(f, v)| v.map(|v| (f.kanal.clone(), v)))
+        self.alle_werte()
+            .filter_map(|(k, v)| match v {
+                Wert::Zahl(z) => Some((k.to_string(), *z)),
+                _ => None,
+            })
             .collect()
+    }
+
+    /// Zahlen und Texte.
+    pub fn alle_werte(&self) -> impl Iterator<Item = (&str, &Wert)> {
+        self.gewuenscht.iter().zip(&self.werte).filter_map(|(f, v)| v.as_ref().map(|v| (f.kanal.as_str(), v)))
     }
 
     pub fn abgelehnt(&self) -> Vec<String> {
@@ -217,6 +251,25 @@ mod tests {
         z.einlesen(&block(&[1.0, 3.0]), t2 + ANLAUF);
         assert_eq!(z.werte(), vec![("a".into(), 1.0), ("c".into(), 3.0)]);
         assert_eq!(z.abgelehnt(), vec!["B".to_string()]);
+    }
+
+    /// Ein Text zwischen zwei Zahlen verschiebt nichts.
+    #[test]
+    fn text_zwischen_zahlen() {
+        let mut z = ZusatzState::default();
+        z.setzen(vec![feld("a", "A"), ZusatzFeld { einheit: TEXT.into(), ..feld("t", "T") }, feld("b", "B")]);
+        let t = Instant::now();
+        z.registriert(vec![0, 1, 2], vec![(1, 0), (2, 1), (3, 2)], t);
+        let mut b = block(&[1.0]);
+        let mut text = b"EDDF\0Rest".to_vec();
+        text.resize(256, 0);
+        b.extend(text);
+        b.extend(block(&[2.0]));
+        z.einlesen(&b, t + ANLAUF);
+        assert_eq!(z.werte(), vec![("a".into(), 1.0), ("b".into(), 2.0)]);
+        assert!(z.alle_werte().any(|(k, v)| k == "t" && *v == Wert::Text("EDDF".into())));
+        z.einlesen(&b[..200], t + ANLAUF);
+        assert_eq!(z.werte().len(), 2, "zu kurzer Block aendert nichts");
     }
 
     #[test]

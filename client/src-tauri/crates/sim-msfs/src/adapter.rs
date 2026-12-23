@@ -7,7 +7,7 @@
 //! of the application doesn't need to change.
 
 use parking_lot::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -48,6 +48,10 @@ const ZUSATZ_REQUEST_ID: sys::SIMCONNECT_DATA_REQUEST_ID = 4;
 /// Mechanik wie die Zusatzwerte, eigene Definition.
 const PAKET_DEFINITION_ID: sys::SIMCONNECT_DATA_DEFINITION_ID = 5;
 const PAKET_REQUEST_ID: sys::SIMCONNECT_DATA_REQUEST_ID = 5;
+/// Regelschicht: `L:`- und Standard-SimVars, die das Regelmodul der
+/// Generation bestellt (`crate::regelquellen`), gleiche Mechanik.
+const REGEL_DEFINITION_ID: sys::SIMCONNECT_DATA_DEFINITION_ID = 6;
+const REGEL_REQUEST_ID: sys::SIMCONNECT_DATA_REQUEST_ID = 6;
 /// Definitionen #20..: je EINE SimVar aus `telemetry::OPTIONALE_FELDER`
 /// (z. B. EX1, das MSFS 2020 nicht kennt). Eine Ablehnung laesst nur
 /// diesen Wert None — die Hauptdefinition kann nicht verrutschen.
@@ -230,6 +234,12 @@ struct Shared {
     zusatz: Mutex<crate::zusatz::ZusatzState>,
     /// v3 Etappe 2: LVars und Laufzustand des aktiven Paketprofils.
     paket_zusatz: Mutex<crate::zusatz::ZusatzState>,
+    /// Regelschicht: Quellen, die das Regelmodul der Generation bestellt.
+    /// Sperrfolge: `eingaben` vor `regelquellen`.
+    regelquellen: Mutex<crate::regelquellen::RegelQuellen>,
+    /// Zaehlt geladene Flugzeuge und Verbindungen
+    /// (`regelschicht::Umfeld::lauf`).
+    flugzeug_lauf: AtomicU64,
     /// VATSIM-Funkfeld: Eingriffe in Funk/Transponder, die der
     /// Verbindungsfaden im naechsten Takt als Client-Events sendet.
     funk: Mutex<std::collections::VecDeque<sim_core::funk::FunkEingriff>>,
@@ -270,6 +280,8 @@ impl Shared {
             inspector: Mutex::new(InspectorState::default()),
             zusatz: Mutex::new(crate::zusatz::ZusatzState::default()),
             paket_zusatz: Mutex::new(crate::zusatz::ZusatzState::default()),
+            regelquellen: Mutex::new(crate::regelquellen::RegelQuellen::default()),
+            flugzeug_lauf: AtomicU64::new(sim_core::regelschicht::neuer_lauf()),
             funk: Mutex::new(std::collections::VecDeque::new()),
             paket_anbindung: Mutex::new(crate::paketprofil::PaketAnbindung::default()),
             pmdg: Mutex::new(PmdgSharedState::default()),
@@ -905,6 +917,7 @@ impl MsfsAdapter {
             // it via apu_switch so the FSM picks it up.
             if let Some(v) = pmdg.apu_running {
                 snap.apu_switch = Some(v);
+                snap.apu_running = Some(v);
             }
             // Spoilers/autobrake: PMDG has cockpit-exact values for
             // `speedbrake_armed` and `autobrake_label`. Mirror them
@@ -959,8 +972,29 @@ impl MsfsAdapter {
         // `SimSnapshot::apply_pmdg_premium_override` (sim-core,
         // cross-platform tested; this adapter is Windows-only).
         snap.apply_pmdg_premium_override();
+        // Zuletzt die Regeln der Generation: Sie korrigieren alles davor,
+        // auch die PMDG-Werte.
+        self.regeln_anwenden(&mut snap);
 
         Some(snap)
+    }
+
+    fn regeln_anwenden(&self, snap: &mut SimSnapshot) {
+        let Some(regeln) = sim_core::regelschicht::regelwerk() else {
+            return;
+        };
+        let umfeld = sim_core::regelschicht::Umfeld {
+            pfad: self.shared.pmdg.lock().air_path.clone(),
+            lauf: self.shared.flugzeug_lauf.load(Ordering::SeqCst),
+            werte: {
+                let eingaben = self.shared.eingaben.lock();
+                self.shared.regelquellen.lock().werte(&eingaben)
+            },
+            unbestaetigt: Default::default(),
+        };
+        let quellen = regeln.schritt(snap, umfeld);
+        let mut eingaben = self.shared.eingaben.lock();
+        self.shared.regelquellen.lock().setzen(&quellen, &mut eingaben, Instant::now());
     }
 
     /// Latest PMDG 777X cockpit state, if a PMDG 777 is loaded
@@ -1499,6 +1533,8 @@ fn run_dispatch(
     // Dasselbe fuer die Zusatzwerte des Telemetrie-Monitors.
     shared.zusatz.lock().neue_verbindung();
     shared.paket_zusatz.lock().neue_verbindung();
+    shared.regelquellen.lock().neue_verbindung();
+    shared.flugzeug_lauf.store(sim_core::regelschicht::neuer_lauf(), Ordering::SeqCst);
     shared.messung.lock().neue_verbindung();
     // MSFS-2024-Input-Events: frischer Zustand je Verbindung. MSFS 2020 kennt
     // keine — dort wird gar nicht erst gefragt, alles bleibt wie bisher.
@@ -1519,6 +1555,8 @@ fn run_dispatch(
     let mut zusatz_fehler_gemeldet = false;
     let mut paket_naechster_versuch = Instant::now();
     let mut paket_fehler_gemeldet = false;
+    let mut regel_naechster_versuch = Instant::now();
+    let mut regel_fehler_gemeldet = false;
     // Funk-Client-Events sind je SimConnect-Handle anzumelden.
     let mut funk_angemeldet = false;
     // Dieselbe Bremse fuer Inspector, Messung und PMDG: Die Schleife laeuft
@@ -1595,7 +1633,7 @@ fn run_dispatch(
         let zusatz_offen = shared.zusatz.lock().dirty;
         if zusatz_offen && Instant::now() >= zusatz_naechster_versuch {
             let felder = shared.zusatz.lock().zu_registrieren();
-            match conn.register_zusatz(false, &felder) {
+            match conn.register_zusatz(ZusatzArt::Monitor, &felder) {
                 Ok(kennungen) => {
                     let reihenfolge = felder.iter().map(|(i, _)| *i).collect();
                     shared
@@ -1618,7 +1656,7 @@ fn run_dispatch(
         let paket_offen = shared.paket_zusatz.lock().dirty;
         if paket_offen && Instant::now() >= paket_naechster_versuch {
             let felder = shared.paket_zusatz.lock().zu_registrieren();
-            match conn.register_zusatz(true, &felder) {
+            match conn.register_zusatz(ZusatzArt::Paketprofil, &felder) {
                 Ok(kennungen) => {
                     let reihenfolge = felder.iter().map(|(i, _)| *i).collect();
                     shared
@@ -1632,6 +1670,47 @@ fn run_dispatch(
                     if !paket_fehler_gemeldet {
                         paket_fehler_gemeldet = true;
                         tracing::warn!(error = %e, "LVars des Paketprofils nicht angelegt");
+                    }
+                }
+            }
+        }
+
+        // Regelschicht: bestellte SimVars und Hersteller-Bloecke anlegen,
+        // neu anlegen, abbauen.
+        let regel_offen = shared.regelquellen.lock().var.dirty;
+        if regel_offen && Instant::now() >= regel_naechster_versuch {
+            let felder = shared.regelquellen.lock().var.zu_registrieren();
+            match conn.register_zusatz(ZusatzArt::Regeln, &felder) {
+                Ok(kennungen) => {
+                    let reihenfolge = felder.iter().map(|(i, _)| *i).collect();
+                    shared
+                        .regelquellen
+                        .lock()
+                        .var
+                        .registriert(reihenfolge, kennungen, Instant::now());
+                    regel_fehler_gemeldet = false;
+                }
+                Err(e) => {
+                    regel_naechster_versuch = Instant::now() + Duration::from_secs(5);
+                    if !regel_fehler_gemeldet {
+                        regel_fehler_gemeldet = true;
+                        tracing::warn!(error = %e, "Quellen der Flugzeugregeln nicht angelegt");
+                    }
+                }
+            }
+        }
+        let klient_auftrag = shared.regelquellen.lock().klient_auftrag();
+        if let Some(auftrag) = klient_auftrag {
+            for (platz, (bereich, _)) in auftrag.beenden {
+                conn.klient_beenden(platz, &bereich);
+                shared.regelquellen.lock().beendet(platz);
+            }
+            for (platz, (bereich, groesse), definieren) in auftrag.anfordern {
+                match conn.klient_anfordern(platz, &bereich, groesse, definieren) {
+                    Ok(()) => shared.regelquellen.lock().angefordert(platz),
+                    Err(e) => {
+                        tracing::warn!(error = %e, %bereich, "Hersteller-Daten der Flugzeugregeln nicht angefordert");
+                        shared.regelquellen.lock().gescheitert(platz);
                     }
                 }
             }
@@ -2221,6 +2300,9 @@ fn run_dispatch(
                     if let Some(simvar) = shared.paket_zusatz.lock().ausnahme(send_id) {
                         tracing::warn!(exception, %simvar, "LVar des Paketprofils vom Simulator abgelehnt");
                     }
+                    if let Some(simvar) = shared.regelquellen.lock().var.ausnahme(send_id) {
+                        tracing::warn!(exception, %simvar, "Quelle der Flugzeugregeln vom Simulator abgelehnt");
+                    }
                     if let Some(simvar) = shared.zusatz.lock().ausnahme(send_id) {
                         tracing::info!(
                             exception,
@@ -2404,6 +2486,7 @@ fn run_dispatch(
                             if schritt == crate::flugzeugwechsel::Schritt::Gewechselt {
                                 shared.pmdg.lock().air_path = None;
                                 anschnall_sperre = telemetry::StandardAnschnallSperre::default();
+                                shared.flugzeug_lauf.store(sim_core::regelschicht::neuer_lauf(), Ordering::SeqCst);
                             }
                             if schritt != crate::flugzeugwechsel::Schritt::Nichts {
                                 if let Err(e) = conn.request_aircraft_loaded() {
@@ -2433,6 +2516,9 @@ fn run_dispatch(
                         }
                         PAKET_REQUEST_ID => {
                             shared.paket_zusatz.lock().einlesen(&bytes, Instant::now());
+                        }
+                        REGEL_REQUEST_ID => {
+                            shared.regelquellen.lock().var.einlesen(&bytes, Instant::now());
                         }
                         other if crate::vermessung::MessState::ist_mess_anfrage(other) => {
                             shared
@@ -2515,9 +2601,10 @@ fn run_dispatch(
                                 g.last_packet_at = Some(Instant::now());
                             }
                         }
-                        other => {
-                            tracing::trace!(request_id = other, "unknown ClientData request_id");
-                        }
+                        other => match crate::regelquellen::RegelQuellen::platz(other) {
+                            Some(platz) => shared.regelquellen.lock().klient_einlesen(platz, bytes),
+                            None => tracing::trace!(request_id = other, "unknown ClientData request_id"),
+                        },
                     }
                 }
                 Ok(Some(DispatchMsg::SystemState {
@@ -2643,6 +2730,7 @@ fn run_dispatch(
                         // da ist, soll die Profilerkennung lieber nur den
                         // Titel sehen als den Pfad des vorigen Flugzeugs.
                         shared.pmdg.lock().air_path = None;
+                        shared.flugzeug_lauf.store(sim_core::regelschicht::neuer_lauf(), Ordering::SeqCst);
                         // Dasselbe fuer die Input-Events: Werte des vorigen
                         // Flugzeugs sofort verwerfen.
                         // Eine noch gehaltene MASTER-Lampe gehoert dem alten Muster.
@@ -2818,6 +2906,14 @@ fn sleep_or_stop(stop: &Arc<AtomicBool>, dur: Duration) {
 
 // ---- Connection wrapper ----
 
+/// Wem eine Zusatzdefinition gehoert ([`Connection::register_zusatz`]).
+#[derive(Clone, Copy)]
+enum ZusatzArt {
+    Monitor,
+    Paketprofil,
+    Regeln,
+}
+
 /// Owns the SimConnect handle and provides the higher-level operations
 /// the worker loop drives. `Drop` calls `SimConnect_Close`.
 struct Connection {
@@ -2860,6 +2956,11 @@ struct Connection {
     zusatz_angelegt: bool,
     /// Wie `zusatz_angelegt`, fuer die Paketprofil-Definition #5.
     paket_angelegt: bool,
+    /// Dasselbe fuer die Definition #6 der Regelschicht.
+    regel_angelegt: bool,
+    /// ClientData-Bereiche, die auf dieser Verbindung schon eine Kennung
+    /// haben: Ein zweites `MapClientDataNameToID` lehnt SimConnect ab.
+    klient_bereiche: std::collections::HashMap<String, u32>,
     /// Dasselbe fuer die Inspektor-Definition (Debug-Modus).
     inspektor_angelegt: bool,
     /// Hoechste Zahl Messbloecke, die auf dieser Verbindung angefasst
@@ -2921,6 +3022,8 @@ impl Connection {
             abmelde_pakete: Default::default(),
             zusatz_angelegt: false,
             paket_angelegt: false,
+            regel_angelegt: false,
+            klient_bereiche: Default::default(),
             inspektor_angelegt: false,
             mess_bloecke_beruehrt: 0,
             blockwaechter: telemetry::Blockwaechter::default(),
@@ -3357,25 +3460,105 @@ impl Connection {
         Ok(())
     }
 
+    fn angelegt(&mut self, art: ZusatzArt) -> &mut bool {
+        match art {
+            ZusatzArt::Monitor => &mut self.zusatz_angelegt,
+            ZusatzArt::Paketprofil => &mut self.paket_angelegt,
+            ZusatzArt::Regeln => &mut self.regel_angelegt,
+        }
+    }
+
+    /// Einem ClientData-Bereich seine Kennung geben, je Verbindung einmal.
+    fn klient_bereich(&mut self, name: &str) -> Result<u32, String> {
+        if let Some(id) = self.klient_bereiche.get(name) {
+            return Ok(*id);
+        }
+        let id = crate::regelquellen::bereich_kennung(name, self.klient_bereiche.len());
+        let cname = std::ffi::CString::new(name).map_err(|_| "Bereichsname enthaelt NUL".to_string())?;
+        let hr = unsafe { sys::SimConnect_MapClientDataNameToID(self.handle, cname.as_ptr(), id) };
+        if hr != 0 {
+            return Err(format!("MapClientDataNameToID({name}) returned 0x{hr:08X}"));
+        }
+        self.klient_bereiche.insert(name.to_string(), id);
+        Ok(id)
+    }
+
+    /// Regelschicht: einen Hersteller-Block lesen, bei jeder Aenderung.
+    fn klient_anfordern(&mut self, platz: usize, bereich: &str, groesse: u32, definieren: bool) -> Result<(), String> {
+        let bereich_id = self.klient_bereich(bereich)?;
+        let kennung = crate::regelquellen::KLIENT_BASIS + platz as u32;
+        if definieren {
+            let hr = unsafe {
+                sys::SimConnect_AddToClientDataDefinition(self.handle, kennung, 0, groesse, 0.0, u32::MAX)
+            };
+            if hr != 0 {
+                return Err(format!("AddToClientDataDefinition returned 0x{hr:08X}"));
+            }
+        }
+        self.klient_anfrage(
+            bereich_id,
+            kennung,
+            sys::SIMCONNECT_CLIENT_DATA_PERIOD_SIMCONNECT_CLIENT_DATA_PERIOD_VISUAL_FRAME,
+        )
+    }
+
+    fn klient_beenden(&mut self, platz: usize, bereich: &str) {
+        let kennung = crate::regelquellen::KLIENT_BASIS + platz as u32;
+        let Some(bereich_id) = self.klient_bereiche.get(bereich).copied() else {
+            return;
+        };
+        if let Err(e) = self.klient_anfrage(
+            bereich_id,
+            kennung,
+            sys::SIMCONNECT_CLIENT_DATA_PERIOD_SIMCONNECT_CLIENT_DATA_PERIOD_NEVER,
+        ) {
+            tracing::debug!(error = %e, "Hersteller-Daten beenden");
+        }
+    }
+
+    fn klient_anfrage(
+        &mut self,
+        bereich_id: u32,
+        kennung: u32,
+        takt: sys::SIMCONNECT_CLIENT_DATA_PERIOD,
+    ) -> Result<(), String> {
+        let hr = unsafe {
+            sys::SimConnect_RequestClientData(
+                self.handle,
+                bereich_id,
+                kennung,
+                kennung,
+                takt,
+                sys::SIMCONNECT_CLIENT_DATA_REQUEST_FLAG_CHANGED,
+                0,
+                0,
+                0,
+            )
+        };
+        if hr != 0 {
+            return Err(format!("RequestClientData returned 0x{hr:08X}"));
+        }
+        Ok(())
+    }
+
     /// Zusatzdefinition #4 neu anlegen (Telemetrie-Monitor). Leere Liste =
     /// Abfrage beenden. Gibt je Feld (Paketkennung, Index) zurueck, damit
     /// eine spaetere Ausnahme dem Feld zugeordnet werden kann.
     fn register_zusatz(
         &mut self,
-        paket: bool,
+        art: ZusatzArt,
         felder: &[(usize, crate::zusatz::ZusatzFeld)],
     ) -> Result<Vec<(u32, usize)>, String> {
-        // v3: dieselbe Mechanik fuer die Paketprofil-LVars (#5).
-        let (definition, anfrage) = if paket {
-            (PAKET_DEFINITION_ID, PAKET_REQUEST_ID)
-        } else {
-            (ZUSATZ_DEFINITION_ID, ZUSATZ_REQUEST_ID)
+        // Dieselbe Mechanik fuer Monitor (#4), Paketprofil (#5), Regeln (#6).
+        let (definition, anfrage) = match art {
+            ZusatzArt::Monitor => (ZUSATZ_DEFINITION_ID, ZUSATZ_REQUEST_ID),
+            ZusatzArt::Paketprofil => (PAKET_DEFINITION_ID, PAKET_REQUEST_ID),
+            ZusatzArt::Regeln => (REGEL_DEFINITION_ID, REGEL_REQUEST_ID),
         };
         // Laufende Anfrage zuerst stoppen, sonst liefert SimConnect waehrend
         // des Umbaus Bloecke im alten Raster. Nur wenn es sie gibt — siehe
         // `zusatz_angelegt`.
-        let angelegt = if paket { self.paket_angelegt } else { self.zusatz_angelegt };
-        if angelegt {
+        if *self.angelegt(art) {
             let hr = unsafe {
                 sys::SimConnect_RequestDataOnSimObject(
                     self.handle,
@@ -3400,11 +3583,7 @@ impl Connection {
             if hr != 0 {
                 tracing::debug!("Zusatzdefinition leeren: 0x{hr:08X}");
             }
-            if paket {
-                self.paket_angelegt = false;
-            } else {
-                self.zusatz_angelegt = false;
-            }
+            *self.angelegt(art) = false;
         }
         let mut kennungen = Vec::with_capacity(felder.len());
         if felder.is_empty() {
@@ -3413,15 +3592,20 @@ impl Connection {
         for (idx, feld) in felder {
             let cname = std::ffi::CString::new(feld.simvar.as_str())
                 .map_err(|_| format!("Zusatzfeld {} enthaelt NUL", feld.kanal))?;
-            let cunit = std::ffi::CString::new(feld.einheit.as_str())
+            let cunit = std::ffi::CString::new(feld.sim_einheit())
                 .map_err(|_| format!("Einheit von {} enthaelt NUL", feld.kanal))?;
+            let datentyp = if feld.ist_text() {
+                sys::SIMCONNECT_DATATYPE_STRING256
+            } else {
+                sys::SIMCONNECT_DATATYPE_FLOAT64
+            };
             let hr = unsafe {
                 sys::SimConnect_AddToDataDefinition(
                     self.handle,
                     definition,
                     cname.as_ptr(),
                     cunit.as_ptr(),
-                    sys::SIMCONNECT_DATATYPE_FLOAT64,
+                    datentyp,
                     0.0,
                     u32::MAX,
                 )
@@ -3435,11 +3619,7 @@ impl Connection {
             // Ab dem ersten Feld gibt es die Definition — auch wenn ein
             // spaeteres Feld scheitert, muss der naechste Versuch sie leeren,
             // sonst wuerde sie doppelt befuellt (QS 01.10.2026).
-            if paket {
-                self.paket_angelegt = true;
-            } else {
-                self.zusatz_angelegt = true;
-            }
+            *self.angelegt(art) = true;
             let mut send_id: sys::DWORD = 0;
             let hr = unsafe { sys::SimConnect_GetLastSentPacketID(self.handle, &mut send_id) };
             if hr == 0 {
@@ -3653,18 +3833,7 @@ impl Connection {
     /// `last_packet_at` field of `PmdgSharedState` is the way to
     /// detect "subscription succeeded but no data flowing".
     fn register_pmdg_ng3(&mut self) -> Result<(), String> {
-        let cname = std::ffi::CString::new(crate::pmdg::ng3::PMDG_NG3_DATA_NAME)
-            .expect("PMDG_NG3_Data is plain ASCII");
-        let hr = unsafe {
-            sys::SimConnect_MapClientDataNameToID(
-                self.handle,
-                cname.as_ptr(),
-                crate::pmdg::ng3::PMDG_NG3_DATA_ID,
-            )
-        };
-        if hr != 0 {
-            return Err(format!("MapClientDataNameToID returned 0x{hr:08X}"));
-        }
+        self.klient_bereich(crate::pmdg::ng3::PMDG_NG3_DATA_NAME)?;
 
         let hr = unsafe {
             sys::SimConnect_AddToClientDataDefinition(
@@ -3712,18 +3881,7 @@ impl Connection {
     /// Same 3-step pattern as `register_pmdg_ng3` but with the 777X
     /// names + IDs and a different struct size (684 bytes vs 916).
     fn register_pmdg_x777(&mut self) -> Result<(), String> {
-        let cname = std::ffi::CString::new(crate::pmdg::x777::PMDG_777X_DATA_NAME)
-            .expect("PMDG_777X_Data is plain ASCII");
-        let hr = unsafe {
-            sys::SimConnect_MapClientDataNameToID(
-                self.handle,
-                cname.as_ptr(),
-                crate::pmdg::x777::PMDG_777X_DATA_ID,
-            )
-        };
-        if hr != 0 {
-            return Err(format!("MapClientDataNameToID(777X) returned 0x{hr:08X}"));
-        }
+        self.klient_bereich(crate::pmdg::x777::PMDG_777X_DATA_NAME)?;
 
         let hr = unsafe {
             sys::SimConnect_AddToClientDataDefinition(

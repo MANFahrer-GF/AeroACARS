@@ -265,6 +265,7 @@ export interface SimSnapshot {
   /** Systems */
   apu_switch: boolean | null;
   apu_pct_rpm: number | null;
+  apu_running?: boolean | null;
   battery_master: boolean | null;
   avionics_master: boolean | null;
   pitot_heat: boolean | null;
@@ -304,6 +305,8 @@ export interface SimSnapshot {
   /** X-Plane: `acf_ui_name` — der Titel, den „Flugzeug vermessen“ für die
    *  Messung nimmt (wie der Aircraft-Scan). Fehlt bei MSFS. */
   aircraft_ui_name?: string | null;
+  /** Anzeigen der Flugzeugregeln (Generation): Kennung → Wert. */
+  freie_anzeigen?: Record<string, boolean | number | string> | null;
   /** Diagnose-Rohwerte; hier nur `cfg_pfad` = aircraft.cfg-Pfad aus MSFS
    *  `AircraftLoaded` (Ordner-Abgleich in „Flugzeug vermessen“). */
   cockpit_rohwerte?: { cfg_pfad?: string | null } | null;

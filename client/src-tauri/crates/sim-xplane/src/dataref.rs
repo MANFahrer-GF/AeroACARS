@@ -2731,7 +2731,7 @@ impl XPlaneState {
         });
 
         SimSnapshot {
-            timestamp: chrono::Utc::now(),
+            timestamp: sim_core::uhr::jetzt(),
             lat: self.lat,
             lon: self.lon,
             altitude_msl_ft: self.altitude_msl_m / M_PER_FT,
@@ -2947,6 +2947,10 @@ impl XPlaneState {
             // Standard ODER ToLiss-Master (der ToLiss setzt den Standard nie).
             apu_switch: Some(self.apu_switch || self.toliss_apu_master == Some(true)),
             apu_pct_rpm: self.std_apu_n1,
+            apu_running: sim_core::apu_laeuft(
+                Some(self.apu_switch || self.toliss_apu_master == Some(true)),
+                self.std_apu_n1,
+            ),
             battery_master: Some(self.battery_master),
             avionics_master: Some(self.avionics_master),
             // vPilot gibt es nur für MSFS/P3D; X-Plane meldet keinen COM-Strom.
@@ -3069,7 +3073,7 @@ impl XPlaneState {
             sim_zeit_utc: sim_zeit_aus(
                 self.zulu_time_sec,
                 self.local_date_days,
-                chrono::Utc::now(),
+                sim_core::uhr::jetzt(),
             ),
             aircraft_profile: sim_core::AircraftProfile::default(),
             // PMDG SDK is MSFS-only; X-Plane never fills this.
@@ -3134,6 +3138,8 @@ impl XPlaneState {
             shadow_segment: None,
             engine_signals,
             // Standardprofil, Stufe 2.
+            freie_anzeigen: None,
+            regelstand: None,
             cockpit_rohwerte: self.roh_kandidaten.iter().any(|v| v.is_some()).then(|| sim_core::CockpitRohwerte {
                 werte: ROH_KANDIDATEN
                     .iter()
@@ -4137,6 +4143,10 @@ mod a333_und_quellen_tests {
         let x = snap(&s);
         assert_eq!((x.autothrottle_on, x.reverser_deployed, x.cabin_altitude_warning), (Some(true), Some(true), None));
         assert_eq!((x.apu_pct_rpm, x.total_air_temp_c), (Some(98.0), Some(-21.5)));
+        s.apu_switch = true;
+        assert_eq!(snap(&s).apu_running, Some(true));
+        s.apu_switch = false;
+        assert_eq!(snap(&s).apu_running, Some(false));
         let roh = x.cockpit_rohwerte.unwrap().werte;
         assert_eq!(roh.get(ROH_KANDIDATEN[1]), Some(&0.5));
         assert_eq!(roh.len(), 2);

@@ -46,7 +46,7 @@ use crate::profile::{
 };
 use crate::rref::{decode_response, encode_request};
 use crate::web_api::{AircraftInfo, DrefIdCache, WebApiClient};
-use crate::zusatz::{ZusatzAbos, ZUSATZ_HZ};
+use crate::zusatz::{RrefSender, ZusatzAbos};
 use crate::{SUBSCRIPTION_HZ, XPLANE_LISTEN_PORT};
 
 /// Wohin der Adapter spricht. Ab Werk die festen X-Plane- und
@@ -466,7 +466,41 @@ impl XPlaneAdapter {
         drop(aircraft);
         // v3 (Kap. 5.2): Simfassung fuer `meta` des Eingabe-Dokuments.
         snap.sim_version = self.premium.xplane_version().map(|v| v.to_string());
+        let pfad = plugin_flugzeug
+            .and_then(|f| f.relative_path)
+            .or_else(|| self.shared.aircraft.lock().relative_path.clone());
+        self.regeln_anwenden(&mut snap, pfad);
         Some(snap)
+    }
+
+    /// Zuletzt die Regeln der Generation (`sim_core::regelschicht`).
+    fn regeln_anwenden(&self, snap: &mut SimSnapshot, pfad: Option<String>) {
+        let Some(regeln) = sim_core::regelschicht::regelwerk() else {
+            return;
+        };
+        // Ob es einen Dataref gibt, weiss das Plugin selbst (ein fehlender
+        // liefert dort nie einen Wert); ohne Plugin nur die Web-API.
+        let bestaetigt = (!self.shared.p2_frisch()).then(|| self.shared.addon_vorhanden.lock().clone().unwrap_or_default());
+        let (werte, unbestaetigt) = {
+            let z = self.shared.zusatz.lock();
+            let offen = z
+                .regel_namen()
+                .into_iter()
+                .filter(|(_, n)| bestaetigt.as_ref().is_some_and(|b| !b.contains(n)))
+                .map(|(id, _)| id)
+                .collect();
+            (z.regel_werte(), offen)
+        };
+        let umfeld = sim_core::regelschicht::Umfeld {
+            pfad,
+            lauf: self.shared.web_lauf.load(Ordering::SeqCst),
+            werte,
+            unbestaetigt,
+        };
+        let quellen = regeln.schritt(snap, umfeld);
+        if self.shared.zusatz.lock().regeln_setzen(&quellen) {
+            self.shared.p2_wunsch_gen.fetch_add(1, Ordering::SeqCst);
+        }
     }
 
     pub fn last_error(&self) -> Option<String> {
@@ -880,13 +914,11 @@ fn run_listener(shared: Arc<AdapterShared>, xplane_addr: std::net::SocketAddr) {
 
     // Telemetrie-Monitor: Zusatzabos, die gerade bestehen, und der
     // Listenstand, zu dem sie gehoeren.
-    let mut zusatz_abonniert: Vec<(i32, String)> = Vec::new();
+    let mut zusatz_abos = RrefSender::default();
     let mut zusatz_generation: u64 = 0;
-    let zusatz_senden = |sock: &UdpSocket, abos: &[(i32, String)], hz: i32| {
-        for (n, (idx, dataref)) in abos.iter().enumerate() {
-            rref_paket_pause(n);
-            let req = encode_request(hz, *idx, dataref);
-            let _ = sock.send_to(&req, xplane_addr);
+    let zusatz_senden = |sock: &UdpSocket, s: &mut RrefSender| {
+        for (hz, idx, dataref) in s.schub(Instant::now()) {
+            let _ = sock.send_to(&encode_request(hz, idx, &dataref), xplane_addr);
         }
     };
 
@@ -915,6 +947,7 @@ fn run_listener(shared: Arc<AdapterShared>, xplane_addr: std::net::SocketAddr) {
     let mut sim_hoert_nicht_gemeldet = false;
 
     while !shared.stop.load(Ordering::SeqCst) {
+        zusatz_senden(&socket, &mut zusatz_abos);
         match socket.recv_from(&mut buf) {
             Ok((n, _peer)) => {
                 sim_hoert_nicht_gemeldet = false;
@@ -1086,8 +1119,7 @@ fn run_listener(shared: Arc<AdapterShared>, xplane_addr: std::net::SocketAddr) {
             shared.p2_vorab_setzen(vorab);
             katalog_senden(&socket, &active, 0);
             unsubscribe_probes(&socket);
-            zusatz_senden(&socket, &zusatz_abonniert, 0);
-            zusatz_abonniert.clear();
+            zusatz_abos.umstellen(Vec::new());
             last_packet_at = None;
             rref_ruht = true;
             tracing::info!("X-Plane: Plugin (Protokoll 2) liefert — RREF-Abos abbestellt");
@@ -1126,8 +1158,7 @@ fn run_listener(shared: Arc<AdapterShared>, xplane_addr: std::net::SocketAddr) {
                 let z = shared.zusatz.lock();
                 (z.generation, z.abos())
             };
-            zusatz_senden(&socket, &abos_jetzt, ZUSATZ_HZ);
-            zusatz_abonniert = abos_jetzt;
+            zusatz_abos.umstellen(abos_jetzt);
             zusatz_generation = gen_jetzt;
             last_resubscribe_at = Instant::now();
             rref_ruht = false;
@@ -1244,13 +1275,11 @@ fn run_listener(shared: Arc<AdapterShared>, xplane_addr: std::net::SocketAddr) {
             (z.generation, z.abos())
         };
         if gen_jetzt != zusatz_generation {
-            zusatz_senden(&socket, &zusatz_abonniert, 0);
-            zusatz_senden(&socket, &abos_jetzt, ZUSATZ_HZ);
             tracing::info!(
                 anzahl = abos_jetzt.len(),
                 "X-Plane: Zusatzwerte fuer den Telemetrie-Monitor abonniert"
             );
-            zusatz_abonniert = abos_jetzt;
+            zusatz_abos.umstellen(abos_jetzt);
             zusatz_generation = gen_jetzt;
         }
 
@@ -1297,7 +1326,7 @@ fn run_listener(shared: Arc<AdapterShared>, xplane_addr: std::net::SocketAddr) {
             tracing::debug!("X-Plane: not connected — re-sending RREF subscriptions");
             subscribe_catalog(&socket, &active);
             subscribe_probes(&socket);
-            zusatz_senden(&socket, &zusatz_abonniert, ZUSATZ_HZ);
+            zusatz_abos.wiederholen();
             last_resubscribe_at = Instant::now();
         }
     }
@@ -1306,7 +1335,10 @@ fn run_listener(shared: Arc<AdapterShared>, xplane_addr: std::net::SocketAddr) {
     // every probe so we don't leave X-Plane streaming into the void.
     katalog_senden(&socket, &active, 0);
     unsubscribe_probes(&socket);
-    zusatz_senden(&socket, &zusatz_abonniert, 0);
+    for (n, (idx, dataref)) in zusatz_abos.abbestellen().into_iter().enumerate() {
+        rref_paket_pause(n);
+        let _ = socket.send_to(&encode_request(0, idx, &dataref), xplane_addr);
+    }
     tracing::info!("X-Plane UDP listener stopped");
 }
 
@@ -1362,9 +1394,19 @@ fn run_web_api_poller(shared: Arc<AdapterShared>, lauf: u64, basis: String) {
                 // (`laminar/…`), bei denen die Registrierung allein nichts
                 // beweist (siehe `plugin2_ziel::ist_kern`).
                 let plugin = shared.p2_frisch();
-                for n in zu_pruefende_datarefs()
+                // Quellen der Regelschicht: Die Generation nennt sie, also
+                // jede einzeln fragen.
+                let mut regelnamen: Vec<String> =
+                    shared.zusatz.lock().regel_namen().into_iter().map(|(_, n)| n).collect();
+                regelnamen.sort_unstable();
+                regelnamen.dedup();
+                let eigene = zu_pruefende_datarefs();
+                regelnamen.retain(|n| !eigene.contains(&n.as_str()));
+                for (n, regel) in eigene
                     .into_iter()
                     .filter(|n| !plugin || ist_kern(n))
+                    .map(|n| (n, false))
+                    .chain(regelnamen.iter().filter(|_| !plugin).map(|n| (n.as_str(), true)))
                 {
                     // Bis zu zwei GETs je Name — zwischendurch aufs Stoppen
                     // achten, sonst haengt `stop()` (Codex-Befund).
@@ -1372,7 +1414,7 @@ fn run_web_api_poller(shared: Arc<AdapterShared>, lauf: u64, basis: String) {
                         tracing::info!("X-Plane Web API poller stopped");
                         return;
                     }
-                    let da = if probe_widerlegt(n, &ergebnisse) {
+                    let da = if !regel && probe_widerlegt(n, &ergebnisse) {
                         Some(false)
                     } else {
                         client.dataref_lesbar(n).ok()

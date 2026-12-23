@@ -15,11 +15,23 @@ pub mod lampen;
 pub mod msfs_paketprofil;
 pub mod pause;
 pub mod process_probe;
+pub mod regelschicht;
+pub mod uhr;
 /// v0.20 (Process-Integrity): cross-platform "is the sim's OS process
 /// still alive?" probe, keyed off `SimKind`. Lives here (not in
 /// `sim-msfs`/`sim-xplane`) so both adapters' heterogeneous disconnect
 /// signals can be disambiguated from one shared, cross-platform place.
 pub mod szenerie;
+
+/// APU laeuft, aus Hauptschalter und Drehzahl. Schalter an ohne Drehzahl
+/// bleibt unbekannt.
+pub fn apu_laeuft(schalter: Option<bool>, drehzahl: Option<f32>) -> Option<bool> {
+    if schalter? {
+        drehzahl.map(|n| n >= 95.0)
+    } else {
+        Some(false)
+    }
+}
 
 /// One sample of simulator telemetry.
 ///
@@ -307,7 +319,11 @@ pub struct SimSnapshot {
     // ---- Systems ----
     pub apu_switch: Option<bool>,
     /// 0..100. Useful to tell "starting" (rising) from "running" (~95).
+    /// `None`, solange das Flugzeug keine Drehzahl liefert (Fenix, PMDG).
     pub apu_pct_rpm: Option<f32>,
+    /// APU laeuft: aus der Drehzahl ([`apu_laeuft`]) oder einer eigenen
+    /// Anzeige (Fenix AVAIL-Lampe, PMDG-SDK). `None` = nicht messbar.
+    pub apu_running: Option<bool>,
     pub battery_master: Option<bool>,
     pub avionics_master: Option<bool>,
     /// Funkgerät COM1 hat Strom (MSFS: `CIRCUIT NAVCOM1 ON`, beim Fenix das
@@ -540,6 +556,15 @@ pub struct SimSnapshot {
     /// füllen, und im Flug-Log bei jedem Tick ohne Änderung.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cockpit_rohwerte: Option<CockpitRohwerte>,
+
+    /// Regelschicht (`regelschicht.rs`): Werte der Anzeigen, die erst eine
+    /// Generation angelegt hat, Kennung → Wert.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub freie_anzeigen: Option<BTreeMap<String, regelschicht::Wert>>,
+    /// Dazu Name der Regeln und Beschreibung der Anzeigen; im Flug-Log nur
+    /// bei Aenderung ([`Self::regelstand_nur_bei_aenderung`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub regelstand: Option<regelschicht::Regelstand>,
 }
 
 /// PMDG aircraft "premium telemetry" — generic across 737 NG3 and
@@ -812,6 +837,15 @@ impl SimSnapshot {
         }
     }
 
+    /// Dasselbe fuer den [`regelschicht::Regelstand`].
+    pub fn regelstand_nur_bei_aenderung(&mut self, letzter: &mut Option<regelschicht::Regelstand>) {
+        if self.regelstand == *letzter {
+            self.regelstand = None;
+        } else if self.regelstand.is_some() {
+            letzter.clone_from(&self.regelstand);
+        }
+    }
+
     /// Premium-First override for the autoflight booleans (v0.16.7).
     ///
     /// Data-audit finding (2026-06-11, 426 flights): the standard
@@ -1055,6 +1089,7 @@ impl Default for SimSnapshot {
             pushback_state: None,
             apu_switch: None,
             apu_pct_rpm: None,
+            apu_running: None,
             battery_master: None,
             avionics_master: None,
             com_strom: None,
@@ -1119,6 +1154,8 @@ impl Default for SimSnapshot {
             shadow_segment: None,
             engine_signals: None,
             cockpit_rohwerte: None,
+            freie_anzeigen: None,
+            regelstand: None,
         }
     }
 }

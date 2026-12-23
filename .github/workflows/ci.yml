@@ -19,7 +19,8 @@ name: CI
 # nur noch, wenn sich der Kern aendert (client/src-tauri, Modul-Skripte, diese
 # Datei); Linux-Rust zusaetzlich bei bundle/ (der Kern liest Texte und Tabellen
 # per include_str! ein). Die Quellen des Kabinenmoduls (cabin-announcements,
-# kabine-wasm) zaehlen nicht zum Kern, sie kommen als kabine.wasm mit dem
+# kabine-wasm) und der Flugzeugregeln (regeln-wasm) zaehlen nicht zum Kern, sie
+# kommen als kabine.wasm bzw. regeln.wasm mit dem
 # Paket (Thomas 05.11.2026): Linux prueft Crate, Host und Modul, Windows und
 # macOS entfallen. Die Oberflaechen-Tests laufen immer. Welcher Stand
 # schon geprueft ist, steht als Cache-Marke am Fingerabdruck der Baeume — ein
@@ -66,8 +67,8 @@ jobs:
       - name: Fingerabdruck von Kern und Paket
         id: marke
         run: |
-          kern=$( (git ls-tree -r HEAD client/src-tauri | grep -vE 'client/src-tauri/crates/(cabin-announcements|kabine-wasm)/'; git ls-tree HEAD scripts/bundle .github/workflows/ci.yml $(git ls-files 'scripts/ui-selbsttest*')) | sha256sum | cut -c1-20)
-          linux=$( (echo "$kern"; git ls-tree HEAD bundle client/src-tauri/crates/cabin-announcements client/src-tauri/crates/kabine-wasm) | sha256sum | cut -c1-20)
+          kern=$( (git ls-tree -r HEAD client/src-tauri | grep -vE 'client/src-tauri/crates/(cabin-announcements|kabine-wasm|regeln-wasm)/'; git ls-tree HEAD scripts/bundle .github/workflows/ci.yml $(git ls-files 'scripts/ui-selbsttest*')) | sha256sum | cut -c1-20)
+          linux=$( (echo "$kern"; git ls-tree HEAD bundle client/src-tauri/crates/cabin-announcements client/src-tauri/crates/kabine-wasm client/src-tauri/crates/regeln-wasm) | sha256sum | cut -c1-20)
           echo "kern=$kern" >> "$GITHUB_OUTPUT"
           echo "linux=$linux" >> "$GITHUB_OUTPUT"
       - name: Schon geprueft? (Marken aller Zweige)
@@ -342,6 +343,12 @@ jobs:
       # (sechs echte Fluege, Takt fuer Takt gegen Ablage und Planer nativ).
       - name: Kabinenmodul gleich dem Quellstand
         run: sh scripts/bundle/modul-bauen.sh kabine --pruefen
+      # Flugzeugregeln (flugzeugregeln-1): bundle/module/regeln.wasm, dazu die
+      # Abnahme der Regelschicht (docs/flugzeugregeln.md).
+      - name: Flugzeugregeln gleich dem Quellstand, Abnahmefaelle
+        run: |
+          sh scripts/bundle/modul-bauen.sh regeln --pruefen
+          sh scripts/bundle/modul-bauen.sh abnahme --pruefen
 
   # ─── Oberflaeche: laeuft immer (bundle.yml baut sie, testet sie nicht) ─
   oberflaeche:

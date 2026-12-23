@@ -283,6 +283,16 @@ impl<'a> AufgeschobeneMeldungen<'a> {
         self.meldungen.push((level, message.into(), detail, true, Some(text)));
     }
 
+    /// Zeile aus dem Regelmodul der Generation, wie `ohne_meldung`.
+    fn regel(&mut self, m: sim_core::regelschicht::Meldung) {
+        let level = if m.warnung { ActivityLevel::Warn } else { ActivityLevel::Info };
+        let text = m.schluessel.map(|schluessel| AktivitaetText {
+            zeile: AktivitaetTeil { schluessel, werte: m.werte },
+            detail: Vec::new(),
+        });
+        self.meldungen.push((level, m.text, m.detail, false, text));
+    }
+
     /// Ohne GlitchTip-Meldung — fuer Ereignisse im Flugzeug (Cockpit-Lampen),
     /// die der Pilot sehen soll, die aber kein Fehler der Software sind.
     /// Log-Durchsicht 26.09.2026: eine blinkende Fenix-MASTER-WARNING
@@ -403,6 +413,11 @@ fn detect_telemetry_changes(app: &AppHandle, flight: &ActiveFlight, snap: &SimSn
                 snap.simulator, profile_label
             )),
         );
+    }
+
+    // ---- Zeilen der Flugzeugregeln (Generation)
+    for m in regelwerk::meldungen_holen(&regelwerk::kennung(&stats.phase)) {
+        aufgeschoben.regel(m);
     }
 
     // ---- Profile change (after first tick) — pilot swapped airframes
@@ -974,24 +989,8 @@ fn detect_telemetry_changes(app: &AppHandle, flight: &ActiveFlight, snap: &SimSn
         }
     }
 
-    // ---- APU. Bool-only "running" — combine the master-switch state
-    //      with the RPM threshold so we log "APU started" only once
-    //      the unit is actually up, not the moment the switch flips.
-    if let Some(switch) = snap.apu_switch {
-        let running = switch && snap.apu_pct_rpm.unwrap_or(0.0) >= 95.0;
-        if stats.last_logged_apu_running != Some(running) {
-            if let Some(prev) = stats.last_logged_apu_running {
-                if prev != running {
-                    aufgeschoben.handle(
-                        app,
-                        ActivityLevel::Info,
-                        format!("APU {}", if running { "started" } else { "shutdown" }),
-                        None,
-                    );
-                }
-            }
-            stats.last_logged_apu_running = Some(running);
-        }
+    if let Some(text) = apu_meldung(snap, &mut stats.last_logged_apu_running) {
+        aufgeschoben.handle(app, ActivityLevel::Info, text.to_string(), None);
     }
 
     // ---- Electrical / pneumatic systems.
@@ -1311,9 +1310,8 @@ fn detect_telemetry_changes(app: &AppHandle, flight: &ActiveFlight, snap: &SimSn
             }
         }
 
-        // PMDG-authoritative APU bit (777). More accurate than
-        // the standard-SimVar APU_PCT_RPM heuristic. NG3 leaves
-        // this None and falls back to the standard APU detection.
+        // PMDG-authoritative APU bit (777 aus dem SDK, NG3 aus Schalter
+        // und EGT). Ersetzt die allgemeine Meldung oben.
         if let Some(apu) = p.apu_running {
             if stats.last_logged_pmdg_apu != Some(apu) {
                 if stats.last_logged_pmdg_apu.is_some() {
@@ -1981,4 +1979,43 @@ fn snapshot_to_position(snap: &SimSnapshot) -> PositionEntry {
 /// last_sent geaendert hat".
 fn build_position_log(_snap: &SimSnapshot) -> Option<String> {
     None
+}
+
+/// "APU started" erst, wenn sie wirklich laeuft, nicht schon beim Schalter;
+/// unbekannt aendert nichts. PMDG meldet ueber den eigenen Zweig ("(PMDG)").
+fn apu_meldung(snap: &SimSnapshot, zuletzt: &mut Option<bool>) -> Option<&'static str> {
+    if snap.pmdg.as_ref().is_some_and(|p| p.apu_running.is_some()) {
+        return None;
+    }
+    let laeuft = snap.apu_running?;
+    let vorher = zuletzt.replace(laeuft)?;
+    (vorher != laeuft).then_some(if laeuft { "APU started" } else { "APU shutdown" })
+}
+
+#[cfg(test)]
+mod apu_tests {
+    use super::*;
+
+    fn folge(werte: &[Option<bool>], pmdg: bool) -> Vec<&'static str> {
+        let mut zuletzt = None;
+        werte
+            .iter()
+            .filter_map(|w| {
+                let mut s = SimSnapshot { apu_running: *w, ..Default::default() };
+                if pmdg {
+                    s.pmdg = Some(sim_core::PmdgState { apu_running: *w, ..Default::default() });
+                }
+                apu_meldung(&s, &mut zuletzt)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn meldet_start_und_ende_je_einmal() {
+        // Fenix: aus, Schalter an (unbekannt), AVAIL, weiter an, aus.
+        let f = [Some(false), None, Some(true), Some(true), Some(false)];
+        assert_eq!(folge(&f, false), ["APU started", "APU shutdown"]);
+        assert_eq!(folge(&f, true), Vec::<&str>::new(), "PMDG meldet selbst");
+        assert_eq!(folge(&[Some(true), Some(true)], false), Vec::<&str>::new(), "lief schon");
+    }
 }

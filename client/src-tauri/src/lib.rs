@@ -57,6 +57,7 @@ mod xplane_band;
 mod xplane_plugin_install;
 mod kabinenansagen;
 mod kabinenplaner;
+mod regelwerk;
 mod kabinen_musik;
 mod kabinen_reaktion;
 mod flug_aktivitaet;

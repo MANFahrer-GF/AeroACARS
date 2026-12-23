@@ -165,7 +165,11 @@ function SwitchStatePanel({ snap }: { snap: SimSnapshot }) {
           <Pill label={t("sim.fields.pitot_heat")} value={snap.pitot_heat} />
           <Pill label={t("sim.fields.eng_anti_ice")} value={snap.engine_anti_ice} />
           <Pill label={t("sim.fields.wing_anti_ice")} value={snap.wing_anti_ice} />
-          <ApuPill apuSwitch={snap.apu_switch} apuRpm={snap.apu_pct_rpm} />
+          <ApuPill
+            apuSwitch={snap.apu_switch}
+            apuRpm={snap.apu_pct_rpm}
+            running={apuLaeuft(snap)}
+          />
         </SwitchGroup>
         <SwitchGroup label={t("sim.groups.aircraft")}>
           <Pill label={t("sim.fields.parking_brake")} value={snap.parking_brake} />
@@ -206,6 +210,11 @@ function ValueBadge({
   );
 }
 
+/** Clients vor 3.3.12 melden `apu_running` nicht: dort gilt die Drehzahl. */
+export function apuLaeuft(s: Pick<SimSnapshot, "apu_running" | "apu_pct_rpm">): boolean {
+  return s.apu_running === undefined ? (s.apu_pct_rpm ?? 0) >= 95 : s.apu_running === true;
+}
+
 /**
  * APU status pill: APU is special because the switch can be on
  * while the unit is still spooling up. Showing both gives a clearer
@@ -214,9 +223,11 @@ function ValueBadge({
 function ApuPill({
   apuSwitch,
   apuRpm,
+  running,
 }: {
   apuSwitch: boolean | null;
   apuRpm: number | null;
+  running: boolean;
 }) {
   const { t } = useTranslation();
   if (apuSwitch === null) {
@@ -233,10 +244,9 @@ function ApuPill({
       </span>
     );
   }
-  // Switch is on. RPM tells us whether it's running or just starting.
-  const rpm = apuRpm ?? 0;
-  const running = rpm >= 95;
-  const trailing = running ? "" : ` ${Math.round(rpm)}%`;
+  // Schalter an, laeuft noch nicht: Drehzahl zeigen, wenn es eine gibt.
+  const trailing =
+    running || apuRpm === null ? "" : ` ${Math.round(apuRpm)}%`;
   return (
     <span
       className={`switch-pill switch-pill--${running ? "on" : "warn"}`}

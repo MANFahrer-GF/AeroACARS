@@ -639,7 +639,11 @@ impl Ziel for AdapterShared {
                 ABO_ZUSATZ => {
                     let mut z = self.zusatz.lock();
                     for (li, w) in v {
-                        let x = zahl_fuer(&namen[li], &w);
+                        use sim_core::regelschicht::Wert as RegelWert;
+                        let x = match w {
+                            Wert::Text(t) => Some(RegelWert::Text(t)),
+                            w => zahl_fuer(&namen[li], &w).map(RegelWert::Zahl),
+                        };
                         z.plugin_wert(li, &namen[li], x);
                     }
                 }

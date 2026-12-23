@@ -48,6 +48,8 @@ pub(crate) mod handle_frist;
 pub mod vermessung;
 /// Zusatzwerte fuer den Telemetrie-Monitor — Logik plattformunabhaengig.
 pub mod zusatz;
+/// Quellen der Regelschicht — plattformunabhaengig.
+pub mod regelquellen;
 /// v3 Etappe 2: Paketprofile fuer neue Add-ons — plattformunabhaengig.
 pub mod paketprofil;
 

@@ -14,11 +14,12 @@
 //! Die Landebewertung liest diese Werte nicht. Der Monitor ist reine
 //! Anzeige; ein Fehler hier darf keinen Flug beeinflussen.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
+use sim_core::regelschicht::{Anzeige, AnzeigeArt, Wert};
 use sim_core::{AircraftProfile, SimSnapshot, Simulator};
 
 /// Verlauf: 5 Minuten bei 10 Hz.
@@ -379,9 +380,19 @@ fn slew(k: &Kontext) -> Option<f64> {
 fn soll_ist_mach(k: &Kontext) -> bool {
     k.z("soll_ist_mach").is_some_and(|v| v >= 0.5)
 }
+/// Fenix, FSLabs und TFDi MD-11 melden ihr Bedienfeld selbst. Ein leeres
+/// Fenster (gestrichelt, Mach, FPA, ohne Strom) bleibt leer: Der Standard-
+/// Autopilotwert des Kanals ist nicht das, was dort steht.
+fn fcu(k: &Kontext, v: Option<i32>) -> Option<f64> {
+    let p = k.s.aircraft_profile;
+    let eigenes_fenster =
+        p.is_fenix() || matches!(p, AircraftProfile::FsLabsA321 | AircraftProfile::TfdiMd11);
+    v.map(|x| x as f64)
+        .or(if ist_msfs(k) && eigenes_fenster { KEIN_WERT_OHNE_RUECKFALL } else { None })
+}
 fn soll_fahrt(k: &Kontext) -> Option<f64> {
-    if let Some(v) = k.s.fcu_selected_speed_kt {
-        return Some(v as f64);
+    if let Some(v) = fcu(k, k.s.fcu_selected_speed_kt) {
+        return Some(v);
     }
     if soll_ist_mach(k) {
         return None;
@@ -1631,7 +1642,7 @@ pub static KATALOG: &[Kanal] = &[
         .q(Quelle::Addon)
         .text(|k| k.s.fma_thrust_mode.clone()),
     k("soll_hoehe", Gruppe::Autopilot, "ft", 0)
-        .zahl(|k| k.s.fcu_selected_altitude_ft.map(|v| v as f64))
+        .zahl(|k| fcu(k, k.s.fcu_selected_altitude_ft))
         .msfs("AUTOPILOT ALTITUDE LOCK VAR", "feet", 1.0)
         .xp("sim/cockpit2/autopilot/altitude_dial_ft", 1.0),
     k("soll_fahrt", Gruppe::Autopilot, "kt", 0)
@@ -1647,11 +1658,11 @@ pub static KATALOG: &[Kanal] = &[
         .intern()
         .xp("sim/cockpit2/autopilot/airspeed_is_mach", 1.0),
     k("soll_vs", Gruppe::Autopilot, "fpm", 0)
-        .zahl(|k| k.s.fcu_selected_vs_fpm.map(|v| v as f64))
+        .zahl(|k| fcu(k, k.s.fcu_selected_vs_fpm))
         .msfs("AUTOPILOT VERTICAL HOLD VAR", "feet per minute", 1.0)
         .xp("sim/cockpit2/autopilot/vvi_dial_fpm", 1.0),
     k("soll_kurs", Gruppe::Autopilot, "°", 0)
-        .zahl(|k| k.s.fcu_selected_heading_deg.map(|v| v as f64))
+        .zahl(|k| fcu(k, k.s.fcu_selected_heading_deg))
         .msfs("AUTOPILOT HEADING LOCK DIR", "degrees", 1.0)
         .xp("sim/cockpit2/autopilot/heading_dial_deg_mag_pilot", 1.0),
     k("v1", Gruppe::Autopilot, "kt", 0)
@@ -1927,12 +1938,15 @@ pub static KATALOG: &[Kanal] = &[
 /// Katalog-Eintrag, wie ihn die Oberflaeche bekommt.
 #[derive(Debug, Clone, Serialize)]
 pub struct KanalDto {
-    pub id: &'static str,
-    pub gruppe: Gruppe,
-    pub einheit: &'static str,
+    pub id: String,
+    pub gruppe: String,
+    pub einheit: String,
     pub stellen: u8,
     pub quelle: Quelle,
     pub art: Art,
+    /// Sprache → Name; nur freie Anzeigen, die uebrigen stehen in `texte/`.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub name: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1945,12 +1959,65 @@ pub struct KatalogDto {
 
 fn dto(k: &Kanal) -> KanalDto {
     KanalDto {
-        id: k.id,
-        gruppe: k.gruppe,
-        einheit: k.einheit,
+        id: k.id.to_string(),
+        gruppe: serde_json::to_value(k.gruppe).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default(),
+        einheit: k.einheit.to_string(),
         stellen: k.stellen,
         quelle: k.quelle,
         art: k.art,
+        name: BTreeMap::new(),
+    }
+}
+
+/// Anzeigen, die das Regelmodul der Generation angelegt hat
+/// (`sim_core::regelschicht`). Sie haengen hinter den festen Kanaelen und
+/// werden in einem Programmlauf nur mehr, nie umsortiert: Der Verlauf und
+/// offene Fenster ordnen Werte nach der Position zu.
+#[derive(Default)]
+struct Freie {
+    zahlen: Vec<Anzeige>,
+    texte: Vec<Anzeige>,
+}
+
+/// Grenze je Liste ueber alle Flugzeuge eines Programmlaufs.
+const FREIE_MAX: usize = 2000;
+
+impl Freie {
+    fn aufnehmen(&mut self, anzeigen: &[Anzeige]) {
+        for a in anzeigen {
+            let liste = if a.art == AnzeigeArt::Text { &mut self.texte } else { &mut self.zahlen };
+            if let Some(x) = liste.iter_mut().find(|x| x.id == a.id) {
+                if x != a {
+                    x.clone_from(a);
+                }
+            } else if liste.len() < FREIE_MAX {
+                liste.push(a.clone());
+            }
+        }
+    }
+}
+
+static FREIE: Mutex<Option<Freie>> = Mutex::new(None);
+
+fn mit_freien<T>(f: impl FnOnce(&mut Freie) -> T) -> T {
+    f(FREIE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_or_insert_default())
+}
+
+fn freie_dto(a: &Anzeige) -> KanalDto {
+    KanalDto {
+        // Eigener Namensraum: Eine freie Anzeige verdeckt nie einen festen
+        // Kanal gleichen Namens.
+        id: format!("regel.{}", a.id),
+        gruppe: a.gruppe.clone(),
+        einheit: a.einheit.clone(),
+        stellen: a.stellen.min(6),
+        quelle: Quelle::Addon,
+        art: match a.art {
+            AnzeigeArt::Zahl => Art::Zahl,
+            AnzeigeArt::Schalter => Art::Schalter,
+            AnzeigeArt::Text => Art::Text,
+        },
+        name: a.name.clone(),
     }
 }
 
@@ -1962,9 +2029,13 @@ fn text_kanaele() -> impl Iterator<Item = &'static Kanal> {
 }
 
 pub fn katalog() -> KatalogDto {
+    mit_freien(|f| katalog_mit(f))
+}
+
+fn katalog_mit(f: &Freie) -> KatalogDto {
     KatalogDto {
-        zahlen: zahl_kanaele().map(dto).collect(),
-        texte: text_kanaele().map(dto).collect(),
+        zahlen: zahl_kanaele().map(dto).chain(f.zahlen.iter().map(freie_dto)).collect(),
+        texte: text_kanaele().map(dto).chain(f.texte.iter().map(freie_dto)).collect(),
     }
 }
 
@@ -1984,11 +2055,29 @@ fn runden(v: f64, stellen: u8) -> f32 {
 }
 
 pub fn frame(s: &SimSnapshot, zusatz: &HashMap<String, f64>) -> Frame {
+    mit_freien(|f| frame_mit(f, s, zusatz))
+}
+
+fn frame_mit(f: &mut Freie, s: &SimSnapshot, zusatz: &HashMap<String, f64>) -> Frame {
     let k = Kontext { s, z: zusatz };
+    if let Some(r) = &s.regelstand {
+        f.aufnehmen(&r.anzeigen);
+    }
+    let wert = |a: &Anzeige| s.freie_anzeigen.as_ref()?.get(&a.id);
+    let freie_z = f.zahlen.iter().map(|a| match wert(a)? {
+        Wert::Zahl(v) => Some(runden(*v, a.stellen.min(6))),
+        Wert::Schalter(b) => Some(f32::from(u8::from(*b))),
+        Wert::Text(_) => None,
+    });
+    let freie_s = f.texte.iter().map(|a| match wert(a)? {
+        Wert::Text(t) => Some(t.trim().to_string()).filter(|t| !t.is_empty()),
+        _ => None,
+    });
     Frame {
         t: s.timestamp.timestamp_millis(),
         z: zahl_kanaele()
             .map(|kanal| kanal.zahl_wert(&k).map(|v| runden(v, kanal.stellen)))
+            .chain(freie_z)
             .collect(),
         s: text_kanaele()
             .map(|kanal| {
@@ -1998,6 +2087,7 @@ pub fn frame(s: &SimSnapshot, zusatz: &HashMap<String, f64>) -> Frame {
                     .map(|t| t.trim().to_string())
                     .filter(|t| !t.is_empty())
             })
+            .chain(freie_s)
             .collect(),
     }
 }
@@ -2188,6 +2278,48 @@ mod tests {
     use super::*;
     use sim_core::EngineSignals;
 
+    /// Anzeigen des Regelmoduls: hinten angehaengt, Platz bleibt fest, auch
+    /// wenn das naechste Flugzeug andere hat.
+    #[test]
+    fn freie_anzeigen_haengen_hinten_an() {
+        let mut freie = Freie::default();
+        let a = |id: &str, art| Anzeige {
+            id: id.into(),
+            name: [("de".to_string(), "Reifendruck".to_string())].into(),
+            gruppe: "fahrwerk".into(),
+            einheit: "psi".into(),
+            stellen: 1,
+            art,
+        };
+        let mit = |anzeigen: Vec<Anzeige>, werte: Vec<(&str, Wert)>| SimSnapshot {
+            regelstand: Some(sim_core::regelschicht::Regelstand { anzeigen, ..Default::default() }),
+            freie_anzeigen: Some(werte.into_iter().map(|(k, v)| (k.to_string(), v)).collect()),
+            ..snap()
+        };
+        let fest = zahl_kanaele().count();
+        let platz = |k: &KatalogDto, id: &str| k.zahlen.iter().position(|x| x.id == id);
+        let eins = mit(
+            vec![a("t_druck", AnzeigeArt::Zahl), a("t_strom", AnzeigeArt::Schalter), a("t_seite", AnzeigeArt::Text)],
+            vec![("t_druck", Wert::Zahl(204.56)), ("t_strom", Wert::Schalter(true)), ("t_seite", Wert::Text(" PERF ".into()))],
+        );
+        let f = frame_mit(&mut freie, &eins, &HashMap::new());
+        let k = katalog_mit(&freie);
+        let (druck, strom) = (platz(&k, "regel.t_druck").unwrap(), platz(&k, "regel.t_strom").unwrap());
+        assert!(druck >= fest && strom > druck);
+        assert_eq!((f.z[druck], f.z[strom]), (Some(204.56), Some(1.0)));
+        let seite = k.texte.iter().position(|x| x.id == "regel.t_seite").unwrap();
+        assert_eq!(f.s[seite].as_deref(), Some("PERF"));
+        assert_eq!((k.zahlen[druck].gruppe.as_str(), k.zahlen[druck].name["de"].as_str()), ("fahrwerk", "Reifendruck"));
+
+        let f = frame_mit(&mut freie, &mit(vec![a("t_neu", AnzeigeArt::Zahl)], vec![("t_neu", Wert::Zahl(7.0))]), &HashMap::new());
+        let k = katalog_mit(&freie);
+        assert_eq!(platz(&k, "regel.t_druck"), Some(druck));
+        assert_eq!((f.z[druck], f.z[platz(&k, "regel.t_neu").unwrap()]), (None, Some(7.0)));
+        assert_eq!(f.z.len(), k.zahlen.len());
+        // Ohne Regeln bleibt alles gleich lang.
+        assert_eq!(frame_mit(&mut freie, &snap(), &HashMap::new()).z.len(), f.z.len());
+    }
+
     fn snap() -> SimSnapshot {
         SimSnapshot {
             altitude_msl_ft: 1200.0,
@@ -2272,6 +2404,37 @@ mod tests {
         let z = zusatz_umrechnen(vec![("soll_hoehe".into(), 3000.0)], false);
         assert_eq!(wert(&frame(&s, &z), "soll_hoehe"), Some(5000.0));
         assert_eq!(wert(&frame(&snap(), &z), "soll_hoehe"), Some(3000.0));
+    }
+
+    /// Eigenes Bedienfeld: leeres Fenster bleibt leer, kein Standardwert.
+    #[test]
+    fn leeres_fcu_fenster_faellt_nicht_auf_den_standard_zurueck() {
+        const SOLL: [&str; 4] = ["soll_hoehe", "soll_fahrt", "soll_vs", "soll_kurs"];
+        let z = zusatz_umrechnen(SOLL.map(|id| (id.to_string(), 210.0)).to_vec(), false);
+        let werte = |s: &SimSnapshot| {
+            let f = frame(s, &z);
+            SOLL.map(|id| wert(&f, id))
+        };
+        for p in [
+            AircraftProfile::FenixA319,
+            AircraftProfile::FenixA320,
+            AircraftProfile::FenixA321,
+            AircraftProfile::FsLabsA321,
+            AircraftProfile::TfdiMd11,
+        ] {
+            let leer = SimSnapshot { simulator: Simulator::Msfs2024, aircraft_profile: p, ..snap() };
+            assert_eq!(werte(&leer), [None; 4], "{p:?}");
+            let voll = SimSnapshot {
+                fcu_selected_altitude_ft: Some(32000),
+                fcu_selected_speed_kt: Some(250),
+                fcu_selected_vs_fpm: Some(-2000),
+                fcu_selected_heading_deg: Some(0),
+                ..leer
+            };
+            assert_eq!(werte(&voll), [Some(32000.0), Some(250.0), Some(-2000.0), Some(0.0)], "{p:?}");
+        }
+        let standard = SimSnapshot { simulator: Simulator::Msfs2024, ..snap() };
+        assert_eq!(werte(&standard), [Some(210.0); 4]);
     }
 
     #[test]
