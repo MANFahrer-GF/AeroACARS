@@ -2039,10 +2039,10 @@ pub struct Telemetry {
     pub zulu_time_s: f64,
     pub zulu_tag_im_jahr: f64,
     pub zulu_jahr: f64,
-    /// `AUTO BRAKE SWITCH CB` — nur roh ins Flug-Log.
     /// Fenix: AVAIL-Lampe der APU; A220: APU-Drehzahl (Rohwert).
     pub fnx_apu_avail: f64,
     pub syn_apu_rpm: f64,
+    /// `AUTO BRAKE SWITCH CB` — nur roh ins Flug-Log.
     pub roh_std_autobrake_switch_cb: f64,
     /// FBW A32NX `L:A32NX_PARK_BRAKE_LEVER_POS` 1 = gesetzt (gemessen).
     pub fbw_park_brake_lever: f64,

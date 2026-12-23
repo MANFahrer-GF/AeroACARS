@@ -2,7 +2,7 @@
 
 use super::*;
 use sim_core::regelschicht::AnzeigeArt;
-use sim_core::{AircraftProfile, Simulator};
+use sim_core::Simulator;
 
 const ABNAHME: &[u8] = include_bytes!("../../crates/regeln-wasm/tests/abnahme.wasm");
 const PAKET: &[u8] = include_bytes!("../../../../bundle/module/regeln.wasm");
@@ -173,6 +173,18 @@ fn paketmodul_und_selbsttest() {
     p.takt(&ini, &umfeld(1, &[]));
     let (s, _) = p.takt(&ini, &umfeld(1, &[("L:INI_APU_N1", 55.5)]));
     assert_eq!((s.apu_pct_rpm, s.apu_running), (Some(55.5), Some(false)));
+}
+
+/// Lackierung ohne Hersteller im Titel: Das Profil kommt erst mit dem naechsten
+/// Block, Titel, Pfad und Lauf bleiben gleich.
+#[test]
+fn spaet_erkanntes_profil_bekommt_seine_regeln() {
+    let mut p = Probe::neu(vec![("paket", PAKET)]);
+    let u = Umfeld { pfad: Some("SimObjects\\Airplanes\\inibuilds-aircraft-a330\\aircraft.cfg".into()), ..umfeld(1, &[]) };
+    assert!(p.takt(&regio(), &u).1.is_empty());
+    let erkannt = SimSnapshot { aircraft_profile: AircraftProfile::IniA330, ..regio() };
+    let (_, q) = p.takt(&erkannt, &u);
+    assert_eq!(q.iter().map(Quelle::id).collect::<Vec<_>>(), ["L:INI_APU_N1"]);
 }
 
 /// Der eigene Faden: `schritt` kehrt sofort zurueck, das Ergebnis kommt nach.

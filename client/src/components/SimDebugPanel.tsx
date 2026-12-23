@@ -168,7 +168,7 @@ function SwitchStatePanel({ snap }: { snap: SimSnapshot }) {
           <ApuPill
             apuSwitch={snap.apu_switch}
             apuRpm={snap.apu_pct_rpm}
-            running={snap.apu_running === true}
+            running={apuLaeuft(snap)}
           />
         </SwitchGroup>
         <SwitchGroup label={t("sim.groups.aircraft")}>
@@ -208,6 +208,11 @@ function ValueBadge({
       <span className="value-badge__value">{value ?? "—"}</span>
     </span>
   );
+}
+
+/** Clients vor 3.3.12 melden `apu_running` nicht: dort gilt die Drehzahl. */
+export function apuLaeuft(s: Pick<SimSnapshot, "apu_running" | "apu_pct_rpm">): boolean {
+  return s.apu_running === undefined ? (s.apu_pct_rpm ?? 0) >= 95 : s.apu_running === true;
 }
 
 /**

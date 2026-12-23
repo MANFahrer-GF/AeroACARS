@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use bewertung_host::{Host, Instanz};
 use serde_json::{Map, Value};
 use sim_core::regelschicht::{self, Anzeige, Ausgabe, Eingabe, Flugzeug, Meldung, Quelle, Regelstand, Umfeld, Wert};
-use sim_core::SimSnapshot;
+use sim_core::{AircraftProfile, SimSnapshot};
 
 /// Rechenzeitgrenze je Takt. Gemessen 23.12.2026: Laeuft die ganze Auswertung
 /// des Clients im Modul (Abnahmefall 3, 565 Felder), braucht ein Takt 31 Mio.
@@ -45,6 +45,8 @@ struct Schluessel {
     titel: Option<String>,
     icao: Option<String>,
     pfad: Option<String>,
+    /// Kommt einen Block nach dem Pfad, wenn nur der Ordner das Flugzeug verraet.
+    profil: AircraftProfile,
     lauf: u64,
 }
 
@@ -201,6 +203,7 @@ impl Regelwerk {
             titel: snap.aircraft_title.clone(),
             icao: snap.aircraft_icao.clone(),
             pfad: umfeld.pfad.clone(),
+            profil: snap.aircraft_profile,
             lauf: umfeld.lauf,
         };
         let mut sperre = self.innen();
