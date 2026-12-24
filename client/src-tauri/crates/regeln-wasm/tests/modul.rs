@@ -45,10 +45,36 @@ fn pmdg(takte: &[u8]) -> Vec<Value> {
     folge("Msfs2024", "pmdg737", &takte.iter().map(|z| (1, json!({"no_smoking_sign": z}), json!({}))).collect::<Vec<_>>())
 }
 
+fn fenix(takte: &[(f64, bool)]) -> Vec<Value> {
+    folge("Msfs2024", "fenix_a321", &takte.iter().map(|(q, b)| (1, json!({"qnh_hpa": q, "on_ground": b}), json!({}))).collect::<Vec<_>>())
+}
+
+fn mit_titel(sim: &str, titel: &str, takte: &[Takt]) -> Vec<Value> {
+    let mut f = folge(sim, "default", takte);
+    f.iter_mut().for_each(|e| e["flugzeug"]["titel"] = json!(titel));
+    f
+}
+
+fn mit_pfad(profil: &str, pfad: &str, takte: &[Takt]) -> Vec<Value> {
+    let mut f = folge("Msfs2024", profil, takte);
+    f.iter_mut().for_each(|e| e["flugzeug"]["pfad"] = json!(pfad));
+    f
+}
+
+/// Folge mit nur einem Feld.
+fn feld(sim: &str, profil: &str, name: &str, takte: &[(i64, Value)]) -> Vec<Value> {
+    folge(sim, profil, &takte.iter().map(|(s, w)| (*s, json!({name: w}), json!({}))).collect::<Vec<_>>())
+}
+
+fn fahrwerk(takte: &[(f64, Option<f64>)]) -> Vec<Value> {
+    let werte = |e: &Option<f64>| e.map_or(json!({}), |e| json!({"fahrwerk_einziehbar": e}));
+    folge("Msfs2020", "default", &takte.iter().map(|(g, e)| (1, json!({"gear_position": g}), werte(e))).collect::<Vec<_>>())
+}
+
 /// Takte ueber alle ausgelieferten Regeln, je Flugzeug eine Folge.
 fn faelle() -> Vec<Vec<Value>> {
     vec![
-        folge("Msfs2024", "default", &[(1, json!({}), json!({}))]),
+        folge("Msfs2024", "pmdg777", &[(1, json!({}), json!({}))]),
         folge("XPlane12", "default", &[]),
         ini(&[(1, false, 0.0), (2, true, 0.0), (5, true, 48.5), (30, true, 100.0), (60, false, 60.0), (90, false, 0.0)]),
         ini(&[(1, true, 0.0), (15, true, 0.0), (16, true, 0.0)]),
@@ -56,6 +82,28 @@ fn faelle() -> Vec<Vec<Value>> {
         a220(&[(1, true, 100.0), (2, true, 24_000.0), (30, true, 100.0), (60, true, 100.0)]),
         pmdg(&[0, 0, 1, 0]),
         ini(&[(1, true, 0.0), (20, true, 0.0), (22, true, 8.0), (40, true, 100.0), (50, true, 40.0), (60, false, 0.0), (70, true, 0.0), (90, true, 0.0)]),
+        fenix(&[(1013.25, true), (1013.0, true), (1022.0, false), (1013.25, false), (1013.1875, false), (1013.0, false), (1032.0, false), (1013.25, true)]),
+        folge("Msfs2024", "fenix_a320", &[(1, json!({}), json!({}))]),
+        // 10–12: Fahrwerk fest, einziehbar, fest gemeldet aber beweglich
+        fahrwerk(&[(0.0, None), (1.0, Some(0.0)), (0.0, Some(0.0))]),
+        fahrwerk(&[(1.0, Some(1.0)), (0.0, Some(1.0))]),
+        fahrwerk(&[(1.0, Some(0.0)), (0.5, Some(0.0)), (0.0, Some(0.0))]),
+        // 13–14: Avionik
+        feld("Msfs2024", "blue_bird757", "avionics_master", &[(1, json!(false)), (2, json!(true)), (3, json!(false)), (4, Value::Null)]),
+        mit_titel("Msfs2024", "A400M Cargo", &[(1, json!({"avionics_master": false}), json!({}))]),
+        // 15–17: Pitotheizung X-Plane
+        mit_titel("XPlane12", "Boeing 777-Freighter", &[(1, json!({"pitot_heat": false}), json!({})), (2, json!({"pitot_heat": true}), json!({})), (3, json!({"pitot_heat": false}), json!({}))]),
+        mit_titel("XPlane12", "Dassault Aviation Falcon 8X", &[(1, json!({"pitot_heat": false}), json!({}))]),
+        mit_titel("Msfs2024", "777F", &[(1, json!({"pitot_heat": false}), json!({}))]),
+        // 18–20: A330, MD-11, E-Jet
+        folge("Msfs2024", "ini_a330", &[(0u8, false), (0, true), (1, false), (2, true), (0, false)].map(|(n, p)| (1, json!({"engines_running": n, "pitot_heat": p}), json!({})))),
+        feld("Msfs2024", "tfdi_md11", "pitot_heat", &[(1, json!(false)), (2, json!(true)), (5, json!(false)), (8, json!(true)), (11, json!(false)), (70, json!(false)), (71, json!(false))]),
+        folge("Msfs2024", "fss_ejet", &[(1, false, false), (2, true, true), (5, false, true), (8, false, false), (66, false, false), (70, false, false)].map(|(s, w, e)| (s, json!({"wing_anti_ice": w, "engine_anti_ice": e, "avionics_master": true}), json!({})))),
+        // 21: 787
+        mit_titel("Msfs2024", "Boeing 787-9 (RR)", &[(false, true, "V/S"), (false, false, "V/S"), (true, false, "V/S"), (true, false, "FLCH")].map(|(b, a, m)| (1, json!({"on_ground": b, "autopilot_master": a, "fma_vertical_mode": m}), json!({})))),
+        // 22–23: FBW, gleiches Profil
+        mit_pfad("fbw_a32nx", "SimObjects\\Airplanes\\FlyByWire_A380_842\\aircraft.CFG", &[(1, json!({"avionics_master": false}), json!({}))]),
+        mit_pfad("fbw_a32nx", "SimObjects\\Airplanes\\FlyByWire_A320_NEO\\aircraft.CFG", &[(1, json!({"avionics_master": false}), json!({}))]),
     ]
 }
 
@@ -89,7 +137,7 @@ fn frisch_gebautes_modul_rechnet_wie_das_eingecheckte() {
 
 #[test]
 fn ohne_passende_regel_kostet_es_nichts() {
-    let a = takt(&mut instanz(&wasm()), &faelle()[0][0]);
+    let a = takt(&mut instanz(&wasm()), &folge("Msfs2024", "pmdg737", &[])[0]);
     assert_eq!((&a["quellen"], &a["takt_ms"], &a["felder"]), (&json!([]), &json!(60_000), &json!({})));
 }
 
@@ -139,6 +187,57 @@ fn a220_apu_drehzahl_belegt_ihre_skala_selbst() {
 #[test]
 fn pmdg737_rauchzeichen_bleibt_unangetastet() {
     assert_eq!(felder(&faelle()[6]), vec![json!({}); 4]);
+}
+
+/// Fenix: Flug 8aGXBVaN0D614oBv vom 23.12.2026 stand den ganzen Reiseflug auf
+/// QNH, weil der Knopf nur beim Druecken 1 war.
+#[test]
+fn fenix_standard_kommt_aus_dem_druck() {
+    let std = |v: Value| json!({"baro_std": v});
+    let (an, aus, offen) = (|| std(json!(true)), || std(json!(false)), || std(Value::Null));
+    assert_eq!(felder(&faelle()[8]), [offen(), aus(), aus(), an(), aus(), aus(), aus(), offen()]);
+    assert_eq!(felder(&faelle()[9]), [json!({})], "ohne Druck gilt die eingebaute Logik");
+}
+
+/// An-2, Skyhawk, DA40: der Hebel eines festen Fahrwerks heisst nicht „oben“.
+#[test]
+fn festes_fahrwerk_ist_immer_unten() {
+    let (unten, nichts) = (|| json!({"gear_position": 1.0}), || json!({}));
+    assert_eq!(felder(&faelle()[10]), [nichts(), unten(), unten()]);
+    assert_eq!(felder(&faelle()[11]), [nichts(), nichts()], "einziehbar: Messwert");
+    assert_eq!(felder(&faelle()[12]), [unten(), nichts(), nichts()], "es faehrt doch");
+}
+
+#[test]
+fn avionik_und_pitot_aus_erst_nach_dem_ersten_an() {
+    let (nichts, avionik, pitot) = (|| json!({}), || json!({"avionics_master": null}), || json!({"pitot_heat": null}));
+    assert_eq!(felder(&faelle()[13]), [avionik(), nichts(), nichts(), nichts()]);
+    assert_eq!(felder(&faelle()[14]), [avionik()]);
+    assert_eq!(felder(&faelle()[15]), [pitot(), nichts(), nichts()]);
+    assert_eq!(felder(&faelle()[16]), [pitot()]);
+    assert_eq!(felder(&faelle()[17]), [nichts()], "MSFS hat eigene Quellen");
+    assert_eq!(felder(&faelle()[22]), [avionik()]);
+    assert_eq!(felder(&faelle()[23]), [nichts()], "A32NX meldet richtig");
+}
+
+#[test]
+fn getaktete_heizungen_springen_nicht() {
+    let (nichts, an) = (|| json!({}), || json!({"pitot_heat": true}));
+    assert_eq!(felder(&faelle()[18]), [nichts(), nichts(), an(), an(), nichts()], "A330: Triebwerk laeuft");
+    assert_eq!(felder(&faelle()[19]), [nichts(), nichts(), an(), nichts(), an(), an(), nichts()], "MD-11: 60 s halten");
+    let eis = |w: Option<bool>, e: Option<bool>| {
+        let mut f = json!({"pitot_heat": null});
+        w.into_iter().for_each(|w| f["wing_anti_ice"] = json!(w));
+        e.into_iter().for_each(|e| f["engine_anti_ice"] = json!(e));
+        f
+    };
+    let ja = Some(true);
+    assert_eq!(felder(&faelle()[20]), [eis(None, None), eis(None, None), eis(ja, None), eis(ja, ja), eis(None, ja), eis(None, None)]);
+}
+
+#[test]
+fn b787_ohne_autopilot_am_boden_kein_vs() {
+    assert_eq!(felder(&faelle()[21]), [json!({}), json!({}), json!({"fma_vertical_mode": null}), json!({})]);
 }
 
 #[test]

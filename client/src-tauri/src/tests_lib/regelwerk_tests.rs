@@ -164,9 +164,16 @@ fn paketmodul_und_selbsttest() {
     assert_eq!(pruefen(PAKET), Ok(()));
     assert!(pruefen(KAPUTT).is_err());
     let mut p = Probe::neu(vec![("paket", PAKET)]);
-    let (_, q) = p.takt(&regio(), &umfeld(1, &[]));
+    let ohne_regel = SimSnapshot { aircraft_profile: AircraftProfile::Pmdg737, ..regio() };
+    let (_, q) = p.takt(&ohne_regel, &umfeld(1, &[]));
     assert!(q.is_empty());
     assert_eq!(p.w.innen().takt, Duration::from_secs(60));
+    // Unbekanntes MSFS-Flugzeug mit festem Fahrwerk.
+    let oben = SimSnapshot { gear_position: 0.0, ..regio() };
+    let mut p = Probe::neu(vec![("paket", PAKET)]);
+    assert_eq!(p.takt(&oben, &umfeld(1, &[])).1.len(), 1);
+    p.takt(&oben, &umfeld(1, &[("fahrwerk_einziehbar", 0.0)]));
+    assert_eq!(p.takt(&oben, &umfeld(1, &[("fahrwerk_einziehbar", 0.0)])).0.gear_position, 1.0);
     // iniBuilds: ueber das erkannte Profil.
     let ini = SimSnapshot { aircraft_profile: AircraftProfile::IniA350, apu_switch: Some(true), apu_pct_rpm: Some(100.0), ..regio() };
     let mut p = Probe::neu(vec![("paket", PAKET)]);
@@ -181,7 +188,7 @@ fn paketmodul_und_selbsttest() {
 fn spaet_erkanntes_profil_bekommt_seine_regeln() {
     let mut p = Probe::neu(vec![("paket", PAKET)]);
     let u = Umfeld { pfad: Some("SimObjects\\Airplanes\\inibuilds-aircraft-a330\\aircraft.cfg".into()), ..umfeld(1, &[]) };
-    assert!(p.takt(&regio(), &u).1.is_empty());
+    assert_eq!(p.takt(&regio(), &u).1.iter().map(Quelle::id).collect::<Vec<_>>(), ["fahrwerk_einziehbar"]);
     let erkannt = SimSnapshot { aircraft_profile: AircraftProfile::IniA330, ..regio() };
     let (_, q) = p.takt(&erkannt, &u);
     assert_eq!(q.iter().map(Quelle::id).collect::<Vec<_>>(), ["L:INI_APU_N1"]);

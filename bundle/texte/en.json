@@ -1916,7 +1916,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "AeroACARS now reads the auxiliary power unit (APU) of the iniBuilds A330, A340, A350 and A380 and the Airbus A220 from the aircraft’s own source as soon as it delivers usable values. You need AeroACARS 3.3.12 for this. From that version on, new aircraft and switches usually reach you without a program update."
+    "neu_text": "Fenix A319, A320 and A321: the logbook now correctly reports whether your altimeter is set to standard or QNH. Aircraft with fixed landing gear (such as An-2, Skyhawk, DA40) no longer count as “gear up” on approach. Probe heat and anti-ice no longer keep switching on and off in the logbook on the A330, MD-11 and FSS E-Jets. You need AeroACARS 3.3.12 for this."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",
