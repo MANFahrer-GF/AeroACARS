@@ -164,7 +164,7 @@ fn paketmodul_und_selbsttest() {
     assert_eq!(pruefen(PAKET), Ok(()));
     assert!(pruefen(KAPUTT).is_err());
     let mut p = Probe::neu(vec![("paket", PAKET)]);
-    let ohne_regel = SimSnapshot { aircraft_profile: AircraftProfile::Pmdg737, ..regio() };
+    let ohne_regel = SimSnapshot { aircraft_profile: AircraftProfile::Pmdg777, ..regio() };
     let (_, q) = p.takt(&ohne_regel, &umfeld(1, &[]));
     assert!(q.is_empty());
     assert_eq!(p.w.innen().takt, Duration::from_secs(60));
@@ -192,6 +192,32 @@ fn spaet_erkanntes_profil_bekommt_seine_regeln() {
     let erkannt = SimSnapshot { aircraft_profile: AircraftProfile::IniA330, ..regio() };
     let (_, q) = p.takt(&erkannt, &u);
     assert_eq!(q.iter().map(Quelle::id).collect::<Vec<_>>(), ["L:INI_APU_N1"]);
+}
+
+/// PMDG 737 im Anflug mit Klappen 5, Hebel nicht genau gerastet (Flug
+/// Avo40YRp, 23.12.2026): Stufe und Stellung kommen aus dem SDK-Zeiger. Ohne
+/// SDK-Daten bleibt, was der Simulator meldet.
+#[test]
+fn pmdg737_klappen_kommen_aus_dem_zeiger() {
+    let gemeldet = SimSnapshot {
+        aircraft_profile: AircraftProfile::Pmdg737,
+        flap_handle_index: Some(8),
+        flap_num_positions: Some(8),
+        flaps_position: 1.0,
+        ..regio()
+    };
+    let mit_sdk = SimSnapshot {
+        pmdg: Some(sim_core::PmdgState { flap_handle_label: "5".into(), ..Default::default() }),
+        ..gemeldet.clone()
+    };
+    let klappen = |s: &SimSnapshot| {
+        let mut p = Probe::neu(vec![("paket", PAKET)]);
+        p.takt(s, &umfeld(1, &[]));
+        let s = p.takt(s, &umfeld(1, &[])).0;
+        (s.flap_handle_index, s.flap_num_positions, s.flaps_position)
+    };
+    assert_eq!(klappen(&mit_sdk), (Some(3), Some(8), 0.375));
+    assert_eq!(klappen(&gemeldet), (Some(8), Some(8), 1.0));
 }
 
 /// Der eigene Faden: `schritt` kehrt sofort zurueck, das Ergebnis kommt nach.

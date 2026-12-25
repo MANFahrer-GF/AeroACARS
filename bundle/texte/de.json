@@ -1916,7 +1916,7 @@
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
     "neu_verstanden": "Verstanden",
-    "neu_text": "PMDG 737 und 777: AeroACARS kann die Cockpit-Daten (Autopilot, V-Speeds, Klappen) jetzt für dich freischalten. Einmal zustimmen genügt, eingetragen wird, sobald MSFS beendet ist. Gilt für alle Ausführungen in MSFS 2020 und 2024. Den Schalter findest du unter Einstellungen → Plugins. Kabine: Die Ansage zum Aussteigen fällt nach kurzem Rollweg nicht mehr aus. Dafür brauchst du AeroACARS 3.3.13."
+    "neu_text": "PMDG 737 und 777: AeroACARS kann die Cockpit-Daten (Autopilot, V-Speeds, Klappen) jetzt für dich freischalten. Einmal zustimmen genügt, eingetragen wird, sobald MSFS beendet ist. Gilt für alle Ausführungen in MSFS 2020 und 2024. Den Schalter findest du unter Einstellungen → Plugins. PMDG 737: Die Klappenstufe richtet sich jetzt nach dem Klappenzeiger im Cockpit. Vorher stand sie bei manchen Flügen falsch. Kabine: Die Ansage zum Aussteigen fällt nach kurzem Rollweg nicht mehr aus. Dafür brauchst du AeroACARS 3.3.13."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",
