@@ -1916,7 +1916,7 @@
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
     "neu_verstanden": "Ho capito",
-    "neu_text": "Fenix A319, A320 e A321: il diario di bordo indica ora correttamente se il tuo altimetro è su standard o QNH. Gli aerei con carrello fisso (ad esempio An-2, Skyhawk, DA40) non risultano più con “carrello su” in avvicinamento. Riscaldamento sonde e antighiaccio non si accendono e spengono più di continuo nel diario su A330, MD-11 e FSS E-Jet. Per questo ti serve AeroACARS 3.3.12."
+    "neu_text": "PMDG 737 e 777: AeroACARS può ora attivare per te i dati di cockpit (autopilota, V-speed, flap). Basta acconsentire una volta: la voce viene inserita appena MSFS è chiuso. Vale per tutte le versioni in MSFS 2020 e 2024. Trovi l'interruttore in Impostazioni → Plugin. Cabina: l'annuncio per lo sbarco non viene più saltato dopo un rullaggio breve. Per questo ti serve AeroACARS 3.3.13."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",

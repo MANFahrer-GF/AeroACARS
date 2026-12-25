@@ -1916,7 +1916,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "Fenix A319, A320 and A321: the logbook now correctly reports whether your altimeter is set to standard or QNH. Aircraft with fixed landing gear (such as An-2, Skyhawk, DA40) no longer count as “gear up” on approach. Probe heat and anti-ice no longer keep switching on and off in the logbook on the A330, MD-11 and FSS E-Jets. You need AeroACARS 3.3.12 for this."
+    "neu_text": "PMDG 737 and 777: AeroACARS can now enable the cockpit data (autopilot, V-speeds, flaps) for you. Agree once and the entry is made as soon as MSFS is closed. Works for every version in MSFS 2020 and 2024. You find the switch under Settings → Plugins. Cabin: the disembarking announcement is no longer skipped after a short taxi. You need AeroACARS 3.3.13 for this."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",
