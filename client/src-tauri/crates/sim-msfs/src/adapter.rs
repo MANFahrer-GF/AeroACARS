@@ -725,6 +725,8 @@ pub struct PmdgStatus {
     /// Seconds since the last ClientData packet. `u64::MAX` when
     /// no packet has ever arrived.
     pub stale_secs: u64,
+    /// Genaues Paket des geladenen Flugzeugs (`738`, `77w`, …).
+    pub paket: Option<String>,
 }
 
 impl PmdgStatus {
@@ -741,6 +743,9 @@ struct PmdgSharedState {
     /// Detected PMDG variant from the most recent AircraftLoaded
     /// event. `None` if no PMDG aircraft is loaded.
     variant: Option<crate::pmdg::PmdgVariant>,
+    /// Genaues Paket dazu (`738`, `77w`, …). Bleibt wie `variant` bis zum
+    /// naechsten `AircraftLoaded` stehen.
+    paket: Option<String>,
     /// True once we've successfully called
     /// `RequestClientData` for the current variant. Cleared on
     /// aircraft change so the next dispatch re-subscribes.
@@ -763,6 +768,25 @@ struct PmdgSharedState {
     /// Diagnose-Rohwert ins Flug-Log. Bei SimStart und Neuverbindung
     /// geleert, damit ein Pfad des vorigen Flugzeugs nicht stehen bleibt.
     air_path: Option<String>,
+}
+
+impl PmdgSharedState {
+    /// Uebernimmt das geladene Flugzeug. Bei einem anderen Paket (auch
+    /// 738 → 739, gleiche Familie) gelten die Daten des vorigen nicht mehr:
+    /// sonst saehe eine nicht freigeschaltete 739 aus, als sende sie.
+    /// Liefert `true` bei einem Wechsel; der Worker abonniert dann neu.
+    fn flugzeug_geladen(&mut self, variant: Option<crate::pmdg::PmdgVariant>, paket: Option<String>) -> bool {
+        if self.variant == variant && self.paket == paket {
+            return false;
+        }
+        self.variant = variant;
+        self.paket = paket;
+        self.ng3_raw = None;
+        self.x777_raw = None;
+        self.subscribed = false;
+        self.last_packet_at = None;
+        true
+    }
 }
 
 impl Default for MsfsAdapter {
@@ -1033,6 +1057,7 @@ impl MsfsAdapter {
             subscribed: g.subscribed,
             ever_received: g.ng3_raw.is_some() || g.x777_raw.is_some(),
             stale_secs,
+            paket: g.paket.clone(),
         }
     }
 
@@ -2634,22 +2659,15 @@ fn run_dispatch(
                             let mut z = shared.paket_zusatz.lock();
                             shared.paket_anbindung.lock().zuruecksetzen(&mut z);
                         }
-                        if g.variant != detected {
+                        let old = g.variant;
+                        if g.flugzeug_geladen(detected, sim_core::pmdg_paket::aus_pfad(&air_path)) {
                             tracing::info!(
                                 ?detected,
-                                old = ?g.variant,
+                                ?old,
+                                paket = ?g.paket,
                                 air_path = %air_path,
                                 "PMDG variant change detected"
                             );
-                            g.variant = detected;
-                            // Aircraft changed → drop any cached
-                            // raw data + reset subscribed flag so
-                            // the worker re-subscribes for the new
-                            // variant on the next loop iteration.
-                            g.ng3_raw = None;
-                            g.x777_raw = None;
-                            g.subscribed = false;
-                            g.last_packet_at = None;
                         }
                     }
                 }
@@ -2961,6 +2979,10 @@ struct Connection {
     /// ClientData-Bereiche, die auf dieser Verbindung schon eine Kennung
     /// haben: Ein zweites `MapClientDataNameToID` lehnt SimConnect ab.
     klient_bereiche: std::collections::HashMap<String, u32>,
+    /// PMDG-Definitionen, die auf dieser Verbindung schon stehen. Ein zweites
+    /// `AddToClientDataDefinition` haengt an, statt zu ersetzen; neu abonniert
+    /// wird aber bei jedem Paketwechsel (738 → 739).
+    pmdg_definiert: std::collections::HashSet<u32>,
     /// Dasselbe fuer die Inspektor-Definition (Debug-Modus).
     inspektor_angelegt: bool,
     /// Hoechste Zahl Messbloecke, die auf dieser Verbindung angefasst
@@ -3024,6 +3046,7 @@ impl Connection {
             paket_angelegt: false,
             regel_angelegt: false,
             klient_bereiche: Default::default(),
+            pmdg_definiert: Default::default(),
             inspektor_angelegt: false,
             mess_bloecke_beruehrt: 0,
             blockwaechter: telemetry::Blockwaechter::default(),
@@ -3820,6 +3843,21 @@ impl Connection {
     // PMDG SDK ClientData (Phase 5.2)
     // ------------------------------------------------------------
 
+    /// Legt die Datendefinition (ein Block ab 0) je Verbindung einmal an.
+    fn pmdg_definieren(&mut self, kennung: u32, groesse: usize) -> Result<(), String> {
+        if self.pmdg_definiert.contains(&kennung) {
+            return Ok(());
+        }
+        let hr = unsafe {
+            sys::SimConnect_AddToClientDataDefinition(self.handle, kennung, 0, groesse as sys::DWORD, 0.0, u32::MAX)
+        };
+        if hr != 0 {
+            return Err(format!("AddToClientDataDefinition({kennung}) returned 0x{hr:08X}"));
+        }
+        self.pmdg_definiert.insert(kennung);
+        Ok(())
+    }
+
     /// Subscribe to the PMDG NG3 `PMDG_NG3_Data` ClientData channel.
     ///
     /// Three-step setup per the SDK reference (`PMDG_NG3_ConnectionTest.cpp`):
@@ -3835,19 +3873,7 @@ impl Connection {
     fn register_pmdg_ng3(&mut self) -> Result<(), String> {
         self.klient_bereich(crate::pmdg::ng3::PMDG_NG3_DATA_NAME)?;
 
-        let hr = unsafe {
-            sys::SimConnect_AddToClientDataDefinition(
-                self.handle,
-                PMDG_NG3_DEFINITION_ID,
-                0, // offset 0 — entire struct in one shot
-                std::mem::size_of::<crate::pmdg::ng3::Pmdg738RawData>() as sys::DWORD,
-                0.0,      // fEpsilon (unused for this layout)
-                u32::MAX, // DatumID (unused)
-            )
-        };
-        if hr != 0 {
-            return Err(format!("AddToClientDataDefinition returned 0x{hr:08X}"));
-        }
+        self.pmdg_definieren(PMDG_NG3_DEFINITION_ID, std::mem::size_of::<crate::pmdg::ng3::Pmdg738RawData>())?;
 
         // PERIOD_ON_SET means "send only when PMDG actually pushes
         // a new value" (NOT once per second), and FLAG_CHANGED
@@ -3883,21 +3909,7 @@ impl Connection {
     fn register_pmdg_x777(&mut self) -> Result<(), String> {
         self.klient_bereich(crate::pmdg::x777::PMDG_777X_DATA_NAME)?;
 
-        let hr = unsafe {
-            sys::SimConnect_AddToClientDataDefinition(
-                self.handle,
-                PMDG_X777_DEFINITION_ID,
-                0,
-                std::mem::size_of::<crate::pmdg::x777::Pmdg777XRawData>() as sys::DWORD,
-                0.0,
-                u32::MAX,
-            )
-        };
-        if hr != 0 {
-            return Err(format!(
-                "AddToClientDataDefinition(777X) returned 0x{hr:08X}"
-            ));
-        }
+        self.pmdg_definieren(PMDG_X777_DEFINITION_ID, std::mem::size_of::<crate::pmdg::x777::Pmdg777XRawData>())?;
 
         let period_on_set: sys::SIMCONNECT_CLIENT_DATA_PERIOD =
             sys::SIMCONNECT_CLIENT_DATA_PERIOD_SIMCONNECT_CLIENT_DATA_PERIOD_ON_SET;
@@ -4527,5 +4539,26 @@ mod stopp_tests {
             Arc::ptr_eq(&alt, &a.shared),
             "ohne Hänger kein neuer Zustand"
         );
+    }
+}
+
+#[cfg(test)]
+mod pmdg_wechsel_tests {
+    use super::PmdgSharedState;
+    use crate::pmdg::PmdgVariant::Ng3;
+
+    /// 738 mit Daten geflogen, dann 739 geladen: deren Daten fehlen noch.
+    #[test]
+    fn anderes_paket_derselben_familie_verwirft_die_daten() {
+        let mut g = PmdgSharedState::default();
+        assert!(g.flugzeug_geladen(Some(Ng3), Some("738".into())));
+        g.subscribed = true;
+        g.last_packet_at = Some(std::time::Instant::now());
+        // Wiederholte Antwort fuer dasselbe Flugzeug aendert nichts.
+        assert!(!g.flugzeug_geladen(Some(Ng3), Some("738".into())));
+        assert!(g.subscribed && g.last_packet_at.is_some());
+        assert!(g.flugzeug_geladen(Some(Ng3), Some("739".into())));
+        assert!(!g.subscribed && g.last_packet_at.is_none() && g.ng3_raw.is_none());
+        assert_eq!(g.paket.as_deref(), Some("739"));
     }
 }

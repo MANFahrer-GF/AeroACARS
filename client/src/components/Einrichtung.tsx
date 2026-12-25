@@ -14,6 +14,8 @@ import { vatsimVerfuegbar } from "../lib/vatsimVerfuegbar";
 import { VatsimEinstellungen } from "./vatsim/VatsimEinstellungen";
 import { HoppieSettingsPanel } from "./HoppieSettingsPanel";
 import { DiscordRpcPanel } from "./DiscordRpcPanel";
+import { PmdgVarianten } from "./PmdgVarianten";
+import { usePmdgFreischaltung } from "../lib/pmdgFreischaltung";
 
 /** Gesetzt, sobald die Einrichtung einmal durchlaufen ist (oder eine
  *  vorhandene Sitzung still übernommen wurde, E2). */
@@ -104,6 +106,7 @@ export const SCHRITTE = [
   "flug",
   "simbrief",
   "hoppie",
+  "pmdg",
   "zusatz",
   "kabine",
   "hud_msfs",
@@ -340,6 +343,8 @@ export function Einrichtung({
     };
   }, [sitzung]);
 
+  const pmdg = usePmdgFreischaltung(15_000);
+
   // Zusatzprogramme (vPilot-Plugin, Pilot Ears) gibt es nur, wo der Host sie kann.
   const [zusatzDa, setZusatzDa] = useState(false);
   useEffect(() => {
@@ -361,6 +366,8 @@ export function Einrichtung({
   }, []);
 
   const sichtbar = SCHRITTE.filter((s) => {
+    // Nur wer PMDG für MSFS installiert hat, wird gefragt.
+    if (s === "pmdg") return istMsfs(sim) && sim !== null && (pmdg.stand?.varianten.length ?? 0) > 0;
     if (s === "zusatz") return zusatzDa;
     if (s === "kabine") return kabineFrei;
     if (s === "hud_msfs") return istMsfs(sim) && sim !== null;
@@ -609,6 +616,10 @@ export function Einrichtung({
           )}
 
           {schritt === "hoppie" && <HoppieSettingsPanel />}
+
+          {schritt === "pmdg" && pmdg.stand && (
+            <PmdgVarianten stand={pmdg.stand} setzen={pmdg.setzen} fehler={pmdg.fehler} />
+          )}
 
           {schritt === "zusatz" && <VatsimEinstellungen teil="menue" />}
 

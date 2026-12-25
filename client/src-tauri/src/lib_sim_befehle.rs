@@ -585,6 +585,8 @@ struct PmdgStatusDto {
     /// for >5 s) — the heuristic for "SDK probably not enabled".
     /// UI shows the enable-hint modal when this is true.
     looks_like_sdk_disabled: bool,
+    /// Genaues PMDG-Paket des geladenen Flugzeugs (`738`, `77w`, …).
+    paket: Option<String>,
 }
 
 #[tauri::command(async)]
@@ -606,6 +608,7 @@ fn pmdg_status(state: tauri::State<'_, AppState>) -> PmdgStatusDto {
                 Some(s.stale_secs)
             },
             looks_like_sdk_disabled: s.looks_like_sdk_disabled(),
+            paket: s.paket,
         };
     }
     #[cfg(not(target_os = "windows"))]
@@ -617,8 +620,21 @@ fn pmdg_status(state: tauri::State<'_, AppState>) -> PmdgStatusDto {
             ever_received: false,
             stale_secs: None,
             looks_like_sdk_disabled: false,
+            paket: None,
         }
     }
+}
+
+/// PMDG-Freischaltung: Zustimmung und Lage je Variante.
+#[tauri::command(async)]
+fn pmdg_freischaltung_status(app: AppHandle) -> pmdg_freischaltung::Stand {
+    pmdg_freischaltung::stand(&app)
+}
+
+/// Zustimmung geben oder zuruecknehmen; traegt sofort ein, wenn kein MSFS laeuft.
+#[tauri::command(async)]
+fn pmdg_freischaltung_setzen(app: AppHandle, an: bool) -> Result<pmdg_freischaltung::Stand, UiError> {
+    pmdg_freischaltung::setzen(&app, an).map_err(|e| UiError::new("pmdg_freischaltung", e))
 }
 
 // ---- Live SimVar / LVar inspector (Settings → Debug) ----

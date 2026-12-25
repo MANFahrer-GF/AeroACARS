@@ -178,6 +178,8 @@
     "pirep_pruefstatus": "fachlich",
     "landing_berichtigungen": "fachlich",
     "unfall_warteschlange_offen": "fachlich",
+    "pmdg_freischaltung_setzen": "fachlich",
+    "pmdg_freischaltung_status": "lesen",
     "pmdg_status": "lesen",
     "remote_server_revoke_pairing": "system",
     "remote_server_set_port": "system",

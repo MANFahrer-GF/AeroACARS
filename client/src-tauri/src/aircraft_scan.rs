@@ -133,6 +133,22 @@ fn parse_installed_packages_path(text: &str) -> Option<PathBuf> {
     None
 }
 
+/// Community- und Marktplatz-Ordner je Simulator-Installation, NICHT
+/// dedupliziert: Teilen sich 2020 und 2024 einen Ordner, zaehlt er fuer beide
+/// (PMDG-Freischaltung, `pmdg_freischaltung.rs`).
+pub(crate) fn paketordner_je_simulator() -> Vec<(PathBuf, &'static str)> {
+    let mut out = Vec::new();
+    for (cfg, label) in usercfg_candidates() {
+        let Some(basis) = std::fs::read_to_string(cfg).ok().and_then(|t| parse_installed_packages_path(&t)) else {
+            continue;
+        };
+        for ordner in ["Community", "Official/OneStore", "Official/Steam", "Official2024/OneStore", "Official2024/Steam"] {
+            out.push((basis.join(ordner), label));
+        }
+    }
+    out
+}
+
 /// Alle auffindbaren Community-Ordner (dedupliziert).
 fn community_dirs() -> Vec<(PathBuf, &'static str)> {
     let mut out: Vec<(PathBuf, &'static str)> = Vec::new();

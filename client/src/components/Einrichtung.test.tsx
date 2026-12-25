@@ -267,6 +267,41 @@ describe("Einrichtungs-Assistent", () => {
     await waitFor(() => expect(schritte()).toEqual(expect.arrayContaining(["HUD in MSFS", "HUD in X-Plane"])));
   });
 
+  it("fragt nach PMDG nur bei MSFS und installierter PMDG und schaltet dort frei", async () => {
+    ipcLage.tauri = true;
+    let kind = "msfs2024";
+    let stand = {
+      unterstuetzt: true,
+      zustimmung: null as boolean | null,
+      varianten: [
+        { id: "s|739", paket: "739", name: "737-900", auch: "900ER", familie: "ng3", simulator: "s", lage: "nie_geladen", schreibungen: 0, eingetragen_am: null, daten_gesehen: false, fehler: false },
+      ],
+    };
+    invokeMock.mockImplementation((cmd: string, args?: { an?: boolean }) => {
+      if (cmd === "pmdg_freischaltung_setzen") stand = { ...stand, zustimmung: args!.an! };
+      if (cmd.startsWith("pmdg_freischaltung")) return Promise.resolve(stand);
+      return Promise.resolve(cmd === "sim_get_auswahl" ? { automatisch: false, kind } : null);
+    });
+    const { unmount } = render(<Einrichtung sitzung={sitzung} startSchritt="pmdg" onAngemeldet={vi.fn()} onFertig={vi.fn()} />);
+    await waitFor(() => expect(schritte()).toContain("PMDG-Flugzeuge"));
+    expect(screen.getByRole("heading", { name: "Fliegst du PMDG?" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("checkbox", { name: /PMDG-Cockpit-Daten/ }));
+    expect(await screen.findByText("Vorgemerkt: einmal in MSFS laden")).toBeTruthy();
+    unmount();
+
+    kind = "xplane12";
+    const { unmount: weg2 } = render(<Einrichtung sitzung={sitzung} startSchritt="flug" onAngemeldet={vi.fn()} onFertig={vi.fn()} />);
+    await waitFor(() => expect(schritte()).toContain("HUD in X-Plane"));
+    expect(schritte()).not.toContain("PMDG-Flugzeuge");
+    weg2();
+
+    kind = "msfs2024";
+    stand = { ...stand, varianten: [] };
+    render(<Einrichtung sitzung={sitzung} startSchritt="flug" onAngemeldet={vi.fn()} onFertig={vi.fn()} />);
+    await waitFor(() => expect(schritte()).toContain("HUD in MSFS"));
+    expect(schritte()).not.toContain("PMDG-Flugzeuge");
+  });
+
   it("zeigt die LAN-Fernbedienung im Assistenten in der kompakten Form", () => {
     ipcLage.tauri = true;
     render(<Einrichtung sitzung={sitzung} startSchritt="lan" onAngemeldet={vi.fn()} onFertig={vi.fn()} />);

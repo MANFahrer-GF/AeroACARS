@@ -114,6 +114,7 @@ import { UpdateBanner } from "./components/UpdateBanner";
 import { WartungsBand } from "./components/WartungsBand";
 import { PaketHinweis } from "./components/PaketHinweis";
 import { PaketNeu } from "./components/PaketNeu";
+import { PmdgHinweis } from "./components/PmdgHinweis";
 import { UpdateGate } from "./components/UpdateGate";
 import { IntegrityBanner } from "./components/IntegrityBanner";
 import { CpdlcMessageBanner } from "./components/CpdlcMessageBanner";
@@ -198,6 +199,16 @@ function saveMinimizeToTray(value: boolean): void {
 function einstellungenImCockpit(setTab: (t: Tab) => void): void {
   try {
     localStorage.setItem("aeroacars.settings.activeTab", "cockpit");
+  } catch {
+    /* noop */
+  }
+  setTab("settings");
+}
+
+/** PMDG-Hinweis „Selbst eintragen“: die Anleitung steht im Reiter „Plugins“. */
+function einstellungenBeiPlugins(setTab: (t: Tab) => void): void {
+  try {
+    localStorage.setItem("aeroacars.settings.activeTab", "plugins");
   } catch {
     /* noop */
   }
@@ -519,6 +530,8 @@ function App() {
     void invoke("auto_start_set_enabled", { enabled: autoStart }).catch(() => {});
   }, [autoStart]);
   const simState = simStatus?.state ?? "disconnected";
+  // Sind die Einstellungen schon offen, liest erst ein neuer Aufbau den Reiter.
+  const [einstellungenLauf, setEinstellungenLauf] = useState(0);
   /** Ein Flug, der ausserhalb des Cockpits abgeschlossen wurde (Sprung-
    *  Banner im App-Rahmen) — das Cockpit zeigt die Erfolgsmeldung dazu. */
   const [abschluss, setAbschluss] = useState<FlightEndOutcome | null>(null);
@@ -1149,6 +1162,15 @@ function App() {
       {/* v3 (30.10.) — „Neu in Generation N“: Text aus den Paket-Texten,
           einmal je Text, nicht im Flug (PaketNeu.tsx). */}
       <PaketNeu imFlug={activeFlight != null} />
+      <PmdgHinweis
+        simState={simState}
+        simSnapshot={simSnapshot}
+        phase={activeFlight?.phase ?? null}
+        onAnleitung={() => {
+          einstellungenBeiPlugins(setTab);
+          setEinstellungenLauf((n) => n + 1);
+        }}
+      />
       {/* v1.7.6 — Pflicht-Riegel. Sperrt die Oberfläche, wenn beim Start
           eine neuere Version vorlag: erst aktualisieren, dann fliegen.
           Hält sich selbst zurück bei fehlendem Netz, bei einem Update,
@@ -1479,6 +1501,7 @@ function App() {
 
       {status.kind === "loggedIn" && tab === "settings" && (
         <SettingsPanel
+          key={einstellungenLauf}
           debugMode={debugMode}
           onDebugModeChange={handleDebugModeChange}
           {...schalter}

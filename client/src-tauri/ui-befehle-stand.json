@@ -333,6 +333,8 @@
     },
     "airlines_liste": {"seit": "3.3.8", "ohne": "faehigkeit:airlines-1", "ort": "src/components/LoginPage.tsx"},
     "profil_wechseln": {"seit": "3.3.8", "ohne": "faehigkeit:airlines-1", "ort": "src/components/AirlineWechsel.tsx"},
-    "airline_links": {"seit": "3.3.8", "ohne": "faehigkeit:airlines-1", "ort": "src/lib/airlineLinks.ts"}
+    "airline_links": {"seit": "3.3.8", "ohne": "faehigkeit:airlines-1", "ort": "src/lib/airlineLinks.ts"},
+    "pmdg_freischaltung_status": {"seit": "3.3.13", "ohne": "abfangen", "ort": "src/lib/pmdgFreischaltung.ts"},
+    "pmdg_freischaltung_setzen": {"seit": "3.3.13", "ohne": "abfangen", "ort": "src/lib/pmdgFreischaltung.ts"}
   }
 }
