@@ -1916,7 +1916,7 @@
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
     "neu_verstanden": "Ho capito",
-    "neu_text": "PMDG 737 e 777: AeroACARS può ora attivare per te i dati di cockpit (autopilota, V-speed, flap). Basta acconsentire una volta: la voce viene inserita appena MSFS è chiuso. Vale per tutte le versioni in MSFS 2020 e 2024. Trovi l'interruttore in Impostazioni → Plugin. Cabina: l'annuncio per lo sbarco non viene più saltato dopo un rullaggio breve. Per questo ti serve AeroACARS 3.3.13."
+    "neu_text": "PMDG 737 e 777: AeroACARS può ora attivare per te i dati di cockpit (autopilota, V-speed, flap). Basta acconsentire una volta: la voce viene inserita appena MSFS è chiuso. Vale per tutte le versioni in MSFS 2020 e 2024. Trovi l'interruttore in Impostazioni → Plugin. PMDG 737: la posizione dei flap segue ora l'indicatore in cockpit. In alcuni voli prima era sbagliata. Cabina: l'annuncio per lo sbarco non viene più saltato dopo un rullaggio breve. Per questo ti serve AeroACARS 3.3.13."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",

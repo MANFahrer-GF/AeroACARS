@@ -104,6 +104,12 @@ fn faelle() -> Vec<Vec<Value>> {
         // 22–23: FBW, gleiches Profil
         mit_pfad("fbw_a32nx", "SimObjects\\Airplanes\\FlyByWire_A380_842\\aircraft.CFG", &[(1, json!({"avionics_master": false}), json!({}))]),
         mit_pfad("fbw_a32nx", "SimObjects\\Airplanes\\FlyByWire_A320_NEO\\aircraft.CFG", &[(1, json!({"avionics_master": false}), json!({}))]),
+        // 24: PMDG 737, Hebelstufe gegen Zeiger
+        folge("Msfs2024", "pmdg737", &[(8u8, Some("5")), (0, Some("40")), (8, Some("UP")), (7, Some("30")), (8, Some("")), (8, None)].map(|(i, z)| {
+            let mut f = json!({"flap_handle_index": i, "flap_num_positions": 8});
+            z.into_iter().for_each(|z| f["pmdg.flap_handle_label"] = json!(z));
+            (1, f, json!({}))
+        })),
     ]
 }
 
@@ -137,7 +143,7 @@ fn frisch_gebautes_modul_rechnet_wie_das_eingecheckte() {
 
 #[test]
 fn ohne_passende_regel_kostet_es_nichts() {
-    let a = takt(&mut instanz(&wasm()), &folge("Msfs2024", "pmdg737", &[])[0]);
+    let a = takt(&mut instanz(&wasm()), &folge("Msfs2024", "pmdg777", &[])[0]);
     assert_eq!((&a["quellen"], &a["takt_ms"], &a["felder"]), (&json!([]), &json!(60_000), &json!({})));
 }
 
@@ -238,6 +244,18 @@ fn getaktete_heizungen_springen_nicht() {
 #[test]
 fn b787_ohne_autopilot_am_boden_kein_vs() {
     assert_eq!(felder(&faelle()[21]), [json!({}), json!({}), json!({"fma_vertical_mode": null}), json!({})]);
+}
+
+/// Fluege Avo40YRp, NM49rbql, QJ6LbB3v (Dezember 2026): Stufe 8 von 8, waehrend
+/// die Klappen minutenlang auf 1 bis 25 standen; einmal 0 bei Klappen 40.
+#[test]
+fn pmdg737_klappenstufe_folgt_dem_zeiger() {
+    let stufe = |i: u8, p: f64| json!({"flap_handle_index": i, "flaps_position": p});
+    assert_eq!(
+        felder(&faelle()[24]),
+        [stufe(3, 0.375), stufe(8, 1.0), stufe(0, 0.0), stufe(7, 0.875), json!({}), json!({})],
+        "ohne SDK-Daten gilt die eingebaute Stufe"
+    );
 }
 
 #[test]

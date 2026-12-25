@@ -18,6 +18,7 @@ pub static ALLE: &[Regel] = &[
     PITOT_MD11,
     ENTEISUNG_FSS,
     B787_SENKRECHT,
+    PMDG737_KLAPPEN,
 ];
 
 /// Dauer, die ein Wert halten bzw. fehlen darf, bevor er etwas belegt.
@@ -225,5 +226,25 @@ const B787_SENKRECHT: Regel = Regel {
         if vs && t.feld_an("on_ground") == Some(true) && t.feld_an("autopilot_master") == Some(false) {
             t.setze("fma_vertical_mode", None::<String>);
         }
+    },
+};
+
+/// PMDG 737: `FLAPS HANDLE INDEX` springt bei einem Piloten auf 8 (= 40),
+/// obwohl die Klappen auf 1 bis 25 stehen, in 3 von 3 Fluegen, bis 9 Minuten
+/// lang. Der Klappenzeiger aus dem SDK stimmt; bei den fuenf anderen Piloten
+/// deckt er sich in Ruhe immer mit der Stufe und folgt ihr in hoechstens 3 s
+/// (28 Fluege, Dezember 2026). Ohne SDK-Daten bleibt die gemeldete Stufe.
+const PMDG737_KLAPPEN: Regel = Regel {
+    name: "PMDG 737 Klappenstufe",
+    passt: |e| e.flugzeug.profil == "pmdg737",
+    quellen: Vec::new,
+    braucht: &["pmdg.flap_handle_label"],
+    anzeigen: keine_anzeigen,
+    rechnen: |t| {
+        const STUFEN: [&str; 9] = ["UP", "1", "2", "5", "10", "15", "25", "30", "40"];
+        let zeiger = t.feld("pmdg.flap_handle_label").and_then(|v| v.as_str());
+        let Some(stufe) = zeiger.and_then(|z| STUFEN.iter().position(|s| *s == z)) else { return };
+        t.setze("flap_handle_index", Some(stufe as u64));
+        t.setze("flaps_position", Some(stufe as f64 / 8.0));
     },
 };
