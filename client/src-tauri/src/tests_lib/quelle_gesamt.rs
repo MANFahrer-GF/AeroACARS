@@ -510,6 +510,8 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// statt der Drehzahl (Fenix, PMDG und A220 liefern keine).
 /// — plus Regelschicht 23.12.2026: `mod regelwerk`, `detect_telemetry_changes` schreibt die
 /// Zeilen des Regelmoduls ins Protokoll, der Streamer `regelstand` nur bei Aenderung ins Flug-Log.
+/// — plus PMDG-Freischaltung 25.12.2026: `mod pmdg_freischaltung` samt Takt und zwei Befehlen,
+/// `pmdg_status` nennt das genaue Paket. Tests `pmdg_freischaltung::tests::*`.
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -520,4 +522,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "e74e9c8b9271b5b14f99d9826271e3680ba315f7eafe2314c0b3a8cbb4f94b56";
+const HASH_VOR_DER_ZERLEGUNG: &str = "e8d6082c15f44965dc6a30ed15f03e6fc9887bdba6abd253674674f1fcb5768f";

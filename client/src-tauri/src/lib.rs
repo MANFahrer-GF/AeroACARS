@@ -53,6 +53,7 @@ mod runway_assessment;
 mod stands;
 pub mod szenerie_bahn;
 mod ui_state;
+mod pmdg_freischaltung;
 mod xplane_band;
 mod xplane_plugin_install;
 mod kabinenansagen;
@@ -764,6 +765,7 @@ pub(crate) fn nach_dem_stand(app: &AppHandle, daten: Option<&std::path::Path>) {
             remote::sim_tablet::spawn(app.clone());
             // ADR-0005: Takt fuer das X-Plane-HUD-Band (baut nur bei Bedarf).
             xplane_band::spawn(app.clone());
+            pmdg_freischaltung::spawn(app.clone());
             // ACARS-Postausgang: stellt auch Reste früherer Läufe zu.
             spawn_acars_postausgang(app);
             // Persist the boot-time state (restored log + banner)
@@ -1240,6 +1242,8 @@ pub fn run() {
             sim_status,
             sim_force_resync,
             pmdg_status,
+            pmdg_freischaltung_status,
+            pmdg_freischaltung_setzen,
             airport_get,
             airport_ground_get,
             airport_ground_index,

@@ -121,7 +121,8 @@ impl Warteschlange {
 
     /// Wie [`Self::ansage_zu_ende`], mit dem Slot, der gerade lief: Nach der
     /// Begrüßung „Türen zu“ dürfen die Sicherheitshinweise schon nach
-    /// `werte.pause_begruessung_sicherheit_s` kommen, alles andere nach 90 s.
+    /// `werte.pause_begruessung_sicherheit_s` kommen, ebenso „Aussteigen“ nach
+    /// der Landeansage; alles andere nach 90 s.
     pub fn ansage_zu_ende_nach(&mut self, jetzt: i64, slot: Slot) {
         self.ansage_zu_ende(jetzt);
         // 2.1.1 (Entscheidung 1): Begrüßung → „Türen zu“ → Sicherheit mit je
@@ -133,6 +134,12 @@ impl Warteschlange {
             self.pause_ausnahme = Some((Slot::Sicherheit, jetzt + crate::tabelle().werte.pause_begruessung_sicherheit_s.wert));
         } else if slot == Slot::Sicherheit {
             self.pause_ausnahme = Some((Slot::KapitaenBegruessung, jetzt + crate::tabelle().werte.pause_sicherheit_kapitaen_s.wert));
+        } else if slot == Slot::NachDerLandung {
+            // HVN 6767 (25.12.2026): Mit 90 s Pause ging „Aussteigen“ nach
+            // kurzem Rollweg verloren, weil die Abgabe höchstens 90 s wartet.
+            // Derselbe Wert wie oben: Ein neues Feld in kabine.json würden
+            // ältere Clients ablehnen (`deny_unknown_fields`).
+            self.pause_ausnahme = Some((Slot::Aussteigen, jetzt + crate::tabelle().werte.pause_begruessung_sicherheit_s.wert));
         }
     }
 
@@ -483,6 +490,29 @@ mod tests {
         w.aufnehmen([f(Slot::AnschnallzeichenAus, Verfall::AbPhase(Descent))]);
         assert_eq!(w.naechstes(130, Climb, false), None, "die 30-s-Ausnahme gilt nur für den Kapitän nach der Sicherheit");
         assert_eq!(w.naechstes(100 + crate::tabelle().werte.pause_nach_ansage_s.wert, Climb, false), Some(Slot::AnschnallzeichenAus));
+    }
+
+    /// HVN 6767 (25.12.2026): Kurzer Rollweg, die Ansage „Nach der Landung“
+    /// lief bei „Angekommen“ noch. „Aussteigen“ wartete danach 90 s, die
+    /// Abgabe ebenfalls höchstens 90 s, also ging die Ansage verloren.
+    #[test]
+    fn aussteigen_folgt_der_landeansage_nach_zehn_sekunden() {
+        let mut w = Warteschlange::default();
+        w.ansage_spielt_bis(100);
+        w.aufnehmen([f(Slot::KommandoTuerenEntschaerfen, Verfall::Um(1_000)), f(Slot::Aussteigen, Verfall::Um(1_000))]);
+        w.ansage_zu_ende_nach(100, Slot::NachDerLandung);
+        // Das Kommando dazwischen hebt die kurze Pause nicht auf.
+        assert_eq!(w.naechstes(101, Arrived, false), Some(Slot::KommandoTuerenEntschaerfen));
+        w.spielt_bis(104);
+        w.frei();
+        assert_eq!(w.naechstes(109, Arrived, false), None, "noch keine 10 s");
+        assert_eq!(w.naechstes(110, Arrived, false), Some(Slot::Aussteigen));
+        // Gegenprobe: nach einer anderen Durchsage weiter die volle Pause.
+        let mut v = Warteschlange::default();
+        v.ansage_zu_ende_nach(100, Slot::Turbulenz);
+        v.aufnehmen([f(Slot::Aussteigen, Verfall::Um(1_000))]);
+        assert_eq!(v.naechstes(110, Arrived, false), None);
+        assert_eq!(v.naechstes(100 + crate::tabelle().werte.pause_nach_ansage_s.wert, Arrived, false), Some(Slot::Aussteigen));
     }
 
     #[test]

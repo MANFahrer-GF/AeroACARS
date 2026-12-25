@@ -14,6 +14,7 @@ pub mod funk;
 pub mod lampen;
 pub mod msfs_paketprofil;
 pub mod pause;
+pub mod pmdg_paket;
 pub mod process_probe;
 pub mod regelschicht;
 pub mod uhr;

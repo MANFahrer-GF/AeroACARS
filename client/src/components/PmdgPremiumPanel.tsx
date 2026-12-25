@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { invoke } from "../lib/ipc";
 import { useTranslation } from "react-i18next";
+import { usePmdgFreischaltung } from "../lib/pmdgFreischaltung";
+import { PmdgVarianten } from "./PmdgVarianten";
 import type {
   PmdgStatus,
   SimConnectionState,
@@ -41,6 +43,7 @@ interface Props {
 export function PmdgPremiumPanel({ simState, simSnapshot }: Props) {
   const { t } = useTranslation();
   const [status, setStatus] = useState<PmdgStatus | null>(null);
+  const { stand, setzen, fehler } = usePmdgFreischaltung(5000);
 
   useEffect(() => {
     let cancelled = false;
@@ -135,6 +138,8 @@ export function PmdgPremiumPanel({ simState, simSnapshot }: Props) {
         </p>
       )}
 
+      {stand && <PmdgVarianten stand={stand} setzen={setzen} fehler={fehler} />}
+
       {/* Anleitung immer erreichbar, solange noch keine Daten kommen —
           nicht erst, wenn die Warnung greift. */}
       {!showSdkWarning && !status.ever_received && (
@@ -150,8 +155,20 @@ export function PmdgPremiumPanel({ simState, simSnapshot }: Props) {
           <p className="pmdg-panel__warning-title">
             ⚠️ {t("pmdg_panel.sdk_disabled_title")}
           </p>
-          <p>{t("pmdg_panel.sdk_disabled_explanation")}</p>
-          <SdkSchritte variante={status.variant} />
+          {stand ? (
+            <>
+              <p>{t(stand.zustimmung ? "pmdg_frei.panel_an" : "pmdg_frei.panel_aus")}</p>
+              <details className="pmdg-panel__guide">
+                <summary>{t("pmdg_panel.guide_title")}</summary>
+                <SdkSchritte variante={status.variant} />
+              </details>
+            </>
+          ) : (
+            <>
+              <p>{t("pmdg_panel.sdk_disabled_explanation")}</p>
+              <SdkSchritte variante={status.variant} />
+            </>
+          )}
         </div>
       )}
 
@@ -231,8 +248,12 @@ const PMDG_ORDNER = [
 ] as const;
 
 const PMDG_DATEIEN = [
-  { variante: "ng3", name: "737", ordner: "pmdg-aircraft-736 / 737 / 738 / 739", datei: "737_Options.ini", alt: "737NG3_Options.ini" },
-  { variante: "x777", name: "777", ordner: "pmdg-aircraft-77er / 77w / 77l / 77f", datei: "777_Options.ini", alt: "777X_Options.ini" },
+  { variante: "ng3", name: "737",
+    ordner: [["736", "-600"], ["737", "-700, BBJ, BDSF"], ["738", "-800, BBJ2, BCF, BDSF"], ["739", "-900, -900ER"]],
+    datei: "737_Options.ini", alt: "737NG3_Options.ini" },
+  { variante: "x777", name: "777",
+    ordner: [["77er", "-200ER"], ["77l", "-200LR"], ["77w", "-300ER"], ["77f", "777F"]],
+    datei: "777_Options.ini", alt: "777X_Options.ini" },
 ] as const;
 
 function SdkSchritte({ variante }: { variante: PmdgStatus["variant"] }) {
@@ -253,9 +274,13 @@ function SdkSchritte({ variante }: { variante: PmdgStatus["variant"] }) {
         {t("pmdg_panel.step_file")}
         {(passend.length > 0 ? passend : PMDG_DATEIEN).map((d) => (
           <div key={d.name}>
-            {d.name}: <code className="pmdg-panel__code">{d.ordner}</code>{" "}
-            <code className="pmdg-panel__code">{d.datei}</code>{" "}
+            {d.name}: <code className="pmdg-panel__code">{d.datei}</code>{" "}
             ({t("pmdg_panel.step_file_alt", { datei: d.alt })})
+            {d.ordner.map(([kuerzel, was]) => (
+              <div key={kuerzel}>
+                <code className="pmdg-panel__code">pmdg-aircraft-{kuerzel}</code> {was}
+              </div>
+            ))}
           </div>
         ))}
       </li>
@@ -267,6 +292,7 @@ EnableDataBroadcast=1`}
         </pre>
       </li>
       <li>{t("pmdg_panel.step_save_restart")}</li>
+      <li>{t("pmdg_frei.cdu")}</li>
     </ol>
   );
 }

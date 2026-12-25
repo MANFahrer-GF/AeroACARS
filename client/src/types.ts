@@ -720,6 +720,8 @@ export interface PmdgStatus {
   /** True when (variant detected, subscribed, no data flowing for >5s)
    *  — the heuristic for "pilot hasn't enabled the SDK yet". */
   looks_like_sdk_disabled: boolean;
+  /** Genaues PMDG-Paket („738“, „77w“); fehlt bei älteren Kernen. */
+  paket?: string | null;
 }
 
 /** Status of the optional AeroACARS X-Plane Plugin (v0.5.0+
