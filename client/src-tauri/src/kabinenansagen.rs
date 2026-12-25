@@ -6057,6 +6057,9 @@ pub(crate) mod tests {
             } else if (paar[0].1, paar[1].1) == (Slot::Sicherheit, Slot::KapitaenBegruessung) {
                 // Und der Kapitän der Sicherheit nach 30 s (v2.0.28, QAF446).
                 cabin_announcements::tabelle().werte.pause_sicherheit_kapitaen_s.wert
+            } else if (paar[0].1, paar[1].1) == (Slot::NachDerLandung, Slot::Aussteigen) {
+                // Und „Aussteigen“ der Landeansage nach 10 s (HVN 6767, 25.12.2026).
+                cabin_announcements::tabelle().werte.pause_begruessung_sicherheit_s.wert
             } else {
                 cabin_announcements::tabelle().werte.pause_nach_ansage_s.wert
             };
@@ -7824,6 +7827,34 @@ mod rundumschlag_p1_tests {
         assert_eq!(gespielt, vec![Slot::KommandoTuerenEntschaerfen, Slot::Aussteigen]);
         assert!(!kabine_haelt_abgabe(&mut st, true, t), "nach dem Ende von Aussteigen: einreichen");
         assert!(arten(&st.kabinen_lauf).iter().any(|(a, _)| a == "abgabe_wartet"));
+    }
+
+    /// HVN 6767 (25.12.2026), Zeiten aus dem Flugprotokoll: „Nach der Landung“
+    /// spielt bei „Angekommen“ noch 10 s. „Aussteigen“ muss trotzdem ganz
+    /// spielen, bevor die Wartezeit der Abgabe (90 s) endet.
+    #[test]
+    fn aussteigen_spielt_vor_der_abgabe_auch_bei_kurzem_rollweg() {
+        let mut st = flug(TaxiIn, &[Slot::NachDerLandung, Slot::KommandoTuerenEntschaerfen, Slot::Aussteigen]);
+        st.kabinen_lauf.warteschlange.aufnehmen([faellig(Slot::NachDerLandung)]);
+        let landung = abspielen_schritt(&mut st, 900, TaxiIn, false, false).0.expect("Landeansage spielt");
+        assert_eq!(landung.slot, Slot::NachDerLandung);
+        st.phase = Arrived;
+        st.kabinen_lauf.warteschlange.aufnehmen([faellig(Slot::KommandoTuerenEntschaerfen), faellig(Slot::Aussteigen)]);
+        assert!(kabine_haelt_abgabe(&mut st, true, 1_000), "Abgabe wartet, die Landeansage läuft");
+        ende_melden(&mut st, landung.id, "gespielt", 1_010, "backend");
+        let mut gespielt = Vec::new();
+        let mut t = 1_010;
+        while kabine_haelt_abgabe(&mut st, true, t) {
+            if let Some(g) = abspielen_schritt(&mut st, t, Arrived, false, false).0 {
+                t += dauer_s(g.slot, &g.teile).ceil() as i64;
+                assert!(kabine_haelt_abgabe(&mut st, true, t), "{:?} spielt bis zum Ende", g.slot);
+                ende_melden(&mut st, g.id, "gespielt", t, "backend");
+                gespielt.push(g.slot);
+            } else {
+                t += 1;
+            }
+        }
+        assert_eq!(gespielt, vec![Slot::KommandoTuerenEntschaerfen, Slot::Aussteigen]);
     }
 
     /// 1a: Obergrenze 90 s, und was beim Einreichen noch wartet, steht als
