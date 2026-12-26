@@ -25,6 +25,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import urllib.request
 
 # Dieselben Pfade, die den Paket-Lauf ausloesen (bundle.yml, on.push.paths).
@@ -56,18 +57,22 @@ def basis_aus_laeufen(laeufe, jobs_von, eigener_lauf=None):
     return None
 
 
-def basis_von_github():
-    try:
-        laeufe = []
-        for seite in (1, 2, 3):
-            teil = api(f"/actions/workflows/bundle.yml/runs?status=completed&per_page=100&page={seite}")["workflow_runs"]
-            laeufe += teil
-            if len(teil) < 100:
-                break
-        return basis_aus_laeufen(laeufe, lambda i: api(f"/actions/runs/{i}/jobs?per_page=100")["jobs"], os.environ.get("GITHUB_RUN_ID"))
-    except Exception as e:  # Notiz ist Beiwerk: lieber ohne Basis als ohne Paket.
-        print(f"Basis nicht ermittelbar: {e}", file=sys.stderr)
-        return None
+def basis_von_github(pause=10):
+    """Basis aus der GitHub-API; nach drei gescheiterten Versuchen der Fehler selbst."""
+    for versuch in (1, 2, 3):
+        try:
+            laeufe = []
+            for seite in (1, 2, 3):
+                teil = api(f"/actions/workflows/bundle.yml/runs?status=completed&per_page=100&page={seite}")["workflow_runs"]
+                laeufe += teil
+                if len(teil) < 100:
+                    break
+            return basis_aus_laeufen(laeufe, lambda i: api(f"/actions/runs/{i}/jobs?per_page=100")["jobs"], os.environ.get("GITHUB_RUN_ID"))
+        except Exception as e:
+            print(f"Basis nicht ermittelbar (Versuch {versuch}): {e}", file=sys.stderr)
+            if versuch == 3:
+                raise
+            time.sleep(pause)
 
 
 def git(*args) -> str:
@@ -106,7 +111,16 @@ def main(argv=None) -> int:
         g, _, sha = a.basis.partition(":")
         basis = (int(g), sha)
     else:
-        basis = basis_von_github()
+        # Ohne Basis keine Notiz: Die Seite „Neuerungen“ folgt der Kette
+        # basis_generation, eine Luecke blendete alle aelteren Pakete aus. Der
+        # naechste Schritt im Ablauf bricht ohne notiz.json ab; Lauf wiederholen.
+        try:
+            basis = basis_von_github()
+        except Exception:
+            basis = None
+        if basis is None:
+            print("Keine Notiz geschrieben: zuletzt freigegebene Generation unbekannt", file=sys.stderr)
+            return 1
     commits = commits_seit(basis[1] if basis else None, a.repo_commit)
     letzter = git("log", "-1", "--format=%s", a.repo_commit).strip()
     n = notiz_bauen(a.generation, a.repo_commit, a.kernaufgabe, basis, commits, letzter)

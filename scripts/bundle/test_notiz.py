@@ -1,7 +1,9 @@
 """python3 -I -m unittest discover -s scripts/bundle"""
 import os
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import notiz  # noqa: E402
@@ -30,6 +32,22 @@ class Basis(unittest.TestCase):
 
     def test_eigener_lauf_wird_uebergangen(self):
         self.assertIsNone(notiz.basis_aus_laeufen([lauf(53, "713b516a")], self.jobs({1053}), eigener_lauf=1053))
+
+
+class OhneBasis(unittest.TestCase):
+    LAEUFE = {"workflow_runs": [lauf(47, "2290e620")]}
+    JOBS = {"jobs": [{"name": FREIGABE, "conclusion": "success"}]}
+
+    def test_kurzer_ausfall_wird_ueberbrueckt(self):
+        with mock.patch.object(notiz, "api", side_effect=[OSError("weg"), self.LAEUFE, self.JOBS]):
+            self.assertEqual(notiz.basis_von_github(pause=0), (47, "2290e620"))
+
+    def test_dauerhafter_ausfall_schreibt_keine_notiz(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(notiz, "api", side_effect=OSError("weg")), \
+                mock.patch.object(notiz.time, "sleep"):
+            ziel = os.path.join(d, "notiz.json")
+            self.assertEqual(notiz.main(["--generation", "162", "--repo-commit", "HEAD", "--ausgabe", ziel]), 1)
+            self.assertEqual(os.listdir(d), [])
 
 
 class Bauen(unittest.TestCase):
