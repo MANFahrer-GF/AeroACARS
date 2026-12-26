@@ -19,7 +19,38 @@ fn write_persisted_flight(app: &AppHandle, flight: &PersistedFlight) -> Result<(
     }
     let bytes = serde_json::to_vec_pretty(flight)
         .map_err(|e| UiError::new("config_serialize", e.to_string()))?;
-    std::fs::write(&path, bytes).map_err(|e| UiError::new("config_write", e.to_string()))
+    flugstand_ersetzen(&path, &bytes).map_err(|e| UiError::new("config_write", e.to_string()))
+}
+
+/// Schreibt den Flugstand daneben und tauscht ihn dann aus: Stirbt der Client
+/// mitten im Schreiben, bleibt der vorige Stand lesbar (vorher stand dort eine
+/// halbe Datei, und der Flug war nicht wieder aufnehmbar). Laesst sich nur nicht
+/// anlegen oder tauschen (Virenscanner haelt die Datei fest), wird wie frueher
+/// direkt geschrieben. Scheitert das Schreiben selbst (Platte voll), bleibt der
+/// vorige Stand stehen und der Fehler geht an den Aufrufer.
+fn flugstand_ersetzen(pfad: &std::path::Path, inhalt: &[u8]) -> std::io::Result<()> {
+    let neben = pfad.with_extension("json.tmp");
+    let direkt = |e: std::io::Error| {
+        static GEMELDET: AtomicBool = AtomicBool::new(false);
+        if !GEMELDET.swap(true, Ordering::Relaxed) {
+            tracing::warn!(error = %e, "Flugstand nicht austauschbar — direkt geschrieben");
+        }
+        let _ = std::fs::remove_file(&neben);
+        std::fs::write(pfad, inhalt)
+    };
+    let mut f = match std::fs::File::create(&neben) {
+        Ok(f) => f,
+        Err(e) => return direkt(e),
+    };
+    // Erst auf der Platte, dann tauschen: sonst kann nach einem Stromausfall
+    // eine leere Datei unter dem richtigen Namen liegen.
+    let geschrieben = std::io::Write::write_all(&mut f, inhalt).and_then(|()| f.sync_all());
+    drop(f);
+    if let Err(e) = geschrieben {
+        let _ = std::fs::remove_file(&neben);
+        return Err(e);
+    }
+    std::fs::rename(&neben, pfad).or_else(direkt)
 }
 
 fn read_persisted_flight(app: &AppHandle) -> Option<PersistedFlight> {
@@ -445,6 +476,7 @@ fn clear_persisted_flight(app: &AppHandle, erwartete_pirep_id: Option<&str>) {
         );
         if soll_loeschen && path.exists() {
             let _ = std::fs::remove_file(&path);
+            let _ = std::fs::remove_file(path.with_extension("json.tmp"));
         } else if !soll_loeschen {
             tracing::warn!(
                 erwartet = ?erwartete_pirep_id,
@@ -542,6 +574,80 @@ fn save_active_flight(app: &AppHandle, flight: &ActiveFlight) -> bool {
     })
     .unwrap_or(false)
 }
+
+/// Speichert im eigenen Faden, hoechstens einer zugleich. Wer waehrenddessen
+/// anstoesst, loest danach genau EINEN weiteren Durchgang aus: Auf einer
+/// stockenden Platte stauen sich keine Faeden, und der letzte Stand kommt
+/// trotzdem an.
+struct NebenSpeicher<T> {
+    lage: Mutex<NebenSpeicherLage<T>>,
+}
+
+struct NebenSpeicherLage<T> {
+    laeuft: bool,
+    wartend: Option<T>,
+}
+
+impl<T: Send + 'static> NebenSpeicher<T> {
+    const fn neu() -> Self {
+        Self { lage: Mutex::new(NebenSpeicherLage { laeuft: false, wartend: None }) }
+    }
+
+    fn anstossen(&'static self, auftrag: T, schreiben: fn(&T)) {
+        {
+            let mut lage = self.lage.lock().unwrap_or_else(|p| p.into_inner());
+            lage.wartend = Some(auftrag);
+            if lage.laeuft {
+                return;
+            }
+            lage.laeuft = true;
+        }
+        let gestartet = std::thread::Builder::new()
+            .name("flugstand-speichern".into())
+            .spawn(move || self.abarbeiten(schreiben));
+        if let Err(e) = gestartet {
+            tracing::warn!(error = %e, "Faden zum Speichern nicht gestartet — im Takt gespeichert");
+            self.abarbeiten(schreiben);
+        }
+    }
+
+    fn abarbeiten(&self, schreiben: fn(&T)) {
+        loop {
+            let auftrag = {
+                let mut lage = self.lage.lock().unwrap_or_else(|p| p.into_inner());
+                let Some(auftrag) = lage.wartend.take() else {
+                    lage.laeuft = false;
+                    return;
+                };
+                auftrag
+            };
+            // Eine Panik darf `laeuft` nicht stehen lassen, sonst wuerde bis zum
+            // Neustart nie wieder gespeichert.
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| schreiben(&auftrag)));
+        }
+    }
+}
+
+static FLUGSTAND_SPEICHER: NebenSpeicher<(AppHandle, Arc<ActiveFlight>)> = NebenSpeicher::neu();
+
+/// Wie [`save_active_flight`], aber ohne den Aufrufer warten zu lassen. Fuer
+/// alles, was im Takt der Aufzeichnung laeuft: Stockte die Platte, stand sonst
+/// die Aufzeichnung (OCN 1320, 25.12.2026: 13,3 s Speichern, 16 s Luecke).
+/// Nicht nehmen, wo der Stand VOR dem naechsten Schritt auf der Platte sein muss.
+fn save_active_flight_nebenher(app: &AppHandle, flight: &Arc<ActiveFlight>) {
+    FLUGSTAND_SPEICHER.anstossen((app.clone(), Arc::clone(flight)), |(app, flight)| {
+        let beginn = std::time::Instant::now();
+        save_active_flight(app, flight);
+        let dauer_ms = beginn.elapsed().as_millis();
+        if dauer_ms >= 1_000 {
+            tracing::info!(pirep_id = %flight.pirep_id, dauer_ms, "Flugstand langsam gespeichert");
+        }
+    });
+}
+
+#[cfg(test)]
+#[path = "tests_lib/neben_speicher_tests.rs"]
+mod neben_speicher_tests;
 
 #[cfg(test)]
 #[path = "tests_lib/persistence_lock_tests.rs"]

@@ -512,6 +512,11 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// Zeilen des Regelmoduls ins Protokoll, der Streamer `regelstand` nur bei Aenderung ins Flug-Log.
 /// — plus PMDG-Freischaltung 25.12.2026: `mod pmdg_freischaltung` samt Takt und zwei Befehlen,
 /// `pmdg_status` nennt das genaue Paket. Tests `pmdg_freischaltung::tests::*`.
+/// — plus Speichern nebenher 26.12.2026: der Streamer und der Aufsetz-Abtaster warten nicht mehr
+/// auf die Platte (`NebenSpeicher`, `save_active_flight_nebenher`, `flugstand_ersetzen` in
+/// `lib_persistenz.rs`); `revision_vor_versand_sichern` meldet nach dem Flugende keinen
+/// Fehler mehr. Der Bahn-Nachtrag (Sichern, Ablegen, Senden) laeuft als Ganzes neben dem Takt,
+/// `nachtrag_vermerken` laesst eine inzwischen neuere Zuordnung offen. Tests `neben_speicher_tests::*`.
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -522,4 +527,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "e8d6082c15f44965dc6a30ed15f03e6fc9887bdba6abd253674674f1fcb5768f";
+const HASH_VOR_DER_ZERLEGUNG: &str = "d27ba7b9adefc881af9fdccd127e3c63530e249f69f73ce42a826d2776646744";

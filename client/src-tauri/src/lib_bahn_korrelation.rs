@@ -472,7 +472,11 @@ fn aufsetzpunkt_texte(rm: &runway::RunwayMatch) -> (String, String) {
 /// Warnung — er ist die einzige Luecke in dieser Zusicherung.
 fn revision_vor_versand_sichern(app: &AppHandle, flight: &ActiveFlight) -> bool {
     let ok = save_active_flight(app, flight);
-    if !ok {
+    // `false` heisst auch: Der Flug wird gerade eingereicht oder abgebrochen
+    // (`stop`). Dann gibt es nichts mehr wiederaufzunehmen und keinen Fehler
+    // (OCN 1320, 25.12.2026); ein echter Schreibfehler steht schon als
+    // „could not persist active flight“ im Log.
+    if !ok && !flight.stop.load(Ordering::Relaxed) {
         let revision = flight.stats.lock().map(|s| s.bahn_revision).unwrap_or(0);
         tracing::error!(
             revision,
@@ -1496,6 +1500,16 @@ fn bahn_nachtrag_bauen(
         herkunft: bahn_herkunft(stats),
         landing_decel_mps2: stats.landing_decel_mps2,
     })
+}
+
+/// Haelt den gesendeten Nachtrag fest. Die Fahne faellt nur, wenn seither keine
+/// neue Zuordnung und kein neues Aufsetzen dazukam: Gesendet wird neben dem
+/// Takt, und eine Korrektur dazwischen ist noch nicht unterwegs.
+fn nachtrag_vermerken(stats: &mut FlightStats, gesendet: (i64, u32)) {
+    stats.letzter_nachtrag = Some(gesendet);
+    if aufsetzzeit(stats).map(|t| (t.timestamp_millis(), stats.bahn_revision)) == Some(gesendet) {
+        stats.bahn_nachtrag_offen = false;
+    }
 }
 
 /// Der Rollout-Nachtrag des Streamers — nur, wenn er noch nicht gesendet ist.

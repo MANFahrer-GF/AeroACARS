@@ -165,7 +165,13 @@ async fn unfall_ablage_melden_mit(app: &AppHandle, mut ablage: PersistedFlight) 
         return false;
     }
     ablage.stats.unfall_gemeldet = true;
-    let ok = write_persisted_flight(app, &ablage).is_ok();
+    let ok = {
+        // Dieselbe Sperre wie `save_active_flight`: beide schreiben ueber
+        // dieselbe Nebendatei.
+        let state = app.state::<AppState>();
+        let _sperre = state.persistence_lock.lock().unwrap_or_else(|p| p.into_inner());
+        write_persisted_flight(app, &ablage).is_ok()
+    };
     tracing::info!(pirep_id = %ablage.pirep_id, ok, "Absturz aus der Ablage gemeldet (PUBACK)");
     ok
 }
@@ -363,6 +369,8 @@ fn spawn_position_streamer(app: AppHandle, flight: Arc<ActiveFlight>, client: Cl
         // Speicher stand (externe QS, Runde 3, P1).
         let mut last_published_rollout: Option<(i64, u32)> =
             flight.stats.lock().ok().and_then(|s| s.letzter_nachtrag);
+        // Der gerade laufende Nachtrag; hoechstens einer zugleich.
+        let mut nachtrag_lauf: Option<tokio::task::JoinHandle<Option<(i64, u32)>>> = None;
         // Ausloeser des Ausfahrten-Vorwaermens — siehe
         // `ausfahrten_im_hintergrund`.
         let mut ausfahrten_ausloeser: Option<VorwaermAusloeser> = None;
@@ -1421,10 +1429,12 @@ fn spawn_position_streamer(app: AppHandle, flight: Arc<ActiveFlight>, client: Cl
             // fortgesetzte Flug kaeme nie wieder an dem Riegel vorbei,
             // den der Recorder aus einem frueheren Ereignis kennt.
             //
-            // Ausserhalb der Sperre: `save_active_flight` nimmt sie
-            // selbst.
+            // Nebenher (26.12.2026): Hier geht noch nichts auf die Leitung,
+            // und direkt nach dem Aufsetzen darf die Aufzeichnung nicht auf
+            // die Platte warten. Vor dem Nachtrag wird ohnehin erneut
+            // gesichert.
             if nachgeholt {
-                revision_vor_versand_sichern(&app, &flight);
+                save_active_flight_nebenher(&app, &flight);
             }
 
             takt_uhr.abschnitt("bahn_nachholen");
@@ -1927,24 +1937,69 @@ fn spawn_position_streamer(app: AppHandle, flight: Arc<ActiveFlight>, client: Cl
                 // v3 (P-4.10): endgueltige Rechnung nach dem Ausrollen,
                 // auch ohne Verbindung.
                 endgueltige_rechnung_festhalten(&flight);
-                let faellig = {
+                if nachtrag_lauf.as_ref().is_some_and(|l| l.is_finished()) {
+                    if let Some(lauf) = nachtrag_lauf.take() {
+                        if let Ok(Some(gesendet)) = lauf.await {
+                            last_published_rollout = Some(gesendet);
+                        }
+                    }
+                }
+                let faellig = if nachtrag_lauf.is_some() {
+                    None
+                } else {
                     let stats = flight.stats.lock().expect("flight stats");
                     rollout_nachtrag_faellig(&flight, &stats, last_published_rollout)
                 };
-                if let Some(((touchdown_at, revision), mut payload)) = faellig {
-                    let rollout_m = payload.rollout_distance_m;
+                if let Some((schluessel, mut payload)) = faellig {
+                    let (touchdown_at, revision) = schluessel;
                     let app_state = app.state::<AppState>();
-                    // ⚠ Erst PRUEFEN, ob es einen Handle gibt — und die
-                    // Sperre sofort wieder freigeben. Die Flugdatei
-                    // wird danach OHNE gehaltene MQTT-Sperre geschrieben
-                    // (blockierende E/A unter einer geteilten async-
-                    // Sperre, externe QS Runde 3). Ohne Handle wird
+                    // ⚠ Den Sender holen und die Sperre sofort wieder
+                    // freigeben. Geschrieben wird danach OHNE gehaltene
+                    // MQTT-Sperre (externe QS Runde 3). Ohne Handle wird
                     // weder geschrieben noch gesendet; Sperre und Fahne
                     // bleiben stehen, der naechste Tick versucht es
                     // erneut. Der restliche Tick laeuft in JEDEM Fall
                     // weiter — kein `continue` (N1, P0).
-                    let mqtt_vorhanden = app_state.mqtt.lock().await.is_some();
-                    if !mqtt_vorhanden {
+                    let sender = app_state.mqtt.lock().await.as_ref().map(|h| h.nachtrag_sender());
+                    if let Some(sender) = sender {
+                        mqtt_fehlt_gemeldet = false;
+                        let nachtrag = last_published_rollout.is_some();
+                        let (app, flight) = (app.clone(), Arc::clone(&flight));
+                        // Als Ganzes neben dem Takt: Sichern und Ablegen
+                        // schreiben auf die Platte, und stockt die, stand
+                        // sonst die Aufzeichnung (OCN 1320, 25.12.2026).
+                        nachtrag_lauf = Some(tokio::task::spawn_blocking(move || {
+                            // ⚠ ZUERST auf die Platte, DANN auf die Leitung.
+                            // Siehe `revision_vor_versand_sichern`.
+                            revision_vor_versand_sichern(&app, &flight);
+                            let rollout_m = payload.rollout_distance_m;
+                            // Zeitstempel des Versands, wie bisher.
+                            payload.ts = Utc::now().timestamp_millis();
+                            // Sperre und Fahne fallen NUR, wenn der Nachtrag
+                            // auf der Platte liegt (Runde 13, High 2). Sonst
+                            // naechster Tick.
+                            if let Err(e) = nachtrag_queue::senden(&app, &sender, payload) {
+                                tracing::error!(
+                                    pirep_id = %flight.pirep_id,
+                                    error = %e,
+                                    "Bahn-Nachtrag nicht abgelegt — Sperre bleibt, naechster Tick"
+                                );
+                                return None;
+                            }
+                            if let Ok(mut st) = flight.stats.lock() {
+                                nachtrag_vermerken(&mut st, schluessel);
+                            }
+                            tracing::info!(
+                                pirep_id = %flight.pirep_id,
+                                touchdown_at,
+                                rollout_m,
+                                revision,
+                                nachtrag,
+                                "touchdown_rollout_finalized published"
+                            );
+                            Some(schluessel)
+                        }));
+                    } else {
                         if !mqtt_fehlt_gemeldet {
                             tracing::warn!(
                                 revision,
@@ -1952,52 +2007,6 @@ fn spawn_position_streamer(app: AppHandle, flight: Arc<ActiveFlight>, client: Cl
                                  der Nachtrag wartet"
                             );
                             mqtt_fehlt_gemeldet = true;
-                        }
-                    } else {
-                        mqtt_fehlt_gemeldet = false;
-                        // ⚠ ZUERST auf die Platte, DANN auf die Leitung.
-                        // Siehe `revision_vor_versand_sichern`.
-                        revision_vor_versand_sichern(&app, &flight);
-                        let mqtt = app_state.mqtt.lock().await;
-                        match mqtt.as_ref() {
-                            // Zwischen Pruefung und Sperre verschwunden —
-                            // naechster Tick.
-                            None => {}
-                            Some(handle) => {
-                                // Zeitstempel des Versands, wie bisher.
-                                payload.ts = Utc::now().timestamp_millis();
-                                let gesendet = nachtrag_queue::senden(
-                                    &app,
-                                    &handle.nachtrag_sender(),
-                                    payload,
-                                );
-                                // Sperre und Fahne fallen NUR, wenn der
-                                // Nachtrag auf der Platte liegt (Runde 13,
-                                // High 2). Sonst naechster Tick.
-                                match gesendet {
-                                    Ok(()) => {
-                                        let nachtrag = last_published_rollout.is_some();
-                                        last_published_rollout = Some((touchdown_at, revision));
-                                        if let Ok(mut st) = flight.stats.lock() {
-                                            st.bahn_nachtrag_offen = false;
-                                            st.letzter_nachtrag = Some((touchdown_at, revision));
-                                        }
-                                        tracing::info!(
-                                            pirep_id = %flight.pirep_id,
-                                            touchdown_at,
-                                            rollout_m,
-                                            revision,
-                                            nachtrag,
-                                            "touchdown_rollout_finalized published"
-                                        );
-                                    }
-                                    Err(e) => tracing::error!(
-                                        pirep_id = %flight.pirep_id,
-                                        error = %e,
-                                        "Bahn-Nachtrag nicht abgelegt — Sperre bleibt, naechster Tick"
-                                    ),
-                                }
-                            }
                         }
                     }
                 }
@@ -3031,7 +3040,7 @@ fn spawn_position_streamer(app: AppHandle, flight: Arc<ActiveFlight>, client: Cl
             // launch for a flight the user already filed.
             takt_uhr.abschnitt("ereignisse");
             if should_persist && !flight.stop.load(Ordering::Relaxed) {
-                save_active_flight(&app, &flight);
+                save_active_flight_nebenher(&app, &flight);
             }
             takt_uhr.abschnitt("persistieren");
 

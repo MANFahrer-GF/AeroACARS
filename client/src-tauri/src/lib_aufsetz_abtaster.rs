@@ -1868,10 +1868,7 @@ fn spawn_touchdown_sampler(app: AppHandle, flight: Arc<ActiveFlight>) {
                 // v0.7.0 — clone fuer touchdown_v2 weiter unten
                 // (samples wird gleich in record_event gemoved)
                 let samples_for_v2 = samples.clone();
-                {
-                    let (app, flight) = (app.clone(), flight.clone());
-                    std::thread::spawn(move || save_active_flight(&app, &flight));
-                }
+                save_active_flight_nebenher(&app, &flight);
                 record_event(
                     &app,
                     &flight.pirep_id,
@@ -2171,7 +2168,7 @@ fn spawn_touchdown_sampler(app: AppHandle, flight: Arc<ActiveFlight>) {
                 // nichts Neues zu sichern, und der Multi-TD-Reset raeumt
                 // `sampler_touchdown_at` gleich ohnehin wieder ab.
                 if score_data_wurde_bereit {
-                    save_active_flight(&app, &flight);
+                    save_active_flight_nebenher(&app, &flight);
                 }
 
                 let flare_score = analysis

@@ -579,10 +579,7 @@ fn die_revision_liegt_vor_dem_versand_auf_der_platte() {
     // (etwa im Speichertakt) zaehlt nicht: Die koennte ein anderer Weg
     // ueberspringen. Eine Zeilenzahl waere hier das Mittel, nicht die
     // Zusicherung — sie brach, als der MQTT-Riegel dazwischenkam.
-    let sperre = format!(
-        "if let Some(((touchdown_at, revision), mut payload)) = {}",
-        "faellig"
-    );
+    let sperre = format!("if let Some((schluessel, mut payload)) = {}", "faellig");
     let letzte_sperre = davor
         .rfind(&sperre)
         .expect("die Sperre des Streamers steht nicht mehr vor dem Versand");
@@ -591,33 +588,36 @@ fn die_revision_liegt_vor_dem_versand_auf_der_platte() {
         "die Sicherung liegt VOR der Sperre — also ausserhalb des Zweigs, \
          der sendet. Sie muss zwischen Sperre und Versand stehen."
     );
-    // Und NACH der Praesenz-Pruefung, in deren `else`-Zweig: Ohne
-    // Verbindung wurde sonst bei jedem Tick die ganze Flugdatei
-    // geschrieben, ohne dass je etwas hinausging (N1-Zusatz). Seit Runde 3
-    // steht die Sicherung VOR der MQTT-Sperre (blockierende E/A unter
-    // einer async-Sperre), aber hinter `mqtt_vorhanden` — die Struktur
-    // ist: Pruefung → `else {` → Sicherung → Sperre → Versand.
-    let pruefung = davor
-        .rfind("let mqtt_vorhanden =")
+    // Und im selben Lauf wie der Versand, hinter der Praesenz-Pruefung:
+    // Ohne Verbindung wurde sonst bei jedem Tick die ganze Flugdatei
+    // geschrieben, ohne dass je etwas hinausging (N1-Zusatz).
+    let (auf, zu) = nachtrag_lauf_block(&quelle);
+    assert!(
+        letzte_sicherung > auf && letzte_sicherung < stelle && stelle < zu,
+        "Sicherung und Versand liegen nicht in dieser Reihenfolge im selben Lauf"
+    );
+}
+
+/// Der Lauf, der den Nachtrag neben dem Takt sichert, ablegt und sendet
+/// (26.12.2026): `spawn_blocking` im Zweig mit vorhandenem Sender. Gibt
+/// Anfang und Ende seines Blocks.
+fn nachtrag_lauf_block(quelle: &str) -> (usize, usize) {
+    let versand = quelle
+        .rfind(&format!("{}::{}(", "nachtrag_queue", "senden"))
+        .expect("Streamer-Versand");
+    let zweig = quelle[..versand]
+        .rfind("if let Some(sender) = sender")
         .expect("keine Praesenz-Pruefung vor dem Versand");
-    assert!(
-        letzte_sicherung > pruefung,
-        "die Sicherung liegt VOR der Praesenz-Pruefung — sie schreibt dann \
-         auch, wenn nichts gesendet wird"
-    );
-    // Sie liegt im Block, den das `else` der Pruefung oeffnet — nicht im
-    // `if !mqtt_vorhanden`-Zweig und nicht dahinter.
-    let sonst = davor[pruefung..]
-        .find("} else {")
-        .map(|k| pruefung + k)
-        .expect("die Pruefung hat keinen `else`-Zweig");
-    let auf = sonst + davor[sonst..].find('{').expect("Block");
-    let zu = blockende(&quelle, auf);
-    assert!(
-        letzte_sicherung > auf && letzte_sicherung < zu && stelle < zu,
-        "Sicherung und Versand liegen nicht im selben `else`-Block der \
-         Praesenz-Pruefung"
-    );
+    let zweig_auf = zweig + quelle[zweig..].find('{').expect("Zweig ohne Block");
+    let zweig_zu = blockende(quelle, zweig_auf);
+    let lauf = zweig_auf
+        + quelle[zweig_auf..versand]
+            .rfind("nachtrag_lauf = Some(tokio::task::spawn_blocking(move ||")
+            .expect("der Versand laeuft nicht neben dem Takt");
+    let auf = lauf + quelle[lauf..].find('{').expect("Lauf ohne Block");
+    let zu = blockende(quelle, auf);
+    assert!(auf < versand && versand < zu && zu < zweig_zu, "der Versand liegt nicht im Lauf");
+    (auf, zu)
 }
 
 /// ⚠ Wer die Bahn aendert, meldet den Nachtrag an.
@@ -763,47 +763,43 @@ fn das_drittel_wird_nur_an_einer_stelle_gesetzt() {
 /// Streamers: kein Heartbeat, keine Positionen, keine Flugdatei mehr,
 /// sobald MQTT fehlt (externe QS, 02.09.2026, N1, P0).
 ///
-/// Die Zusicherung ist STRUKTUR: Versand, Sperre und Fahne liegen im
-/// selben `Some(handle) =>`-Arm, und in dem Zweig steht kein `continue`.
+/// Die Zusicherung ist STRUKTUR: Fahne und Rueckgabe stehen im Lauf hinter
+/// dem Versand, die Sperre faellt nur beim Ernten eines gelungenen Laufs,
+/// und in dem Zweig steht kein `continue`.
 #[test]
 fn die_sperre_faellt_erst_nach_dem_versand() {
     let quelle = nur_code(&gemeinsam::lib_quelle());
     let versand = format!("{}::{}(", "nachtrag_queue", "senden");
     let stelle = quelle.rfind(&versand).expect("Streamer-Versand");
+    let (auf, zu) = nachtrag_lauf_block(&quelle);
 
-    // Der Arm, in dem der Versand steht.
-    let arm = quelle[..stelle]
-        .rfind("Some(handle) =>")
-        .expect("der Versand steht in keinem `Some(handle) =>`-Arm");
-    let auf = arm + quelle[arm..].find('{').expect("Arm ohne Block");
-    let zu = blockende(&quelle, auf);
+    // Fahne und Rueckgabe: je genau einmal im Lauf, nach dem Versand.
+    for (was, nadel) in [
+        ("die Fahne", "nachtrag_vermerken(&mut st, schluessel);"),
+        ("die Sperre", "Some(schluessel)"),
+    ] {
+        assert_eq!(quelle[auf..zu].matches(nadel).count(), 1, "{was}: genau eine Stelle im Lauf");
+        assert!(quelle[stelle..zu].contains(nadel), "{was} faellt vor dem Versand");
+    }
+    // Die Sperre selbst: im ganzen Client eine Zuweisung, beim Ernten eines
+    // gelungenen Laufs.
+    let ernte = "if let Ok(Some(gesendet)) = lauf.await {";
+    let ernte_auf = quelle.find(ernte).expect("der Lauf wird nicht geerntet") + ernte.len() - 1;
+    let sperre = "last_published_rollout = ";
+    let zuweisung = quelle.find(sperre).expect("die Sperre faellt nie");
+    assert_eq!(quelle.matches(sperre).count(), 1, "die Sperre faellt an mehreren Stellen");
     assert!(
-        stelle > auf && stelle < zu,
-        "der Versand liegt nicht im Arm"
+        zuweisung > ernte_auf && zuweisung < blockende(&quelle, ernte_auf),
+        "die Sperre faellt auch ohne gelungenen Versand"
     );
 
-    // Sperre und Fahne: nach dem Versand, VOR dem Ende des Arms.
-    for (was, nadel) in [
-        (
-            "die Sperre",
-            "last_published_rollout = Some((touchdown_at, revision));",
-        ),
-        ("die Fahne", "st.bahn_nachtrag_offen = false;"),
-    ] {
-        let pos = quelle[stelle..].find(nadel).map(|k| stelle + k);
-        assert!(
-            matches!(pos, Some(p) if p < zu),
-            "{was} faellt nicht im Versand-Arm — dann faellt sie auch ohne \
-             Versand, oder gar nicht"
-        );
-    }
-
-    // Und kein `continue` zwischen der Sperr-Pruefung und dem Arm-Ende.
+    // Und kein `continue` zwischen dem Ernten und dem Ende des Zweigs.
     let pruefung = quelle[..stelle]
-        .rfind("if let Some(((touchdown_at, revision), mut payload)) = faellig")
+        .rfind("if let Some((schluessel, mut payload)) = faellig")
         .expect("Sperr-Pruefung");
+    let zweig_auf = pruefung + quelle[pruefung..].find('{').expect("Zweig ohne Block");
     assert!(
-        !quelle[pruefung..zu].contains("continue"),
+        !quelle[ernte_auf..blockende(&quelle, zweig_auf)].contains("continue"),
         "ein `continue` im Nachtrags-Zweig wuergt den restlichen Tick ab — \
          Heartbeat, Positionen, Flugdatei"
     );
@@ -1220,23 +1216,24 @@ fn ohne_ablage_wird_nicht_gesendet_und_die_sperre_bleibt() {
     let versand = produktion
         .rfind("nachtrag_queue::senden(")
         .expect("Streamer-Versand");
-    let arm = produktion[..versand].rfind("Some(handle) =>").expect("Arm");
-    let auf = arm + produktion[arm..].find('{').expect("Block");
-    let zu = blockende(&produktion, auf);
-    let block = &produktion[auf..zu];
-    let sperre = "last_published_rollout = Some((touchdown_at, revision));";
-    assert_eq!(
-        block.matches(sperre).count(),
-        1,
-        "die Sperre steht mehrfach — eine davon ohne Erfolg"
-    );
-    let ok_arm = block
-        .find("Ok(()) =>")
-        .expect("der Streamer wertet das Ergebnis von `senden` nicht aus");
+    let (_, zu) = nachtrag_lauf_block(&produktion);
+    let bedingung = "if let Err(e) = ";
     assert!(
-        block.find(sperre).expect("Sperre") > ok_arm,
-        "die Sperre faellt vor dem Ok-Arm"
+        produktion[..versand].ends_with(bedingung),
+        "der Streamer wertet das Ergebnis von `senden` nicht aus"
     );
+    let auf = versand + produktion[versand..].find('{').expect("Fehlerzweig");
+    let fehler_zu = blockende(&produktion, auf);
+    assert!(
+        produktion[auf..fehler_zu].contains("return None;"),
+        "nach gescheiterter Ablage laeuft der Nachtrag weiter"
+    );
+    for erfolg in ["nachtrag_vermerken(", "Some(schluessel)"] {
+        assert!(
+            !produktion[auf..fehler_zu].contains(erfolg) && produktion[fehler_zu..zu].contains(erfolg),
+            "`{erfolg}` steht nicht allein hinter dem Fehlerzweig"
+        );
+    }
     // High 2 (Runde 14): Die Revision steht im NAMEN — das PUBACK loescht
     // genau die gesendete Datei. Kein Lesen-dann-Loeschen mehr, also auch
     // kein Fenster, in dem der Streamer eine neuere Datei unterschiebt.
