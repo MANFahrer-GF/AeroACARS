@@ -674,7 +674,7 @@
         let nadel = format!(
             "{}{}",
             "ifshould_persist&&!flight.stop.load(Ordering::Relaxed){",
-            "save_active_flight(&app,&flight);"
+            "save_active_flight_nebenher(&app,&flight);"
         );
         assert!(
             q.contains(&nadel),

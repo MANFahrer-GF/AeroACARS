@@ -237,8 +237,8 @@ struct AppState {
     /// zuvor schon "erlaubte" Schreibzugriff wuerde sie wiederbeleben,
     /// oder schlimmer: die Ablage eines INZWISCHEN gestarteten neuen
     /// Fluges ueberschreiben (derselbe feste Pfad). `save_active_flight`
-    /// und `teardown_active_flight_persistence` sind die EINZIGEN beiden
-    /// Stellen, die dieses Schloss nehmen — Pruefen und Schreiben (bzw.
+    /// und `teardown_active_flight_persistence` nehmen dieses Schloss, dazu
+    /// die Unfall-Ablage (gemeinsame Nebendatei) — Pruefen und Schreiben (bzw.
     /// Setzen-und-Loeschen) passiert in JEWEILS EINEM kritischen
     /// Abschnitt, nie ueber zwei getrennte Sperren hinweg.
     persistence_lock: Mutex<()>,

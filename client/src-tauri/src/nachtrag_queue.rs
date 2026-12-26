@@ -104,6 +104,10 @@
         // drei Plattformen). Ein `fs::write` auf die Zieldatei liess einen
         // Leser zwischendurch eine halbe Datei sehen — und `None` aus
         // `revision_in_datei` war frueher ein Loeschgrund (Runde 13, High 3).
+        // Streamer und Einreichen koennen denselben Nachtrag zugleich ablegen
+        // (gleiche Nebendatei); der zweite faende sie sonst nicht mehr vor.
+        static ABLEGEN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _ablegen = ABLEGEN.lock().unwrap_or_else(|p| p.into_inner());
         let tmp = d.join(format!(
             ".{}.tmp",
             path.file_name()
