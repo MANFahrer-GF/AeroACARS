@@ -34,8 +34,9 @@ use serde::{Deserialize, Serialize};
 
 /// Fassung der Messregeln. 1 = unveraenderter Umzug aus Client 3.0.1;
 /// 2 = Ruckler vor dem Fenster zaehlt (siehe [`REGELN_FASSUNG_2`]);
-/// 3 = Instrumentenpaar an der Kante (siehe [`REGELN`]).
-pub const MESS_FASSUNG: u32 = 3;
+/// 3 = Instrumentenpaar an der Kante (siehe [`REGELN_FASSUNG_3`]);
+/// 4 = Zeit aus der geflogenen Strecke (siehe [`REGELN`]).
+pub const MESS_FASSUNG: u32 = 4;
 
 /// Eine Probe des Aufsetzfensters.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Default)]
@@ -53,6 +54,14 @@ pub struct Probe {
     pub msl_ft: Option<f32>,
     #[serde(deserialize_with = "nan_bei_null")]
     pub pitch_deg: f32,
+    /// Position und Tempo ueber Grund (Fassung 4). Der Client schickt sie seit
+    /// 3.0.2 in jeder Probe mit; fehlen sie, gilt die Empfangszeit.
+    #[serde(default)]
+    pub lat: Option<f64>,
+    #[serde(default)]
+    pub lon: Option<f64>,
+    #[serde(default)]
+    pub groundspeed_kt: Option<f32>,
 }
 
 /// JSON kennt kein NaN/Inf: `serde_json` schreibt einen nicht-endlichen
@@ -130,6 +139,9 @@ pub struct Messung {
     pub flare_detected: Option<bool>,
     #[serde(default)]
     pub msfs: Option<MsfsAbfangHerkunft>,
+    /// Bildtakt vor dem Aufsetzen, nur bei MSFS (Ruckel-Regel).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bildtakt: Option<crate::bildtakt::Bildtakt>,
 }
 
 /// JSON-Schnittstelle des Exports `messe`: Anfrage hinein, [`Messung`] oder
@@ -169,11 +181,14 @@ pub struct Regeln {
     /// Instrumentenpaar (letzte Probe in der Luft, erste am Boden) an DER
     /// Kante statt das erste Paar im ganzen Fenster (Fassung 3).
     pub instrument_an_kante: bool,
+    /// Zeit der Bilder vor der Kante aus der geflogenen Strecke statt aus
+    /// dem Empfang (Fassung 4).
+    pub streckenuhr: bool,
 }
 
 /// Fassung 1 (Client 3.0.1) — fuer Gegenproben an Altdaten: dieselben
 /// Regeln ergeben dort die gespeicherte Zahl.
-pub const REGELN_FASSUNG_1: Regeln = Regeln { fassung: 1, rueckblick: Rueckblick::Keiner, abfang_stillstand: false, instrument_an_kante: false };
+pub const REGELN_FASSUNG_1: Regeln = Regeln { fassung: 1, rueckblick: Rueckblick::Keiner, abfang_stillstand: false, instrument_an_kante: false, streckenuhr: false };
 
 /// Die Regeln dieser Fassung (2, DLH9901 11.11.2026).
 ///
@@ -199,9 +214,9 @@ pub const REGELN_FASSUNG_1: Regeln = Regeln { fassung: 1, rueckblick: Rueckblick
 /// nur zusammen mit 86–94 anderen Landungen getroffen. Die Rueckblick-Regel
 /// nur ueber die Hoehe aenderte am Korpus dieselben drei, greift aber auch bei
 /// normaler Nachfuehrung; die Bild-Regel ist enger und physikalisch begruendet.
-pub const REGELN_FASSUNG_2: Regeln = Regeln { fassung: 2, rueckblick: Rueckblick::Bild, abfang_stillstand: true, instrument_an_kante: false };
+pub const REGELN_FASSUNG_2: Regeln = Regeln { fassung: 2, rueckblick: Rueckblick::Bild, abfang_stillstand: true, instrument_an_kante: false, streckenuhr: false };
 
-/// Die Regeln dieser Fassung (3, Landeepisode EPWA KgJV 06.12.2026).
+/// Die Regeln der Fassung 3 (Landeepisode EPWA KgJV 06.12.2026).
 ///
 /// **Der Fehler.** Das Instrument nahm das ERSTE Luft→Boden-Paar im ganzen
 /// Fenster. Beginnt das Fenster vor einem abgeprallten Erstkontakt, gehoerte
@@ -213,7 +228,121 @@ pub const REGELN_FASSUNG_2: Regeln = Regeln { fassung: 2, rueckblick: Rueckblick
 /// mit einer Luftprobe direkt davor. Gibt es dort kein Paar, gilt wie bisher
 /// das erste Paar im Fenster. Ohne Kontakt vor der Kante (Normalfall) ist es
 /// dasselbe Paar wie in Fassung 2.
-pub const REGELN: Regeln = Regeln { fassung: MESS_FASSUNG, rueckblick: Rueckblick::Bild, abfang_stillstand: true, instrument_an_kante: true };
+pub const REGELN_FASSUNG_3: Regeln = Regeln { fassung: 3, rueckblick: Rueckblick::Bild, abfang_stillstand: true, instrument_an_kante: true, streckenuhr: false };
+
+/// Die Regeln dieser Fassung (4, FLI 584 EKVG 30.12.2026).
+///
+/// **Der Fehler.** Jede Probe traegt die Zeit ihres Empfangs, nicht die des
+/// Simulators. Bei ~12 Bildern/s kamen die letzten Bilder ungleichmaessig an
+/// (63, 63, 83 ms bei gleich langen Wegstuecken); die Gerade ueber 310 ms las
+/// −957 fpm. Ueber die Strecke gerechnet sind es −789, genau der eigene
+/// Aufsetzwert des Simulators. Die Stillstands-Riegel sehen das nicht: Kein
+/// Bild stand laenger als 120 ms.
+///
+/// **Die Regel.** Hoehe und Position stammen aus demselben Bild. Der Weg
+/// zwischen zwei Bildern geteilt durch das Tempo ueber Grund ist die im
+/// Simulator vergangene Zeit, egal wann das Bild ankam (siehe
+/// [`zeit_aus_strecke`]). Ohne brauchbare Position gilt Fassung 3. Weil die
+/// Uhr stimmt, darf das Fenster bei wenigen Bildern weiter zurueckreichen
+/// ([`fenster_beginn`]) statt auf das traege Instrument zu fallen.
+///
+/// **Gemessen** an 743 Landungen (live, 30.12.2026, Test `korpus_messung`):
+/// Abstand zum Aufsetzwert des Simulators (n = 526) im Median 14 → 11 fpm,
+/// p90 52 → 41; Rueckfaelle aufs Instrument 26 → 9, bei diesen 26 Median
+/// 58 → 29. 16 Landungen aendern sich um mehr als 50 fpm. DLH9901 liest mit
+/// Position −338 (Simulator −360) statt −204 vom Instrument.
+pub const REGELN: Regeln = Regeln { fassung: MESS_FASSUNG, rueckblick: Rueckblick::Bild, abfang_stillstand: true, instrument_an_kante: true, streckenuhr: true };
+
+/// Unter diesem Tempo ist der Weg je Bild zu kurz fuer eine Uhr.
+const STRECKENUHR_MIN_GS_KT: f32 = 30.0;
+/// So weit duerfen Strecken- und Empfangszeit ueber die letzte Sekunde
+/// auseinanderliegen; darueber passen Position und Tempo nicht zusammen
+/// (Versetzen, eingefrorene Position).
+const STRECKENUHR_MAX_VERHAELTNIS: f64 = 2.0;
+
+/// So weit vor die Kante darf das Messfenster bei wenigen Bildern reichen.
+/// Weiter zurueck laege es im Abfangen, nicht mehr im Aufsetzen.
+const STRECKENUHR_FENSTER_MAX_MS: i64 = 700;
+
+/// Fehlt laenger als so vor der Kante jedes Bild, zaehlt das Kontaktbild in
+/// der Geraden mit. Sonst beschriebe sie nur den Flug vor der Luecke: UAE 159
+/// las −464 fpm, bis zum Kontakt gerechnet −282, das Instrument −297. Bei
+/// kleineren Luecken bleibt das Kontaktbild draussen (Fahrwerk, Hoehensprung).
+const STRECKENUHR_LUECKE_MS: i64 = 250;
+/// Wann in der Luecke der Kontakt war, sagt die Hoehe nicht: Sass das Flugzeug
+/// schon, liest die Gerade zu weich. Ist das Instrument um mehr als so viel
+/// haerter, zaehlt es (Pruefer-Befund 2, 30.12.2026).
+const STRECKENUHR_LUECKE_WIDERSPRUCH_FPM: f32 = 50.0;
+
+/// Beginn des Messfensters auf der Streckenuhr: `fenster_ms` vor der Kante;
+/// liegen dort zu wenige Bilder fuer die Gerade (unter ~10 Bilder/s, Halt vor
+/// dem Aufsetzen), so weit zurueck, bis es reicht. Nie ueber einen frueheren
+/// Bodenkontakt hinweg und nie weiter als [`STRECKENUHR_FENSTER_MAX_MS`];
+/// reicht es auch dort nicht, bleibt das feste Fenster (Rueckfall aufs
+/// Instrument).
+fn fenster_beginn(samples: &[Probe], p: &Parameter) -> i64 {
+    let fest = -p.fenster_ms;
+    let mut hoehen = BTreeSet::new();
+    let (mut anzahl, mut juengste) = (0_usize, None);
+    let kante = samples.iter().position(|s| s.on_ground && s.t_ms >= 0).unwrap_or(samples.len());
+    for s in samples[..kante].iter().rev() {
+        if s.on_ground || s.t_ms < -STRECKENUHR_FENSTER_MAX_MS {
+            break;
+        }
+        if !s.agl_ft.is_finite() {
+            continue;
+        }
+        anzahl += 1;
+        hoehen.insert((s.agl_ft * 1000.0).round() as i64);
+        let spanne_s = (*juengste.get_or_insert(s.t_ms) - s.t_ms) as f64 / 1000.0;
+        if anzahl >= p.agl_min_verschiedene && hoehen.len() >= p.agl_min_verschiedene && spanne_s >= p.agl_min_spanne_s {
+            return fest.min(s.t_ms);
+        }
+    }
+    fest
+}
+
+/// Setzt die Zeit der Proben vor der Kante aus der geflogenen Strecke:
+/// rueckwaerts ab der ersten Bodenprobe, je Bild Weg durch Tempo. Proben
+/// desselben Bildes bekommen dieselbe Zeit. `None`, wenn Position oder Tempo
+/// fehlen oder nicht zur Empfangszeit passen. `samples` zeitlich sortiert.
+fn zeit_aus_strecke(samples: &[Probe]) -> Option<Vec<Probe>> {
+    const KT_IN_M_S: f64 = 0.514_444;
+    const M_JE_GRAD: f64 = 111_194.9;
+    let ort = |s: &Probe| {
+        let (lat, lon, gs) = (s.lat?, s.lon?, s.groundspeed_kt?);
+        (lat.is_finite() && lon.is_finite() && gs.is_finite() && gs >= STRECKENUHR_MIN_GS_KT).then_some((lat, lon, gs as f64))
+    };
+    let kante = samples.iter().position(|s| s.on_ground && s.t_ms >= 0)?;
+    let mut aus = samples.to_vec();
+    let mut t = samples[kante].t_ms as f64;
+    let (mut empfang_1s, mut strecke_1s) = (0_i64, 0.0_f64);
+    for i in (0..kante).rev() {
+        let (a, b) = (ort(&samples[i]), ort(&samples[i + 1]));
+        let (Some(a), Some(b)) = (a, b) else {
+            return None;
+        };
+        let nord = (b.0 - a.0) * M_JE_GRAD;
+        // Kuerzester Weg auch ueber die Datumsgrenze.
+        let ost = ((b.1 - a.1 + 540.0).rem_euclid(360.0) - 180.0) * M_JE_GRAD * a.0.to_radians().cos();
+        t -= nord.hypot(ost) / ((a.2 + b.2) / 2.0 * KT_IN_M_S) * 1000.0;
+        aus[i].t_ms = t.round() as i64;
+        if samples[i].t_ms >= -1000 {
+            empfang_1s = samples[kante].t_ms - samples[i].t_ms;
+            strecke_1s = samples[kante].t_ms as f64 - t;
+        }
+    }
+    let verhaeltnis = strecke_1s / empfang_1s as f64;
+    if empfang_1s <= 0 || !(1.0 / STRECKENUHR_MAX_VERHAELTNIS..=STRECKENUHR_MAX_VERHAELTNIS).contains(&verhaeltnis) {
+        return None;
+    }
+    // Ein Bild, eine Stimme: Der Abtaster liest ein stehendes Bild mehrfach,
+    // in der Geraden zoege es sonst mit jeder Lesung staerker.
+    let nach_kante = aus.split_off(kante);
+    aus.dedup_by(|b, a| a.t_ms == b.t_ms && a.on_ground == b.on_ground && a.agl_ft == b.agl_ft);
+    aus.extend(nach_kante);
+    Some(aus)
+}
 
 /// Beginn des Stillstands, in dem `erste` steht, vor ihr zurueck gesucht.
 fn lauf_beginn(samples: &[Probe], erste: &Probe, regel: Rueckblick) -> i64 {
@@ -286,22 +415,45 @@ pub fn messen_mit(a: &Anfrage, r: Regeln) -> Option<Messung> {
         })
         .collect();
     sortiert.sort_by_key(|s| s.t_ms);
-    let samples = &sortiert[..];
+    // Auf der Empfangszeit, vor der Streckenuhr.
+    let bildtakt = a.simulator.starts_with("Msfs").then(|| crate::bildtakt::messen(&sortiert)).flatten();
+    let empfang = sortiert.clone();
     let p = &a.parameter;
     let edge_ms = 0_i64;
+    let mut fenster_lo = edge_ms - p.fenster_ms;
+    // Mit der Streckenuhr zaehlen Bilder statt Lesungen: drei genuegen. An 490
+    // ausgeduennten Landungen (30.12.2026) lag die Gerade bei 5 Bildern/s im
+    // Median 15 fpm neben dem Vollbild, das Instrument 60 fpm.
+    let mut min_proben = p.agl_min_samples;
+    let mut kontaktbild: Option<usize> = None;
+    if r.streckenuhr {
+        if let Some(neu) = zeit_aus_strecke(&sortiert) {
+            fenster_lo = fenster_beginn(&neu, p);
+            min_proben = p.agl_min_verschiedene;
+            sortiert = neu;
+            let kante = sortiert.iter().position(|s| s.on_ground && s.t_ms >= edge_ms);
+            kontaktbild = kante.filter(|&k| k > 0 && sortiert[k].t_ms - sortiert[k - 1].t_ms > STRECKENUHR_LUECKE_MS);
+        }
+    }
+    let samples = &sortiert[..];
+    // Die Proben der Hoehengeraden: Bilder in der Luft im Messfenster, nach
+    // einer Luecke auch das Kontaktbild.
+    let kurvenproben = || {
+        samples
+            .iter()
+            .enumerate()
+            .filter(move |(i, s)| (s.t_ms >= fenster_lo && s.t_ms <= edge_ms && !s.on_ground) || kontaktbild == Some(*i))
+            .map(|(_, s)| s)
+    };
 
     // --- Hoehenkurve (die gescorte Quelle, v1.6.3; Begruendung im Kern-
     // Kommentar von `compute_landing_analysis`). `auch_bei_stillstand`
     // schaltet den Stillstands-Riegel ab (Unfall-Erkennung). ---
     let vs_aus_hoehenkurve_mit = |auch_bei_stillstand: bool| -> Option<f32> {
-        let lo = edge_ms - p.fenster_ms;
-        // `!on_ground`: der Kontakt-Frame traegt schon die Fahrwerks-
+        // Ohne den Kontakt-Frame: er traegt schon die Fahrwerks-
         // kompression und bei MSFS einen AGL-Sprung.
-        let fenster: Vec<&Probe> = samples
-            .iter()
-            .filter(|s| s.t_ms >= lo && s.t_ms <= edge_ms && s.agl_ft.is_finite() && !s.on_ground)
-            .collect();
-        if fenster.len() < p.agl_min_samples {
+        let fenster: Vec<&Probe> = kurvenproben().filter(|s| s.agl_ft.is_finite()).collect();
+        if fenster.len() < min_proben {
             return None;
         }
         let verschieden = fenster
@@ -376,17 +528,15 @@ pub fn messen_mit(a: &Anfrage, r: Regeln) -> Option<Messung> {
         }
         _ => None,
     };
-    let vs_geometrie = vs_aus_hoehenkurve_mit(false);
+    let vs_geometrie = vs_aus_hoehenkurve_mit(false)
+        .filter(|g| kontaktbild.is_none() || vs_aus_simvar.is_none_or(|i| g - i <= STRECKENUHR_LUECKE_WIDERSPRUCH_FPM));
     let vs_geometrie_ungefiltert = vs_aus_hoehenkurve_mit(true);
     // Hoehenkurve fuehrt, das Instrument ist Rueckfall.
     let vs_at_edge = vs_geometrie.or(vs_aus_simvar);
 
     // --- Gelaende-Aufteilung (v1.6.9, nur Anzeige) ---
     let steigung_ueber_fenster = |wert: &dyn Fn(&Probe) -> Option<f32>, bewegung_pruefen: bool| -> Option<f32> {
-        let lo = edge_ms - p.fenster_ms;
-        let punkte: Vec<(f64, f64)> = samples
-            .iter()
-            .filter(|s| s.t_ms >= lo && s.t_ms <= edge_ms && !s.on_ground)
+        let punkte: Vec<(f64, f64)> = kurvenproben()
             .filter_map(|s| {
                 let y = wert(s)?;
                 if !y.is_finite() {
@@ -395,7 +545,7 @@ pub fn messen_mit(a: &Anfrage, r: Regeln) -> Option<Messung> {
                 Some(((s.t_ms + a.kante_ms) as f64 / 1000.0, y as f64))
             })
             .collect();
-        if punkte.len() < p.agl_min_samples {
+        if punkte.len() < min_proben {
             return None;
         }
         let spanne = punkte.last()?.0 - punkte.first()?.0;
@@ -457,6 +607,11 @@ pub fn messen_mit(a: &Anfrage, r: Regeln) -> Option<Messung> {
     };
 
     // --- Abfangen: Fenster [-2000, -100] ms ---
+    // Auf den Lesungen mit Empfangszeit, wie vor der Streckenuhr: Die Riegel
+    // (Median-Abstand, Bild-Stillstand) sind darauf geeicht. Auf entdoppelten
+    // Bildern maessen sie die Bildrate (Pruefer-Befund 1, 30.12.2026: 31 von
+    // 602 MSFS-Landungen kippten auf `simvar_agl_unreliable`).
+    let samples = &empfang[..];
     let flare_lo = edge_ms - 2000;
     let flare_hi = edge_ms - 100;
     let mut peak_vs_pre_simvar: Option<f32> = None;
@@ -593,6 +748,7 @@ pub fn messen_mit(a: &Anfrage, r: Regeln) -> Option<Messung> {
             peak_vs_pre_flare_fpm_raw: endlich(peak_vs_pre_simvar),
             vs_at_flare_end_fpm_raw: endlich(vs_at_flare_end_simvar),
         }),
+        bildtakt,
     })
 }
 
@@ -886,8 +1042,8 @@ mod tests {
                     g_force: 1.0,
                     on_ground: !luft,
                     agl_ft: if luft { (vs_fpm / 60_000.0) * t as f32 } else { 0.0 },
-                    msl_ft: None,
                     pitch_deg: 2.0,
+                    ..Default::default()
                 }
             })
             .collect()
@@ -943,8 +1099,8 @@ mod tests {
                     g_force: b.3,
                     on_ground: b.4,
                     agl_ft: b.1,
-                    msl_ft: None,
                     pitch_deg: 3.4,
+                    ..Default::default()
                 }
             })
             .collect()
@@ -971,7 +1127,7 @@ mod tests {
         }
         let neu = messen(&anfrage(proben.clone())).unwrap();
         let alt = messen_mit(&anfrage(proben), REGELN_FASSUNG_2).unwrap();
-        assert_eq!(neu.messung_fassung, 3);
+        assert_eq!(neu.messung_fassung, MESS_FASSUNG);
         assert!((neu.vs_simvar_edge_fpm.unwrap() + 300.0).abs() < 1.0, "Kante: {:?}", neu.vs_simvar_edge_fpm);
         assert!(alt.vs_simvar_edge_fpm.unwrap() < -1000.0, "Fassung 2 las den Erstkontakt: {:?}", alt.vs_simvar_edge_fpm);
     }
@@ -983,7 +1139,7 @@ mod tests {
     #[test]
     fn ruckler_vor_dem_fenster_liest_das_instrument() {
         let m = messen(&anfrage(dlh9901(false))).unwrap();
-        assert_eq!(m.messung_fassung, 3);
+        assert_eq!(m.messung_fassung, MESS_FASSUNG);
         assert_eq!(m.vs_at_edge_quelle, "simvar_fallback");
         let vs = m.vs_at_edge_fpm.unwrap();
         assert!((-215.0..=-190.0).contains(&vs), "{vs}");
@@ -1013,7 +1169,7 @@ mod tests {
     #[test]
     fn rueckblick_kante_120_121() {
         let mit_pause = |pause: i64| {
-            let p = |t: i64, agl: f32, boden: bool| Probe { t_ms: t, vs_fpm: -200.0, g_force: 1.0, on_ground: boden, agl_ft: agl, msl_ft: None, pitch_deg: 2.0 };
+            let p = |t: i64, agl: f32, boden: bool| Probe { t_ms: t, vs_fpm: -200.0, g_force: 1.0, on_ground: boden, agl_ft: agl, pitch_deg: 2.0, ..Default::default() };
             vec![p(-340, 15.0, false), p(-340 + pause, 15.0, false), p(-180, 13.0, false), p(-140, 11.0, false), p(-60, 9.0, false), p(-20, 8.0, false), p(0, 0.0, true), p(20, 0.0, true)]
         };
         assert_eq!(messen(&anfrage(mit_pause(120))).unwrap().vs_at_edge_quelle, "hoehenkurve");
@@ -1143,5 +1299,337 @@ mod tests {
         let leer = Anfrage { simulator: "Msfs2024".into(), proben: vec![], parameter: parameter(), kante_ms: 0 };
         let v: serde_json::Value = serde_json::from_str(&messen_json(&serde_json::to_string(&leer).unwrap())).unwrap();
         assert_eq!(v["fehler"], "keine Proben");
+    }
+
+    /// FLI 584 (EKVG 30, MSFS, 30.12.2026), echte Proben: Zeit, AGL, MSL,
+    /// Sinkrate, Tempo, Breite − 62, Laenge + 7, am Boden.
+    #[rustfmt::skip]
+    const FLI584: &[(i64, f32, f32, f32, f32, f64, f64, bool)] = &[
+        (-1288, 29.7161, 259.1674, -541.7, 131.867, 0.059503231, -0.260865490, false),
+        (-1267, 28.6913, 258.4637, -541.8, 131.825, 0.059525344, -0.260955491, false),
+        (-1247, 28.6913, 258.4637, -541.8, 131.825, 0.059525344, -0.260955491, false),
+        (-1226, 28.6913, 258.4637, -541.8, 131.825, 0.059525344, -0.260955491, false),
+        (-1206, 27.6531, 257.7667, -541.9, 131.784, 0.059547267, -0.261044689, false),
+        (-1185, 27.6531, 257.7667, -541.9, 131.784, 0.059547267, -0.261044689, false),
+        (-1164, 27.6531, 257.7667, -541.9, 131.784, 0.059547267, -0.261044689, false),
+        (-1143, 27.6531, 257.7667, -541.9, 131.784, 0.059547267, -0.261044689, false),
+        (-1123, 26.4760, 256.9896, -541.9, 131.737, 0.059571737, -0.261144213, false),
+        (-1102, 26.4760, 256.9896, -541.9, 131.737, 0.059571737, -0.261144213, false),
+        (-1081, 26.4760, 256.9896, -541.9, 131.737, 0.059571737, -0.261144213, false),
+        (-1061, 26.4760, 256.9896, -541.9, 131.737, 0.059571737, -0.261144213, false),
+        (-1040, 25.5729, 256.3940, -541.9, 131.701, 0.059590511, -0.261220537, false),
+        (-1019, 25.5729, 256.3940, -541.9, 131.701, 0.059590511, -0.261220537, false),
+        (-998, 25.5729, 256.3940, -541.9, 131.701, 0.059590511, -0.261220537, false),
+        (-977, 24.6825, 255.8048, -541.9, 131.665, 0.059609106, -0.261296095, false),
+        (-957, 24.6825, 255.8048, -541.9, 131.665, 0.059609106, -0.261296095, false),
+        (-936, 24.6825, 255.8048, -541.9, 131.665, 0.059609106, -0.261296095, false),
+        (-915, 24.6825, 255.8048, -541.9, 131.665, 0.059609106, -0.261296095, false),
+        (-895, 23.4928, 255.0242, -541.9, 131.618, 0.059633787, -0.261396323, false),
+        (-873, 23.4928, 255.0242, -541.9, 131.618, 0.059633787, -0.261396323, false),
+        (-853, 23.4928, 255.0242, -541.9, 131.618, 0.059633787, -0.261396323, false),
+        (-832, 23.4928, 255.0242, -541.9, 131.618, 0.059633787, -0.261396323, false),
+        (-811, 22.5343, 254.3965, -541.9, 131.579, 0.059653675, -0.261477031, false),
+        (-790, 22.5343, 254.3965, -541.9, 131.579, 0.059653675, -0.261477031, false),
+        (-769, 22.5343, 254.3965, -541.9, 131.579, 0.059653675, -0.261477031, false),
+        (-749, 21.4458, 253.6820, -541.8, 131.534, 0.059676364, -0.261569043, false),
+        (-728, 21.4458, 253.6820, -541.8, 131.534, 0.059676364, -0.261569043, false),
+        (-707, 21.4458, 253.6820, -541.8, 131.534, 0.059676364, -0.261569043, false),
+        (-687, 21.4458, 253.6820, -541.8, 131.534, 0.059676364, -0.261569043, false),
+        (-666, 21.4458, 253.6820, -541.8, 131.534, 0.059676364, -0.261569043, false),
+        (-645, 19.9236, 252.6908, -541.6, 131.473, 0.059707950, -0.261697015, false),
+        (-624, 19.9236, 252.6908, -541.6, 131.473, 0.059707950, -0.261697015, false),
+        (-603, 19.9236, 252.6908, -541.6, 131.473, 0.059707950, -0.261697015, false),
+        (-583, 19.9236, 252.6908, -541.6, 131.473, 0.059707950, -0.261697015, false),
+        (-562, 19.9236, 252.6908, -541.6, 131.473, 0.059707950, -0.261697015, false),
+        (-541, 18.8971, 252.0157, -541.5, 131.429, 0.059729555, -0.261784463, false),
+        (-520, 18.8971, 252.0157, -541.5, 131.429, 0.059729555, -0.261784463, false),
+        (-499, 18.8971, 252.0157, -541.5, 131.429, 0.059729555, -0.261784463, false),
+        (-479, 18.8971, 252.0157, -541.5, 131.429, 0.059729555, -0.261784463, false),
+        (-458, 17.6804, 251.2241, -541.3, 131.378, 0.059754963, -0.261887216, false),
+        (-437, 17.6804, 251.2241, -541.3, 131.378, 0.059754963, -0.261887216, false),
+        (-416, 17.6804, 251.2241, -541.3, 131.378, 0.059754963, -0.261887216, false),
+        (-395, 16.7310, 250.5974, -541.2, 131.337, 0.059775146, -0.261968766, false),
+        (-375, 16.7310, 250.5974, -541.2, 131.337, 0.059775146, -0.261968766, false),
+        (-354, 16.7310, 250.5974, -541.2, 131.337, 0.059775146, -0.261968766, false),
+        (-333, 16.7310, 250.5974, -541.2, 131.337, 0.059775146, -0.261968766, false),
+        (-312, 15.8323, 250.0098, -541.2, 131.298, 0.059794147, -0.262045479, false),
+        (-292, 15.8323, 250.0098, -541.2, 131.298, 0.059794147, -0.262045479, false),
+        (-271, 15.8323, 250.0098, -541.2, 131.298, 0.059794147, -0.262045479, false),
+        (-250, 15.8323, 250.0098, -541.2, 131.298, 0.059794147, -0.262045479, false),
+        (-229, 15.8323, 250.0098, -541.2, 131.298, 0.059794147, -0.262045479, false),
+        (-208, 14.7581, 249.3098, -541.0, 131.251, 0.059816895, -0.262137249, false),
+        (-187, 14.7581, 249.3098, -541.0, 131.251, 0.059816895, -0.262137249, false),
+        (-167, 14.7581, 249.3098, -541.0, 131.251, 0.059816895, -0.262137249, false),
+        (-145, 13.4701, 248.4585, -540.7, 131.193, 0.059844756, -0.262249536, false),
+        (-125, 13.4701, 248.4585, -540.7, 131.193, 0.059844756, -0.262249536, false),
+        (-104, 13.4701, 248.4585, -540.7, 131.193, 0.059844756, -0.262249536, false),
+        (-83, 12.3423, 247.7223, -540.1, 131.140, 0.059869108, -0.262347578, false),
+        (-62, 12.3423, 247.7223, -540.1, 131.140, 0.059869108, -0.262347578, false),
+        (-41, 12.3423, 247.7223, -540.1, 131.140, 0.059869108, -0.262347578, false),
+        (-21, 12.3423, 247.7223, -540.1, 131.140, 0.059869108, -0.262347578, false),
+        (0, 11.5300, 247.1752, -539.4, 131.092, 0.059887428, -0.262421269, true),
+        (21, 11.5300, 247.1752, -539.4, 131.092, 0.059887428, -0.262421269, true),
+        (42, 11.5300, 247.1752, -539.4, 131.092, 0.059887428, -0.262421269, true),
+        (63, 10.6958, 246.6462, -532.9, 130.951, 0.059908110, -0.262503862, true),
+        (84, 10.6958, 246.6462, -532.9, 130.951, 0.059908110, -0.262503862, true),
+        (105, 10.6958, 246.6462, -532.9, 130.951, 0.059908110, -0.262503862, true),
+    ];
+
+    fn fli584() -> Vec<Probe> {
+        FLI584
+            .iter()
+            .map(|&(t_ms, agl_ft, msl, vs_fpm, gs, lat, lon, on_ground)| Probe {
+                t_ms,
+                vs_fpm,
+                g_force: 1.0,
+                on_ground,
+                agl_ft,
+                msl_ft: Some(msl),
+                pitch_deg: 5.0,
+                lat: Some(lat + 62.0),
+                lon: Some(lon - 7.0),
+                groundspeed_kt: Some(gs),
+            })
+            .collect()
+    }
+
+    /// Der Simulator meldete fuer diese Landung selbst −789 fpm.
+    #[test]
+    fn ungleichmaessig_empfangene_bilder_fli584() {
+        let alt = messen_mit(&anfrage(fli584()), REGELN_FASSUNG_3).unwrap();
+        assert!((-960.0..=-950.0).contains(&alt.vs_at_edge_fpm.unwrap()), "Gegenprobe: Fassung 3 las {:?}", alt.vs_at_edge_fpm);
+        let neu = messen(&anfrage(fli584())).unwrap();
+        assert!((neu.vs_at_edge_fpm.unwrap() + 789.0).abs() < 8.0, "{:?}", neu.vs_at_edge_fpm);
+        assert_eq!(neu.vs_at_edge_quelle, "hoehenkurve");
+        let (g, e) = (neu.vs_gelaende_fpm.unwrap(), neu.vs_eigensinken_fpm.unwrap());
+        assert!((g + e - neu.vs_at_edge_fpm.unwrap()).abs() < 1.0, "die Aufteilung ergibt die Summe");
+        assert!((-300.0..=-240.0).contains(&g), "2 % Bahnsteigung bei 131 kt sind rund −270 fpm ({g})");
+    }
+
+    /// Sinkflug mit `fpm` nach Osten mit 130 kt, ein Bild alle `bild_ms`,
+    /// abgefragt alle 20 ms; jedes Bild kommt um `verspaetung(nr)` spaeter an.
+    fn mit_weg(fpm: f32, bild_ms: i64, lon0: f64, verspaetung: impl Fn(i64) -> i64) -> Vec<Probe> {
+        let bild = |t: i64| {
+            let m = 130.0 * 0.514_444 * t as f64 / 1000.0;
+            let lon = lon0 + m / (111_194.9 * 48.0_f64.to_radians().cos());
+            Probe {
+                vs_fpm: fpm,
+                g_force: 1.0,
+                on_ground: t >= 0,
+                agl_ft: (fpm as f64 / 60_000.0 * t.min(0) as f64) as f32,
+                pitch_deg: 2.0,
+                lat: Some(48.0),
+                lon: Some((lon + 540.0).rem_euclid(360.0) - 180.0),
+                groundspeed_kt: Some(130.0),
+                ..Default::default()
+            }
+        };
+        (-125_i64..=20)
+            .map(|k| {
+                let t_ms = k * 20;
+                let mut nr = t_ms.div_euclid(bild_ms);
+                while nr * bild_ms + verspaetung(nr) > t_ms {
+                    nr -= 1;
+                }
+                Probe { t_ms, ..bild(nr * bild_ms) }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn streckenuhr_liest_bei_ruckelndem_empfang_die_geflogene_sinkrate() {
+        // Vier Bilder kommen zu spaet, das letzte vor der Kante puenktlich.
+        for lon0 in [11.0, 180.0] {
+            let proben = mit_weg(-400.0, 80, lon0, |nr| match nr {
+                -5 | -2 => 40,
+                -4 | -3 => 60,
+                _ => 0,
+            });
+            let alt = messen_mit(&anfrage(proben.clone()), REGELN_FASSUNG_3).unwrap().vs_at_edge_fpm.unwrap();
+            assert!((alt + 400.0).abs() > 40.0, "Gegenprobe: Empfangszeit liest falsch ({alt})");
+            let neu = messen(&anfrage(proben)).unwrap().vs_at_edge_fpm.unwrap();
+            assert!((neu + 400.0).abs() < 5.0, "Laenge {lon0}: {neu}");
+        }
+    }
+
+    #[test]
+    fn wenige_bilder_verlaengern_das_fenster_bis_zur_grenze() {
+        // 5 Bilder/s: nur eines im festen Fenster.
+        let proben = mit_weg(-400.0, 200, 11.0, |_| 0);
+        assert_eq!(messen_mit(&anfrage(proben.clone()), REGELN_FASSUNG_3).unwrap().vs_at_edge_quelle, "simvar_fallback");
+        let neu = messen(&anfrage(proben)).unwrap();
+        assert_eq!(neu.vs_at_edge_quelle, "hoehenkurve");
+        assert!((neu.vs_at_edge_fpm.unwrap() + 400.0).abs() < 5.0, "{:?}", neu.vs_at_edge_fpm);
+        // 2 Bilder/s: auch bis 700 ms reicht es nicht, das Instrument bleibt.
+        let zu_wenig = messen(&anfrage(mit_weg(-400.0, 500, 11.0, |_| 0))).unwrap();
+        assert_eq!(zu_wenig.vs_at_edge_quelle, "simvar_fallback");
+    }
+
+    #[test]
+    fn verlaengertes_fenster_endet_am_frueheren_bodenkontakt() {
+        let mut proben = mit_weg(-400.0, 200, 11.0, |_| 0);
+        for s in proben.iter_mut().filter(|s| (-420..-380).contains(&s.t_ms)) {
+            s.on_ground = true;
+        }
+        assert_eq!(messen(&anfrage(proben)).unwrap().vs_at_edge_quelle, "simvar_fallback");
+    }
+
+    /// Ohne brauchbare Position rechnet Fassung 4 genau wie Fassung 3.
+    #[test]
+    fn ohne_brauchbare_position_gilt_die_empfangszeit() {
+        let mut kaputt: Vec<Vec<Probe>> = vec![fli584(); 5];
+        kaputt[0].iter_mut().for_each(|s| s.lat = None);
+        kaputt[1].iter_mut().for_each(|s| s.lon = Some(f64::NAN));
+        kaputt[2].iter_mut().for_each(|s| s.groundspeed_kt = Some(10.0));
+        let ort = (kaputt[3][0].lat, kaputt[3][0].lon);
+        kaputt[3].iter_mut().for_each(|s| (s.lat, s.lon) = ort); // Position steht
+        kaputt[4].iter_mut().filter(|s| s.t_ms < -200).for_each(|s| s.lat = s.lat.map(|x| x + 0.01)); // Versatz 1,1 km
+        for (i, proben) in kaputt.into_iter().enumerate() {
+            let neu = messen(&anfrage(proben.clone())).unwrap();
+            let alt = messen_mit(&anfrage(proben), REGELN_FASSUNG_3).unwrap();
+            assert_eq!(Messung { messung_fassung: 3, ..neu }, alt, "Fall {i}");
+        }
+    }
+
+    /// So kommt die Probe vom Client (alle Kanaele des Aufsetzfensters).
+    #[test]
+    fn position_kommt_ueber_die_json_schnittstelle_an() {
+        let a = anfrage(fli584());
+        let v: Messung = serde_json::from_str(&messen_json(&serde_json::to_string(&a).unwrap())).unwrap();
+        assert!((v.vs_at_edge_fpm.unwrap() + 789.0).abs() < 8.0, "{:?}", v.vs_at_edge_fpm);
+    }
+
+    /// Landung mit bekannter Wahrheit: `v0` fpm am Kontakt, `dv` fpm/s davor,
+    /// ein Sim-Bild alle `bild_ms`. `empfang` macht aus Sim-Zeit Empfangszeit;
+    /// der Abtaster liest alle 20 ms das zuletzt empfangene Bild.
+    fn fallstrick(v0: f64, dv: f64, bild_ms: i64, empfang: impl Fn(i64) -> i64) -> Vec<Probe> {
+        let bilder: Vec<(i64, Probe)> = (-4000 / bild_ms..=800 / bild_ms)
+            .map(|k| {
+                let sim = k * bild_ms;
+                let t = sim as f64 / 1000.0;
+                let v = v0 + dv * t;
+                let agl = if sim < 0 { 12.0 + (v0 * t + dv * t * t / 2.0) / 60.0 } else { 12.0 };
+                (empfang(sim), Probe {
+                    vs_fpm: v as f32, g_force: 1.0, on_ground: sim >= 0, agl_ft: agl as f32, pitch_deg: 4.0,
+                    lat: Some(50.0 + 70.0 * t / 111_194.9), lon: Some(8.0), groundspeed_kt: Some((70.0 / 0.514_444) as f32),
+                    ..Default::default()
+                })
+            })
+            .collect();
+        let kante = bilder.iter().find(|b| b.1.on_ground).unwrap().0;
+        (-3500_i64..=700)
+            .step_by(20)
+            .filter_map(|t| bilder.iter().rev().find(|b| b.0 - kante <= t).map(|b| Probe { t_ms: t, ..b.1 }))
+            .collect()
+    }
+
+    /// Jeder bekannte Stoerfall gegen die geflogene Sinkrate (FLI 584,
+    /// DLH 9901, vrNEVnl). Die Gerade liest die Mitte ihres Fensters, daher
+    /// der Spielraum fuer `dv`.
+    #[test]
+    fn fallstricke_lesen_die_geflogene_sinkrate() {
+        let zufall = |sim: i64, bis: i64| (sim.wrapping_mul(7_919).wrapping_add(104_729)).rem_euclid(bis.max(1));
+        for v0 in [-90.0, -240.0, -420.0, -780.0] {
+            for dv in [-60.0, 0.0, 90.0] {
+                for bild_ms in [16, 33, 50, 80, 125, 200] {
+                    let faelle: Vec<(&str, Vec<Probe>)> = vec![
+                        ("glatt", fallstrick(v0, dv, bild_ms, |s| s)),
+                        ("Empfang zittert", fallstrick(v0, dv, bild_ms, |s| s + zufall(s, 90))),
+                        ("Bild steht vor dem Kontakt", fallstrick(v0, dv, bild_ms, |s| if (-450..-20).contains(&s) { s.max(-20) } else { s })),
+                        ("Stau, dann Schwall", fallstrick(v0, dv, bild_ms, |s| if (-900..-300).contains(&s) { -300 } else { s })),
+                        ("Simulator laeuft langsamer", fallstrick(v0, dv, bild_ms, |s| s * 14 / 10)),
+                        ("Simulator holt auf", fallstrick(v0, dv, bild_ms, |s| s * 7 / 10)),
+                    ];
+                    for (name, proben) in faelle {
+                        let m = messen(&anfrage(proben)).unwrap();
+                        let vs = m.vs_at_edge_fpm.unwrap() as f64;
+                        let spielraum = 12.0 + dv.abs() * 0.5;
+                        assert!((vs - v0).abs() <= spielraum, "{name}: v0 {v0}, dv {dv}, Bild {bild_ms} ms: {vs}");
+                        // Steht das Bild, bleiben ab 125 ms Bildabstand teils
+                        // nur zwei Bilder: Dann traegt das Instrument.
+                        let zu_wenig = matches!(name, "Bild steht vor dem Kontakt" | "Stau, dann Schwall") && bild_ms >= 125;
+                        assert!(zu_wenig || m.vs_at_edge_quelle == "hoehenkurve", "{name}, {bild_ms} ms: {}", m.vs_at_edge_quelle);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Steht nur die Hoehe, waehrend das Flugzeug weiterfliegt, ist der
+    /// Hoehenkanal kaputt: Dann traegt das Instrument, nie die zu weiche Kurve.
+    #[test]
+    fn stehende_hoehe_bei_laufender_position_liest_das_instrument() {
+        let mut proben = fallstrick(-420.0, 0.0, 20, |s| s);
+        let stand = proben.iter().find(|p| p.t_ms == -260).unwrap().agl_ft;
+        proben.iter_mut().filter(|p| (-260..0).contains(&p.t_ms)).for_each(|p| p.agl_ft = stand);
+        let m = messen(&anfrage(proben)).unwrap();
+        assert_eq!(m.vs_at_edge_quelle, "simvar_fallback");
+        assert!((m.vs_at_edge_fpm.unwrap() + 420.0).abs() < 2.0);
+    }
+
+    /// Ein Versetzen im Simulator (Sprung um 5 km) macht die Strecke
+    /// unbrauchbar: Es gilt die Empfangszeit wie in Fassung 3.
+    #[test]
+    fn versetzen_schaltet_die_streckenuhr_ab() {
+        let mut proben = fallstrick(-300.0, 0.0, 33, |s| s);
+        proben.iter_mut().filter(|p| p.t_ms < -200).for_each(|p| p.lat = p.lat.map(|l| l + 0.05));
+        let a = anfrage(proben);
+        let (neu, alt) = (messen(&a).unwrap(), messen_mit(&a, REGELN_FASSUNG_3).unwrap());
+        assert_eq!(neu.vs_at_edge_fpm, alt.vs_at_edge_fpm);
+    }
+
+    /// UAE 159: Faengt der Pilot in der Bildluecke ab, zaehlt der Kontakt mit.
+    #[test]
+    fn luecke_vor_dem_kontakt_rechnet_bis_zum_kontakt() {
+        // Der letzte Weg kam erst mit dem Kontaktbild an.
+        let mut proben = fallstrick(-200.0, 550.0, 40, |s| s);
+        let stand = *proben.iter().find(|p| p.t_ms == -400).unwrap();
+        proben.iter_mut().filter(|p| (-400..0).contains(&p.t_ms)).for_each(|p| *p = Probe { t_ms: p.t_ms, ..stand });
+        let m = messen(&anfrage(proben)).unwrap();
+        // Beginn der Luecke −420 fpm, Kontakt −200; davor noch steiler.
+        let vs = m.vs_at_edge_fpm.unwrap();
+        assert_eq!(m.vs_at_edge_quelle, "hoehenkurve");
+        assert!((-420.0..=-200.0).contains(&vs), "{vs}");
+    }
+
+    /// Pruefer-Befund 2: 600 fpm bis zuletzt, in der Luecke aufgesetzt. Die
+    /// Gerade bis zum Kontaktbild laese rund −280.
+    #[test]
+    fn kontakt_mitten_in_der_luecke_liest_das_instrument() {
+        let mut proben = fallstrick(-600.0, 0.0, 100, |t| t);
+        proben.retain(|s| s.on_ground || s.t_ms < -200);
+        for s in proben.iter_mut().filter(|s| !s.on_ground) {
+            s.agl_ft -= 2.5;
+        }
+        let m = messen(&anfrage(proben)).unwrap();
+        assert_eq!(m.vs_at_edge_quelle, "simvar_fallback", "{m:?}");
+        assert!(m.vs_at_edge_fpm.unwrap() < -550.0, "{m:?}");
+    }
+
+    /// Pruefer-Befund 1: Das Abfang-Ende rechnet auf den Lesungen, die
+    /// Streckenuhr aendert daran nichts.
+    #[test]
+    fn abfangen_unveraendert_durch_die_streckenuhr() {
+        let abfang = |m: Messung| (m.peak_vs_pre_flare_fpm, m.vs_at_flare_end_fpm, m.flare_reduction_fpm, m.flare_dvs_dt_fpm_per_sec, m.flare_quality_score, m.flare_detected, m.msfs);
+        for bild_ms in [30, 60, 80, 100] {
+            let a = anfrage(fallstrick(-300.0, 100.0, bild_ms, |t| t));
+            let (neu, alt) = (messen(&a).unwrap(), messen_mit(&a, REGELN_FASSUNG_3).unwrap());
+            assert_eq!(abfang(neu), abfang(alt), "{bild_ms} ms");
+        }
+    }
+
+    /// Ein stehendes Bild wird vielfach gelesen und zaehlt trotzdem einmal.
+    #[test]
+    fn ein_bild_eine_stimme() {
+        let einmal = fallstrick(-300.0, 90.0, 50, |s| s);
+        let mut vielfach = Vec::new();
+        for p in &einmal {
+            vielfach.push(*p);
+            if (-300..-240).contains(&p.t_ms) {
+                vielfach.extend(std::iter::repeat_n(*p, 30));
+            }
+        }
+        let (a, b) = (messen(&anfrage(einmal)).unwrap(), messen(&anfrage(vielfach)).unwrap());
+        assert_eq!(a.vs_at_edge_fpm, b.vs_at_edge_fpm);
     }
 }

@@ -659,7 +659,7 @@
       "alignment": "Wo und wie gerade du aufgesetzt hast: seitlicher Versatz zur Mittellinie — gemessen an der Bahnbreite, denn dieselben Meter wiegen auf einer schmalen Bahn schwerer — und die Abweichung deines Steuerkurses von der Bahnachse. Bewertet wird die schlechtere der beiden Größen. Seitenwind wird angerechnet: der Vorhaltewinkel, den der Wind erzwingt, kostet keine Punkte (höchstens 5°, der von Airbus und der Flight Safety Foundation genannte vertretbare Restwinkel). Angezeigt wird immer dein gemessener Winkel, die Gutschrift steht als „XW“ daneben. Die Gutschrift rechnet mit dem Seitenwind bezogen auf die Bahnachse, die Kachel „Seitenwind“ daneben mit dem Wind bezogen auf die Flugzeugnase. Beide Zahlen stimmen — sie beziehen sich nur auf verschiedene Richtungen, und zwischen diesen liegt genau der Vorhaltewinkel.",
       "runway_discipline": "Bahndisziplin: wie weit dein äußeres Rad beim Ausrollen vom Bahnrand entfernt blieb. Mittig (bis 75 % der halben Bahnbreite) volle Punkte, weiter außen 85, am Rand 55, mit Rädern daneben 20, über das Bahnende hinaus (Overrun) 0. Neben der Bahn oder Overrun kostet 30 Punkte der Gesamtnote.",
       "touchdown_point": "Wo du aufgesetzt hast, gemessen ab der Schwelle. Bis 150 m um die Zielmarkierung (Aim-Point) volle Punkte, sonst in der Aufsetzzone 85, bis zur Hälfte der landbaren Bahn 55, dahinter 25. Vor der Schwelle aufgesetzt: 0 Punkte und 30 Punkte Abzug von der Gesamtnote.",
-      "abfangen": "Wie lange es vom Durchgang durch 50 ft bis zum Aufsetzen gedauert hat. Linienflugzeuge: bis 10 s volle Punkte, bis 12 s 80, bis 15 s 50, darüber 25. Kleinflugzeuge, Bizjets und andere nicht als Linienflugzeug geführte Muster: 16 / 20 / 24 s; ist kein Muster bekannt, gelten die Linienwerte. Steigt das Flugzeug dabei mit mehr als 50 fpm wieder (Ballooning), höchstens 50. Ist dieser Teil der schwächste, kostet er unter 75 Punkten 5 und unter 45 Punkten 10 Punkte der Gesamtnote."
+      "abfangen": "Wie lange es vom Durchgang durch 50 ft bis zum Aufsetzen gedauert hat. Linienflugzeuge: bis 10 s volle Punkte, bis 12 s 80, bis 15 s 50, darüber 25. Kleinflugzeuge, Bizjets und andere nicht als Linienflugzeug geführte Muster: 16 / 20 / 24 s; ist kein Muster bekannt, gelten die Linienwerte. Wird die Sinkrate dabei um weniger als 35 % abgebaut und setzt das Flugzeug härter als 250 fpm auf, gibt es gleitend Abzug: bis 15 % und ab 350 fpm höchstens 50 Punkte. Bei flachem Anflug (unter 150 fpm in 50 ft) gilt das nicht. Steigt das Flugzeug dabei mit mehr als 50 fpm wieder (Ballooning), höchstens 50. Ist dieser Teil der schwächste, kostet er unter 75 Punkten 5 und unter 45 Punkten 10 Punkte der Gesamtnote."
     },
     "rat": {
       "smooth_touchdown": "Butterweich aufgesetzt",
@@ -721,6 +721,8 @@
       "off_pavement": "⚠ Neben die befestigte Fläche",
       "overrun": "⚠ Über das Bahnende hinaus",
       "flare_normal": "Abfangen im üblichen Rahmen",
+      "flare_kaum": "Kaum abgefangen",
+      "flare_wenig": "Wenig abgefangen",
       "flare_lang": "Langes Abfangen",
       "flare_sehr_lang": "Sehr langes Abfangen",
       "flare_zu_lang": "⚠ Viel zu langes Abfangen",
@@ -787,6 +789,8 @@
       "off_pavement": "Das äußere Rad hat die befestigte Fläche verlassen. Beim Ausrollen die Mittellinie aktiv halten; nach dem Aufsetzen zuerst die Richtung, dann die Bremsen.",
       "overrun": "Über das Bahnende hinausgerollt. Hier stimmt die Kette aus Aufsetzpunkt, Anfluggeschwindigkeit und Bremseinsatz nicht — die Bahnlänge vor dem Anflug gegen das Landegewicht prüfen und im Zweifel durchstarten.",
       "flare_normal": "Vom 50-ft-Durchgang bis zum Aufsetzen im üblichen Rahmen (Linienflugzeug bis 10 s, Kleinflugzeug oder Bizjet bis 16 s).",
+      "flare_kaum": "Die Sinkrate wurde zwischen 50 ft und Aufsetzen um weniger als 20 % abgebaut. Rechtzeitig und gleichmäßig ziehen (Airbus: 30–40 ft), bei steigender Bahn etwas früher.",
+      "flare_wenig": "Die Sinkrate wurde zwischen 50 ft und Aufsetzen um weniger als 35 % abgebaut. Etwas früher oder kräftiger ziehen.",
       "flare_lang": "Etwas lang abgefangen (Linienflugzeug 10–12 s, Kleinflugzeug oder Bizjet 16–20 s ab 50 ft). Den Flare nicht strecken: Airbus und Boeing fliegen das Flugzeug in der Aufsetzzone auf die Bahn — ein weiches Aufsetzen ist nicht das Ziel.",
       "flare_sehr_lang": "Sehr lang abgefangen (Linienflugzeug 12–15 s, Kleinflugzeug oder Bizjet 20–24 s ab 50 ft). Dabei setzt über die Hälfte der Flüge hinter der Aufsetzzone auf. Flare später beginnen (Airbus: 30–40 ft), Schub rechtzeitig auf Leerlauf.",
       "flare_zu_lang": "Viel zu lang abgefangen (Linienflugzeug über 15 s, Kleinflugzeug oder Bizjet über 24 s ab 50 ft). Flare später beginnen und Schub rechtzeitig auf Leerlauf; die Dauer zählt auch dann, wenn der Aufsetzpunkt noch in der Aufsetzzone liegt.",
@@ -805,6 +809,7 @@
     },
     "skipped_label": "nicht bewertet",
     "skipped_reason": {
+      "simulator_ruckelt": "Simulator zu stark geruckelt — nicht bewertet.",
       "anflug_nicht_gemessen": "Anflug im 1000-ft-Gate nicht gemessen (zu wenige Messpunkte) — keine Bewertung, aber auch keine Bestnote: 3 Punkte Abzug von der Gesamtnote.",
       "anflug_partial": "Anflug nur teilweise stabil (Stable Gate nicht erreicht) — die Streuung war nicht messbar, das Urteil gilt trotzdem: 5 Punkte Abzug von der Gesamtnote.",
       "anflug_unstable": "Anflug instabil (Stable Gate verfehlt) — die Streuung war nicht messbar, das Urteil gilt trotzdem: 15 Punkte Abzug von der Gesamtnote.",
@@ -841,6 +846,7 @@
       "kein_streckenbezug": "Rundflug oder sehr kurze Strecke — ohne brauchbare Plandistanz gibt es keinen Vergleich (kein Abzug)."
     },
     "warn": {
+      "simulator_ruckelt": "⚠ Simulator hat geruckelt — die Note bleibt, die Landung war schwerer zu steuern",
       "anflug_partial": "⚠ Anflug nur teilweise stabil (Stable Gate nicht erreicht)",
       "anflug_unstable": "⚠ Anflug instabil (Stable Gate verfehlt)",
       "anflug_nicht_gemessen": "⚠ Anflug im Gate nicht gemessen — 3 Punkte Abzug",
@@ -1041,7 +1047,7 @@
       "impact_g_500ms": "Peak-G nach Touchdown (500 ms)",
       "impact_g_1000ms": "Peak-G nach Touchdown (1 s)",
       "trace_caption": "Momentaufnahmen aus dem Touchdown-Buffer — nicht Score-Basis, nur zur Veranschaulichung des Verlaufs.",
-      "score_basis_hint_hoehenkurve": "Ausgleichsgerade über die letzte Drittelsekunde des Höhenverlaufs — Basis für den Sinkraten-Sub-Score (Engineering-Standard nach FAR 25.473).",
+      "score_basis_hint_hoehenkurve": "Ausgleichsgerade über die letzte Drittelsekunde des Höhenverlaufs (bei wenigen Bildern bis 0,7 s) — Basis für den Sinkraten-Sub-Score (Engineering-Standard nach FAR 25.473).",
       "score_basis_hint_simvar_fallback": "Rückfall auf den Sinkgeschwindigkeitsmesser: die Höhenspur war hier nicht auswertbar (zu wenige Messpunkte oder zeitweise eingefroren).",
       "quelle": {
         "hoehenkurve": "Höhenverlauf",
@@ -1447,6 +1453,11 @@
       "bahn_im_anhang": "Die Bahn-Grafik mit Aufsetzpunkt, Rollspur und Kennzahlen steht auf den Querformat-Seiten am Ende des Berichts."
     },
     "ov_mixed_versions": "Die Kurve unten zeigt Landungen von vor und nach der Umstellung der Sinkraten-Messung (v1.6.3) nebeneinander — ein Sprung darin ist zu erwarten und kein Fehler.",
+    "ruckler": {
+      "titel": "Nicht bewertbar — Simulator hat zu stark geruckelt",
+      "text": "Kurz vor dem Aufsetzen kamen zu wenige Bilder vom Simulator. Eingaben wirken dann verzögert, das Flugzeug lässt sich nicht mehr sauber steuern. Deshalb gibt es für diese Landung keine Note. Die Messwerte stehen weiter unten.",
+      "wert": "{{rate}} Bilder je Sekunde · längster Hänger {{haenger}} ms"
+    },
     "nicht_bewertbar": {
       "titel": "Landung erkannt — Aufzeichnung unvollständig",
       "text": "Im Aufsetzmoment fehlen Messwerte, deshalb gibt es für diese Landung keine Bewertung. Das sagt nichts über die Landung selbst — sie wurde nur nicht vollständig aufgezeichnet.",
@@ -1732,10 +1743,11 @@
       "dauer": "Dauer ab 50 ft",
       "dauer_hint": "Zeit vom Durchgang durch 50 ft über dem Aufsetzpunkt bis zum Aufsetzen. Wer im Abfangen wieder über 50 ft steigt, startet die Uhr nicht neu — erst ein Steigen über 100 ft (Durchstarten) tut das. Zählt zur Note (Teil „Abfangen“): Linienflugzeug bis 10 s voll, über 12 s deutlicher Abzug; Kleinflugzeug oder Bizjet bis 16 s voll.",
       "teil_wert": "{{s}} s ab 50 ft",
+      "teil_wert_abbau": "{{p}} % abgebaut · {{s}} s ab 50 ft",
       "vs": "Sinkrate 50 ft → Aufsetzen",
-      "vs_hint": "Sinkrate beim Durchgang durch 50 ft (Messwert des Simulators) und am ersten Bodenkontakt (wie bewertet: aus der Höhenkurve, ist sie nicht auswertbar, vom Simulator).",
+      "vs_hint": "Sinkrate beim Durchgang durch 50 ft und am ersten Bodenkontakt, beide ohne die Steigung der Bahn. Fällt die Bahn, zählt fürs Abfangen die weichere Annäherung an den Boden. Die bewertete Sinkrate oben enthält die Steigung und kann deshalb abweichen. Bei älteren Flügen steht hier der bewertete Wert.",
       "reduktion": "Abgebaute Sinkrate",
-      "reduktion_hint": "Um so viel hat der Flare die Sinkrate zwischen 50 ft und Aufsetzen verringert (positiv = abgebaut) — Differenz der beiden Werte darüber, die aus verschiedenen Quellen stammen. Nur Einordnung.",
+      "reduktion_hint": "Um so viel hat der Flare die Sinkrate zwischen 50 ft und Aufsetzen verringert (positiv = abgebaut). Weniger als 35 % kosten bei einem Aufsetzen über 250 fpm im Teil „Abfangen“ gleitend Punkte, höchstens bis auf 50.",
       "beginn": "Flare-Beginn",
       "beginn_hint": "Höhe, ab der die Sinkrate um mindestens 50 fpm unter den 50-ft-Wert zurückging. Airbus empfiehlt rund 30 ft (A320-Familie) bzw. 40 ft (A321, Großraum). Nur Einordnung.",
       "schweben": "Schweben",
@@ -1916,7 +1928,7 @@
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
     "neu_verstanden": "Verstanden",
-    "neu_text": "PMDG 737 und 777: AeroACARS kann die Cockpit-Daten (Autopilot, V-Speeds, Klappen) jetzt für dich freischalten. Einmal zustimmen genügt, eingetragen wird, sobald MSFS beendet ist. Gilt für alle Ausführungen in MSFS 2020 und 2024. Den Schalter findest du unter Einstellungen → Plugins. PMDG 737: Die Klappenstufe richtet sich jetzt nach dem Klappenzeiger im Cockpit. Vorher stand sie bei manchen Flügen falsch. Kabine: Die Ansage zum Aussteigen fällt nach kurzem Rollweg nicht mehr aus. Dafür brauchst du AeroACARS 3.3.13."
+    "neu_text": "Landebewertung: Die Sinkrate beim Aufsetzen wird jetzt genauer gemessen, auch wenn der Simulator ungleichmäßig Bilder liefert. Abfangen: Die volle Punktzahl gibt es nur noch, wenn du die Sinkrate vor dem Aufsetzen auch deutlich verringerst. Bei weichen Anflügen ändert sich nichts. MSFS ruckelt: Kommen kurz vor dem Aufsetzen weniger als 5 Bilder pro Sekunde an, gibt es keine Note, weil sich das Flugzeug dann nicht mehr sauber steuern lässt. Bei leichtem Ruckeln bleibt die Note und ein Hinweis steht dabei. Die seitliche Lage auf der Bahn wird jetzt auch bei Mustern wie Falcon 8X und Global Express bewertet. Bereits eingereichte Flüge bleiben, wie sie sind. Für alles zusammen brauchst du AeroACARS 3.3.15."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",

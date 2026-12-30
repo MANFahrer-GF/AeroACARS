@@ -784,7 +784,7 @@ export const BERICHTIGUNGS_FALL = {
       "ANFLUG TEILWEISE STABIL"
     ],
     "sinkrate": "-1262 fpm",
-    "score_basis": "Bewertete SinkrateScore-Basis-1262 fpmQuelle:Höhenverlaufhärtester Kontakt (Nr. 1)Ausgleichsgerade über die letzte Drittelsekunde des Höhenverlaufs — Basis für den Sinkraten-Sub-Score (Engineering-Standard nach FAR 25.473).",
+    "score_basis": "Bewertete SinkrateScore-Basis-1262 fpmQuelle:Höhenverlaufhärtester Kontakt (Nr. 1)Ausgleichsgerade über die letzte Drittelsekunde des Höhenverlaufs (bei wenigen Bildern bis 0,7 s) — Basis für den Sinkraten-Sub-Score (Engineering-Standard nach FAR 25.473).",
     "zusatz": ["Gemessen 4.80 G in X-Plane. Die Punkteskala ist auf den gedämpften MSFS-Wert geeicht, deshalb wird für die Punkte der Anteil über 1 G umgerechnet: 1 G + 3.80 G × 0.4346 = 2.65 G.", "3 Bodenkontakte: Aufsetzen und 2 Hopser"],
     "hopser": "2 · 40 PTS"
   },

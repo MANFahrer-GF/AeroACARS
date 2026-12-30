@@ -1234,6 +1234,9 @@ struct FlightStats {
     /// Landung gesetzt hat oder ob dort noch die des vorigen
     /// Aufsetzens steht (Touch-and-Go, Hopser).
     sim_referenz_vor_aufsetzen: Option<f32>,
+    /// Erster Bodenkontakt, ab dem das Fenster fuer den Sim-Latch laeuft
+    /// (`sim_referenz_fuehren`). Leer, solange geflogen wird.
+    sim_referenz_kontakt_at: Option<DateTime<Utc>>,
     /// v1.6.9 — die vom Simulator selbst gemeldete Aufsetzgeschwindigkeit
     /// (MSFS `PLANE TOUCHDOWN NORMAL VELOCITY`). Reine Gegenprobe fuer den
     /// Landebericht, fliesst in keine Bewertung ein. X-Plane: None.
@@ -2222,6 +2225,9 @@ struct FlightStats {
     /// und ohne sie fehlte nach einer Wiederaufnahme die Teilnote samt Deckel
     /// beim Einreichen. Zurückgesetzt wie `landing_analysis` (Touch-and-Go).
     abfangen_gesichert: Option<landing_scoring::abfangen::Abfangen>,
+    /// Bildtakt vor dem Aufsetzen (Ruckel-Regel des Moduls), gesichert und
+    /// zurueckgesetzt wie `abfangen_gesichert`.
+    bildtakt: Option<landing_scoring::bildtakt::Bildtakt>,
     /// Pruefer-Fund 2 (12.11.2026): Die Aufsetz-Messung lief, waehrend der
     /// Stand des Flugs fehlte (`messung_quelle` `ohne_pin`) — die Note bleibt
     /// dann „vorlaeufig“ (`bewertung::bewerten_fuer`). Ueberlebt den Neustart,

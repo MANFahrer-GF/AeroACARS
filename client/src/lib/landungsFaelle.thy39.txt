@@ -401,7 +401,7 @@ Score-Basis
 fpm
 Quelle:
 Höhenverlauf
-Ausgleichsgerade über die letzte Drittelsekunde des Höhenverlaufs — Basis für den Sinkraten-Sub-Score (Engineering-Standard nach FAR 25.473).
+Ausgleichsgerade über die letzte Drittelsekunde des Höhenverlaufs (bei wenigen Bildern bis 0,7 s) — Basis für den Sinkraten-Sub-Score (Engineering-Standard nach FAR 25.473).
 Sinkrate bei 50 ft:
 -649 fpm
 · Flare hat Sinkrate um 603 fpm reduziert

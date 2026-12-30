@@ -1013,6 +1013,8 @@ fn build_pirep_notes_mit(
                 verdict.label.to_uppercase(),
                 verdict.numeric
             );
+        } else if bewertung.is_some_and(|b| b.ruckelt) {
+            let _ = writeln!(s, "  Grade         — (Simulator ruckelte zu stark, keine Landenote)");
         }
         // P-4.40 (Kap. 4.5): Herkunft der Note, wenn nicht das Paketmodul
         // gerechnet hat. Beim Modulfehler steht das Feld „Landing Score“ leer.

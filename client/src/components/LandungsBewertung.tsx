@@ -918,6 +918,20 @@ export function subScoresAusDatensatz(r: LandingRecord): SubScore[] {
 // sucht.
 export function NichtBewertbarKasten({ record }: { record: LandingRecord }) {
   const { t } = useTranslation();
+  // 30.12.2026: Der Simulator hat zu stark geruckelt — Entscheidung des
+  // Bewertungsmoduls (`bildtakt.rs`), die Anzeige gibt sie nur weiter.
+  const ruckler = record.sub_scores?.find((s) => s.skipped && s.reason === "simulator_ruckelt");
+  if (record.landung_nicht_bewertbar == null && ruckler) {
+    return (
+      <div className="landing-nicht-bewertbar" role="status" data-testid="simulator-ruckelt">
+        <div className="landing-nicht-bewertbar__titel">{t("landing.ruckler.titel")}</div>
+        <div className="landing-nicht-bewertbar__text">{t("landing.ruckler.text")}</div>
+        <div className="landing-nicht-bewertbar__zahlen">
+          {t("landing.ruckler.wert", ruckler.value_params ?? {})}
+        </div>
+      </div>
+    );
+  }
   if (record.landung_nicht_bewertbar == null) return null;
   return (
     <div className="landing-nicht-bewertbar" role="status">

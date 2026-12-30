@@ -406,6 +406,9 @@ pub(crate) struct LandungsBewertung {
     pub status: &'static str,
     /// Fassung des rechnenden Moduls; `None` bei `modulfehler`.
     pub fassung: Option<u32>,
+    /// Keine Note, weil der Simulator zu stark ruckelte (Entscheidung des
+    /// Moduls, `bildtakt.rs`).
+    pub ruckelt: bool,
 }
 
 /// `None`, solange es keinen Aufsetzer gibt. Seit P-4.10 nur noch fuer Tests
@@ -446,7 +449,10 @@ fn landungs_bewertung_aus(
             grade: letter_grade(numeric),
         }
     });
-    Some(LandungsBewertung { verdict, status, fassung })
+    let ruckelt = bewertet.as_ref().is_some_and(|(a, _)| {
+        a.teilnoten.iter().any(|t| t.skipped && t.reason.as_deref() == Some(landing_scoring::bildtakt::SIMULATOR_RUCKELT))
+    });
+    Some(LandungsBewertung { verdict, status, fassung, ruckelt })
 }
 
 /// Die EINE Modulrechnung einer Einreichung: Eingabe und Ergebnis zusammen
@@ -651,6 +657,20 @@ fn gespeicherte_rechnung(stats: &FlightStats, effective_arr_icao: &str, pin_jetz
 /// `landing_score` geloescht wurde; dann haette die Kanonik ebenfalls `None`.
 fn touchdown_payload_note(stats: &FlightStats) -> (Option<String>, Option<String>, Option<String>) {
     touchdown_note_felder(stats.landung_bewertung.as_ref())
+}
+
+/// `score` und `simulator_ruckelt` des Touchdown-Payloads: Ruckelte der
+/// Simulator zu stark, reist keine Touchdown-Klasse als Ersatznote mit,
+/// sondern der Grund (Pruefer 30.12.2026).
+fn touchdown_payload_klasse(stats: &FlightStats) -> (Option<i32>, Option<serde_json::Value>) {
+    if !stats.landung_bewertung.is_some_and(|b| b.ruckelt) {
+        return (stats.landing_score.map(|s| s.numeric()), None);
+    }
+    let grund = stats.bildtakt.map_or_else(
+        || serde_json::json!({}),
+        |b| serde_json::json!({ "rate": format!("{:.1}", b.bilder_pro_s), "haenger": b.haenger_ms.to_string() }),
+    );
+    (None, Some(grund))
 }
 
 /// Vermerk fuer Notiz und Meldung, wenn die Note nicht „endgueltig“ ist.
@@ -1241,7 +1261,7 @@ fn muster_fuer_landung<'a>(stats: &'a FlightStats, buchung_icao: &'a str) -> Opt
 /// Aufsetzpunkt = erster Kontakt mit Aufprallbeweis (auch wenn er abprallte),
 /// Landerate und G = haertester Kontakt, Hopser ueber die ganze Episode,
 /// Instrumentenpaar an der Kante (Messfassung 3). Altbestand bleibt.
-const SCORE_ALGORITHMUS_VERSION: u8 = 28;
+const SCORE_ALGORITHMUS_VERSION: u8 = 29;
 
 /// Die beiden Ziele einer Landung — geplant und eingereicht.
 ///
@@ -1397,6 +1417,7 @@ fn scoring_eingang(
         // 05.10.2026: Abfangen über die Höhe, gemessen beim Aufsetzen
         // (`abfangen_messen`). Fehlt es (Altbestand), gibt es die Achse nicht.
         abfangen: abfangen_aus_analyse(stats),
+        bildtakt: stats.bildtakt,
         ..Default::default()
     }
 }

@@ -700,6 +700,8 @@ struct PersistedFlightStats {
     /// Warnungen", obwohl der Touchdown die echten Werte trug.
     #[serde(default)]
     abfangen_gesichert: Option<landing_scoring::abfangen::Abfangen>,
+    #[serde(default)]
+    bildtakt: Option<landing_scoring::bildtakt::Bildtakt>,
     /// Siehe `FlightStats::messung_ohne_pin`.
     #[serde(default)]
     messung_ohne_pin: bool,
@@ -1055,6 +1057,7 @@ impl PersistedFlightStats {
             pause_total_duration_secs: stats.pause_total_duration_secs,
             pause_segments: stats.pause_segments.clone(),
             abfangen_gesichert: stats.abfangen_gesichert.clone(),
+            bildtakt: stats.bildtakt,
             messung_ohne_pin: stats.messung_ohne_pin,
             approach_runway_changed_late: stats.approach_runway_changed_late,
             approach_stall_warning_count: stats.approach_stall_warning_count,
@@ -1373,6 +1376,7 @@ impl PersistedFlightStats {
         stats.pause_total_duration_secs = self.pause_total_duration_secs;
         stats.pause_segments = self.pause_segments;
         stats.abfangen_gesichert = self.abfangen_gesichert;
+        stats.bildtakt = self.bildtakt;
         stats.messung_ohne_pin = self.messung_ohne_pin;
         stats.approach_runway_changed_late = self.approach_runway_changed_late;
         stats.approach_stall_warning_count = self.approach_stall_warning_count;

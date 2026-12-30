@@ -2192,6 +2192,7 @@ fn spawn_position_streamer(app: AppHandle, flight: Arc<ActiveFlight>, client: Cl
                             // aus demselben Aufruf. Die Webapp leitet nichts mehr ab.
                             let (payload_score_label, payload_score_grade, payload_bewertung_status) =
                                 touchdown_payload_note(&stats);
+                            let (payload_score, payload_ruckelt) = touchdown_payload_klasse(&stats);
                             aeroacars_mqtt::TouchdownPayload {
                                 landung_nicht_bewertbar: landung_nicht_bewertbar_json(&stats),
                                 // v1.7.15: die Bahn-Herkunft — EINE
@@ -2255,7 +2256,8 @@ fn spawn_position_streamer(app: AppHandle, flight: Arc<ActiveFlight>, client: Cl
                                 // die der Recorder und die Webapp gebaut sind. Den
                                 // Composite propagiert der Recorder separat aus der
                                 // PIREP-Zeile in die Spalte `landing_score`.
-                                score: stats.landing_score.map(|s| s.numeric()),
+                                score: payload_score,
+                                simulator_ruckelt: payload_ruckelt,
                                 // v0.20.0: das EINGEFRORENE Urteil zum Composite —
                                 // Klasse und Note, wie der Client sie zeigt. Die
                                 // Webapp leitete das Wort bisher selbst aus einer

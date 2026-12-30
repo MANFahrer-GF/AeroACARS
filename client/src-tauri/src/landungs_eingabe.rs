@@ -1183,7 +1183,7 @@ mod tests {
         assert_eq!(d["eingabe"]["meta"]["art"], "landung");
         assert_eq!(d["eingabe"]["meta"]["input_sha256"].as_str().unwrap().len(), 64);
         assert_eq!(d["eingabe"]["eingang"]["landung"]["vs_fpm"], -200.0);
-        assert_eq!(d["ergebnis"]["fassung"], 28);
+        assert_eq!(d["ergebnis"]["fassung"], 29);
         assert_eq!(d["ergebnis"]["bewertung_status"], "endgueltig");
         assert!(d["fenster"]["proben"].as_array().unwrap().is_empty());
         assert_eq!(d["eingabe"]["herkunft"], h);

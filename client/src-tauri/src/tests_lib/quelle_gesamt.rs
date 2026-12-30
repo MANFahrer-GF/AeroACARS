@@ -517,6 +517,15 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// `lib_persistenz.rs`); `revision_vor_versand_sichern` meldet nach dem Flugende keinen
 /// Fehler mehr. Der Bahn-Nachtrag (Sichern, Ablegen, Senden) laeuft als Ganzes neben dem Takt,
 /// `nachtrag_vermerken` laesst eine inzwischen neuere Zuordnung offen. Tests `neben_speicher_tests::*`.
+/// — plus Landebewertung 30.12.2026 (FLI 584): `sim_referenz_fuehren` in `lib_aufsetz_abtaster.rs`
+/// haelt den Simulatorwert dieser Landung statt des ersten Kontakts (Feld `sim_referenz_kontakt_at`,
+/// alter Block in `lib_phasen_takt.rs` entfernt), `mess_anfrage` gibt Position und Tempo mit,
+/// `eigensinken_am_aufsetzen` in `lib_anflug_forensik_kabine.rs`. Tests `sim_referenz_tests::*`,
+/// `abfangen_verdrahtung_tests::eigenes_sinken_entscheidet_ueber_die_abfangnote`.
+/// Dazu die Ruckel-Regel: Feld `bildtakt` (Messung, Sicherung, Eingabe der Bewertung), Test
+/// `abfangen_verdrahtung_tests::ruckelnder_simulator_kommt_bis_zur_note`.
+/// Pruefer Runde 2: `touchdown_payload_klasse` (Grund statt Touchdown-Klasse), `ruckelt` in
+/// `LandungsBewertung`, Notizzeile, Kabine bleibt still.
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -527,4 +536,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "d27ba7b9adefc881af9fdccd127e3c63530e249f69f73ce42a826d2776646744";
+const HASH_VOR_DER_ZERLEGUNG: &str = "582241fb98173fcd2dcc25e2fe427a650d9f9dac8667c7f38977406f17b7a794";

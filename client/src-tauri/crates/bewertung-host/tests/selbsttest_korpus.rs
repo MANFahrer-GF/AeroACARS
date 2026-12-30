@@ -137,6 +137,8 @@ fn je_simulator_mindestens_20_und_alle_sonderfaelle() {
         "sonderfall_landung_verloren",
         "sonderfall_bodenbezug_9ft",
         "sonderfall_g_ohne_ema",
+        "sonderfall_ruckelt_keine_note",
+        "sonderfall_ruckelt_hinweis",
     ] {
         assert!(namen.iter().any(|x| x.contains(fall)), "Sonderfall {fall} fehlt");
     }

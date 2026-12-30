@@ -387,6 +387,9 @@ fn mess_anfrage(
                 agl_ft: s.agl_ft,
                 msl_ft: s.msl_ft,
                 pitch_deg: s.pitch_deg,
+                lat: Some(s.lat),
+                lon: Some(s.lon),
+                groundspeed_kt: Some(s.groundspeed_kt),
             })
             .collect(),
         parameter,
@@ -1120,6 +1123,9 @@ fn compute_landing_analysis_episode(
             obj.insert("flare_vs_source".into(), json!(h.flare_vs_source));
             obj.insert("peak_vs_pre_flare_fpm_raw".into(), json!(h.peak_vs_pre_flare_fpm_raw));
             obj.insert("vs_at_flare_end_fpm_raw".into(), json!(h.vs_at_flare_end_fpm_raw));
+        }
+        if let Some(b) = &messung.bildtakt {
+            obj.insert("bildtakt".into(), json!(b));
         }
         obj.insert("messung_quelle".into(), json!(messung_quelle));
         obj.insert("messung_fassung".into(), json!(messung.messung_fassung));

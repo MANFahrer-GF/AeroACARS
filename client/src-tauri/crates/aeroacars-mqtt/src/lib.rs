@@ -760,6 +760,11 @@ pub struct TouchdownPayload {
     /// (Untersuchung 12.09.2026, CFG 2090).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub landung_nicht_bewertbar: Option<serde_json::Value>,
+    /// Gesetzt, wenn der Simulator fuer eine Note zu stark ruckelte: Bilder je
+    /// Sekunde (`rate`) und laengster Haenger in ms (`haenger`). `score`
+    /// bleibt dann leer; die Messwerte gelten.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub simulator_ruckelt: Option<serde_json::Value>,
     /// v0.7.19 (QS-R2 Finding 1): PIREP-ID damit Korrektur-Events
     /// (TouchdownAccidentOverride) den exakten Touchdown-Row in der
     /// Webapp-DB targeten koennen. `skip_serializing_if=None` damit
