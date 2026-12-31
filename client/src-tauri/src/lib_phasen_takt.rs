@@ -1853,47 +1853,6 @@ fn step_flight_at(
                     None
                 };
 
-                // v1.6.9: die Referenz des Simulators separat festhalten,
-                // unabhaengig davon, welcher Kandidat unten gewinnt. MSFS
-                // meldet mit `PLANE TOUCHDOWN NORMAL VELOCITY` seine eigene
-                // Aufsetzgeschwindigkeit; ueber 537 Landungen ohne Hopser
-                // liegt unsere Hoehenkurve dagegen im Median +4 fpm (also
-                // unverzerrt), streut aber deutlich — 45 % innerhalb 50 fpm,
-                // 70 % innerhalb 100 fpm. Der Wert wird NUR angezeigt und
-                // geht in keine Punktzahl ein; er ist die erste unabhaengige
-                // Gegenprobe, die wir ueberhaupt haben. X-Plane liefert
-                // nichts Vergleichbares, dort bleibt das Feld leer.
-                //
-                // v1.6.10 (Nachgang zur Messung): NUR einen frisch
-                // gesetzten Wert nehmen. Der SimVar ist ein Latch — er
-                // behaelt nach einem Touch-and-Go den Wert des vorigen
-                // Aufsetzens, bis der Simulator ihn ueberschreibt. Und
-                // das dauert: gemessen ueber 658 MSFS-Landungen kommt der
-                // neue Wert im Median erst 0,29 s nach dem Aufsetzen an,
-                // in 10 % der Faelle sogar erst nach 3 s. Wer im Moment
-                // des Aufsetzens einfach liest, was dasteht, bekommt bei
-                // 8 % der Landungen die Zahl der VORIGEN Landung — und
-                // stellt sie dem Piloten als Referenz hin.
-                //
-                // Deshalb: den Stand vor dem Aufsetzen merken und erst
-                // eine Aenderung uebernehmen. Aendert er sich nicht,
-                // bleibt das Feld leer statt falsch. (Dasselbe macht das
-                // Werkzeug von Arderos, dort mit einem 2-Sekunden-Fenster;
-                // unsere Messung sagt, dass 2 s zu kurz waeren.)
-                // Wert seit v3: bundle/grenzwerte/abgabe.json -> sim_referenz_fenster_s (v2.1.24: 4)
-                if stats.landing_sim_referenz_fpm.is_none() {
-                    if let Some(kandidat) = negative_only(snap.touchdown_vs_fpm) {
-                        let frisch = !sim_aufsetzwert_veraltet(&stats, snap);
-                        let im_fenster = stats
-                            .landing_at
-                            .map(|td| (now - td).num_seconds() <= crate::grenzwerte::grenzwerte().abgabe.sim_referenz_fenster_s.wert)
-                            .unwrap_or(true);
-                        if frisch && im_fenster {
-                            stats.landing_sim_referenz_fpm = Some(kandidat);
-                        }
-                    }
-                }
-
                 // ⚠ EINE Entscheidung fuer Wert UND Quelle.
                 //
                 // Bis v1.7.12 standen hier ZWEI Ketten: eine, die den

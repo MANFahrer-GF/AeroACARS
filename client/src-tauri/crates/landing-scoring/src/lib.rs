@@ -22,6 +22,7 @@ pub mod anflug_urteil;
 pub mod anflug_wind;
 pub mod aufsetz_messung;
 pub mod belag;
+pub mod bildtakt;
 /// „Zeiten gegen Flugplan" — Plan (SimBrief) und Ist, nur Anzeige.
 pub mod flugzeiten;
 pub mod gate;
@@ -361,6 +362,10 @@ pub struct LandingScoringInput {
     /// 05.10.2026: Abfangen über die Höhe (`abfangen::messen`). `None` =
     /// keine Messung (Altbestand) — dann gibt es die Achse nicht.
     pub abfangen: Option<abfangen::Abfangen>,
+    /// Bildtakt vor dem Aufsetzen, nur MSFS (`bildtakt::messen`). `None` =
+    /// nicht gemessen (aelterer Client), dann gilt keine Ruckel-Regel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bildtakt: Option<bildtakt::Bildtakt>,
     /// v0.7.17 (N-002): ICAO type designator des geflogenen
     /// Aircraft (z.B. "A320", "B738", "C172"). Wird vom `sub_rollout`-
     /// Score genutzt um die Bahn-Auslastung-Schwellen aircraft-
@@ -712,6 +717,9 @@ pub fn compute_sub_scores(input: &LandingScoringInput) -> Vec<SubScoreEntry> {
     // Die Zahlen selbst bleiben im Payload und in der Anzeige erhalten;
     // sie sind interessant, nur eben keine Note. Der Test
     // `compute_sub_scores_never_emits_loadsheet` haelt das fest.
+
+    // Zuletzt: Ruckelt der Simulator zu stark, zaehlt das Aufsetzen nicht.
+    bildtakt::anwenden(input.bildtakt.as_ref(), &mut out);
 
     out
 }
@@ -1927,6 +1935,7 @@ mod tests {
         LandingScoringInput {
             // v1.9.16: auch das Anflug-Urteil gehoert zum vollen Eingang.
             anflug: anflug_urteil::AnflugWerte::default(),
+            bildtakt: Some(bildtakt::Bildtakt { bilder_pro_s: 30.0, haenger_ms: 40 }),
             diverted: None,
             // v1.7.32: echte Werte, damit der Waechter auch die
             // Gutschrift-Zweige der OFP-Achse durchlaeuft.

@@ -130,11 +130,26 @@ fn abfangen_in_analyse(
             // Aufsetzfenster unzureichend → keine Zahl statt einer, die der
             // Kopf nicht zeigt (QS 06.10.2026, Runde 4).
             .filter(|v| landing_rate_is_plausible(*v) && stats.landung_abdeckung_fehlt.is_none()),
-    );
+    )
+    .mit_eigensinken(eigensinken_am_aufsetzen(analysis));
     if let (Some(obj), Ok(v)) = (analysis.as_object_mut(), serde_json::to_value(&abfangen)) {
         obj.insert("abfangen".to_string(), v);
     }
     abfangen
+}
+
+/// Der Bildtakt, den die Aufsetz-Messung ins Analyse-JSON gelegt hat.
+fn bildtakt_aus_analyse(analysis: &serde_json::Value) -> Option<landing_scoring::bildtakt::Bildtakt> {
+    serde_json::from_value(analysis.get("bildtakt")?.clone()).ok()
+}
+
+/// Eigenes Sinken am Aufsetzen ohne Bahnsteigung. Traegt das Instrument die
+/// Bewertung, ist es selbst schon dieser Wert.
+fn eigensinken_am_aufsetzen(analysis: &serde_json::Value) -> Option<f32> {
+    let feld = |k: &str| analysis.get(k).and_then(|v| v.as_f64()).map(|v| v as f32);
+    feld("vs_eigensinken_fpm").or_else(|| {
+        (analysis.get("vs_at_edge_quelle").and_then(|v| v.as_str()) == Some("simvar_fallback")).then(|| feld("vs_at_edge_fpm")).flatten()
+    })
 }
 
 /// Wie lange vom ersten 50-ft-Durchgang (im letzten Anflug) bis zum

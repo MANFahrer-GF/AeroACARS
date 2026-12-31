@@ -659,7 +659,7 @@
       "alignment": "Where and how straight you touched down: lateral offset from the centreline — measured against runway width, because the same metres weigh heavier on a narrow runway — and how far your heading deviated from the runway axis. The worse of the two sets the score. Crosswind is credited: the crab angle the wind requires costs no points (up to 5°, the acceptable residual drift named by Airbus and the Flight Safety Foundation). The angle shown is always your measured one, with the credit given as \"XW\" beside it. The credit uses the crosswind relative to the runway axis, while the “Crosswind” tile beside it uses the wind relative to the aircraft nose. Both figures are correct — they simply refer to different directions, and the crab angle is exactly what lies between them.",
       "runway_discipline": "Runway discipline: how far your outer wheel stayed from the runway edge during the rollout. Centred (up to 75% of the half-width) full points, further out 85, at the edge 55, wheels off the runway 20, past the runway end (overrun) 0. Off the runway or an overrun costs 30 points of the overall score.",
       "touchdown_point": "Where you touched down, measured from the threshold. Within 150 m of the aiming point marking full points, otherwise inside the touchdown zone 85, up to half of the landing distance available 55, beyond that 25. Touched down before the threshold: 0 points and 30 points off the overall score.",
-      "abfangen": "How long it took from passing 50 ft to touchdown. Airliners: up to 10 s full points, up to 12 s 80, up to 15 s 50, beyond that 25. Light aircraft, business jets and other types not listed as airliners: 16 / 20 / 24 s; if the type is unknown, the airliner values apply. If the aircraft climbs again at more than 50 fpm (ballooning), at most 50. If this is the weakest part, below 75 points it costs 5 and below 45 points 10 points of the overall score."
+      "abfangen": "How long it took from passing 50 ft to touchdown. Airliners: up to 10 s full points, up to 12 s 80, up to 15 s 50, beyond that 25. Light aircraft, business jets and other types not listed as airliners: 16 / 20 / 24 s; if the type is unknown, the airliner values apply. If the sink rate is reduced by less than 35 % and the aircraft touches down harder than 250 fpm, points are taken off gradually: up to 15 % and from 350 fpm at most 50 points. This does not apply to shallow approaches (below 150 fpm at 50 ft). If the aircraft climbs again at more than 50 fpm (ballooning), at most 50. If this is the weakest part, below 75 points it costs 5 and below 45 points 10 points of the overall score."
     },
     "rat": {
       "smooth_touchdown": "Butter-smooth touchdown",
@@ -721,6 +721,8 @@
       "off_pavement": "⚠ Off the paved surface",
       "overrun": "⚠ Past the end of the runway",
       "flare_normal": "Flare within the usual range",
+      "flare_kaum": "Hardly any flare",
+      "flare_wenig": "Weak flare",
       "flare_lang": "Long flare",
       "flare_sehr_lang": "Very long flare",
       "flare_zu_lang": "⚠ Far too long flare",
@@ -787,6 +789,8 @@
       "off_pavement": "The outboard wheel left the paved surface. Actively hold the centreline through the rollout; after touchdown, direction first, brakes second.",
       "overrun": "Rolled out past the end of the runway. The chain of touchdown point, approach speed and braking does not add up here — check runway length against landing weight before the approach, and go around if in doubt.",
       "flare_normal": "From crossing 50 ft to touchdown within the usual range (airliner up to 10 s, light aircraft or business jet up to 16 s).",
+      "flare_kaum": "The sink rate was reduced by less than 20 % between 50 ft and touchdown. Flare in time and smoothly (Airbus: 30–40 ft), slightly earlier on an upsloping runway.",
+      "flare_wenig": "The sink rate was reduced by less than 35 % between 50 ft and touchdown. Flare slightly earlier or more firmly.",
       "flare_lang": "A rather long flare (airliner 10–12 s, light aircraft or business jet 16–20 s from 50 ft). Do not prolong the flare: Airbus and Boeing fly the aircraft onto the runway in the touchdown zone — a smooth touchdown is not the goal.",
       "flare_sehr_lang": "A very long flare (airliner 12–15 s, light aircraft or business jet 20–24 s from 50 ft). More than half of such flights touch down beyond the touchdown zone. Start the flare later (Airbus: 30–40 ft) and bring thrust to idle in time.",
       "flare_zu_lang": "Far too long a flare (airliner over 15 s, light aircraft or business jet over 24 s from 50 ft). Start the flare later and bring thrust to idle in time; the duration counts even if the touchdown is still inside the touchdown zone.",
@@ -805,6 +809,7 @@
     },
     "skipped_label": "not scored",
     "skipped_reason": {
+      "simulator_ruckelt": "Simulator stuttered too much — not scored.",
       "anflug_nicht_gemessen": "Approach not measured in the 1000 ft gate (too few samples) — not scored, but no top score either: 3 points off the overall score.",
       "anflug_partial": "Approach only partly stable (stable gate not met) — the scatter could not be measured, the verdict still applies: 5 points off the overall score.",
       "anflug_unstable": "Unstable approach (stable gate missed) — the scatter could not be measured, the verdict still applies: 15 points off the overall score.",
@@ -841,6 +846,7 @@
       "kein_streckenbezug": "Scenic flight or very short leg — without a usable planned distance there is nothing to compare (no penalty)."
     },
     "warn": {
+      "simulator_ruckelt": "⚠ Simulator stuttered — the grade stands, the landing was harder to control",
       "anflug_partial": "⚠ Approach only partly stable (stable gate not met)",
       "anflug_unstable": "⚠ Unstable approach (stable gate missed)",
       "anflug_nicht_gemessen": "⚠ Approach not measured in the gate — 3 points off",
@@ -1041,7 +1047,7 @@
       "impact_g_500ms": "Peak G post-touchdown (500 ms)",
       "impact_g_1000ms": "Peak G post-touchdown (1 s)",
       "trace_caption": "Snapshots from the touchdown buffer — not the score basis, only to visualize the trend.",
-      "score_basis_hint_hoehenkurve": "Best-fit line across the final third of a second of the height trace — basis for the sink-rate sub-score (engineering standard per FAR 25.473).",
+      "score_basis_hint_hoehenkurve": "Best-fit line across the final third of a second of the height trace (up to 0.7 s when there are few frames) — basis for the sink-rate sub-score (engineering standard per FAR 25.473).",
       "score_basis_hint_simvar_fallback": "Fallback to the vertical speed indicator: the height trace was not usable here (too few samples, or frozen for a while).",
       "quelle": {
         "hoehenkurve": "Height trace",
@@ -1447,6 +1453,11 @@
       "bahn_im_anhang": "The runway diagram with touchdown point, rollout track and key figures is on the landscape pages at the end of the report."
     },
     "ov_mixed_versions": "The chart below shows landings from before and after the sink-rate measurement changed (v1.6.3) side by side — a step in it is expected and not an error.",
+    "ruckler": {
+      "titel": "Not scorable — the simulator stuttered too much",
+      "text": "Shortly before touchdown too few frames arrived from the simulator. Inputs then take effect late and the aircraft can no longer be controlled properly. This landing therefore gets no grade. The measured values are still shown below.",
+      "wert": "{{rate}} frames per second · longest freeze {{haenger}} ms"
+    },
     "nicht_bewertbar": {
       "titel": "Landing detected — recording incomplete",
       "text": "Measurements are missing at the moment of touchdown, so this landing is not scored. That says nothing about the landing itself — it simply was not fully recorded.",
@@ -1732,10 +1743,11 @@
       "dauer": "Time from 50 ft",
       "dauer_hint": "Time from crossing 50 ft above the touchdown point to touchdown. Climbing back above 50 ft during the flare does not restart the clock — only climbing above 100 ft (go-around) does. Counts towards the grade (part “Flare”): airliner full points up to 10 s, clear deduction above 12 s; light aircraft or business jet full points up to 16 s.",
       "teil_wert": "{{s}} s from 50 ft",
+      "teil_wert_abbau": "{{p}} % reduced · {{s}} s from 50 ft",
       "vs": "Sink rate 50 ft → touchdown",
-      "vs_hint": "Sink rate when crossing 50 ft (simulator reading) and at first ground contact (as graded: from the height curve, if it cannot be evaluated, from the simulator).",
+      "vs_hint": "Sink rate when crossing 50 ft and at first ground contact, both without the runway slope. On a downsloping runway the flare uses the softer closure with the ground. The graded sink rate above includes the slope and may therefore differ. Older flights show the graded value here.",
       "reduktion": "Sink rate reduced",
-      "reduktion_hint": "How much the flare reduced the sink rate between 50 ft and touchdown (positive = reduced) — the difference of the two values above, which come from different sources. For context only.",
+      "reduktion_hint": "How much the flare reduced the sink rate between 50 ft and touchdown (positive = reduced). Less than 35 % gradually costs points in part “Flare” when touching down harder than 250 fpm, at most down to 50.",
       "beginn": "Flare start",
       "beginn_hint": "Height at which the sink rate had dropped at least 50 fpm below the 50 ft value. Airbus recommends about 30 ft (A320 family) or 40 ft (A321, widebodies). For context only.",
       "schweben": "Floating",
@@ -1916,7 +1928,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "PMDG 737 and 777: AeroACARS can now enable the cockpit data (autopilot, V-speeds, flaps) for you. Agree once and the entry is made as soon as MSFS is closed. Works for every version in MSFS 2020 and 2024. You find the switch under Settings → Plugins. PMDG 737: the flap setting now follows the flap gauge in the cockpit. On some flights it was wrong before. Cabin: the disembarking announcement is no longer skipped after a short taxi. You need AeroACARS 3.3.13 for this."
+    "neu_text": "Landing score: the sink rate at touchdown is now measured more accurately, even when the simulator delivers frames unevenly. Flare: you only get full points if you clearly reduce the sink rate before touchdown. Nothing changes for gentle approaches. MSFS stutters: if fewer than 5 frames per second arrive just before touchdown, there is no score, because the aircraft can no longer be controlled properly. With slight stuttering the score stays and a note is shown. The lateral position on the runway is now also scored for types such as the Falcon 8X and Global Express. Flights already filed stay as they are. You need AeroACARS 3.3.15 for all of this."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",

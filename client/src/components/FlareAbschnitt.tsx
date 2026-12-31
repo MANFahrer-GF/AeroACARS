@@ -26,6 +26,12 @@ export function FlareAbschnitt({ record }: { record: LandingRecord }) {
 function AbfangenNeu({ record }: { record: LandingRecord }) {
   const { t } = useTranslation();
   const a = record.abfangen!;
+  // Derselbe Wert, mit dem Reduktion und Teilnote rechnen: das weichere aus
+  // eigenem Sinken und Annäherung (`sinken_am_ende` in abfangen.rs).
+  const vsAufsetzen =
+    a.vs_aufsetzen_eigen_fpm != null && a.vs_aufsetzen_fpm != null
+      ? Math.max(a.vs_aufsetzen_eigen_fpm, a.vs_aufsetzen_fpm)
+      : (a.vs_aufsetzen_eigen_fpm ?? a.vs_aufsetzen_fpm);
   return (
     <section className="landing-section landing-section--flare">
       <h3>{t("landing.abfangen.titel")}</h3>
@@ -46,7 +52,7 @@ function AbfangenNeu({ record }: { record: LandingRecord }) {
               </dt>
               <dd>
                 {fmtNumber(a.vs_50ft_fpm, 0, "fpm")}
-                {a.vs_aufsetzen_fpm != null && <> → {fmtNumber(a.vs_aufsetzen_fpm, 0, "fpm")}</>}
+                {vsAufsetzen != null && <> → {fmtNumber(vsAufsetzen, 0, "fpm")}</>}
               </dd>
             </div>
           )}

@@ -2044,6 +2044,12 @@ fn reaktion_schritt(
             notiz(&mut stats.kabinen_lauf, "reaktion", None, None, serde_json::json!({ "grund": "modulfehler", "art": serde_json::Value::Null }));
             return ReaktionTun::Nichts;
         }
+        // Zu stark geruckelt: Hopser und Aufsetzen gelten nicht als bewertet.
+        if p.simulator_ruckelt.is_some() {
+            stats.kabinen_lauf.reaktion.entschieden = true;
+            notiz(&mut stats.kabinen_lauf, "reaktion", None, None, serde_json::json!({ "grund": "simulator_ruckelt", "art": serde_json::Value::Null }));
+            return ReaktionTun::Nichts;
+        }
         let note = p.score_grade.clone().unwrap_or_default();
         let hopser = p.bounce_count.unwrap_or(0) > 0;
         let ziel = p.airport.clone().filter(|z| !z.is_empty()).unwrap_or_else(|| e.ziel_geplant.to_string());
@@ -8497,6 +8503,17 @@ mod reaktion_tests {
             assert!(st.kabinen_lauf.reaktion.einsatz.is_none());
             assert_eq!(notizen(&st)[0].1["grund"], "modulfehler");
         }
+    }
+
+    /// Zu stark geruckelt = keine Note: auch ein Hopser raunt dann nicht.
+    #[test]
+    fn simulator_ruckelte_kabine_bleibt_still() {
+        let mut st = stats("J", Some(150), Some(""), 1);
+        st.kabine_landung.as_mut().unwrap().simulator_ruckelt = Some(serde_json::json!({ "rate": "3.4" }));
+        let mut z = Vec::new();
+        assert_eq!(schritt(&mut st, eingang(AUFSETZEN_MS + 9_000, "CFG", [0.0; 3]), &mut z), ReaktionTun::Nichts);
+        assert!(st.kabinen_lauf.reaktion.einsatz.is_none());
+        assert_eq!(notizen(&st)[0].1["grund"], "simulator_ruckelt");
     }
 
     #[test]

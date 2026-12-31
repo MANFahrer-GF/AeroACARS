@@ -1,0 +1,250 @@
+{
+  "ausgabe": {
+    "fassung": 29,
+    "teilnoten": [
+      {
+        "key": "landing_rate",
+        "score": 100,
+        "points": 100,
+        "band": "good",
+        "label_key": "landing.sub.landing_rate",
+        "value": "-214 fpm",
+        "rationale_key": "landing.rat.firm_positive_touchdown",
+        "tip_key": "landing.tip.firm_positive_touchdown",
+        "skipped": false,
+        "warning": "simulator_ruckelt"
+      },
+      {
+        "key": "g_force",
+        "score": 100,
+        "points": 100,
+        "band": "good",
+        "label_key": "landing.sub.g_force",
+        "value": "1.18 G",
+        "rationale_key": "landing.rat.smooth_g",
+        "tip_key": "landing.tip.smooth_g",
+        "skipped": false,
+        "messwert": 1.1849952
+      },
+      {
+        "key": "bounces",
+        "score": 100,
+        "points": 100,
+        "band": "good",
+        "label_key": "landing.sub.bounces",
+        "value": "0",
+        "rationale_key": "landing.rat.clean_set",
+        "tip_key": "landing.tip.clean_set",
+        "skipped": false
+      },
+      {
+        "key": "stability",
+        "score": 100,
+        "points": 100,
+        "band": "good",
+        "label_key": "landing.sub.stability",
+        "value": "σ 75 fpm / 0.9°",
+        "rationale_key": "landing.rat.very_stable",
+        "tip_key": "landing.tip.very_stable",
+        "skipped": false,
+        "gate": [
+          {
+            "key": "gleitpfad",
+            "stufe": "gut",
+            "wert": 0.55,
+            "gut_unter": 1
+          },
+          {
+            "key": "fahrt",
+            "stufe": "gut",
+            "wert": 0.38648057,
+            "gut_unter": 5
+          },
+          {
+            "key": "querneigung",
+            "stufe": "gut",
+            "wert": 0.8625103,
+            "gut_unter": 3
+          },
+          {
+            "key": "ruck",
+            "stufe": "gut",
+            "wert": 9.9700985,
+            "gut_unter": 100
+          },
+          {
+            "key": "sinken",
+            "stufe": "gut"
+          },
+          {
+            "key": "konfiguration",
+            "stufe": "gut"
+          }
+        ]
+      },
+      {
+        "key": "rollout",
+        "score": 100,
+        "points": 100,
+        "band": "good",
+        "label_key": "landing.sub.runway_discipline",
+        "value": "3.9 m Versatz · äußeres Rad 8.2 m von der Mitte · Rand +16.8 m",
+        "rationale_key": "landing.rat.centered",
+        "tip_key": "landing.tip.centered",
+        "skipped": false,
+        "value_key": "landing.wert.bahn_versatz",
+        "value_params": {
+          "aussen": "8.2",
+          "rand": "+16.8",
+          "versatz": "3.9"
+        }
+      },
+      {
+        "key": "alignment",
+        "score": 100,
+        "points": 100,
+        "band": "good",
+        "label_key": "landing.sub.alignment",
+        "value": "4 m · 1°",
+        "rationale_key": "landing.rat.aligned_on_centerline",
+        "tip_key": "landing.tip.aligned_on_centerline",
+        "skipped": false,
+        "messwert": 0.15940015
+      },
+      {
+        "key": "touchdown_point",
+        "score": 85,
+        "points": 85,
+        "band": "good",
+        "label_key": "landing.sub.touchdown_point",
+        "value": "666 m · Ziel 400 m · Δ +266 m",
+        "rationale_key": "landing.rat.in_tdz",
+        "tip_key": "landing.tip.in_tdz",
+        "skipped": false,
+        "value_key": "landing.wert.td_ziel",
+        "value_params": {
+          "delta": "+266",
+          "td": "666",
+          "ziel": "400"
+        }
+      },
+      {
+        "key": "abfangen",
+        "score": 50,
+        "points": 50,
+        "band": "ok",
+        "label_key": "landing.sub.abfangen",
+        "value": "12.5 s ab 50 ft",
+        "rationale_key": "landing.rat.flare_sehr_lang",
+        "tip_key": "landing.tip.flare_sehr_lang",
+        "skipped": false,
+        "messwert": 12.5,
+        "value_key": "landing.abfangen.teil_wert",
+        "value_params": {
+          "s": "12.5"
+        }
+      }
+    ],
+    "gesamt": 87,
+    "deckel": "teil_mittel_abfangen_abzug",
+    "landungs_abzug": [
+      "teil_mittel_abfangen",
+      5
+    ],
+    "anflug_abzug": null,
+    "gesamt_wort": "acceptable",
+    "gesamt_buchstabe": "B+",
+    "anflug_urteil": "stable",
+    "grenzen": {
+      "vs_fpm": [
+        200,
+        400,
+        600,
+        1000
+      ],
+      "g": [
+        1.2,
+        1.4,
+        1.7,
+        2.1
+      ]
+    }
+  },
+  "eingabe": {
+    "landung": {
+      "abfangen": {
+        "beginn_hoehe_ft": 36,
+        "dauer_ab_50ft_s": 12.5,
+        "grund_ohne_werte": null,
+        "max_vs_fpm": 2,
+        "reduktion_fpm": 302,
+        "schweben_m": 0,
+        "schweben_s": 0,
+        "vs_50ft_fpm": -516,
+        "vs_aufsetzen_fpm": -213.8885955810547
+      },
+      "actual_trip_burn_kg": 3677.906494140625,
+      "aim_point_m": 400,
+      "aircraft_icao": "A319",
+      "airport_source": "runway_match",
+      "anflug": {
+        "bank_stddev_deg": 0.8625103235244751,
+        "excessive_sink": false,
+        "gleitpfad_dots": 0.550000011920929,
+        "ias_stddev_kt": 0.38648056983947754,
+        "ias_stddev_unter_500_kt": null,
+        "spaetes_final_rechtzeitig": null,
+        "stable_config": true,
+        "stable_config_500": null,
+        "vs_jerk_fpm": 9.970098495483398
+      },
+      "approach_bank_stddev_deg": 0.8625103235244751,
+      "approach_vs_stddev_fpm": 75.24214935302734,
+      "bahn_achsen_abweichung_grad": -0.16581043645379046,
+      "bahn_achsen_groesster_betrag_m": 4,
+      "bahn_achsen_kreuzt_mitte": false,
+      "bahn_geometrie_aus_szenerie": true,
+      "bahn_max_querversatz_m": 3.922087613050989,
+      "bahn_overrun_m": null,
+      "bahn_proben": 69,
+      "bounce_count": 0,
+      "diverted": false,
+      "durchstarts": 0,
+      "fahrwerk_spurweite_m": 7.59,
+      "flare_quality_score": null,
+      "fuel_efficiency_pct": null,
+      "geflogene_strecke_nm": 701.0074462890625,
+      "landing_float_distance_m": 666.33544921875,
+      "landing_groundspeed_kt": 116.20677947998047,
+      "landing_heading_true_deg": 51.9898681640625,
+      "landing_wind_direction_deg": 349.99365234375,
+      "landing_wind_speed_kt": 2.0003867149353027,
+      "light_bounce_count": 0,
+      "nicht_konventionell": false,
+      "peak_g_load": 1.2036614418029785,
+      "plan_strecke_nm": null,
+      "planned_burn_kg": 4639,
+      "planned_tow_kg": 58295,
+      "planned_zfw_kg": 50746,
+      "pre_displaced_threshold": false,
+      "rollout_distance_m": 887.6237182617188,
+      "runway_displaced_threshold_ft": 0,
+      "runway_geometry_trusted": true,
+      "runway_length_m": 3002.584716796875,
+      "runway_match_centerline_offset_m": 3.9839837551116943,
+      "runway_match_icao": "EDDL",
+      "runway_match_ident": "05R",
+      "runway_surface": "CONC",
+      "runway_true_course_deg": 52.6870002746582,
+      "runway_width_m": 49.98720169067383,
+      "scored_g_load": 1.184995174407959,
+      "td_distance_from_threshold_m": 666.3354239831941,
+      "tdz_end_m": 900,
+      "vs_fpm": -213.8885955810547,
+      "bildtakt": {
+        "bilder_pro_s": 6.9,
+        "haenger_ms": 300
+      }
+    }
+  }
+}

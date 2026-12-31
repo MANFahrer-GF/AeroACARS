@@ -659,7 +659,7 @@
       "alignment": "Dove e quanto dritto hai toccato: scostamento laterale dalla linea centrale — misurato sulla larghezza della pista, perché gli stessi metri pesano di più su una pista stretta — e quanto la tua prua si discosta dall'asse pista. Fa punteggio la peggiore delle due. Il vento al traverso viene riconosciuto: l'angolo di deriva imposto dal vento non costa punti (fino a 5°, il valore residuo accettabile indicato da Airbus e dalla Flight Safety Foundation). L'angolo mostrato è sempre quello misurato, con il credito indicato accanto come «XW». Il credito usa il vento al traverso riferito all'asse pista, mentre il riquadro «Vento al traverso» accanto usa il vento riferito al muso. Entrambi i valori sono corretti — si riferiscono solo a direzioni diverse, e fra queste sta esattamente l'angolo di deriva.",
       "runway_discipline": "Disciplina di pista: quanto la ruota esterna è rimasta lontana dal bordo pista durante il rullaggio. Al centro (fino al 75% della semilarghezza) punteggio pieno, più all'esterno 85, al bordo 55, ruote fuori pista 20, oltre la fine pista (overrun) 0. Fuori pista o overrun costano 30 punti del punteggio totale.",
       "touchdown_point": "Dove hai toccato, misurato dalla soglia. Entro 150 m dal segnale di mira (aiming point) punteggio pieno, altrimenti nella zona di contatto 85, fino a metà della distanza di atterraggio disponibile 55, oltre 25. Contatto prima della soglia: 0 punti e 30 punti in meno sul voto complessivo.",
-      "abfangen": "Quanto tempo è passato dal passaggio a 50 ft al contatto. Aerei di linea: fino a 10 s punteggio pieno, fino a 12 s 80, fino a 15 s 50, oltre 25. Aerei leggeri, business jet e altri tipi non classificati come aerei di linea: 16 / 20 / 24 s; se il tipo non è noto valgono i valori degli aerei di linea. Se l’aereo risale a più di 50 fpm (ballooning), al massimo 50. Se è la parte più debole, sotto 75 punti costa 5 e sotto 45 punti 10 punti del voto complessivo."
+      "abfangen": "Quanto tempo è passato dal passaggio a 50 ft al contatto. Aerei di linea: fino a 10 s punteggio pieno, fino a 12 s 80, fino a 15 s 50, oltre 25. Aerei leggeri, business jet e altri tipi non classificati come aerei di linea: 16 / 20 / 24 s; se il tipo non è noto valgono i valori degli aerei di linea. Se il rateo di discesa si riduce di meno del 35 % e il contatto è più duro di 250 fpm, i punti calano gradualmente: fino al 15 % e da 350 fpm al massimo 50 punti. Non vale per gli avvicinamenti piatti (sotto 150 fpm a 50 ft). Se l’aereo risale a più di 50 fpm (ballooning), al massimo 50. Se è la parte più debole, sotto 75 punti costa 5 e sotto 45 punti 10 punti del voto complessivo."
     },
     "rat": {
       "smooth_touchdown": "Atterraggio morbidissimo",
@@ -721,6 +721,8 @@
       "off_pavement": "⚠ Fuori dalla superficie pavimentata",
       "overrun": "⚠ Oltre il fine pista",
       "flare_normal": "Richiamata nella norma",
+      "flare_kaum": "Richiamata quasi assente",
+      "flare_wenig": "Richiamata debole",
       "flare_lang": "Richiamata lunga",
       "flare_sehr_lang": "Richiamata molto lunga",
       "flare_zu_lang": "⚠ Richiamata decisamente troppo lunga",
@@ -787,6 +789,8 @@
       "off_pavement": "La ruota esterna ha lasciato la superficie pavimentata. Mantieni attivamente l'asse durante la corsa; dopo il contatto prima la direzione, poi i freni.",
       "overrun": "Corsa oltre il fine pista. Qui la catena punto di contatto, velocità di avvicinamento e frenata non torna — verifica la lunghezza pista rispetto al peso di atterraggio prima dell'avvicinamento e, nel dubbio, riattacca.",
       "flare_normal": "Dal passaggio a 50 ft al contatto nella norma (aereo di linea fino a 10 s, aereo leggero o business jet fino a 16 s).",
+      "flare_kaum": "Il rateo di discesa si è ridotto di meno del 20 % tra 50 ft e il contatto. Richiamare in tempo e con gradualità (Airbus: 30–40 ft), un po’ prima su pista in salita.",
+      "flare_wenig": "Il rateo di discesa si è ridotto di meno del 35 % tra 50 ft e il contatto. Richiamare un po’ prima o con più decisione.",
       "flare_lang": "Richiamata piuttosto lunga (aereo di linea 10–12 s, aereo leggero o business jet 16–20 s da 50 ft). Non prolungare la richiamata: Airbus e Boeing portano l’aereo sulla pista nella zona di contatto — un atterraggio morbido non è l’obiettivo.",
       "flare_sehr_lang": "Richiamata molto lunga (aereo di linea 12–15 s, aereo leggero o business jet 20–24 s da 50 ft). Più della metà di questi voli tocca oltre la zona di contatto. Iniziare la richiamata più tardi (Airbus: 30–40 ft) e portare la spinta al minimo in tempo.",
       "flare_zu_lang": "Richiamata decisamente troppo lunga (aereo di linea oltre 15 s, aereo leggero o business jet oltre 24 s da 50 ft). Iniziare la richiamata più tardi e portare la spinta al minimo in tempo; la durata conta anche se il contatto resta nella zona di contatto.",
@@ -805,6 +809,7 @@
     },
     "skipped_label": "non valutato",
     "skipped_reason": {
+      "simulator_ruckelt": "Il simulatore scattava troppo — non valutato.",
       "anflug_nicht_gemessen": "Avvicinamento non misurato nel gate dei 1000 ft (troppi pochi campioni) — non valutato, ma nemmeno punteggio massimo: 3 punti in meno sul totale.",
       "anflug_partial": "Avvicinamento solo in parte stabile (stable gate non raggiunto) — la dispersione non era misurabile, il giudizio vale comunque: 5 punti in meno sul punteggio totale.",
       "anflug_unstable": "Avvicinamento instabile (stable gate mancato) — la dispersione non era misurabile, il giudizio vale comunque: 15 punti in meno sul punteggio totale.",
@@ -841,6 +846,7 @@
       "kein_streckenbezug": "Volo turistico o tratta molto breve — senza una distanza pianificata utilizzabile non c'è confronto (nessuna penalità)."
     },
     "warn": {
+      "simulator_ruckelt": "⚠ Il simulatore scattava — il voto resta, l’atterraggio era più difficile da controllare",
       "anflug_partial": "⚠ Avvicinamento solo in parte stabile (stable gate non raggiunto)",
       "anflug_unstable": "⚠ Avvicinamento instabile (stable gate mancato)",
       "anflug_nicht_gemessen": "⚠ Avvicinamento non misurato nel gate — 3 punti in meno",
@@ -1041,7 +1047,7 @@
       "impact_g_500ms": "G di picco post-touchdown (500 ms)",
       "impact_g_1000ms": "G di picco post-touchdown (1 s)",
       "trace_caption": "Istantanee dal buffer del touchdown — non base del punteggio, solo per visualizzare l'andamento.",
-      "score_basis_hint_hoehenkurve": "Retta di regressione sull'ultimo terzo di secondo dell'andamento della quota — base per il sotto-punteggio della velocità di discesa (standard ingegneristico secondo FAR 25.473).",
+      "score_basis_hint_hoehenkurve": "Retta di regressione sull'ultimo terzo di secondo dell'andamento della quota (fino a 0,7 s con pochi fotogrammi) — base per il sotto-punteggio della velocità di discesa (standard ingegneristico secondo FAR 25.473).",
       "score_basis_hint_simvar_fallback": "Ripiego sul variometro: qui l'andamento della quota non era utilizzabile (troppo pochi campioni o temporaneamente bloccato).",
       "quelle": {
         "hoehenkurve": "Andamento quota",
@@ -1447,6 +1453,11 @@
       "bahn_im_anhang": "Il diagramma della pista con punto di contatto, traccia di rullaggio e valori chiave si trova nelle pagine orizzontali alla fine del rapporto."
     },
     "ov_mixed_versions": "Il grafico qui sotto mostra affiancati atterraggi precedenti e successivi al cambio di misura della velocità di discesa (v1.6.3): un salto è previsto e non è un errore.",
+    "ruckler": {
+      "titel": "Non valutabile — il simulatore scattava troppo",
+      "text": "Poco prima del contatto sono arrivati troppo pochi fotogrammi dal simulatore. I comandi agiscono in ritardo e l’aereo non è più controllabile con precisione. Per questo l’atterraggio non riceve un voto. I valori misurati restano visibili sotto.",
+      "wert": "{{rate}} fotogrammi al secondo · blocco più lungo {{haenger}} ms"
+    },
     "nicht_bewertbar": {
       "titel": "Atterraggio rilevato — registrazione incompleta",
       "text": "Mancano misurazioni nel momento del contatto, quindi questo atterraggio non viene valutato. Questo non dice nulla sull'atterraggio stesso: semplicemente non è stato registrato per intero.",
@@ -1732,10 +1743,11 @@
       "dauer": "Durata da 50 ft",
       "dauer_hint": "Tempo dal passaggio a 50 ft sopra il punto di contatto al contatto. Risalire sopra 50 ft durante la richiamata non fa ripartire il tempo — solo una risalita sopra 100 ft (riattaccata) lo fa. Conta per il voto (parte “Richiamata”): aereo di linea punteggio pieno fino a 10 s, detrazione netta oltre 12 s; aereo leggero o business jet punteggio pieno fino a 16 s.",
       "teil_wert": "{{s}} s da 50 ft",
+      "teil_wert_abbau": "{{p}} % ridotto · {{s}} s da 50 ft",
       "vs": "Rateo di discesa 50 ft → contatto",
-      "vs_hint": "Rateo di discesa al passaggio a 50 ft (valore del simulatore) e al primo contatto col suolo (come valutato: dalla curva di quota, se non è valutabile, dal simulatore).",
+      "vs_hint": "Rateo di discesa al passaggio a 50 ft e al primo contatto col suolo, entrambi senza la pendenza della pista. Se la pista scende, per la richiamata conta l’avvicinamento più morbido al suolo. Il rateo valutato sopra include la pendenza e può quindi differire. Nei voli più vecchi qui compare il valore valutato.",
       "reduktion": "Rateo ridotto",
-      "reduktion_hint": "Di quanto la richiamata ha ridotto il rateo di discesa tra 50 ft e il contatto (positivo = ridotto) — differenza dei due valori sopra, che provengono da fonti diverse. Solo per contesto.",
+      "reduktion_hint": "Di quanto la richiamata ha ridotto il rateo di discesa tra 50 ft e il contatto (positivo = ridotto). Meno del 35 % costa gradualmente punti nella parte “Richiamata” se il contatto è più duro di 250 fpm, al massimo fino a 50.",
       "beginn": "Inizio richiamata",
       "beginn_hint": "Quota alla quale il rateo era sceso di almeno 50 fpm sotto il valore a 50 ft. Airbus raccomanda circa 30 ft (famiglia A320) o 40 ft (A321, widebody). Solo per contesto.",
       "schweben": "Galleggiamento",
@@ -1916,7 +1928,7 @@
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
     "neu_verstanden": "Ho capito",
-    "neu_text": "PMDG 737 e 777: AeroACARS può ora attivare per te i dati di cockpit (autopilota, V-speed, flap). Basta acconsentire una volta: la voce viene inserita appena MSFS è chiuso. Vale per tutte le versioni in MSFS 2020 e 2024. Trovi l'interruttore in Impostazioni → Plugin. PMDG 737: la posizione dei flap segue ora l'indicatore in cockpit. In alcuni voli prima era sbagliata. Cabina: l'annuncio per lo sbarco non viene più saltato dopo un rullaggio breve. Per questo ti serve AeroACARS 3.3.13."
+    "neu_text": "Valutazione dell'atterraggio: il rateo di discesa al contatto viene ora misurato con più precisione, anche quando il simulatore fornisce i fotogrammi in modo irregolare. Flare: il punteggio pieno arriva solo se riduci chiaramente il rateo di discesa prima del contatto. Per gli avvicinamenti dolci non cambia nulla. MSFS a scatti: se poco prima del contatto arrivano meno di 5 fotogrammi al secondo, non c'è alcun voto, perché l'aereo non è più controllabile in modo pulito. Con scatti leggeri il voto resta e compare un avviso. La posizione laterale sulla pista viene ora valutata anche per modelli come Falcon 8X e Global Express. I voli già inviati restano come sono. Per tutto questo serve AeroACARS 3.3.15."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",

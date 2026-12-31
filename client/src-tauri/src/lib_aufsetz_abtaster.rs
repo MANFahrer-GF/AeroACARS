@@ -103,21 +103,45 @@ fn wieder_weggestiegen(agl_jetzt_ft: f32, am_boden: bool) -> bool {
     !am_boden && agl_jetzt_ft > crate::grenzwerte::grenzwerte().phasen_kern.touch_and_go_agl_threshold_ft.wert
 }
 
-/// Fuehrt den Stand des MSFS-Aufsetzwerts VOR der Landung mit. Erst dieser
-/// Vorher-Wert macht unterscheidbar, ob der Simulator die Zahl fuer DIESE
-/// Landung gesetzt hat oder ob dort noch der vorige Bodenkontakt steht.
+/// Fuehrt den MSFS-Aufsetzwert mit: den Stand VOR der Landung und den Wert
+/// DIESER Landung. Erst der Vorher-Wert macht unterscheidbar, ob der Simulator
+/// die Zahl fuer diese Landung gesetzt hat oder ob dort noch der vorige
+/// Bodenkontakt steht.
 ///
 /// In der Luft zwischen zwei Kontakten eines Hopsers (Puffer haelt noch eine
 /// Bodenprobe) bleibt der Stand stehen: MSFS traegt da schon den ersten
 /// Kontakt DIESER Landung, er darf nicht zum Vorher-Wert werden.
-fn sim_referenz_fuehren(stats: &mut FlightStats, snap: &SimSnapshot) {
-    if snap.on_ground || stats.snapshot_buffer.iter().any(|s| s.on_ground) {
+///
+/// Der Wert dieser Landung ist die erste Aenderung nach dem Kontakt; MSFS
+/// setzt sie bis zu Sekunden spaeter (658 Landungen: Median 0,29 s, 10 % erst
+/// nach 3 s), deshalb das Fenster. In der Luft faellt er weg: Was dort noch
+/// steht, gehoert zu einem frueheren Kontakt. Bis 3.3.14 blieb bei
+/// Platzrunden der Wert des ersten Aufsetzens stehen (GSG 30, UUWW
+/// 22.12.2026: gezeigt −671 fpm, der Simulator meldete −85).
+fn sim_referenz_fuehren(stats: &mut FlightStats, snap: &SimSnapshot, now: DateTime<Utc>) {
+    let erste_bodenprobe = stats.snapshot_buffer.iter().find(|s| s.on_ground).map(|s| s.at).or(snap.on_ground.then_some(now));
+    let Some(erste_bodenprobe) = erste_bodenprobe else {
+        stats.sim_referenz_kontakt_at = None;
+        // Beim Durchstarten erst, wenn die Auswertung dieses Aufsetzers steht.
+        if stats.sampler_touchdown_at.is_none() || stats.touchdown_window_dumped_at.is_some() {
+            stats.landing_sim_referenz_fpm = None;
+        }
+        if let Some(v) = snap.touchdown_vs_fpm.filter(|v| v.is_finite()) {
+            stats.sim_referenz_vor_aufsetzen = Some(v);
+        }
         return;
-    }
-    if let Some(v) = snap.touchdown_vs_fpm.filter(|v| v.is_finite()) {
-        stats.sim_referenz_vor_aufsetzen = Some(v);
+    };
+    // Fest merken: Die aelteste Bodenprobe im 5-s-Puffer wandert beim Rollen mit.
+    let kontakt = *stats.sim_referenz_kontakt_at.get_or_insert(erste_bodenprobe);
+    let im_fenster = (now - kontakt).num_seconds() <= crate::grenzwerte::grenzwerte().abgabe.sim_referenz_fenster_s.wert;
+    if stats.landing_sim_referenz_fpm.is_none() && im_fenster && !sim_aufsetzwert_veraltet(stats, snap) {
+        stats.landing_sim_referenz_fpm = negative_only(snap.touchdown_vs_fpm);
     }
 }
+
+#[cfg(test)]
+#[path = "tests_lib/sim_referenz_tests.rs"]
+mod sim_referenz_tests;
 
 #[cfg(test)]
 #[path = "tests_lib/abheben_tests.rs"]
@@ -863,7 +887,7 @@ fn spawn_touchdown_sampler(app: AppHandle, flight: Arc<ActiveFlight>) {
                     snap.aircraft_title.as_deref(),
                 );
             }
-            sim_referenz_fuehren(&mut stats, &snap);
+            sim_referenz_fuehren(&mut stats, &snap, now);
             diagnose.lock().unwrap_or_else(|e| e.into_inner()).proben += 1;
             if let Some(hz) = snap.sim_bildrate_hz {
                 stats.bildrate_puffer.push_back((now, hz));
@@ -1792,6 +1816,7 @@ fn spawn_touchdown_sampler(app: AppHandle, flight: Arc<ActiveFlight>) {
                 // Teilnote `abfangen` (landing-scoring/src/abfangen.rs).
                 let abfangen = abfangen_in_analyse(&stats, &samples, edge_at, &mut analysis);
                 stats.abfangen_gesichert = Some(abfangen);
+                stats.bildtakt = bildtakt_aus_analyse(&analysis);
                 stats.messung_ohne_pin = analysis.get("messung_quelle").and_then(|v| v.as_str()) == Some("ohne_pin");
                 stats.landing_analysis = Some(analysis.clone());
                 // Codex-Folgefund (adversarial, 05.09.2026, fuenfte Runde):

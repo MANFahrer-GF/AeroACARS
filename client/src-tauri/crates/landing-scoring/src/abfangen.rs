@@ -36,6 +36,19 @@
 //! Die Bahnneigung rechnet `abfangen_messen` im Kern begrenzt heraus; auf
 //! flachen Bahnen ändert das nichts, die Bänder gelten weiter.
 
+//! # Abgebaute Sinkrate (30.12.2026, FLI 584)
+//!
+//! Bis Fassung 28 zaehlte nur die Dauer: Wer gar nicht abfing, war schnell
+//! unten und bekam 100 Punkte. FLI 584 (EKVG) flog mit 552 fpm durch 50 ft
+//! und setzte mit 518 fpm eigenem Sinken auf, „Abfangen im ueblichen Rahmen“.
+//! Gemessen an 743 Landungen ordnet der abgebaute Anteil die Haerte sauber:
+//! unter 20 % im Median −497 bis −588 fpm und rund 1,45 G (57 von 58 ausserhalb
+//! des Zielbands, 43 davon mit vollen Punkten), 20–30 % −464 fpm, ab 50 %
+//! unter −300 fpm. Verglichen wird das eigene Sinken ohne Bahnsteigung; in
+//! 50 ft misst das Instrument ebenso gegen die Meereshoehe. Faellt die Bahn,
+//! zaehlt die kleinere Annaeherung an den Boden: Neigung kostet nie Punkte.
+//! Der Abzug laeuft gleitend, ohne Kante, an der 2 fpm eine Note kosten.
+
 use serde::{Deserialize, Serialize};
 
 use crate::sub_rollout::{category_for_icao, Category};
@@ -59,6 +72,21 @@ pub const BALLOONING_VS_FPM: f32 = 50.0;
 /// NICHT neu (QS 06.10.2026: mit „letzter Durchgang" belohnte genau das
 /// Wieder-Steigen eine kurze Dauer, und die Ballooning-Kappung sah es nie).
 pub const DURCHSTART_HOEHE_FT: f32 = 100.0;
+/// Bis zu diesem abgebauten Anteil der Sinkrate hoechstens 50 Punkte, von da
+/// gleitend bis 100 bei [`ABBAU_GENUG_PROZENT`].
+const ABBAU_FEHLT_PROZENT: f32 = 15.0;
+const ABBAU_GENUG_PROZENT: f32 = 35.0;
+/// Darunter heisst es „kaum“, darueber „wenig“ abgefangen (nur der Text).
+const ABBAU_KAUM_PROZENT: f32 = 20.0;
+/// Setzt das Flugzeug weicher auf (Zielband der Sinkrate), war nichts mehr
+/// abzubauen.
+const ABBAU_ZAEHLT_AB_FPM: f32 = -250.0;
+/// Ab hier zaehlt der Abzug voll, dazwischen anteilig.
+const ABBAU_ZAEHLT_VOLL_FPM: f32 = -350.0;
+/// Flacher angeflogen (Schleppanflug) sagt der Anteil nichts aus.
+const ABBAU_MIN_VS_50FT_FPM: f32 = -150.0;
+/// Ab dieser Sinkrate bei 50 ft zaehlt er voll, dazwischen anteilig.
+const ABBAU_VOLL_VS_50FT_FPM: f32 = -250.0;
 /// Mindestens so viele Messpunkte zwischen 50 ft und Aufsetzen.
 const MIN_PROBEN: usize = 3;
 
@@ -98,7 +126,13 @@ pub struct Abfangen {
     /// Sinkrate am Aufsetzen — dieselbe Zahl wie `vs_at_edge_fpm`.
     #[serde(default)]
     pub vs_aufsetzen_fpm: Option<f32>,
-    /// Aufsetzen minus 50 ft: positiv = Sinkrate abgebaut.
+    /// Eigenes Sinken am Aufsetzen, ohne die Steigung der Bahn — dieselbe
+    /// Messart wie `vs_50ft_fpm`. Fehlt bei Clients vor Fassung 29.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vs_aufsetzen_eigen_fpm: Option<f32>,
+    /// Aufsetzen minus 50 ft: positiv = Sinkrate abgebaut. Mit
+    /// `vs_aufsetzen_eigen_fpm` gerechnet, sofern vorhanden und weicher als
+    /// die Annaeherung an den Boden.
     #[serde(default)]
     pub reduktion_fpm: Option<f32>,
     /// Sekunden fast waagerecht (Sinkrate über −100 fpm) vor dem Aufsetzen.
@@ -225,11 +259,50 @@ pub fn messen(punkte: &[AbfangPunkt], vs_aufsetzen_fpm: Option<f32>) -> Abfangen
         vs_50ft_fpm: Some(runden(vs50, 0)),
         beginn_hoehe_ft,
         vs_aufsetzen_fpm,
+        vs_aufsetzen_eigen_fpm: None,
         reduktion_fpm: vs_aufsetzen_fpm.map(|v| runden(v - vs50, 0)),
         schweben_s,
         schweben_m,
         max_vs_fpm: Some(runden(max_vs, 0)),
         grund_ohne_werte: None,
+    }
+}
+
+impl Abfangen {
+    /// Traegt das eigene Sinken am Aufsetzen nach und rechnet die Reduktion
+    /// damit. Ohne Wert oder ohne brauchbare Aufsetzrate bleibt alles, wie es
+    /// ist.
+    pub fn mit_eigensinken(mut self, eigen_fpm: Option<f32>) -> Self {
+        if let Some(eigen) = eigen_fpm.filter(|v| v.is_finite() && self.vs_aufsetzen_fpm.is_some()) {
+            self.vs_aufsetzen_eigen_fpm = Some(runden(eigen, 0));
+            self.reduktion_fpm = self.vs_50ft_fpm.zip(self.sinken_am_ende()).map(|(v, ende)| runden(ende - v, 0));
+        }
+        self
+    }
+
+    /// Sinken am Aufsetzen ohne Bahnneigung zu Lasten des Piloten: bei
+    /// steigender Bahn das eigene Sinken, bei fallender die Annaeherung.
+    fn sinken_am_ende(&self) -> Option<f32> {
+        Some(self.vs_aufsetzen_eigen_fpm.filter(|v| v.is_finite())?.max(self.vs_aufsetzen_fpm?))
+    }
+
+    /// Zwischen 50 ft und Aufsetzen abgebaute Sinkrate in ganzen Prozent — so,
+    /// wie sie angezeigt wird (0 = nichts oder steiler). `None`, wenn er nichts aussagt oder nicht
+    /// gemessen ist — ein fehlender Wert kostet nie Punkte.
+    fn abgebaut_prozent(&self) -> Option<f32> {
+        let (vs50, ende, auf) = (self.vs_50ft_fpm?, self.sinken_am_ende()?, self.vs_aufsetzen_fpm?);
+        (vs50 <= ABBAU_MIN_VS_50FT_FPM && auf <= ABBAU_ZAEHLT_AB_FPM).then(|| ((1.0 - ende / vs50) * 100.0).round().max(0.0))
+    }
+
+    /// Abgebauter Anteil und die Punkte, die er hoechstens zulaesst. `None`,
+    /// wenn er nichts begrenzt.
+    fn abbau_grenze(&self) -> Option<(f32, u8)> {
+        let prozent = self.abgebaut_prozent()?;
+        let fehlt = 1.0 - ((prozent - ABBAU_FEHLT_PROZENT) / (ABBAU_GENUG_PROZENT - ABBAU_FEHLT_PROZENT)).clamp(0.0, 1.0);
+        let gewicht = ((self.vs_aufsetzen_fpm? - ABBAU_ZAEHLT_AB_FPM) / (ABBAU_ZAEHLT_VOLL_FPM - ABBAU_ZAEHLT_AB_FPM)).clamp(0.0, 1.0);
+        let anflug = ((self.vs_50ft_fpm? - ABBAU_MIN_VS_50FT_FPM) / (ABBAU_VOLL_VS_50FT_FPM - ABBAU_MIN_VS_50FT_FPM)).clamp(0.0, 1.0);
+        let abzug = (50.0 * fehlt * gewicht * anflug).round() as u8;
+        (abzug > 0).then_some((prozent, 100 - abzug))
     }
 }
 
@@ -270,13 +343,24 @@ pub fn sub_abfangen(abfangen: Option<&Abfangen>, icao: Option<&str>) -> Option<S
     if a.max_vs_fpm.is_some_and(|v| v > BALLOONING_VS_FPM) && punkte > 50 {
         (punkte, band, grund) = (50, Band::Ok, "ballooning");
     }
-    let wert = format!("{} s ab 50 ft", crate::zahl_text(dauer, 1));
+    let s = crate::zahl_text(dauer, 1);
+    if let Some((prozent, hoechstens)) = a.abbau_grenze().filter(|(_, h)| punkte > *h) {
+        let b = if hoechstens >= 75 { Band::Good } else { Band::Ok };
+        let g = if prozent < ABBAU_KAUM_PROZENT { "flare_kaum" } else { "flare_wenig" };
+        let p = crate::zahl_text(prozent, 0);
+        return Some(
+            SubScoreEntry::scored(KEY, LABEL, hoechstens, format!("{p} % abgebaut · {s} s ab 50 ft"), g, b)
+                .mit_messwert(dauer)
+                .mit_wert_text("landing.abfangen.teil_wert_abbau", &[("p", p.clone()), ("s", s)]),
+        );
+    }
+    let wert = format!("{s} s ab 50 ft");
     Some(
         SubScoreEntry::scored(KEY, LABEL, punkte, wert, grund, band)
             .mit_messwert(dauer)
             .mit_wert_text(
                 "landing.abfangen.teil_wert",
-                &[("s", crate::zahl_text(dauer, 1))],
+                &[("s", s)],
             ),
     )
 }
@@ -625,5 +709,80 @@ mod tests {
         ];
         v.extend(thy39());
         assert_eq!(messen(&v, Some(-46.0)).dauer_ab_50ft_s, Some(11.3));
+    }
+
+    fn mit_abbau(vs50: f32, auf: f32, eigen: Option<f32>, dauer: f32) -> Abfangen {
+        Abfangen { dauer_ab_50ft_s: Some(dauer), vs_50ft_fpm: Some(vs50), vs_aufsetzen_fpm: Some(auf), ..Default::default() }.mit_eigensinken(eigen)
+    }
+    fn note(a: &Abfangen) -> (u8, String) {
+        let s = sub_abfangen(Some(a), Some("A320")).unwrap();
+        (s.points, s.rationale_key.unwrap())
+    }
+
+    /// FLI 584 (EKVG 30, 30.12.2026): 4,2 s ab 50 ft, Sinkrate nicht abgebaut.
+    #[test]
+    fn fli584_ohne_abfangen_bekommt_keine_vollen_punkte() {
+        let a = mit_abbau(-552.0, -788.0, Some(-518.0), 4.2);
+        assert_eq!(a.reduktion_fpm, Some(34.0), "gleiche Messart oben und unten");
+        assert_eq!(note(&a), (50, "landing.rat.flare_kaum".into()));
+        let s = sub_abfangen(Some(&a), Some("A320")).unwrap();
+        assert_eq!(s.value.as_deref(), Some("6 % abgebaut · 4.2 s ab 50 ft"));
+        assert_eq!(s.value_key.as_deref(), Some("landing.abfangen.teil_wert_abbau"));
+    }
+
+    #[test]
+    fn abbau_an_den_grenzen() {
+        // Bahn steigt: Annaeherung −700, eigenes Sinken darunter.
+        for (eigen, erwartet) in [(-600.0, 50), (-425.0, 50), (-400.0, 62), (-375.0, 75), (-350.0, 87), (-325.0, 100), (-260.0, 100)] {
+            assert_eq!(note(&mit_abbau(-500.0, -700.0, Some(eigen), 7.0)).0, erwartet, "eigen {eigen}");
+        }
+        assert_eq!(note(&mit_abbau(-500.0, -700.0, Some(-405.0), 7.0)).1, "landing.rat.flare_kaum");
+        assert_eq!(note(&mit_abbau(-500.0, -700.0, Some(-400.0), 7.0)).1, "landing.rat.flare_wenig");
+    }
+
+    /// Pruefer-Befunde 3 und 4: Weder an der Sinkrate noch am Anteil gibt es
+    /// eine Kante, an der wenige fpm eine Note kosten.
+    #[test]
+    fn abzug_laeuft_ohne_kante() {
+        let punkte = |vs50: f32, auf: f32| i32::from(note(&mit_abbau(vs50, auf, Some(auf), 7.0)).0);
+        for vs50 in [-327.0_f32, -530.0, -560.0, -700.0] {
+            for auf in 200..=700 {
+                let (a, b) = (punkte(vs50, -(auf as f32)), punkte(vs50, -(auf as f32) - 2.0));
+                assert!((a - b).abs() <= 4, "vs50 {vs50}, {auf} fpm: {a} -> {b}");
+            }
+        }
+        // Auch vom Schleppanflug zum normalen Anflug (Pruefer Runde 2, Punkt 4).
+        for vs50 in 100..=400 {
+            let (a, b) = (punkte(-(vs50 as f32), -500.0), punkte(-(vs50 as f32) - 2.0, -500.0));
+            assert!((a - b).abs() <= 4, "vs50 {vs50}: {a} -> {b}");
+        }
+        assert_eq!(punkte(-327.0, -250.0), 100, "Zielband kostet nichts");
+        assert_eq!(punkte(-400.0, -350.0), 50, "ab −350 voll");
+    }
+
+    /// Pruefer-Befund 5 (FIN 576, EFHK): Die Bahn faellt, am Boden kam das
+    /// Flugzeug weicher an, als es selbst sank. Neigung kostet nie Punkte.
+    #[test]
+    fn fallende_bahn_zaehlt_die_annaeherung() {
+        let a = mit_abbau(-530.0, -318.0, Some(-443.0), 6.0);
+        assert_eq!(a.reduktion_fpm, Some(212.0));
+        assert_eq!(note(&a).0, 100);
+    }
+
+    /// Weich aufgesetzt, flach angeflogen oder nicht gemessen (Client vor
+    /// Fassung 29): kein Abzug.
+    #[test]
+    fn abbau_zaehlt_nur_wo_er_etwas_aussagt() {
+        assert_eq!(note(&mit_abbau(-531.0, -218.0, Some(-439.0), 5.6)).0, 100, "EWG 2552: Bahn faellt, weich");
+        assert_eq!(note(&mit_abbau(-140.0, -300.0, Some(-140.0), 7.0)).0, 100, "Schleppanflug");
+        assert_eq!(note(&mit_abbau(-552.0, -788.0, None, 4.2)).0, 100, "ohne Messwert keine Strafe");
+        assert_eq!(note(&mit_abbau(-552.0, -788.0, Some(f32::NAN), 4.2)).0, 100);
+    }
+
+    /// Die Dauer behaelt das letzte Wort, wenn sie strenger ist.
+    #[test]
+    fn laengeres_schweben_bleibt_der_grund() {
+        assert_eq!(note(&mit_abbau(-552.0, -500.0, Some(-500.0), 16.0)), (25, "landing.rat.flare_zu_lang".into()));
+        assert_eq!(note(&mit_abbau(-552.0, -500.0, Some(-500.0), 13.0)), (50, "landing.rat.flare_sehr_lang".into()));
     }
 }

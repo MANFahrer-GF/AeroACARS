@@ -23,7 +23,10 @@ import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 
 const SCORING = resolve(__dirname, "..", "..", "src-tauri", "crates", "landing-scoring", "src");
-const LIVE = resolve(__dirname, "..", "..", "..", "..", "aeroacars-live");
+// Wie der Anzeige-Abgleich: die Umgebungsvariable zeigt auf `webapp/src`.
+const LIVE = process.env.ANZEIGE_SYNC_WEBAPP
+  ? resolve(process.env.ANZEIGE_SYNC_WEBAPP, "..", "..")
+  : resolve(__dirname, "..", "..", "..", "..", "aeroacars-live");
 
 /** Jeden `skipped(..., "grund")`-Aufruf im Bewertungs-Crate einsammeln. */
 function gruendeAusRust(): string[] {

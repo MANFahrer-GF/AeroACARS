@@ -275,6 +275,94 @@
         assert_eq!(a.dauer_ab_50ft_s, Some(90.0), "{a:?}");
     }
 
+    /// FLI 584 (30.12.2026): Das eigene Sinken aus der Messung kommt bis zur
+    /// Teilnote, und die Bahnsteigung zaehlt nicht als fehlendes Abfangen.
+    #[test]
+    fn eigenes_sinken_entscheidet_ueber_die_abfangnote() {
+        let mut stats = FlightStats::default();
+        // 60 ft in 6,5 s: rund 550 fpm bis zum Boden.
+        for i in 0..=65 {
+            let t = -6_500 + i * 100;
+            stats.anflug_forensik_puffer.push_back(probe(t, 60.0 * (-(t as f32)) / 6_500.0, -552.0));
+        }
+        let note = |stats: &mut FlightStats, analysis: serde_json::Value| {
+            let mut analysis = analysis;
+            abfangen_in_analyse(stats, &[boden()], td(), &mut analysis);
+            stats.landing_analysis = Some(analysis);
+            let a = abfangen_aus_analyse(stats).unwrap();
+            let subs = landing_scoring::compute_sub_scores(&scoring_eingang(stats, Some("A320"), None, None));
+            let s = subs.iter().find(|s| s.key == "abfangen").unwrap();
+            (a.vs_aufsetzen_eigen_fpm, a.reduktion_fpm, s.points)
+        };
+        let kurve = |eigen: f64| serde_json::json!({ "vs_at_edge_fpm": -788.0, "vs_at_edge_quelle": "hoehenkurve", "vs_eigensinken_fpm": eigen });
+        assert_eq!(note(&mut stats, kurve(-518.0)), (Some(-518.0), Some(34.0), 50));
+        assert_eq!(note(&mut stats, kurve(-300.0)), (Some(-300.0), Some(252.0), 100), "abgefangen, die Bahn steigt");
+        // Das Instrument misst schon das eigene Sinken.
+        let instrument = serde_json::json!({ "vs_at_edge_fpm": -500.0, "vs_at_edge_quelle": "simvar_fallback" });
+        assert_eq!(note(&mut stats, instrument), (Some(-500.0), Some(52.0), 50));
+        // Kurve ohne Aufteilung: nicht gemessen, kein Abzug.
+        let ohne = serde_json::json!({ "vs_at_edge_fpm": -788.0, "vs_at_edge_quelle": "hoehenkurve", "vs_eigensinken_fpm": null });
+        assert_eq!(note(&mut stats, ohne), (None, Some(-236.0), 100));
+    }
+
+    /// Ruckel-Regel (30.12.2026): von den Proben ueber Messung, Flugzustand
+    /// und Neustart bis zur Note.
+    #[test]
+    fn ruckelnder_simulator_kommt_bis_zur_note() {
+        // 140 kt, 300 fpm, Abtaster alle 20 ms, ein Bild alle `bild_ms`.
+        let landung = |bild_ms: i64| -> Vec<TouchdownWindowSample> {
+            (-200..=25)
+                .map(|k| {
+                    let t: i64 = k * 20;
+                    let s = (t.div_euclid(bild_ms) * bild_ms) as f64 / 1000.0;
+                    let mut w = boden();
+                    w.at = td() + chrono::Duration::milliseconds(t);
+                    w.on_ground = t >= 0;
+                    w.agl_ft = if t < 0 { 12.0 - (s * 5.0) as f32 } else { 12.0 };
+                    w.vs_fpm = -300.0;
+                    w.groundspeed_kt = 140.0;
+                    w.lat = 50.0 + s * 140.0 * 0.514_444 / 111_194.9;
+                    w.lon = 8.0;
+                    w
+                })
+                .collect()
+        };
+        let teile = |bild_ms: i64, sim: Simulator| {
+            let analysis = compute_landing_analysis(&landung(bild_ms), td(), sim, None);
+            let mut stats = FlightStats::default();
+            stats.bildtakt = bildtakt_aus_analyse(&analysis);
+            stats.landing_rate_fpm = Some(-300.0);
+            stats.landing_peak_g_force = Some(1.2);
+            let mut neu = FlightStats::default();
+            PersistedFlightStats::snapshot_from(&stats).apply_to(&mut neu);
+            assert_eq!(neu.bildtakt, stats.bildtakt, "uebersteht den Neustart");
+            landing_scoring::compute_sub_scores(&scoring_eingang(&neu, Some("A320"), None, None))
+        };
+        let rate = |t: &[landing_scoring::SubScoreEntry]| t.iter().find(|s| s.key == "landing_rate").cloned().unwrap();
+        let gesperrt = teile(250, Simulator::Msfs2024);
+        assert_eq!(rate(&gesperrt).reason.as_deref(), Some("simulator_ruckelt"));
+        assert_eq!(landing_scoring::aggregate_master_score(&gesperrt), None);
+        let hinweis = teile(140, Simulator::Msfs2024);
+        assert_eq!(rate(&hinweis).warning.as_deref(), Some("simulator_ruckelt"));
+        assert!(landing_scoring::aggregate_master_score(&hinweis).is_some());
+        // Touchdown-Payload: der Grund statt der Touchdown-Klasse.
+        let payload = |teilnoten: &[landing_scoring::SubScoreEntry]| {
+            let mut ausgabe = landing_scoring::wasm::bewerten(&landing_scoring::wasm::Eingabe { landung: Default::default() });
+            ausgabe.teilnoten = teilnoten.to_vec();
+            let mut stats = FlightStats::default();
+            stats.landing_score = Some(LandingScore::Hard);
+            stats.bildtakt = Some(landing_scoring::bildtakt::Bildtakt { bilder_pro_s: 4.0, haenger_ms: 529 });
+            stats.landung_bewertung = landungs_bewertung_aus(&stats, &Some((ausgabe, crate::bewertung::Status::Endgueltig)));
+            touchdown_payload_klasse(&stats)
+        };
+        assert_eq!(payload(&gesperrt), (None, Some(serde_json::json!({ "rate": "4.0", "haenger": "529" }))));
+        assert_eq!(payload(&hinweis), (Some(LandingScore::Hard.numeric()), None));
+        for (bild_ms, sim) in [(40, Simulator::Msfs2024), (250, Simulator::XPlane12)] {
+            let normal = rate(&teile(bild_ms, sim));
+            assert_eq!((normal.reason, normal.warning), (None, None), "{bild_ms} ms");
+        }
+    }
+
     /// QS 06.10.2026: Neustart zwischen Aufsetzen und Einreichen — die
     /// gesicherte Messung trägt, wenn `landing_analysis` fehlt; eine positive
     /// Aufsetzrate (unplausibel) wird nicht als Messwert gezeigt.
@@ -286,7 +374,7 @@
             let h = 60.0 * (-(t as f32)) / 16_800.0;
             stats.anflug_forensik_puffer.push_back(probe(t, h, -210.0));
         }
-        let mut analysis = serde_json::json!({ "vs_at_edge_fpm": 24.47 });
+        let mut analysis = serde_json::json!({ "vs_at_edge_fpm": 24.47, "vs_at_edge_quelle": "simvar_fallback" });
         let a = abfangen_in_analyse(&stats, &[boden()], td(), &mut analysis);
         assert_eq!(a.vs_aufsetzen_fpm, None, "positive Rate ist kein Messwert");
         assert_eq!(a.reduktion_fpm, None);

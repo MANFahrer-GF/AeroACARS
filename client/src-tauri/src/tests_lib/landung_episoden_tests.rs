@@ -236,7 +236,7 @@
         let td = t0();
         gerade_aufgesetzt(&flight, td);
         let mut st = flight.stats.lock().unwrap();
-        st.landung_bewertung = Some(LandungsBewertung { verdict: None, status: "endgueltig", fassung: None });
+        st.landung_bewertung = Some(LandungsBewertung { verdict: None, status: "endgueltig", fassung: None, ruckelt: false });
         let s = snap(2_000.0, 400.0, 900.0, 140.0, false, 2);
         landung_beim_wegsteigen_abschliessen(&mut st, &s, td + chrono::Duration::seconds(40));
         assert_eq!(st.touchdown_events.len(), 1);

@@ -15,7 +15,10 @@ use crate::{
 
 /// Fassung der Bewertungsregeln dieses Moduls.
 /// 28 (Landeepisode, 06.12.2026): Messfassung 3, Kontakte der Episode.
-pub const FASSUNG: u32 = 28;
+/// 29 (FLI 584, 30.12.2026): Messfassung 4 (Zeit aus der geflogenen
+/// Strecke), Abfangen zaehlt die abgebaute Sinkrate, keine Note bei stark
+/// ruckelndem Simulator (`bildtakt`).
+pub const FASSUNG: u32 = 29;
 
 /// Eingabe-Dokument (P-4.04): heute die verdichtete `LandingScoringInput`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -171,7 +174,7 @@ mod tests {
         let nativ = bewerten(&e);
         let ueber_json: Ausgabe = serde_json::from_str(&bewerten_json(&serde_json::to_string(&e).unwrap())).unwrap();
         assert_eq!(ueber_json, nativ);
-        assert_eq!(nativ.fassung, 28);
+        assert_eq!(nativ.fassung, 29);
         assert_eq!(nativ.gesamt, aggregate_master_score(&compute_sub_scores(&probe())));
     }
 

@@ -291,12 +291,12 @@
                 // In der Luft vor der Landung: der alte Stand wird gemerkt.
                 st.snapshot_buffer.pop_back();
                 st.sim_referenz_vor_aufsetzen = None;
-                sim_referenz_fuehren(&mut st, &snap);
+                sim_referenz_fuehren(&mut st, &snap, td_at);
                 assert_eq!(st.sim_referenz_vor_aufsetzen, Some(-690.545));
                 // Kontakt 1, dann Hopser mit dem neuen MSFS-Wert.
                 st.snapshot_buffer.push_back(probe(td_at, 51.88164, 0.22995, 37.73, 3_029.1));
                 snap.touchdown_vs_fpm = Some(-128.517);
-                sim_referenz_fuehren(&mut st, &snap);
+                sim_referenz_fuehren(&mut st, &snap, td_at);
             }
             // Kontakt 2: erst jetzt sieht die Phasenlogik den Boden.
             snap.on_ground = true;

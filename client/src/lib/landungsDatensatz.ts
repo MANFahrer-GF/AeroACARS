@@ -523,6 +523,8 @@ export interface Abfangen {
   vs_50ft_fpm?: number | null;
   beginn_hoehe_ft?: number | null;
   vs_aufsetzen_fpm?: number | null;
+  /** Eigenes Sinken ohne Bahnsteigung, ab Client 3.3.15. */
+  vs_aufsetzen_eigen_fpm?: number | null;
   reduktion_fpm?: number | null;
   schweben_s?: number | null;
   schweben_m?: number | null;

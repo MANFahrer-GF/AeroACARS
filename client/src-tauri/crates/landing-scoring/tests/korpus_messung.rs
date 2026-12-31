@@ -8,7 +8,7 @@
 
 use std::io::{BufRead, Write};
 
-use landing_scoring::aufsetz_messung::{messen_mit, Anfrage, Parameter, Regeln, Rueckblick, REGELN, REGELN_FASSUNG_1};
+use landing_scoring::aufsetz_messung::{messen_mit, Anfrage, Parameter, Regeln, Rueckblick, REGELN, REGELN_FASSUNG_1, REGELN_FASSUNG_3};
 
 fn parameter() -> Parameter {
     let landung: serde_json::Value =
@@ -37,8 +37,9 @@ fn korpus_regeln_vergleichen() {
     let mut ziel = std::io::BufWriter::new(std::fs::File::create(aus).unwrap());
     let varianten = [
         ("K", REGELN_FASSUNG_1),
-        ("B", Regeln { fassung: 2, rueckblick: Rueckblick::Bild, abfang_stillstand: false, instrument_an_kante: false }),
-        ("BF", REGELN),
+        ("B", Regeln { fassung: 2, rueckblick: Rueckblick::Bild, abfang_stillstand: false, instrument_an_kante: false, streckenuhr: false }),
+        ("BF", REGELN_FASSUNG_3),
+        ("S", REGELN),
     ];
     let parameter = parameter();
     for zeile in leser.lines() {

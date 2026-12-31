@@ -11,6 +11,8 @@ import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
 import { LandingDetail } from "./LandingPanel";
 import { MOCK_LANDING_OPTIONS } from "../dev/mockLandingRecords";
+import thy39 from "../lib/landungsFaelle.thy39.json";
+import type { LandingRecord } from "../lib/landungsDatensatz";
 
 /** Ein Datensatz wie CFG 2090: erkannt, aber ohne verwertbare Messung. */
 function nichtBewertbar() {
@@ -38,6 +40,42 @@ function zeige(records: ReturnType<typeof nichtBewertbar>[]) {
     />,
   );
 }
+
+// Ruckel-Regel, 30.12.2026: Das Modul entscheidet, die Anzeige erklärt.
+describe("Simulator hat geruckelt", () => {
+  const basis = thy39 as unknown as LandingRecord;
+  const mit = (teil: object, kopf: object = {}) =>
+    zeige([
+      {
+        ...basis,
+        ...kopf,
+        sub_scores: basis.sub_scores!.map((s) => (s.key === "landing_rate" ? { ...s, ...teil } : s)),
+      } as never,
+    ]).container;
+  const sinkrate = `${Math.round(basis.vs_at_edge_fpm!)} fpm`.replace("-", "");
+
+  it("zu stark: keine Note, Begründung mit Bildrate, Messwerte bleiben", () => {
+    const text =
+      mit(
+        { skipped: true, reason: "simulator_ruckelt", value: null, value_params: { rate: "3.4", haenger: "591" } },
+        { score_numeric: null, score_label: null, grade_letter: null },
+      ).textContent ?? "";
+    expect(text).toContain("Simulator hat zu stark geruckelt");
+    expect(text).toContain("3.4 Bilder je Sekunde");
+    expect(text).toContain("nicht bewertbar");
+    expect(text).toContain("Simulator zu stark geruckelt — nicht bewertet.");
+    expect(text, "die gemessene Sinkrate bleibt sichtbar").toContain(sinkrate);
+    expect(text).not.toContain("simulator_ruckelt");
+    expect(text).not.toContain(`${basis.score_numeric}/100`);
+  });
+
+  it("etwas: die Note bleibt, der Hinweis steht dabei", () => {
+    const text = mit({ warning: "simulator_ruckelt" }).textContent ?? "";
+    expect(text).not.toContain("zu stark geruckelt");
+    expect(text).toContain("Simulator hat geruckelt — die Note bleibt");
+    expect(text).toContain(`${basis.score_numeric}/100`);
+  });
+});
 
 describe("Anzeige einer nicht bewertbaren Landung", () => {
   it("erklärt, warum es keine Note gibt — mit den gemessenen Zahlen", () => {

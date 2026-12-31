@@ -415,7 +415,7 @@
             "die Aufsetzrate muss aus der Höhenkurve kommen"
         );
         assert!(
-            (edge_new - edge_recorded).abs() <= 25.0,
+            (edge_new - edge_recorded).abs() <= 35.0,
             "steiler Anflug: beide Quellen müssen zusammenfallen, aufgezeichnet \
              {edge_recorded}, neu {edge_new}"
         );
@@ -810,6 +810,13 @@
         assert!(roh < -550.0, "ungefilterte Kurve bleibt erhalten, ist {roh}");
     }
 
+    /// Dieselbe Aufzeichnung ohne brauchbares Tempo: Die Streckenuhr greift
+    /// nicht, es gelten die Riegel fuer die Empfangszeit.
+    fn ohne_strecke(mut samples: Vec<TouchdownWindowSample>) -> Vec<TouchdownWindowSample> {
+        samples.iter_mut().for_each(|s| s.groundspeed_kt = 0.0);
+        samples
+    }
+
     /// DLH 9901 mit dem ECHTEN Aufsetzfenster aus dem Flugprotokoll (684
     /// Proben, alle Kanaele). Gespeichert wurden −661 fpm (Hoehenkurve) und
     /// ein Abfang-Ende von −632; das Instrument zeigte −204, die G-Kraft 1,21.
@@ -826,7 +833,14 @@
         let edge = chrono::DateTime::parse_from_rfc3339(f["edge_at"].as_str().unwrap()).unwrap().with_timezone(&Utc);
         let a = compute_landing_analysis(&samples, edge, Simulator::Msfs2024, None);
         assert_eq!(a["messung_quelle"], "paket", "gemessen im Paketmodul");
-        assert_eq!(a["messung_fassung"], 3);
+        assert_eq!(a["messung_fassung"], 4);
+        // Fassung 4: mit der Zeit aus der geflogenen Strecke ist die Kurve
+        // lesbar. −338; der Simulator meldet −360, das Instrument hinkt.
+        assert_eq!(a["vs_at_edge_quelle"], "hoehenkurve");
+        let vs = a["vs_at_edge_fpm"].as_f64().unwrap();
+        assert!((-350.0..=-325.0).contains(&vs), "Kurve auf der Streckenuhr, nicht {vs}");
+        // Ohne Position gilt weiter der Riegel aus Fassung 2.
+        let a = compute_landing_analysis(&ohne_strecke(samples), edge, Simulator::Msfs2024, None);
         assert_eq!(a["vs_at_edge_quelle"], "simvar_fallback");
         let vs = a["vs_at_edge_fpm"].as_f64().unwrap();
         assert!((-206.0..=-203.0).contains(&vs), "Instrument am Aufsetzpunkt, nicht {vs}");
@@ -874,7 +888,7 @@
     #[test]
     fn verworfene_hoehenkurve_bleibt_der_unfallerkennung_erhalten() {
         let (edge_at, samples, _r) = load_flare_fixture("a320_vrnevnl_frozen_end.jsonl.gz");
-        let a = compute_landing_analysis(&samples, edge_at, Simulator::Msfs2024, None);
+        let a = compute_landing_analysis(&ohne_strecke(samples), edge_at, Simulator::Msfs2024, None);
         assert!(
             a.get("vs_geometrie_fpm").and_then(|v| v.as_f64()).is_none(),
             "Vorbedingung: der Score muss die Kurve hier verwerfen"
@@ -912,7 +926,14 @@
             samples.iter().any(|s| s.on_ground) && samples.iter().any(|s| !s.on_ground),
             "Fixture taugt nur als Beleg, wenn beide Sorten vorkommen"
         );
-        let a = compute_landing_analysis(&samples, edge_at, Simulator::Msfs2024, None);
+        // Fassung 4: Es stand das ganze Bild, auch die Position. Auf der
+        // Streckenuhr sind es 1,49 ft in 0,45 s, rund −200 fpm.
+        let mit = compute_landing_analysis(&samples, edge_at, Simulator::Msfs2024, None);
+        assert_eq!(mit["vs_at_edge_quelle"], "hoehenkurve");
+        let vs = mit["vs_at_edge_fpm"].as_f64().unwrap();
+        assert!((-230.0..=-185.0).contains(&vs), "geflogen rund −200 fpm, gelesen {vs}");
+
+        let a = compute_landing_analysis(&ohne_strecke(samples), edge_at, Simulator::Msfs2024, None);
         assert!(
             a.get("vs_geometrie_fpm").and_then(|v| v.as_f64()).is_none(),
             "eingefrorene Hoehenspur darf keine Ausgleichsgerade liefern, war {:?}",
@@ -939,9 +960,11 @@
     #[test]
     fn qs_m2_ausgleichsgerade_statt_endpunkten() {
         for (datei, wahrheit) in [
-            ("dlh848_msfs_firm_control.jsonl.gz", -377.5_f32),
-            ("jbu323_msfs_late_flare.jsonl.gz", -422.7_f32),
-            ("dlh304.jsonl.gz", -337.8_f32),
+            // Festgeschriebener Stand der Fassung 4 (Streckenuhr); auf
+            // Empfangszeit waren es −377,5 / −422,7 / −337,8.
+            ("dlh848_msfs_firm_control.jsonl.gz", -389.7_f32),
+            ("jbu323_msfs_late_flare.jsonl.gz", -393.8_f32),
+            ("dlh304.jsonl.gz", -342.1_f32),
         ] {
             let (edge_at, samples, _r) = load_flare_fixture(datei);
             let a = compute_landing_analysis(&samples, edge_at, Simulator::Msfs2024, None);
