@@ -1928,7 +1928,7 @@
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
     "neu_verstanden": "Ho capito",
-    "neu_text": "Valutazione dell'atterraggio: il rateo di discesa al contatto viene ora misurato con più precisione, anche quando il simulatore fornisce i fotogrammi in modo irregolare. Flare: il punteggio pieno arriva solo se riduci chiaramente il rateo di discesa prima del contatto. Per gli avvicinamenti dolci non cambia nulla. MSFS a scatti: se poco prima del contatto arrivano meno di 5 fotogrammi al secondo, non c'è alcun voto, perché l'aereo non è più controllabile in modo pulito. Con scatti leggeri il voto resta e compare un avviso. La posizione laterale sulla pista viene ora valutata anche per modelli come Falcon 8X e Global Express. I voli già inviati restano come sono. Per tutto questo serve AeroACARS 3.3.15."
+    "neu_text": "Dati aeroportuali aggiornati: piste, lunghezze e orientamenti sono aggiornati a fine dicembre 2026. Sono stati corretti, per esempio, gli orientamenti delle piste a Tokyo Haneda, Mosca Sheremetyevo, Keflavik e Durban e la lunghezza della pista a Ilulissat. Gli atterraggi rettificati mostrano ora anche i valori corretti del flare. I voli già inviati restano come sono."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",

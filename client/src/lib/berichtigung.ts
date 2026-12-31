@@ -34,6 +34,10 @@ export const BERICHTIGUNG_FELDER = [
   "td_in_tdz",
   "aim_delta_m",
   "aim_class",
+  // Sinkrate neu gemessen (31.12.2026, FLI 584): Anteile und Abfangen gehen mit.
+  "vs_eigensinken_fpm",
+  "vs_gelaende_fpm",
+  "abfangen",
 ] as const;
 
 type Feld = (typeof BERICHTIGUNG_FELDER)[number];

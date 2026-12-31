@@ -1928,7 +1928,7 @@
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
     "neu_verstanden": "Got it",
-    "neu_text": "Landing score: the sink rate at touchdown is now measured more accurately, even when the simulator delivers frames unevenly. Flare: you only get full points if you clearly reduce the sink rate before touchdown. Nothing changes for gentle approaches. MSFS stutters: if fewer than 5 frames per second arrive just before touchdown, there is no score, because the aircraft can no longer be controlled properly. With slight stuttering the score stays and a note is shown. The lateral position on the runway is now also scored for types such as the Falcon 8X and Global Express. Flights already filed stay as they are. You need AeroACARS 3.3.15 for all of this."
+    "neu_text": "Airport data updated: runways, lengths and headings are now as of late December 2026. Corrected examples are the runway headings at Tokyo Haneda, Moscow Sheremetyevo, Keflavik and Durban, and the runway length at Ilulissat. Corrected landings now also show the corrected flare values. Flights already filed stay as they are."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",
