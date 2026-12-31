@@ -2,7 +2,8 @@
 #
 # Montags 04:00 UTC: neuen Stand von github.com/davidmegginson/ourairports-data
 # holen, umsetzen, gegen die geeichten Schwellen pruefen
-# (scripts/ourairports/aktualisieren.py). Kein Unterschied: Ende. Halt: der
+# (scripts/ourairports/aktualisieren.py). Auffaellige GSG-Plaetze behalten ihre
+# Daten, bis der Grund in geprueft.txt steht. Kein Unterschied: Ende. Halt: der
 # Lauf schlaegt mit Bericht fehl (GitHub meldet es Thomas). Bestanden: Commit
 # auf den Zweig und Paketlauf mit nur_ourairports=true — der darf ohne
 # Einzelfreigabe hinaus, wenn sich das Paket vom veroeffentlichten Stand
@@ -49,6 +50,8 @@ jobs:
           set +e
           python3 -I scripts/ourairports/aktualisieren.py --ziel bundle/ourairports --commit "$COMMIT" \
             --gsg scripts/ourairports/gsg-flughaefen.txt --gsg-url https://live.kant.ovh/api/oeffentlich/gsg-flughaefen \
+            --geprueft scripts/ourairports/geprueft.txt --gehalten scripts/ourairports/gehalten.txt \
+            --neu-gehalten "$RUNNER_TEMP/neu-gehalten.txt" \
             --bericht "$RUNNER_TEMP/bericht.md" \
             --stand scripts/ourairports/stand.txt
           RC=$?
@@ -59,10 +62,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if git diff --quiet -- bundle/ourairports; then echo "kein Unterschied"; exit 0; fi
+          PAKET=ja
+          if git diff --quiet -- bundle/ourairports; then PAKET=nein; fi
+          git add bundle/ourairports scripts/ourairports/stand.txt scripts/ourairports/gehalten.txt
+          if git diff --cached --quiet; then echo "kein Unterschied"; exit 0; fi
           git config user.name "aeroacars-ci"
           git config user.email "ci@aeroacars.invalid"
-          git add bundle/ourairports scripts/ourairports/stand.txt
           git commit -m "chore(ourairports): Stand ${{ steps.lauf.outputs.commit }}"
           git push
-          gh workflow run bundle.yml --ref "${GITHUB_REF_NAME}" -f nur_ourairports=true
+          if [ "$PAKET" = ja ]; then gh workflow run bundle.yml --ref "${GITHUB_REF_NAME}" -f nur_ourairports=true; fi
+      # Der Rest ist schon unterwegs; rot wird nur, was neu zu pruefen ist, und nur einmal.
+      - name: Neu zurueckgehaltene GSG-Plaetze melden
+        run: |
+          if [ -s "$RUNNER_TEMP/neu-gehalten.txt" ]; then
+            echo "::error::Neue Auffaelligkeiten an GSG-Plaetzen, bitte pruefen (geprueft.txt):"
+            cat "$RUNNER_TEMP/neu-gehalten.txt"
+            exit 1
+          fi

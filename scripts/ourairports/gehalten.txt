@@ -1,0 +1,6 @@
+# Vom Wochenlauf geschrieben: Plaetze, die ihre bisherigen Daten behalten, mit Grund.
+# Freigeben: Bahn pruefen und die Zeile nach geprueft.txt kopieren.
+GSG-Bahn BGKK 11/29: Gegenkurs leer -> 270.0
+GSG-Bahn BGKK 11/29: Kurs leer -> 90.0
+GSG-Bahn KDFW 18L/36R: Gegenkurs 0.2 -> leer
+GSG-Bahn MBPV 10/28: Laenge 9199 -> 7598 ft

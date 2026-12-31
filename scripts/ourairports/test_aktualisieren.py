@@ -25,6 +25,119 @@ BASIS_RW = [(f"X{n:04d}", 3000, "09", 90, "27") for n in range(1000)] + [("EDDF"
 GSG = {"EDDF"}
 
 
+def bahn(platz, le, he, laenge, kurs, a=(50.0, 8.0), b=(50.0, 8.05), nr="1", gegen="", zu="0"):
+    k = oa.RUNWAYS_KOPF.replace('"', "").split(",")
+    w = dict(id=nr, airport_ref="1", airport_ident=platz, length_ft=str(laenge), le_ident=le, he_ident=he, le_heading_degT=str(kurs), he_heading_degT=str(gegen), closed=zu,
+             le_latitude_deg=str(a[0]), le_longitude_deg=str(a[1]), he_latitude_deg=str(b[0]), he_longitude_deg=str(b[1]))
+    return ",".join(x if n in ("id", "airport_ref") else f'"{x}"' for n in k for x in [w.get(n, "")])
+
+
+class Belegt(unittest.TestCase):
+    """31.12.2026: Was sich an den Koordinaten belegt, haelt nicht an."""
+
+    def gruende(self, alt, neu):
+        text = lambda z: "\n".join([oa.RUNWAYS_KOPF] + z) + "\n"  # noqa: E731
+        return oa.pruefen(ap(BASIS_AP), ap(BASIS_AP), text(alt), text(neu), GSG)
+
+    def test_kurs_nach_koordinaten(self):
+        alt = [bahn("EDDF", "09", "27", 11700, 104)]
+        self.assertEqual(self.gruende(alt, [bahn("EDDF", "09", "27", 11700, 90)]), [])
+        self.assertTrue(any("Kurs" in g for g in self.gruende(alt, [bahn("EDDF", "09", "27", 11700, 60)])))
+
+    def test_umbenannt_nur_bei_gleicher_lage_und_laenge(self):
+        alt = [bahn("EDDF", "09", "27", 11700, 90)]
+        halt = lambda neu: any("umbenannt" in g for g in self.gruende(alt, neu))  # noqa: E731
+        self.assertFalse(halt([bahn("EDDF", "10", "28", 11700, 90)]))
+        self.assertTrue(halt([bahn("EDDF", "10", "28", 9000, 90)]))
+        self.assertTrue(halt([bahn("EDDF", "10", "28", 11700, 90, a=(50.01, 8.0), b=(50.01, 8.05))]))
+
+    def test_falsche_bahnen_gehen_nicht_als_belegt_durch(self):
+        alt = [bahn("EDDF", "09", "27", 11700, 90)]
+        a, b = (50.0, 8.0), (50.0, 8.05)
+        for neu in [bahn("EDDF", "09L", "27R", 11700, 270), bahn("EDDF", "09L", "27R", 11700, ""), bahn("EDDF", "27", "09", 11700, 90),
+                    bahn("EDDF", "18", "36", 11700, 90), bahn("EDDF", "09", "27", 11700, 270, a=b, b=a),
+                    bahn("EDDF", "09", "27", 11700, 0, a=(51.0, 8.0), b=(51.03, 8.0)), bahn("EDDF", "09", "27", 11700, "")]:
+            self.assertTrue(self.gruende(alt, [neu]), neu)
+
+    def test_zusaetzliche_bahn_darf_sich_nicht_widersprechen(self):
+        alt = [bahn("EDDF", "09", "27", 11700, 90)]
+        quer = lambda kurs: alt + [bahn("EDDF", "18", "36", 9000, kurs, a=(50.0, 8.0), b=(49.97, 8.0))]  # noqa: E731
+        self.assertTrue(any("nicht belegt" in g for g in self.gruende(alt, quer(90))))
+        for kurs in (180, ""):
+            self.assertFalse([g for g in self.gruende(alt, quer(kurs)) if oa.grund_platz(g)], kurs)
+
+    def test_geschlossen_ist_ein_grund(self):
+        alt = [bahn("EDDF", "09", "27", 11700, 90)]
+        self.assertTrue(any("geschlossen" in g for g in self.gruende(alt, [bahn("EDDF", "09", "27", 11700, 90, zu="1")])))
+        self.assertTrue(self.gruende(alt, [bahn("EDDF", "10", "28", 11700, 90, zu="1")]))
+
+    def test_kurs_des_zweiten_endes(self):
+        alt = [bahn("EDDF", "09", "27", 11700, 104, gegen=284)]
+        self.assertEqual(self.gruende(alt, [bahn("EDDF", "09", "27", 11700, 90, gegen=270)]), [])
+        self.assertTrue(self.gruende(alt, [bahn("EDDF", "09", "27", 11700, 90, gegen=90)]))
+        alt = [bahn("EDDF", "09", "27", 11700, 90, gegen=270)]
+        self.assertEqual(self.gruende(alt, [bahn("EDDF", "10", "28", 11700, 90, gegen=270)]), [])
+        self.assertTrue(self.gruende(alt, [bahn("EDDF", "10", "28", 11700, 90, gegen=90)]))
+        self.assertTrue(any("Gegenkurs" in g for g in self.gruende(alt, [bahn("EDDF", "09", "27", 11700, 90, gegen=90)])))
+
+    def test_typwechsel_verdeckt_keine_verschiebung(self):
+        neu = FUELL + [("EDDF", "medium_airport", 50.0533, 8.5706)]
+        g = oa.pruefen(ap(BASIS_AP), ap(neu), rw(BASIS_RW), rw(BASIS_RW), GSG)
+        self.assertTrue(any("Typ" in x for x in g) and any("verschoben" in x for x in g), g)
+
+
+class Zurueckhalten(unittest.TestCase):
+    def test_zeilen_bleiben_an_ihrer_stelle(self):
+        alt, neu = "k\nA,1\nB,1\nB,2\nC,1\n", "k\nA,9\nB,9\nC,9\n"
+        self.assertEqual(oa.zurueckhalten(alt, neu, {"B"}, oa.kennung_airports), "k\nA,9\nB,1\nB,2\nC,9\n")
+        self.assertEqual(oa.zurueckhalten(alt, "k\nA,9\n", {"B"}, oa.kennung_airports), "k\nA,9\nB,1\nB,2\n")
+        self.assertEqual(oa.zurueckhalten(alt, neu, set(), oa.kennung_airports), neu)
+
+    def test_zwilling_wird_mit_gehalten(self):
+        roh = oa.AIRPORTS_KOPF_ROH + "\n" + '1,"SPIM","large_airport","",-12,-77,,"","","","","yes","SPJC","","","","","",""\n'
+        rw_ = "\n".join([oa.RUNWAYS_KOPF, bahn("SPIM", "16", "34", 11506, 150)]) + "\n"
+        self.assertEqual(oa.zwillinge({"SPJC"}, roh, oa.RUNWAYS_KOPF, oa.RUNWAYS_KOPF), {"SPIM", "SPJC"})
+        self.assertEqual(oa.zwillinge({"SPJC"}, oa.AIRPORTS_KOPF_ROH, oa.runways_umsetzen(rw_, roh), oa.RUNWAYS_KOPF), {"SPIM", "SPJC"})
+        self.assertEqual(oa.zwillinge({"EDDF"}, roh, rw_, rw_), {"EDDF"})
+
+    def test_gehaltener_platz_bleibt_ohne_live_liste_gehalten(self):
+        rc, eddf, eddm, _, _ = self.lauf(gsg="EDDM\n", gehalten="GSG-Bahn EDDF 09/27: Laenge 11700 -> 9000 ft\n")
+        self.assertEqual((rc, eddf, eddm), (0, "11700", "13000"))
+        self.assertEqual(self.neu_gehalten, "GSG-Bahn EDDM 08/26: Laenge 13000 -> 10000 ft\n")
+        self.assertIn("GSG-Bahn EDDF 09/27: Laenge 11700 -> 9000 ft\n", self.gehalten)
+
+    def lauf(self, geprueft="", gsg="EDDF\nEDDM\n", gehalten=""):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            schreib = lambda n, t: open(os.path.join(d, n), "w", encoding="utf-8").write(t)  # noqa: E731
+            os.mkdir(os.path.join(d, "roh"))
+            roh = lambda typ, la: oa.AIRPORTS_KOPF_ROH + "\n" + "".join(  # noqa: E731
+                f'{n},"{i}","{t}","",{b},8,,"","","","","no","","","","","","",""\n'
+                for n, i, t, b in [(1, "EDDF", "large_airport", 50), (2, "EDDM", "large_airport", 48), (3, "XXXX", typ, la)])
+            rwt = lambda f, m: "\n".join([oa.RUNWAYS_KOPF, bahn("EDDF", "09", "27", f, 90), bahn("EDDM", "08", "26", m, 90, nr="2")]) + "\n"  # noqa: E731
+            schreib("airports.csv", oa.airports_umsetzen(roh("small_airport", 10)))
+            schreib("runways.csv", rwt(11700, 13000))
+            schreib("roh/airports.csv", roh("heliport", 10))
+            schreib("roh/runways.csv", rwt(9000, 10000))
+            schreib("gsg.txt", gsg)
+            schreib("gehalten.txt", gehalten)
+            schreib("geprueft.txt", "# Vermerk\n" + geprueft)
+            rc = oa.main(["--ziel", d, "--roh-ordner", os.path.join(d, "roh"), "--gsg", os.path.join(d, "gsg.txt"),
+                          "--geprueft", os.path.join(d, "geprueft.txt"), "--bericht", os.path.join(d, "b.md"),
+                          "--gehalten", os.path.join(d, "gehalten.txt"), "--neu-gehalten", os.path.join(d, "neu.txt")])
+            lies = lambda n: open(os.path.join(d, n), encoding="utf-8").read()  # noqa: E731
+            r = oa.bahnen(lies("runways.csv"))
+            self.gehalten, self.neu_gehalten = lies("gehalten.txt"), lies("neu.txt")
+            return rc, r[("EDDF", "09", "27")]["length_ft"], r[("EDDM", "08", "26")]["length_ft"], lies("airports.csv"), lies("b.md")
+
+    def test_auffaelliger_platz_haelt_die_anderen_nicht_auf(self):
+        rc, eddf, eddm, plaetze, bericht = self.lauf("GSG-Bahn EDDM 08/26: Laenge 13000 -> 10000 ft\n")
+        self.assertEqual((rc, eddf, eddm), (0, "11700", "10000"))
+        self.assertIn("XXXX,heliport", plaetze)
+        self.assertIn("behalten ihre bisherigen Daten", bericht)
+        self.assertIn("GSG-Bahn EDDF 09/27: Laenge 11700 -> 9000 ft", bericht)
+
+
 class Pruefen(unittest.TestCase):
     def gruende(self, neu_ap=BASIS_AP, neu_rw=BASIS_RW):
         return oa.pruefen(ap(BASIS_AP), ap(neu_ap), rw(BASIS_RW), rw(neu_rw), GSG)
@@ -151,9 +264,9 @@ class GsgListe(unittest.TestCase):
         with self.mock.patch.object(oa, "abrufen", abrufen):
             return oa.gsg_flughaefen("https://live.invalid/api/oeffentlich/gsg-flughaefen", self.fest)
 
-    def test_live_liste_ersetzt_feste(self):
+    def test_live_liste_ergaenzt_feste(self):
         gsg, vermerk = self.mit_antwort('{"tage": 90, "stand": 1, "icao": ["KJFK", "egll", "x", 5]}')
-        self.assertEqual(gsg, {"KJFK", "EGLL"})
+        self.assertEqual(gsg, {"KJFK", "EGLL", "EDDF", "EDDM"})
         self.assertIn("aktuelle Liste von live (2)", vermerk)
 
     def test_rueckfall_bei_netzfehler(self):
@@ -177,7 +290,7 @@ class GsgListe(unittest.TestCase):
         self.assertIn("nur 2 Codes", vermerk)
         # Gegenprobe: ab der Haelfte gilt die Live-Liste.
         gsg, _ = self.mit_antwort('{"icao": ["KJFK", "EGLL", "LFPG"]}')
-        self.assertEqual(gsg, {"KJFK", "EGLL", "LFPG"})
+        self.assertEqual(gsg, {"KJFK", "EGLL", "LFPG", "EDDF", "EDDM", "EDDH", "EDDK", "EDDL"})
 
     def test_ohne_url_feste_liste(self):
         gsg, vermerk = oa.gsg_flughaefen(None, self.fest)

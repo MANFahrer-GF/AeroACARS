@@ -1,0 +1,28 @@
+# Von Hand gepruefte Gruende aus dem Bericht des OurAirports-Wochenlaufs, eine
+# Zeile je Grund, zeichengleich. Bahnen gegen Navigraph pruefen. Eine
+# Zeile gilt nur fuer genau diesen Wortlaut; "entfernt" nennt keinen neuen Wert,
+# solche Zeilen nach dem naechsten Lauf wieder loeschen.
+
+# 31.12.2026: Stand vom 16.11. gegen heute, Bahnen gegen Navigraph 2613 geprueft.
+# MBPV 10/28 (9199 -> 7598 ft) fehlt hier mit Absicht: Navigraph hat 9199 ft.
+GSG-Flughafen DIYO: Typ large_airport -> medium_airport
+GSG-Flughafen LWOH: Typ large_airport -> medium_airport
+GSG-Flughafen OR73: Typ small_airport -> closed
+GSG-Bahn BGJN 06/24: Laenge 2772 -> 7218 ft
+GSG-Bahn TJPS 12/30: Laenge 6904 -> 8002 ft
+GSG-Bahn KCLT 01L/19R: Kurs 176.0 -> 356.0
+GSG-Bahn KCLT 01R/19L: Kurs 176.0 -> 356.0
+GSG-Bahn FALE 06/24: Kurs 61.0 -> 37.0
+GSG-Bahn BGAA 12/30: Kurs leer -> 78.0
+GSG-Bahn KCLT 01L/19R: Gegenkurs 356.0 -> 176.0
+GSG-Bahn KCLT 01R/19L: Gegenkurs 356.0 -> 176.0
+GSG-Bahn FALE 06/24: Gegenkurs 241.0 -> 217.0
+GSG-Bahn BGAA 12/30: Gegenkurs leer -> 258.0
+# Navigraph fuehrt in EFIV nur noch 04/22.
+GSG-Bahn EFIV 08/26: geschlossen 0 -> 1
+# Heisst jetzt 08G/26G, liegt gleich und parallel zur 08/26 (28G war ein Schreibfehler).
+GSG-Bahn LOWI 08G/28G entfernt oder umbenannt (war 1148 ft, Kurs leer)
+# BGKK 11/29 (Kurs leer -> 90) fehlt mit Absicht: Navigraph hat 84 Grad.
+# KDFW 18L/36R (Gegenkurs 0.2 -> leer) fehlt mit Absicht: Der Wert ist in der Quelle entfallen.
+# Zuwachs aus sechs Wochen, fast nur kleine Plaetze (US, FR, AU). 533 Kennungen weg, 323 davon nur umbenannt.
+Bahnen: 48822 -> 50399 (+3.23%) ausserhalb -0.5%/+2%
