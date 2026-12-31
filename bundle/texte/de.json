@@ -1928,7 +1928,7 @@
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
     "neu_verstanden": "Verstanden",
-    "neu_text": "Landebewertung: Die Sinkrate beim Aufsetzen wird jetzt genauer gemessen, auch wenn der Simulator ungleichmäßig Bilder liefert. Abfangen: Die volle Punktzahl gibt es nur noch, wenn du die Sinkrate vor dem Aufsetzen auch deutlich verringerst. Bei weichen Anflügen ändert sich nichts. MSFS ruckelt: Kommen kurz vor dem Aufsetzen weniger als 5 Bilder pro Sekunde an, gibt es keine Note, weil sich das Flugzeug dann nicht mehr sauber steuern lässt. Bei leichtem Ruckeln bleibt die Note und ein Hinweis steht dabei. Die seitliche Lage auf der Bahn wird jetzt auch bei Mustern wie Falcon 8X und Global Express bewertet. Bereits eingereichte Flüge bleiben, wie sie sind. Für alles zusammen brauchst du AeroACARS 3.3.15."
+    "neu_text": "Flughafendaten aktualisiert: Bahnen, Längen und Kurse sind auf dem Stand von Ende Dezember 2026. Korrigiert sind zum Beispiel die Bahnkurse in Tokio-Haneda, Moskau-Scheremetjewo, Keflavík und Durban und die Bahnlänge in Ilulissat. Berichtigte Landungen zeigen jetzt auch die berichtigten Werte zum Abfangen. Bereits eingereichte Flüge bleiben, wie sie sind."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",
