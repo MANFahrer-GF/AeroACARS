@@ -29,7 +29,7 @@
       "ausgabe_standard": "Systemstandard",
       "ausgabe_fehlt": "Gewähltes Gerät nicht angeschlossen (spielt auf dem Systemstandard)",
       "ausgabe_hint": "Zum Beispiel ATC im Headset und die Kabine über die Lautsprecher. Ist das Gerät abgezogen, spielt der Systemstandard.",
-      "beta_kontingent": "Freigeschaltet, aber das Monatskontingent ist erschöpft: Schon geschriebene Ansagen kommen weiter, neue nicht.",
+      "beta_kontingent": "Freigeschaltet, aber das Kontingent ist aufgebraucht: Schon geschriebene Ansagen kommen weiter, neue nicht.",
       "speicher": "Tondateien",
       "speicher_text": "{{mb}} MB auf diesem Rechner. Die Töne liegen nur für den laufenden Flug vor und werden beim nächsten Flug gelöscht.",
       "kapitaen_geschlecht": "Kapitän",
@@ -161,8 +161,8 @@
         "text": "Die Webseite deiner Airline antwortet nicht, deshalb ist die Freischaltung noch offen. Nächster Versuch um {{zeit}}."
       },
       "kontingent": {
-        "titel": "Monatskontingent erschöpft",
-        "text": "Dein Konto ist freigeschaltet, das Monatskontingent für neue Texte ist aber aufgebraucht. Schon geschriebene Ansagen kommen weiter, neue nicht."
+        "titel": "Kontingent aufgebraucht",
+        "text": "Dein Konto ist freigeschaltet, das Kontingent für neue Texte ist aber aufgebraucht. Schon geschriebene Ansagen kommen weiter, neue nicht."
       },
       "sim_angehalten": {
         "titel": "Simulator angehalten",
@@ -233,7 +233,7 @@
         "ja": "freigeschaltet",
         "nein": "nicht freigeschaltet",
         "pruefung": "wird geprüft",
-        "kontingent": "freigeschaltet, Monatskontingent erschöpft",
+        "kontingent": "freigeschaltet, Kontingent aufgebraucht",
         "flug_aus": "für diesen Flug im Loadsheet abgeschaltet",
         "nicht_erreichbar": "Server nicht erreichbar, nächster Versuch {{zeit}}"
       },

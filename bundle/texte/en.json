@@ -29,7 +29,7 @@
       "ausgabe_standard": "System default",
       "ausgabe_fehlt": "Selected device not connected (plays on the system default)",
       "ausgabe_hint": "For example ATC in the headset and the cabin on the speakers. If the device is unplugged, the system default plays.",
-      "beta_kontingent": "Enabled, but the monthly quota is used up: announcements already written still play, new ones do not.",
+      "beta_kontingent": "Enabled, but the quota is used up: announcements already written still play, new ones do not.",
       "speicher": "Audio files",
       "speicher_text": "{{mb}} MB on this computer. Audio is kept only for the current flight and deleted when the next flight starts.",
       "kapitaen_geschlecht": "Captain",
@@ -161,8 +161,8 @@
         "text": "Your airline website is not answering, so your access is still open. Next try at {{zeit}}."
       },
       "kontingent": {
-        "titel": "Monthly quota used up",
-        "text": "Your account is enabled, but the monthly quota for new texts is used up. Announcements already written still play, new ones do not."
+        "titel": "Quota used up",
+        "text": "Your account is enabled, but the quota for new texts is used up. Announcements already written still play, new ones do not."
       },
       "sim_angehalten": {
         "titel": "Simulator paused",
@@ -233,7 +233,7 @@
         "ja": "enabled",
         "nein": "not enabled",
         "pruefung": "being checked",
-        "kontingent": "enabled, monthly quota used up",
+        "kontingent": "enabled, quota used up",
         "flug_aus": "switched off for this flight on the loadsheet",
         "nicht_erreichbar": "server unreachable, next try {{zeit}}"
       },

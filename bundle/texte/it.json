@@ -29,7 +29,7 @@
       "ausgabe_standard": "Predefinito di sistema",
       "ausgabe_fehlt": "Dispositivo scelto non collegato (suona sul predefinito di sistema)",
       "ausgabe_hint": "Ad esempio ATC nelle cuffie e la cabina sugli altoparlanti. Se il dispositivo è scollegato, suona il predefinito di sistema.",
-      "beta_kontingent": "Abilitato, ma la quota mensile è esaurita: gli annunci già scritti continuano, quelli nuovi no.",
+      "beta_kontingent": "Abilitato, ma la quota è esaurita: gli annunci già scritti continuano, quelli nuovi no.",
       "speicher": "File audio",
       "speicher_text": "{{mb}} MB su questo computer. L'audio resta solo per il volo in corso e viene cancellato all'inizio del volo successivo.",
       "kapitaen_geschlecht": "Comandante",
@@ -161,8 +161,8 @@
         "text": "Il sito della tua compagnia non risponde, quindi l'accesso è ancora da verificare. Nuovo tentativo alle {{zeit}}."
       },
       "kontingent": {
-        "titel": "Quota mensile esaurita",
-        "text": "Il tuo account è abilitato, ma la quota mensile per nuovi testi è esaurita. Gli annunci già scritti continuano, quelli nuovi no."
+        "titel": "Quota esaurita",
+        "text": "Il tuo account è abilitato, ma la quota per nuovi testi è esaurita. Gli annunci già scritti continuano, quelli nuovi no."
       },
       "sim_angehalten": {
         "titel": "Simulatore in pausa",
@@ -233,7 +233,7 @@
         "ja": "abilitato",
         "nein": "non abilitato",
         "pruefung": "in verifica",
-        "kontingent": "abilitato, quota mensile esaurita",
+        "kontingent": "abilitato, quota esaurita",
         "flug_aus": "disattivati per questo volo nel loadsheet",
         "nicht_erreichbar": "server non raggiungibile, nuovo tentativo {{zeit}}"
       },
