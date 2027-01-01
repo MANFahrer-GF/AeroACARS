@@ -1702,12 +1702,13 @@ aEu/MqmKECj2KRoMCUN4vPp/tna5e5vMHgCJUby+H4hRcGGSg0YLQtsc+uMfQ5bBhOmKm/UsiuqF+IkK
     /// alten Funktionen fuer 450 Kennungen und alle Rastenfaelle (0..=12 x
     /// 0..=12) einmal gegen sie verglichen (gleich; verkuerzte G2-Liste bzw.
     /// geaenderte Stufe -> 5 Tests rot). Abdruck der gelesenen Tabellen;
-    /// bewusste Aenderung: mit Begruendung nachziehen.
+    /// bewusste Aenderung: mit Begruendung nachziehen. 01.01.2027: Klappenraster
+    /// der DC-10 ergaenzt, nur fuer den Typcode DC10.
     #[test]
     fn hoehengruppen_und_klappen_wie_2_1_24() {
         let h = format!("{:?}", crate::runway_assessment::hoehengruppen_lesen(eingebauter_text(HOEHENGRUPPEN).unwrap()).unwrap());
         let k = format!("{:?}", klappen_lesen(eingebauter_text(KLAPPEN).unwrap()).unwrap());
-        assert_eq!((abdruck(&h), abdruck(&k)), ((3041705867902806275, 1612), (14911868732692658409, 571)));
+        assert_eq!((abdruck(&h), abdruck(&k)), ((3041705867902806275, 1612), (10140996208736115310, 689)));
     }
 
     #[test]

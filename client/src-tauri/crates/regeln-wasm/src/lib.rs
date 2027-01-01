@@ -15,6 +15,7 @@ use sim_core::regelschicht::{Ausgabe, Eingabe};
 
 pub mod bau;
 mod dash8;
+mod dc10;
 pub mod regeln;
 
 #[cfg(feature = "abnahme")]

@@ -44,6 +44,13 @@
     }
 
     #[test]
+    fn dc10_rasten_in_grad() {
+        let l: Vec<_> = (0..=5).map(|i| raster_flap_label(5, i, Some("DC10"))).collect();
+        assert_eq!(l, ["0/RET", "0/EXT", "T/O", "22", "35", "50"].map(Some));
+        assert_eq!(raster_flap_label(5, 2, Some("DC30L")), None);
+    }
+
+    #[test]
     fn bisherige_tabellen_unveraendert() {
         assert_eq!(raster_flap_label(4, 4, Some("A320")), Some("FULL"));
         assert_eq!(raster_flap_label(8, 3, Some("B738")), Some("5"));

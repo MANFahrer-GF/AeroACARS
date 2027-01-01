@@ -262,6 +262,7 @@ mod tests {
     /// C404, P68 berichtigt und HA4T als Hawker 4000 korrigiert. Nach der
     /// Prüfung: E170-Familie 5,20 m, GLEX 4,17 m, Spannweiten CJ-Familie,
     /// RJ85, E75L und E175 berichtigt.
+    /// 01.01.2027: DC10 ergänzt (Handbuch des Add-ons von Aero Dynamics).
     #[test]
     fn tabelle_wie_2_1_24() {
         let text = format!("{:?}", super::lesen(super::EINGEBAUT).unwrap());
@@ -269,7 +270,7 @@ mod tests {
         for b in text.bytes() {
             h = (h ^ b as u64).wrapping_mul(0x100000001b3);
         }
-        assert_eq!((h, text.len()), (0x4881aafe7062a864, 4135));
+        assert_eq!((h, text.len()), (0x5b6c6f58c19bc6de, 4158));
     }
 
     #[test]

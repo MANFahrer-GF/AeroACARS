@@ -3,7 +3,8 @@
  "notiz": [
   "Klappen-Beschriftung aus Rastenzahl (flap_num_positions, ohne UP) und Index; erste passende Zeile gewinnt, sonst die alte Prozent-Heuristik.",
   "Anlass: iFly-Flug 11.08.2026 — Flaps 5 lief durchs Airbus-Prozentraster und hiess 1+F. Airbus-Hebel zeigt 0, nicht UP (Thomas, 29.09.2026).",
-  "Fenix A32x meldet 5 Rasten, Index 0..=5 = 0/1/1+F/2/3/FULL (Flug-Logs 28.09.2026); nur fuer Airbus-Muster — 5 Rasten hat z. B. auch der CRJ."
+  "Fenix A32x meldet 5 Rasten, Index 0..=5 = 0/1/1+F/2/3/FULL (Flug-Logs 28.09.2026); nur fuer Airbus-Muster — 5 Rasten hat z. B. auch der CRJ.",
+  "DC-10: 5 Rasten laut flight_model.cfg von Aero Dynamics 1.1.0 (0, 0 mit Vorfluegeln, 15, 22, 35, 50). Startklappen sind frei waehlbar (1 bis 25 Grad); die Flugzeugregel legt sie auf Stufe 2, daher T/O statt einer Gradzahl."
  ],
  "raster": [
   {
@@ -63,6 +64,21 @@
     "2",
     "3",
     "FULL"
+   ]
+  },
+  {
+   "name": "DC10",
+   "rasten": 5,
+   "nur_muster": [
+    "DC10"
+   ],
+   "stufen": [
+    "0/RET",
+    "0/EXT",
+    "T/O",
+    "22",
+    "35",
+    "50"
    ]
   },
   {

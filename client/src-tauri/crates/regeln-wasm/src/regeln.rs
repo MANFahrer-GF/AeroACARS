@@ -7,6 +7,7 @@ use sim_core::apu_laeuft;
 
 use crate::bau::*;
 use crate::dash8::DASH8;
+use crate::dc10::DC10;
 
 pub static ALLE: &[Regel] = &[
     INIBUILDS_APU,
@@ -21,6 +22,7 @@ pub static ALLE: &[Regel] = &[
     B787_SENKRECHT,
     PMDG737_KLAPPEN,
     DASH8,
+    DC10,
 ];
 
 /// Dauer, die ein Wert halten bzw. fehlen darf, bevor er etwas belegt.
