@@ -354,6 +354,15 @@
    "gruppe": "Boeing"
   },
   {
+   "icao": "DC10",
+   "spur_m": 10.87,
+   "spann_m": 50.4,
+   "gruppe": "McDonnell Douglas",
+   "notiz": [
+    "DC-10-30 (Handbuch Aero Dynamics: 35 ft 8 in, 165 ft 4 in); die DC-10-10 hat 47,4 m Spannweite, der Typcode trennt sie nicht"
+   ]
+  },
+  {
    "icao": "MD11",
    "spur_m": 10.7,
    "spann_m": 51.66,

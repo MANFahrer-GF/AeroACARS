@@ -129,6 +129,29 @@ fn faelle() -> Vec<Vec<Value>> {
         dash8(&[(8, 1, 0), (8, 1, 2), (8, 7, 0)].map(|(l, v, a)| (1, false, json!({"AP_ENGAGED": 1, "FMA_LAT": l, "FMA_VERT": v, "FMA_VERT_ARM": a})))),
         dash8(&[(true, 121, 121), (false, 121, 121), (false, 124, 121), (false, 124, 124), (false, 121, 121), (true, 121, 121), (false, 121, 121)]
             .map(|(b, v, r)| (1, b, json!({"PERF_LDG_SET": 1, "PERF_VREF": v, "PERF_VAPP": v + 5, "BUG_REF1": r})))),
+        // 33-36: DC-10 von Aero Dynamics: Reiseflug, ganzer Flug, KC-10 und MD-10, Cockpit nicht geladen
+        dc10("DC-10-30 Late", &[(1, json!({"AD_P_AUTOP": 2, "AD_C_AUTOP": 1, "AD_AP_ATS1": 1, "AD_AP_ALT": 33000, "AD_AP_HDG": 271, "AD_AP_SPD": 280, "AD_AP_VSI": -1200,
+            "AD_AP_BANK": 4, "AD_P_THRUST_MODE": 6, "AD_IGNITION_SW": 2, "AD_P_ENG2_N1_NEED": 97.4321, "AD_FE_CABINALT": 65.432, "AD_FE_HYDROPRES1": 2987.6, "AD_STAB_POS": 3.14159,
+            "AD_SEATBELT": 1, "AD_NOSMOKE": 1, "INF_XPDR_DIGITAL_ACTIVE": 1, "AD_TRANS_NEW_MODE": 4, "AD_METERSEL": 1, "AD_ANTI_ICE_ENG2": 1, "AD_FE_WINGANTICE": 1, "AD_FE_BAT": 1,
+            "AD_P_AP1_E": 1, "AD_FELFWDDR_E": 1, "AD_FECGODRB_E": 1, "AD_YD_A_UPPER": 1, "AD_YD_B_LOWER": 1, "AD_LDG_LT_L_POS": 2, "AD_P_RADKNOB": 200}))]),
+        dc10("DC-10-30 Late", &[
+            (0, json!({"AD_PARKING_BRAKE": 0, "DC_AUTO_BRAKES": 1})),
+            (1, json!({"AD_PARKING_BRAKE": 1, "AD_FE_APUSTART": 1, "AERO_APU_N2": 40, "DC_AUTO_BRAKES": 1})),
+            (60, json!({"AD_PARKING_BRAKE": 1, "AD_FE_APUSTART": 1, "AERO_APU_N2": 100, "DC_AUTO_BRAKES": 0})),
+            (60, json!({"AD_FLAP_HANDLE_COMMANDED_POSITION": 18.5, "AD_SLAT_HANDLE_COMMANDED_POSITION": 50, "DC_AUTO_BRAKES": 0, "DC_AUTO_BRAKES_ARM": 1, "AD_SPOILER_ARM": 1})),
+            (60, json!({"AD_SLAT_HANDLE_COMMANDED_POSITION": 50, "DC_AUTO_BRAKES": 1})),
+            (60, json!({"DC_AUTO_BRAKES": 1})),
+            (60, json!({"AD_FLAP_HANDLE_COMMANDED_POSITION": 22, "AD_SLAT_HANDLE_COMMANDED_POSITION": 50, "DC_AUTO_BRAKES": 2})),
+            (60, json!({"AD_FLAP_HANDLE_COMMANDED_POSITION": 35, "AD_SLAT_HANDLE_COMMANDED_POSITION": 100, "DC_AUTO_BRAKES": 2, "DC_AUTO_BRAKES_ARM": 1, "AD_SPOILER_ARM": 1})),
+            (60, json!({"AD_FLAP_HANDLE_COMMANDED_POSITION": 50, "AD_SLAT_HANDLE_COMMANDED_POSITION": 100, "DC_AUTO_BRAKES": 2, "DC_AUTO_BRAKES_ARM": 1})),
+            (60, json!({"AD_PARKING_BRAKE": 1, "INF_PMS_ON_ACTIVE": 1})),
+        ]),
+        dc10("DC-10-30 KC-10A", &[(1, json!({"INF_FAMILY_KC10": 1, "AD_SEATBELTS": 1, "AD_SEATBELT": 0, "DC_AUTO_BRAKES": 2, "DC_AUTO_BRAKES_ARM": 1, "AD_P_AUTOP": 1, "INF_XPDR_DIGITAL_ACTIVE": 1}))]),
+        dc10("MD-10-30", &[(1, json!({"INF_FAMILY_MD10": 1, "AD_SEATBELTS_ALRT": 2, "AD_NO_SMOKE_ALRT": 1, "AD_P_AUTOP": 2, "AERO_APU_N2": 99.6, "AD_EMER_LTS": 1, "AD_FLAP_HANDLE_COMMANDED_POSITION": 35}))]),
+        dc10("DC-10-30 Late", &[(1, json!({"AD_LANDING_GEAR_POSITION_INIT_DONE": 0, "AD_P_AUTOP": 2}))]),
+        // 38: eine andere DC-10; 39: alter Transponder
+        mit_titel("Msfs2024", "Hangar Addons DC-10-40", &[(1, json!({}), json!({"L:AD_LANDING_GEAR_POSITION_INIT_DONE": 1}))]),
+        dc10("DC-10-10 Early", &[(0, 1), (1, 0), (2, 1)].map(|(m, h)| (1, json!({"INF_XPDR_ANALOG_ACTIVE": 1, "AD_TRANS_OLD_MODE": m, "AD_TRANS_OLD_ALTRPTS": h})))),
     ]
 }
 
@@ -156,6 +179,32 @@ fn dash8(takte: &[(i64, bool, Value)]) -> Vec<Value> {
         })
         .collect();
     mit_pfad("default", pfad, &takte)
+}
+
+/// Aero Dynamics: alle bestellten Variablen 0, bis auf „Cockpit geladen“ und die genannten.
+fn dc10(muster: &str, takte: &[(i64, Value)]) -> Vec<Value> {
+    let titel = format!("Aero Dynamics {muster}");
+    let start = mit_titel("Msfs2024", &titel, &[]);
+    let quellen = takt(&mut instanz(&wasm()), &start[0])["quellen"].clone();
+    let takte: Vec<Takt> = takte
+        .iter()
+        .map(|(s, w)| {
+            let mut werte = json!({"fahrwerk_einziehbar": 1, "L:AD_LANDING_GEAR_POSITION_INIT_DONE": 1});
+            for q in quellen.as_array().unwrap() {
+                let id = q["id"].as_str().unwrap();
+                if werte.get(id).is_none() {
+                    werte[id] = json!(0);
+                }
+            }
+            for (k, v) in w.as_object().unwrap() {
+                let id = format!("L:{k}");
+                assert!(werte.get(&id).is_some(), "{id} ist nicht bestellt");
+                werte[&id] = v.clone();
+            }
+            (*s, json!({"on_ground": false, "gear_position": 0.0, "parking_brake": true}), werte)
+        })
+        .collect();
+    mit_titel("Msfs2024", &titel, &takte)
 }
 
 fn felder(folge: &[Value]) -> Vec<Value> {
@@ -366,10 +415,88 @@ fn dash8_schweigt_ohne_bereite_systeme_und_bei_anderen() {
 }
 
 #[test]
+fn dc10_reiseflug_kommt_aus_den_eigenen_systemen() {
+    let folge = &faelle()[33];
+    let mut i = instanz(&wasm());
+    let start = takt(&mut i, &folge[0]);
+    let a = takt(&mut i, &folge[1]);
+    teil(&a["felder"], json!({
+        "aircraft_icao": "DC10", "autopilot_master": true, "autopilot_heading": null, "autothrottle_on": true,
+        "fcu_selected_altitude_ft": 33000, "fcu_selected_heading_deg": 271, "fcu_selected_speed_kt": 280, "fcu_selected_vs_fpm": -1200,
+        "seatbelts_sign": 2, "no_smoking_sign": 1, "xpdr_mode_label": "TA-RA", "pitot_heat": true, "engine_anti_ice": true, "wing_anti_ice": false,
+        "battery_master": true, "apu_switch": false, "apu_running": false, "flaps_position": 0.0, "flap_handle_index": 0, "flap_num_positions": 5,
+        "master_warning": false, "cabin_altitude_warning": false,
+    }));
+    teil(&a["werte"], json!({
+        "dc10_ap": "CMD / CWS", "dc10_ats": "ON / OFF", "dc10_bank": 25.0, "dc10_schub": "CRUISE", "dc10_zuendung": "OFF", "dc10_n1_2": 97.4,
+        "dc10_ad_fe_cabinalt": 6500.0, "dc10_ad_fe_hydropres1": 3000.0, "dc10_ad_stab_pos": 3.1, "dc10_ad_p_ap1_e": true, "dc10_tueren": "L FWD, CARGO B",
+        "dc10_gierdaempfer": 2.0, "dc10_landelichter": "ON / OFF", "dc10_ad_p_radknob": 200.0, "dc10_autobrake": "RTO (DISARM)",
+    }));
+
+    let gruppen = ["triebwerke", "sprit", "fahrwerk", "steuerung", "autopilot", "anflug", "systeme"];
+    let an = start["anzeigen"].as_array().unwrap();
+    let ids: std::collections::BTreeSet<_> = an.iter().map(|a| a["id"].as_str().unwrap()).collect();
+    assert_eq!(ids.len(), an.len());
+    assert!(an.len() <= sim_core::regelschicht::ANZEIGEN_MAX);
+    assert!(an.iter().all(|a| gruppen.contains(&a["gruppe"].as_str().unwrap())));
+    assert!(a["werte"].as_object().unwrap().keys().all(|k| ids.contains(k.as_str())));
+    let fehlt: Vec<_> = ids.iter().filter(|k| a["werte"].get(**k).is_none()).collect();
+    assert!(fehlt.is_empty(), "in der DC-10 kommt jede Anzeige: {fehlt:?}");
+}
+
+#[test]
+fn dc10_ueber_einen_ganzen_flug() {
+    let f = felder(&faelle()[34]);
+    let spalte = |feld: &str| f.iter().map(|f| f.get(feld).cloned().unwrap_or(json!("-"))).collect::<Vec<_>>();
+    // Erst der Hebel, der einmal gezogen war, gilt; vorher der Simulator.
+    let n = json!("-");
+    assert_eq!(spalte("parking_brake")[..4], [n, json!(true), json!(true), json!(false)]);
+    assert_eq!(spalte("parking_brake")[9], json!(true));
+    assert_eq!(json!(spalte("flap_handle_index")), json!([0, 0, 0, 2, 1, 0, 3, 4, 5, 0]));
+    let klappen: Vec<f64> = spalte("flaps_position").iter().map(|v| v.as_f64().unwrap()).collect();
+    for (ist, soll) in klappen.iter().zip([0.0, 0.0, 0.0, 0.5, 0.2, 0.0, 0.6, 0.8, 1.0, 0.0]) {
+        assert!((ist - soll).abs() < 1e-9, "{klappen:?}");
+    }
+    assert_eq!(json!(spalte("autobrake")), json!(["OFF", "OFF", "OFF", "RTO", "OFF", "OFF", "OFF", "MIN", "MIN", null]));
+    assert_eq!(json!(spalte("spoilers_armed")), json!([false, false, false, true, false, false, false, true, false, false]));
+    assert_eq!(json!(spalte("apu_running")[..4]), json!([false, false, true, false]));
+}
+
+#[test]
+fn dc10_varianten_haben_nur_was_verbaut_ist() {
+    let eins = |n: usize| {
+        let folge = &faelle()[n];
+        let mut i = instanz(&wasm());
+        takt(&mut i, &folge[0]);
+        takt(&mut i, &folge[1])
+    };
+    let kc = eins(35);
+    teil(&kc["felder"], json!({"aircraft_icao": "DC10", "seatbelts_sign": 1, "autobrake": null, "autopilot_master": false, "xpdr_mode_label": null}));
+    teil(&kc["werte"], json!({"dc10_ap": "CWS / OFF"}));
+    assert_eq!(kc["werte"].get("dc10_ad_duallandselected_e"), None);
+
+    let md = eins(36);
+    teil(&md["felder"], json!({
+        "aircraft_icao": "DC10", "seatbelts_sign": 2, "no_smoking_sign": 1, "autopilot_master": null, "autothrottle_on": null, "fcu_selected_altitude_ft": null,
+        "pitot_heat": null, "master_warning": null, "apu_running": true, "flaps_position": 0.8,
+    }));
+    teil(&md["werte"], json!({"dc10_notlicht": "ARM"}));
+    assert_eq!(md["werte"].get("dc10_ap"), None);
+    assert_eq!(md["werte"].get("dc10_ad_p_eng1_n2_need"), None);
+
+    // Cockpit noch nicht geladen: nur das Muster, sonst nichts.
+    let leer = eins(37);
+    assert_eq!(leer["felder"], json!({"aircraft_icao": "DC10"}));
+    assert_eq!(felder(&faelle()[38]), [json!({})], "andere DC-10");
+    let alt: Vec<_> = felder(&faelle()[39]).iter().map(|f| f["xpdr_mode_label"].clone()).collect();
+    assert_eq!(alt, ["STBY", "ALT-OFF", "ALT"]);
+}
+
+#[test]
 fn verbrauch_bleibt_weit_unter_der_grenze() {
     for (n, folge) in faelle().into_iter().enumerate() {
         // Dash 8: rund 60 eigene Anzeigen, gemessen 3,8 Mio. je Takt (0,5 ms).
-        let grenze = if n >= 25 && n != 28 { FUEL / 30 } else { FUEL / 200 };
+        let grenze = if (33..=39).contains(&n) && n != 38 { FUEL / 10 } else if (25..33).contains(&n) && n != 28 { FUEL / 30 } else { FUEL / 200 };
         let mut i = instanz(&wasm());
         for e in folge {
             let (_, v) = i.aufrufen(&e.to_string(), FUEL).unwrap();

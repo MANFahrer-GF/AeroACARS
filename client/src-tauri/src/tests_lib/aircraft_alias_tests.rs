@@ -245,6 +245,19 @@
         ));
     }
 
+    /// DC-10 von Aero Dynamics: ATC MODEL ist je Variante „DC30L“, „DC10LF“,
+    /// „KC10A“ … Roh passt das nicht zur Buchung; die Flugzeugregel
+    /// (`regeln-wasm/src/dc10.rs`) setzt deshalb den Typcode DC10.
+    #[test]
+    fn aircraft_type_matches_sim_dc10_erst_mit_der_flugzeugregel() {
+        use super::aircraft_type_matches_sim;
+        let leer = std::collections::HashMap::new();
+        let titel = "Aero Dynamics DC-10-30 Late";
+        assert!(!aircraft_type_matches_sim(Some("DC10"), Some("DC30L"), titel, &leer));
+        assert!(aircraft_type_matches_sim(Some("DC10"), Some("DC10"), titel, &leer));
+        assert!(!aircraft_type_matches_sim(Some("MD11"), Some("DC10"), titel, &leer));
+    }
+
     #[test]
     fn aircraft_type_matches_sim_e55p_phenom_via_vps_alias() {
         use super::aircraft_type_matches_sim;
