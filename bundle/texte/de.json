@@ -1930,7 +1930,7 @@
     "client_titel": "AeroACARS {{version}} ist installiert",
     "client_text": "Was sich geändert hat, steht unter „Alle Änderungen“.",
     "neu_verstanden": "Verstanden",
-    "neu_text": "Updates starten jetzt mit einem Klick, danach springt kein Fenster mehr auf. Die Vref-Abweichung ist genauer: A350-900, A350-1000, A330-900 und A380 bekommen auch dann ein Urteil, wenn das Flugzeug keine Vref liefert. Bei der 777-300ER entfällt es in diesem Fall vorerst, weil der berechnete Wert zu oft danebenlag. Die Landenote ändert sich nicht."
+    "neu_text": "Updates starten jetzt mit einem Klick, danach springt kein Fenster mehr auf. Die Vref-Abweichung ist genauer: A350-900, A350-1000, A330-900 und A380 bekommen auch dann ein Urteil, wenn das Flugzeug keine Vref liefert. Bei der 777-300ER entfällt es in diesem Fall vorerst, weil der berechnete Wert zu oft danebenlag. Neu ist ein Profil für die Dash 8-400 von tcplanes (MSFS) mit Autopilot, Anschnallzeichen, APU und Warnungen. Die Landenote ändert sich nicht."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",
