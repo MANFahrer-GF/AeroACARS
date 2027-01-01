@@ -299,7 +299,7 @@ mod tests {
     /// Reihenfolge zählt, und reine Speicherzugriffe. Alles, was auf die
     /// Flugdaten-Sperre wartet, Dateien liest oder Programme sucht, gehört
     /// nach `#[tauri::command(async)]` — sonst steht das Fenster, sobald der
-    /// Rechner eng wird (23.11., 14.12. und 31.12.2026).
+    /// Rechner eng wird (23.11. und 14.12.2026).
     const AUF_DEM_HAUPTFADEN: &[&str] = &[
         "app_info",
         "auto_start_get_enabled",
