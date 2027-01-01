@@ -3280,11 +3280,10 @@ fn ton_auftrag(
         match ergebnis {
             Ok(ton) => {
                 lauf.ton_fehler.remove(&k);
-                let ohne = ton.is_none().then(|| k.1.clone());
+                let ohne = ton.is_none().then(|| k.clone());
                 lauf.ton.insert(k, ton);
-                // Punkt 4: erstes „keine Stimme“ streicht die Sprache für den Flug.
-                if let Some(sp) = ohne {
-                    stimme_streichen(lauf, &sp);
+                if let Some((slot, sp)) = ohne {
+                    ohne_stimme_verbuchen(lauf, slot, &sp);
                 }
             }
             Err(f) if f.endgueltig => {
@@ -3568,6 +3567,18 @@ fn drehbuch_uebernehmen(lauf: &mut Lauf, d: api_client::KabinenDrehbuch, slots: 
         }
     }
     fehlend
+}
+
+/// „Keine Stimme“ vom Ton-Server. Die Sicherheitsansage hat einen eigenen
+/// Sprecher mit weniger Sprachen: Fehlt er, entfällt nur sie (CPA 382,
+/// 30.12.2026: Kantonesisch verstummte danach für den ganzen Flug). Bei jeder
+/// anderen Ansage streicht es die Sprache (Punkt 4).
+fn ohne_stimme_verbuchen(lauf: &mut Lauf, slot: Slot, sprache: &str) {
+    if slot != Slot::Sicherheit {
+        stimme_streichen(lauf, sprache);
+    } else if lauf.ohne_vorlage.insert(sprache.to_string()) {
+        notiz(lauf, "entfaellt", Some(slot), Some(sprache), serde_json::json!({ "grund": "keine_stimme" }));
+    }
 }
 
 /// Punkt 4: Für diese Sprache gibt es keine Stimme — einmal für den ganzen
@@ -4793,6 +4804,20 @@ fn kurz(text: &str) -> String {
     zeile.chars().take(160).collect()
 }
 
+/// Sprachen, die laut Kabinen-Seite ganz entfallen: flugweit gestrichene
+/// (Punkt 4) zuerst, auch wenn der Server sie gar nicht mehr in `sprachen`
+/// führt. Fehlt nur die Sicherheitsansage, steht das in `ohne_vorlage`.
+fn sprachen_ohne_stimme(lauf: &Lauf) -> Vec<String> {
+    let mut ohne: Vec<String> = lauf.ohne_stimme.iter().cloned().collect();
+    ohne.extend(
+        lauf.sprachen
+            .iter()
+            .filter(|sp| !lauf.ohne_stimme.contains(*sp) && lauf.ton.iter().any(|((slot, s), t)| *slot != Slot::Sicherheit && s == *sp && t.is_none()))
+            .cloned(),
+    );
+    ohne
+}
+
 fn ueberblick_bauen(stats: &FlightStats, einst: &Einstellungen, flug: &cabin_announcements::Flugdaten, muster: &str, jetzt: i64) -> Ueberblick {
     let lauf = &stats.kabinen_lauf;
     let geplant = geplant(stats, einst, jetzt);
@@ -4824,15 +4849,6 @@ fn ueberblick_bauen(stats: &FlightStats, einst: &Einstellungen, flug: &cabin_ann
         ton_fertig: mit_ton.iter().filter(|g| g.stand == Stand::Bereit).count(),
         ton_gesamt: mit_ton.len(),
     };
-    // Flugweit gestrichene Sprachen (Punkt 4) zuerst, auch wenn der Server
-    // sie gar nicht mehr in `sprachen` führt.
-    let mut ohne_stimme: Vec<String> = lauf.ohne_stimme.iter().cloned().collect();
-    ohne_stimme.extend(
-        lauf.sprachen
-            .iter()
-            .filter(|sp| !lauf.ohne_stimme.contains(*sp) && lauf.ton.iter().any(|((_, s), t)| s == *sp && t.is_none()))
-            .cloned(),
-    );
     let flugdaten = stats.kabinen_planer.as_ref();
     Ueberblick {
         grund: grund(einst.an, stats),
@@ -4851,7 +4867,7 @@ fn ueberblick_bauen(stats: &FlightStats, einst: &Einstellungen, flug: &cabin_ann
             flugzeit_min: flug.geplante_flugzeit_min,
             kurzstrecke: flugdaten.is_some_and(|p| p.ist_kurzstrecke()),
             flugzeit_bekannt: flugdaten.is_some_and(|p| p.flugzeit_bekannt()),
-            sprachen_ohne_stimme: ohne_stimme,
+            sprachen_ohne_stimme: sprachen_ohne_stimme(lauf),
             sicherheit_ohne_vorlage: lauf.ohne_vorlage.iter().cloned().collect(),
         },
         belegt: lauf.warteschlange.belegt(jetzt),
@@ -8207,6 +8223,34 @@ mod rundumschlag_p1_tests {
         stimme_streichen(&mut st.kabinen_lauf, "en-GB");
         assert!(!st.kabinen_lauf.ohne_stimme.contains("en-GB"));
         assert_eq!(arten(&st.kabinen_lauf).iter().filter(|(a, _)| a == "entfaellt").count(), 1, "einmal für den Flug");
+    }
+
+    /// CPA 382 (30.12.2026): Der Sicherheits-Sprecher kann kein Kantonesisch.
+    /// Nur die Sicherheitsansage entfällt, alle anderen bleiben zweisprachig.
+    #[test]
+    fn keine_stimme_fuer_die_sicherheit_laesst_die_sprache_stehen() {
+        let mut st = flug(Boarding, &[]);
+        st.kabinen_lauf.sprachen = vec!["zh-HK".into(), "en-GB".into()];
+        for s in [Slot::Sicherheit, Slot::AnschnallzeichenAus, Slot::KapitaenSinkflug] {
+            for sp in ["zh-HK", "en-GB"] {
+                st.kabinen_lauf.texte.insert((s, sp.into()), "x".into());
+            }
+        }
+        st.kabinen_lauf.ton.insert((Slot::Sicherheit, "zh-HK".into()), None);
+        ohne_stimme_verbuchen(&mut st.kabinen_lauf, Slot::Sicherheit, "zh-HK");
+        let offen: Vec<Slot> = ton_kandidaten(&st, false, Flugart::Linie, 0).into_iter().filter(|(_, sp, _)| sp == "zh-HK").map(|(s, _, _)| s).collect();
+        assert_eq!(offen, [Slot::AnschnallzeichenAus, Slot::KapitaenSinkflug], "Kantonesisch bleibt, nur die Sicherheit fehlt");
+        // Die Sicherheitsansage wartet nicht auf Kantonesisch und läuft auf Englisch.
+        st.kabinen_lauf.ton.insert((Slot::Sicherheit, "en-GB".into()), ton_s(5.0));
+        let l = &st.kabinen_lauf;
+        assert!(ansage_bereit(&l.texte, &l.ton, &l.texte_fehler, &l.texte_fehlen, &l.sprachen, &l.ohne_stimme, &l.ohne_vorlage, Slot::Sicherheit));
+        assert_eq!(teile_von(l, Slot::Sicherheit).map(|t| t.len()), Some(1));
+        // Die Kabinen-Seite meldet nur die Sicherheitsansage als entfallen.
+        assert!(sprachen_ohne_stimme(l).is_empty());
+        assert!(l.ohne_vorlage.contains("zh-HK"));
+        // Gegenprobe: bei jeder anderen Ansage gilt Punkt 4 weiter.
+        ohne_stimme_verbuchen(&mut st.kabinen_lauf, Slot::AnschnallzeichenAus, "zh-HK");
+        assert_eq!(sprachen_ohne_stimme(&st.kabinen_lauf), ["zh-HK"]);
     }
 
     // ---- Sprachen je Slot (THA 638) ----
