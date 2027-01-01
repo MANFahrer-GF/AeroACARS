@@ -300,8 +300,8 @@ mod tests {
         }
         // 04.12.2026: Zeile E175 (zweite Schreibweise zu E75L) ergänzt.
         // 06.12.2026: Zeile 35A (zweite Schreibweise zu LJ35) ergänzt.
-        // 01.01.2027: Monatsprüfung — A388 bestätigt, A359/A35K/A339 kalibriert, B77W ungeprüft.
-        assert_eq!((h, text.len()), (18385287073595649931, 3086));
+        // 01.01.2027: Monatsprüfung — A388 bestätigt, A359/A35K/A339 kalibriert.
+        assert_eq!((h, text.len()), (1608937600430850658, 3105));
     }
 
     #[test]
@@ -369,12 +369,12 @@ mod tests {
     }
 
     #[test]
-    fn b77w_faellt_durch_und_hat_kein_urteil() {
-        // Monatsprüfung 01.01.2027: 10 Landungen, Mittel +2,7 kt,
-        // 90 % ≤ 5,6 kt — der Wert bleibt, das Urteil entfällt.
+    fn bestaetigtes_muster_bekommt_urteil_mit_breiterem_band() {
+        // 777-300ER, PMDG-Messung 245 t → FMC 148 kt. Monatsprüfung
+        // 01.01.2027: Ausreißer nur bei im Reiseflug gewählter Vref.
         let e = vref_bestimmen(Some("B77W"), Some(245_000.0), None, None).unwrap();
         assert!((e.vref_kt - 147.1).abs() < 0.2, "{}", e.vref_kt);
-        assert_eq!((e.quelle, e.toleranz_kt), ("faa_ungeprueft", None));
+        assert_eq!((e.quelle, e.toleranz_kt), ("faa", Some(2.0)));
     }
 
     #[test]
@@ -382,6 +382,8 @@ mod tests {
         // Live-Landungen bis 01.01.2027 mit Vref aus dem Flugzeug:
         // Ohne die Messung muss die Tabelle denselben Wert im Band treffen.
         for (muster, gewicht, gemessen, quelle, band) in [
+            ("B77W", 217_804.0, 140.0, "faa", 2.0),
+            ("B77W", 230_068.0, 143.0, "faa", 2.0),
             ("A388", 370_960.7, 133.99, "faa", 1.0),
             ("A388", 341_089.1, 129.36, "faa", 1.0),
             ("A359", 193_972.4, 132.27, "kalibriert", 1.0),

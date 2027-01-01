@@ -1930,7 +1930,7 @@
     "client_titel": "AeroACARS {{version}} is installed",
     "client_text": "See “All changes” for what is different.",
     "neu_verstanden": "Got it",
-    "neu_text": "Updates now start with one click, and no window opens by itself afterwards. The Vref deviation is more accurate: the A350-900, A350-1000, A330-900 and A380 now get a verdict even when the aircraft provides no Vref. For the 777-300ER there is no verdict in that case for now, because the calculated value was off too often. New is a profile for the Dash 8-400 by tcplanes (MSFS) with autopilot, seat belt signs, APU and warnings. The landing score does not change."
+    "neu_text": "Updates now start with one click, and no window opens by itself afterwards. The Vref deviation is more accurate: the A350-900, A350-1000, A330-900 and A380 now get a verdict even when the aircraft provides no Vref. New is a profile for the Dash 8-400 by tcplanes (MSFS) with autopilot, seat belt signs, APU and warnings. The landing score does not change."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",

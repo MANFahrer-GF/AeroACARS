@@ -270,10 +270,11 @@
    "vref_kt": 149.0,
    "gewicht_kg": 251290.0,
    "status": {
-    "art": "Ungeprueft"
+    "art": "Bestaetigt",
+    "fehler_kt": 2.0
    },
    "notiz": [
-    "Stand 01.01.2027: an Messungen durchgefallen: 10 Landungen, 4 Piloten, Mittel +2,7 kt, 90 % ≤ 5,6 kt. Eine Landung mit Klappen 25 (+8,7 kt), drei mit Klappen 30 um +5 kt"
+    "Stand 01.01.2027: Klappen 30, Vref im Anflug unter 5000 ft gewählt: 6 Landungen, 2 Piloten, Mittel +0,5 kt, 90 % ≤ 1,6 kt. Nicht gezählt: drei mit schon im Reiseflug gewählter Vref (+5 kt, FMC-Wert passt nicht zum Landegewicht), eine mit Klappen 25 (+8,7 kt)"
    ]
   },
   {

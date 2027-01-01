@@ -1930,7 +1930,7 @@
     "client_titel": "AeroACARS {{version}} è installato",
     "client_text": "Le novità sono elencate in «Tutte le modifiche».",
     "neu_verstanden": "Ho capito",
-    "neu_text": "Gli aggiornamenti ora partono con un clic e dopo non si apre più nessuna finestra da sola. Lo scostamento Vref è più preciso: A350-900, A350-1000, A330-900 e A380 ricevono un giudizio anche quando l'aereo non fornisce la Vref. Per il 777-300ER in questo caso per ora non c'è giudizio, perché il valore calcolato era troppo spesso impreciso. Nuovo è un profilo per il Dash 8-400 di tcplanes (MSFS) con autopilota, segnali delle cinture, APU e avvisi. Il punteggio di atterraggio non cambia."
+    "neu_text": "Gli aggiornamenti ora partono con un clic e dopo non si apre più nessuna finestra da sola. Lo scostamento Vref è più preciso: A350-900, A350-1000, A330-900 e A380 ricevono un giudizio anche quando l'aereo non fornisce la Vref. Nuovo è un profilo per il Dash 8-400 di tcplanes (MSFS) con autopilota, segnali delle cinture, APU e avvisi. Il punteggio di atterraggio non cambia."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",
