@@ -1928,7 +1928,7 @@
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
     "neu_verstanden": "Ho capito",
-    "neu_text": "Dati aeroportuali aggiornati: piste, lunghezze e orientamenti sono aggiornati a fine dicembre 2026. Sono stati corretti, per esempio, gli orientamenti delle piste a Tokyo Haneda, Mosca Sheremetyevo, Keflavik e Durban e la lunghezza della pista a Ilulissat. Gli atterraggi rettificati mostrano ora anche i valori corretti del flare. I voli già inviati restano come sono."
+    "neu_text": "Scostamento Vref affinato: senza una Vref misurata, A359, A35K e A339 usano ora valori di riferimento ricavati dai vostri atterraggi, e per l'A380 la formula è confermata dalle misure. Questi quattro tipi ricevono ora un giudizio anche quando l'aereo non fornisce la Vref. Per il 777-300ER il valore calcolato resta per ora senza giudizio, perché era troppo spesso impreciso. Il punteggio di atterraggio non cambia. Gli atterraggi già salvati mantengono i loro valori; solo quelli molto vecchi con valore forfettario (prima della versione 2.0.6) vengono ricalcolati con i nuovi riferimenti quando li si visualizza."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",
