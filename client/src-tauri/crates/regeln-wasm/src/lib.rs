@@ -14,6 +14,7 @@ use std::cell::RefCell;
 use sim_core::regelschicht::{Ausgabe, Eingabe};
 
 pub mod bau;
+mod dash8;
 pub mod regeln;
 
 #[cfg(feature = "abnahme")]
