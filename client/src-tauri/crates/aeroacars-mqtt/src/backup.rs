@@ -6,12 +6,15 @@
 //! ## Was gesichert wird — und was nicht
 //!
 //! NUR die Kennzahlen. Die Messkurven (`touchdown_profile`,
-//! `approach_samples`) bleiben aussen vor, und zwar aus zwei Gruenden:
+//! `approach_samples`, dazu das Soll-Band ueber den Anflugproben) bleiben
+//! aussen vor (`storage::fuer_sicherung`), und zwar aus zwei Gruenden:
 //!
 //! 1. Sie sind 95 % der Datenmenge. Gemessen an einem echten Bestand
 //!    (24 Landungen, 2,4 MB): Profil 83 %, Anflugproben 12 %, alles andere
-//!    3,3 % — also 3,6 KB je Landung statt 134 KB. Bei 500 Landungen sind
-//!    das 1,8 MB statt 67 MB.
+//!    3,3 % — also 3,6 KB je Landung statt 134 KB. Das war im Juli 2026;
+//!    inzwischen wiegt der Rest rund 25 KB (Spur auf der Bahn, Sprit je
+//!    Wegpunkt, Gleitpfad), 500 Landungen also rund 13 MB. Der Server
+//!    nimmt bis 50 MiB (`LANDING_BACKUP_MAX_BYTES`).
 //! 2. Sie liegen bereits auf dem Server. Die Flug-Aufzeichnungen werden nach
 //!    jedem Flug hochgeladen und sind nach PIREP-Kennung benannt; zusaetzlich
 //!    stehen die Touchdown-Fenster in der Recorder-Datenbank. Ein zweites Mal
@@ -51,25 +54,45 @@ pub struct BackupPayload {
 }
 
 #[derive(Debug, Clone, Serialize)]
-struct BackupBody<'a> {
-    landings: &'a [serde_json::Value],
+struct BackupBody<'a, T> {
+    landings: &'a [T],
 }
+
+/// Der ganze Bestand geht auf einmal hin und her. Die 10 s der
+/// Navdaten-Abfragen reichen dafuer an einer langsamen Leitung nicht
+/// (13 MB bei 5 Mbit/s: gut 20 s).
+const ZEITLIMIT: std::time::Duration = std::time::Duration::from_secs(120);
 
 fn url(base: Option<&str>, suffix: &str) -> String {
     let base = base.unwrap_or(default_navdata_base());
     format!("{}/api/backup/landings{suffix}", base.trim_end_matches('/'))
 }
 
+/// Der Server hat geantwortet, aber abgelehnt: kein Netzfehler. Aus dem
+/// JSON-Rumpf bleibt nur die Meldung, die Zeile liest ein Pilot.
+fn abweisung(status: u16, rumpf: &str) -> NavdataError {
+    let meldung = serde_json::from_str::<serde_json::Value>(rumpf)
+        .ok()
+        .and_then(|v| ["message", "error"].iter().find_map(|k| v[k].as_str().map(str::to_owned)))
+        .unwrap_or_else(|| rumpf.chars().take(120).collect());
+    NavdataError::Server { status, body: meldung }
+}
+
 /// Landungen hochladen. Ersetzt den Serverstand; der vorherige wandert dort
 /// in eine Historie der letzten fuenf Staende.
-pub async fn put_landings(
+///
+/// Nimmt die Datensaetze selbst statt `serde_json::Value`: Ueber `Value`
+/// wird jeder `f32` zu `f64` und kaeme mit bis zu 17 Stellen in die Datei
+/// (`3.3635244369506836` statt `3.3635244`), rund 14 % mehr ohne Inhalt.
+pub async fn put_landings<T: Serialize>(
     base: Option<&str>,
     auth_token: &str,
-    landings: &[serde_json::Value],
+    landings: &[T],
 ) -> Result<BackupPutResult, NavdataError> {
     let client = build_client().map_err(|e| NavdataError::Network(e.to_string()))?;
     let response = client
         .put(url(base, ""))
+        .timeout(ZEITLIMIT)
         .header(
             reqwest::header::AUTHORIZATION,
             format!("Bearer {auth_token}"),
@@ -84,7 +107,7 @@ pub async fn put_landings(
     }
     if !status.is_success() {
         let body = response.text().await.unwrap_or_default();
-        return Err(NavdataError::Network(format!("{status}: {body}")));
+        return Err(abweisung(status.as_u16(), &body));
     }
     response
         .json::<BackupPutResult>()
@@ -101,6 +124,7 @@ pub async fn get_landings(
     let client = build_client().map_err(|e| NavdataError::Network(e.to_string()))?;
     let response = client
         .get(url(base, ""))
+        .timeout(ZEITLIMIT)
         .header(
             reqwest::header::AUTHORIZATION,
             format!("Bearer {auth_token}"),
@@ -117,107 +141,11 @@ pub async fn get_landings(
     }
     if !status.is_success() {
         let body = response.text().await.unwrap_or_default();
-        return Err(NavdataError::Network(format!("{status}: {body}")));
+        return Err(abweisung(status.as_u16(), &body));
     }
     response
         .json::<BackupPayload>()
         .await
         .map(Some)
         .map_err(|e| NavdataError::Network(e.to_string()))
-}
-
-/// Die Kurven aus einem Landungsdatensatz entfernen.
-///
-/// Arbeitet auf dem JSON und nicht auf dem Typ, damit neue Felder im
-/// `LandingRecord` automatisch mitgesichert werden — nur diese beiden
-/// bleiben aussen vor. Andersherum (Felder einzeln aufzaehlen) haette jedes
-/// neue Feld stillschweigend gefehlt.
-pub fn strip_curves(mut record: serde_json::Value) -> serde_json::Value {
-    if let Some(obj) = record.as_object_mut() {
-        // Leere Listen statt Entfernen: Der Datensatz muss sich beim
-        // Zurueckholen wieder als LandingRecord lesen lassen, und beide
-        // Felder sind dort Pflicht.
-        for key in ["touchdown_profile", "approach_samples"] {
-            if obj.contains_key(key) {
-                obj.insert(key.to_string(), serde_json::Value::Array(Vec::new()));
-            }
-        }
-    }
-    record
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn strip_curves_removes_the_bulk_but_keeps_the_facts() {
-        let rec = json!({
-            "pirep_id": "ABC",
-            "score_numeric": 88,
-            "landing_rate_fpm": -236.0,
-            "touchdown_profile": [{"t_ms": 0}, {"t_ms": 20}, {"t_ms": 40}],
-            "approach_samples": [{"t_ms": 0}, {"t_ms": 1000}],
-            "sub_scores": [{"key": "landing_rate", "value": 70}],
-        });
-        let out = strip_curves(rec);
-        assert_eq!(out["touchdown_profile"].as_array().unwrap().len(), 0);
-        assert_eq!(out["approach_samples"].as_array().unwrap().len(), 0);
-        // Alles, was die Landung ausmacht, bleibt.
-        assert_eq!(out["pirep_id"], "ABC");
-        assert_eq!(out["score_numeric"], 88);
-        assert_eq!(out["landing_rate_fpm"], -236.0);
-        assert_eq!(out["sub_scores"].as_array().unwrap().len(), 1);
-    }
-
-    /// Die beiden Felder muessen als LEERE LISTE bestehen bleiben, nicht
-    /// verschwinden — sie sind im LandingRecord Pflichtfelder, ein fehlender
-    /// Schluessel liesse sich nicht zurueckdeserialisieren.
-    #[test]
-    fn stripped_record_still_has_both_keys() {
-        let out = strip_curves(json!({
-            "pirep_id": "ABC",
-            "touchdown_profile": [{"t_ms": 0}],
-            "approach_samples": [{"t_ms": 0}],
-        }));
-        assert!(out.get("touchdown_profile").is_some());
-        assert!(out.get("approach_samples").is_some());
-    }
-
-    /// Ein Datensatz ohne die Felder darf nicht kuenstlich welche bekommen.
-    #[test]
-    fn leaves_records_without_curves_alone() {
-        let out = strip_curves(json!({ "pirep_id": "ABC" }));
-        assert!(out.get("touchdown_profile").is_none());
-    }
-
-    /// Der eigentliche Zweck, an echten Groessenverhaeltnissen gemessen:
-    /// 478 Profilpunkte + 120 Anflugproben je Landung.
-    #[test]
-    fn strips_the_overwhelming_majority_of_the_payload() {
-        let profile: Vec<serde_json::Value> = (0..478)
-            .map(|i| {
-                json!({"t_ms": i * 20, "vs_fpm": -240.0, "g_force": 1.1, "agl_ft": 50.0,
-                            "on_ground": false, "heading_true_deg": 73.0, "groundspeed_kt": 140,
-                            "indicated_airspeed_kt": 135, "pitch_deg": 2.0, "bank_deg": 0.5})
-            })
-            .collect();
-        let approach: Vec<serde_json::Value> = (0..120)
-            .map(|i| {
-                json!({"t_ms": i * 1000, "vs_fpm": -700.0, "agl_ft": 2000.0,
-                            "ias_kt": 160, "bank_deg": 1.0, "on_glide": true})
-            })
-            .collect();
-        let rec = json!({
-            "pirep_id": "ABC", "score_numeric": 88,
-            "touchdown_profile": profile, "approach_samples": approach,
-        });
-        let before = serde_json::to_string(&rec).unwrap().len();
-        let after = serde_json::to_string(&strip_curves(rec)).unwrap().len();
-        assert!(
-            after * 20 < before,
-            "erwartet >95 % Ersparnis, war {before} -> {after}"
-        );
-    }
 }

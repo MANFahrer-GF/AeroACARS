@@ -2272,6 +2272,12 @@
       "fallback": "Navdata: OurAirports-Fallback aktiv (Server nicht erreichbar)"
     },
     "upload": {
+      "landing_backup_failed": "Landungen konnten nicht auf dem Server gesichert werden — nächster Versuch nach der nächsten Landung",
+      "landing_backup_ohne_zugang": "Kein Zugang zum Live-Server vorhanden.",
+      "landing_backup_speicher": "Landungsspeicher auf diesem Rechner nicht verfügbar ({{fehler}})",
+      "landing_backup_abgelehnt": "Der Live-Server lehnt deinen Zugang ab. Bitte in AeroACARS ab- und wieder anmelden; hält das an, bei deiner Airline melden.",
+      "landing_backup_serverstand": "Der Stand auf dem Server konnte nicht abgerufen werden ({{fehler}}). Deine Landungen auf diesem Rechner bleiben unverändert.",
+      "landing_backup_upload": "Die Übertragung zum Server ist gescheitert ({{fehler}}). Deine Landungen liegen weiter auf diesem Rechner.",
       "flight_log_failed": "Upload des Flugprotokolls fehlgeschlagen — wird automatisch wiederholt",
       "flight_log_failed_detail": "{{fehler}} — Protokoll liegt lokal in flight_logs/{{pirep}}.jsonl",
       "regeln_alt": "Bewertungsregeln seit {{tage}} Tagen nicht geprüft",

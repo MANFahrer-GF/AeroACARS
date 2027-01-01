@@ -60,17 +60,20 @@ kommen — der häufigste Fehler bei genau dieser Art Endpunkt.
 Stände. Grund: Ein fehlerhafter Client, der eine leere Liste hochlädt, darf
 nicht die einzige Kopie vernichten.
 
-**Grenzen:** 5 MiB je Stand, ein Upload alle fünf Minuten. Eine echte
-`landings.json` mit mehreren hundert Landungen liegt weit darunter; die Grenze
-fängt Fehlläufe ab.
+**Grenzen:** 50 MiB je Stand (bis 01.01.2027: 5 MiB), fünf Uploads je fünf
+Minuten. Gemessen im Dezember 2026: 41,6 KB je Landung im Mittel, 69,9 KB im
+größten Fall, ein voller Bestand (500 Landungen) also 20,8 bis 35 MB; ab der
+ersten App-Fassung nach 3.3.15 rund 13 MB. Kommen große Felder zum `LandingRecord` hinzu, hier neu
+messen.
 
 ## Clientseite
 
 Gesichert wird nach dem Schreiben einer neuen Landung, verzögert und
-zusammengefasst statt bei jeder Änderung sofort, dazu einmal beim Start, falls
-der letzte Versuch scheiterte.
+zusammengefasst statt bei jeder Änderung sofort. Beim Start holt die App nur
+den Serverstand, sie lädt dann nichts hoch.
 
-Scheitert der Upload, wird still beim nächsten Anlass erneut versucht — ein
+Scheitert der Upload, steht das als Warnung im Aktivitätsprotokoll, und beim
+nächsten Anlass wird erneut versucht — ein
 Backup, das den Flugbetrieb stört, ist schlechter als keines.
 
 **Zwei Rechner:** Wer abwechselnd an zwei Maschinen fliegt, verliert bei

@@ -209,14 +209,14 @@ async fn flugakte_laden(app: AppHandle, pirep_id: String) -> Result<Option<Strin
 async fn landing_backup_now(app: AppHandle) -> Result<usize, UiError> {
     upload_landing_backup(app)
         .await
-        .map_err(|e| UiError::new("landing_backup_failed", e))
+        .map_err(|e| sicherung_ui_fehler("landing_backup_failed", &e))
 }
 
 #[tauri::command]
 async fn landing_backup_restore(app: AppHandle) -> Result<usize, UiError> {
     restore_landing_backup(app)
         .await
-        .map_err(|e| UiError::new("landing_restore_failed", e))
+        .map_err(|e| sicherung_ui_fehler("landing_restore_failed", &e))
 }
 
 /// Best-effort append to the flight log. Swallows errors so a missing

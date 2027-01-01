@@ -2272,6 +2272,12 @@
       "fallback": "Navdata: fallback OurAirports attivo (server non raggiungibile)"
     },
     "upload": {
+      "landing_backup_failed": "Non è stato possibile salvare gli atterraggi sul server — nuovo tentativo dopo il prossimo atterraggio",
+      "landing_backup_ohne_zugang": "Nessun accesso al server live disponibile.",
+      "landing_backup_speicher": "Archivio degli atterraggi non disponibile su questo computer ({{fehler}})",
+      "landing_backup_abgelehnt": "Il server live rifiuta il tuo accesso. Esci da AeroACARS e accedi di nuovo; se persiste, segnalalo alla tua compagnia.",
+      "landing_backup_serverstand": "Non è stato possibile recuperare la copia dal server ({{fehler}}). I tuoi atterraggi su questo computer restano invariati.",
+      "landing_backup_upload": "Il trasferimento al server non è riuscito ({{fehler}}). I tuoi atterraggi restano su questo computer.",
       "flight_log_failed": "Caricamento del registro di volo non riuscito — verrà ritentato automaticamente",
       "flight_log_failed_detail": "{{fehler}} — registro salvato localmente in flight_logs/{{pirep}}.jsonl",
       "regeln_alt": "Regole di valutazione non verificate da {{tage}} giorni",

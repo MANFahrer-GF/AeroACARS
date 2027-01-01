@@ -1559,10 +1559,78 @@ fn record_landing_for_filed_flight(
     }
 }
 
+/// Warum eine Landungs-Sicherung nicht zustande kam.
+#[derive(Debug)]
+enum SicherungsFehler {
+    /// Pilot ohne Live-Server: kein Fehlschlag, bleibt still.
+    OhneZugang,
+    Speicher(String),
+    /// Der Zugang ist hinterlegt, der Server lehnt ihn ab (401/403). Wird
+    /// gemeldet: Sonst stuende die Sicherung wieder unbemerkt still.
+    Abgelehnt,
+    Serverstand(String),
+    Upload(String),
+}
+
+impl std::fmt::Display for SicherungsFehler {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::OhneZugang => write!(f, "kein Live-Server-Zugang (nicht provisioniert)"),
+            Self::Speicher(e) => write!(f, "Landungsspeicher nicht verfügbar: {e}"),
+            Self::Abgelehnt => write!(f, "Live-Server lehnt den Zugang ab"),
+            Self::Serverstand(e) => write!(f, "Serverstand konnte nicht abgerufen werden: {e}"),
+            Self::Upload(e) => write!(f, "Übertragung zum Server gescheitert: {e}"),
+        }
+    }
+}
+
+/// Der Grund in der Sprache des Piloten, fuer Protokollzeile und Knopf.
+fn sicherung_grund(e: &SicherungsFehler) -> AktivitaetTeil {
+    match e {
+        SicherungsFehler::OhneZugang => AktivitaetTeil::text("activity.upload.landing_backup_ohne_zugang", &[]),
+        SicherungsFehler::Speicher(f) => AktivitaetTeil::text("activity.upload.landing_backup_speicher", &[("fehler", f)]),
+        SicherungsFehler::Abgelehnt => AktivitaetTeil::text("activity.upload.landing_backup_abgelehnt", &[]),
+        SicherungsFehler::Serverstand(f) => AktivitaetTeil::text("activity.upload.landing_backup_serverstand", &[("fehler", f)]),
+        SicherungsFehler::Upload(f) => AktivitaetTeil::text("activity.upload.landing_backup_upload", &[("fehler", f)]),
+    }
+}
+
+/// Zeile fuers Aktivitaetsprotokoll; `None` = still.
+fn sicherung_meldung(e: &SicherungsFehler) -> Option<AktivitaetText> {
+    if matches!(e, SicherungsFehler::OhneZugang) {
+        return None;
+    }
+    let mut text = akt("activity.upload.landing_backup_failed", &[]);
+    text.detail.push(sicherung_grund(e));
+    Some(text)
+}
+
+/// Fehler fuer die Knoepfe in den Einstellungen: `details` traegt den
+/// uebersetzbaren Grund (Text setzt `ipc.ts::uebersetzterFehler`), `message` bleibt der deutsche Rueckfall.
+fn sicherung_ui_fehler(code: &str, e: &SicherungsFehler) -> UiError {
+    UiError::new(code, e.to_string()).with_details(serde_json::json!(sicherung_grund(e)))
+}
+
+/// Bestand kuerzen und hochladen (`base` nur fuer Tests).
+async fn landungen_sichern(
+    base: Option<&str>,
+    token: &str,
+    records: Vec<storage::LandingRecord>,
+) -> Result<aeroacars_mqtt::backup::BackupPutResult, SicherungsFehler> {
+    let stripped: Vec<storage::LandingRecord> =
+        records.into_iter().map(storage::fuer_sicherung).collect();
+    aeroacars_mqtt::backup::put_landings(base, token, &stripped)
+        .await
+        .map_err(|e| match e {
+            aeroacars_mqtt::navdata::NavdataError::Unauthorized => SicherungsFehler::Abgelehnt,
+            e => SicherungsFehler::Upload(e.to_string()),
+        })
+}
+
 /// Landungs-Sicherung auf dem Live-Server.
 ///
 /// Gesichert werden NUR die Kennzahlen — die Messkurven bleiben draussen
-/// (siehe `aeroacars_mqtt::backup`): Sie sind 95 % der Datenmenge UND liegen
+/// (siehe `storage::fuer_sicherung`): Sie sind der Grossteil der Datenmenge UND liegen
 /// als Flug-Aufzeichnung ohnehin schon auf dem Server.
 ///
 /// Kein Ein/Aus-Schalter: Einstellungen leben im Frontend-Speicher und
@@ -1570,12 +1638,12 @@ fn record_landing_for_filed_flight(
 /// laeuft. Ein halber Schalter, der den Automatiklauf nicht abschaltet,
 /// waere schlechter als keiner. Inhaltlich unbedenklich, weil der Server
 /// dieselben Landungen ueber die PIREPs ohnehin kennt.
-async fn upload_landing_backup(app: AppHandle) -> Result<usize, String> {
+async fn upload_landing_backup(app: AppHandle) -> Result<usize, SicherungsFehler> {
     let Some(token) = secrets::load_api_key(MQTT_KEYRING_PASSWORD).ok().flatten() else {
-        return Err("kein Live-Server-Zugang (nicht provisioniert)".into());
+        return Err(SicherungsFehler::OhneZugang);
     };
     let Some(store) = open_landing_store(&app) else {
-        return Err("Landungsspeicher nicht verfuegbar".into());
+        return Err(SicherungsFehler::Speicher("landings.json".into()));
     };
 
     // v0.19.x FIX: `put_landings` REPLACES the server's backup — it is not
@@ -1610,30 +1678,20 @@ async fn upload_landing_backup(app: AppHandle) -> Result<usize, String> {
                 .and_then(|t| t.read_all().ok())
                 .unwrap_or_default();
             let incoming = storage::filter_tombstoned(incoming, &tombstoned);
-            store.merge_from(incoming).map_err(|e| e.to_string())?;
+            store.merge_from(incoming).map_err(|e| SicherungsFehler::Speicher(e.to_string()))?;
         }
         Ok(None) => {
             // No server backup yet — nothing to merge, safe to proceed
             // (this is the normal first-ever-upload case).
         }
-        Err(e) => {
-            return Err(format!(
-                "Serverstand konnte vor der Sicherung nicht geprüft werden, \
-                 Sicherung übersprungen (Datenverlustschutz): {e}"
-            ));
+        Err(aeroacars_mqtt::navdata::NavdataError::Unauthorized) => {
+            return Err(SicherungsFehler::Abgelehnt);
         }
+        Err(e) => return Err(SicherungsFehler::Serverstand(e.to_string())),
     }
 
-    let records = store.list().map_err(|e| e.to_string())?;
-    let stripped: Vec<serde_json::Value> = records
-        .iter()
-        .filter_map(|r| serde_json::to_value(r).ok())
-        .map(aeroacars_mqtt::backup::strip_curves)
-        .collect();
-
-    let res = aeroacars_mqtt::backup::put_landings(None, &token, &stripped)
-        .await
-        .map_err(|e| e.to_string())?;
+    let records = store.list().map_err(|e| SicherungsFehler::Speicher(e.to_string()))?;
+    let res = landungen_sichern(None, &token, records).await?;
     tracing::info!(
         count = res.count,
         bytes = res.bytes,
@@ -1647,16 +1705,19 @@ async fn upload_landing_backup(app: AppHandle) -> Result<usize, String> {
 /// Bewusst ZUSAMMENFUEHREN statt ersetzen: Wer abwechselnd an zwei Rechnern
 /// fliegt, verlöre sonst die Landungen des jeweils anderen. Der Serverstand
 /// kann zudem aelter sein als der lokale — er darf nichts ueberschreiben.
-async fn restore_landing_backup(app: AppHandle) -> Result<usize, String> {
+async fn restore_landing_backup(app: AppHandle) -> Result<usize, SicherungsFehler> {
     let Some(token) = secrets::load_api_key(MQTT_KEYRING_PASSWORD).ok().flatten() else {
-        return Err("kein Live-Server-Zugang (nicht provisioniert)".into());
+        return Err(SicherungsFehler::OhneZugang);
     };
     let Some(store) = open_landing_store(&app) else {
-        return Err("Landungsspeicher nicht verfuegbar".into());
+        return Err(SicherungsFehler::Speicher("landings.json".into()));
     };
     let Some(payload) = aeroacars_mqtt::backup::get_landings(None, &token)
         .await
-        .map_err(|e| e.to_string())?
+        .map_err(|e| match e {
+            aeroacars_mqtt::navdata::NavdataError::Unauthorized => SicherungsFehler::Abgelehnt,
+            e => SicherungsFehler::Serverstand(e.to_string()),
+        })?
     else {
         return Ok(0);
     };
@@ -1672,7 +1733,7 @@ async fn restore_landing_backup(app: AppHandle) -> Result<usize, String> {
         .and_then(|t| t.read_all().ok())
         .unwrap_or_default();
     let incoming = storage::filter_tombstoned(incoming, &tombstoned);
-    let added = store.merge_from(incoming).map_err(|e| e.to_string())?;
+    let added = store.merge_from(incoming).map_err(|e| SicherungsFehler::Speicher(e.to_string()))?;
     tracing::info!(added, saved_at = %payload.saved_at, "landing backup restored");
     Ok(added)
 }
@@ -1681,14 +1742,31 @@ async fn restore_landing_backup(app: AppHandle) -> Result<usize, String> {
 ///
 /// Die Verzoegerung fasst mehrere Schreibvorgaenge kurz nacheinander zu einem
 /// Upload zusammen und haelt den Flugende-Pfad frei: Ein Backup, das den
-/// Betrieb aufhaelt, waere schlechter als keines. Fehler werden geschluckt —
-/// der naechste Anlass versucht es erneut.
+/// Betrieb aufhaelt, waere schlechter als keines. Der naechste Anlass versucht
+/// es erneut, ein Fehler steht aber sichtbar im Aktivitaetsprotokoll: Als
+/// debug-Zeile blieb unbemerkt, dass der Server ab November 2026 die
+/// Sicherung von fuenf Piloten mit 413 abwies. Nur ein fehlender Zugang
+/// (Pilot ohne Live-Server) bleibt still, das ist kein Fehlschlag.
 fn spawn_landing_backup(app: &AppHandle) {
     let app = app.clone();
     tokio::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_secs(20)).await;
-        if let Err(e) = upload_landing_backup(app).await {
-            tracing::debug!(error = %e, "landing backup deferred — will retry on next landing");
+        if let Err(e) = upload_landing_backup(app.clone()).await {
+            let Some(text) = sicherung_meldung(&e) else {
+                tracing::debug!(error = %e, "landing backup skipped");
+                return;
+            };
+            log_activity_handle_t(
+                &app,
+                ActivityLevel::Warn,
+                text,
+                "Landungen konnten nicht auf dem Server gesichert werden — nächster Versuch nach der nächsten Landung",
+                Some(e.to_string()),
+            );
         }
     });
 }
+
+#[cfg(test)]
+#[path = "tests_lib/landungssicherung_tests.rs"]
+mod landungssicherung_tests;

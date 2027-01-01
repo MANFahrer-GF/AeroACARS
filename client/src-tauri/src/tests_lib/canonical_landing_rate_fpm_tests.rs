@@ -172,7 +172,7 @@
     /// Minimal-Datensatz fuer die Normalisierungs-Tests. Wie im
     /// storage-Crate ueber JSON gebaut — alles andere hat `serde(default)`,
     /// das erspart ~90 Felder von Hand.
-    fn landing_record_fixture() -> LandingRecord {
+    pub(crate) fn landing_record_fixture() -> LandingRecord {
         serde_json::from_value(json!({
             "pirep_id": "test-pirep",
             "touchdown_at": "2026-06-07T10:00:00Z",
