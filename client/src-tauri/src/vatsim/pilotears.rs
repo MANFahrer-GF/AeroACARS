@@ -422,17 +422,20 @@ pub async fn schleife(app: AppHandle) {
 
 // ── Befehle ──────────────────────────────────────────────────────────────
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pilotears_status(hub: tauri::State<'_, PilotEarsHub>) -> PilotEarsStatus {
     hub.status(cfg!(target_os = "windows"))
 }
 
 /// Pilot Ears ohne Fenster starten (`--headless`); läuft es schon, nichts tun.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pilotears_starten(hub: tauri::State<'_, PilotEarsHub>) -> Result<(), UiError> {
     if !cfg!(target_os = "windows") {
         return Err(UiError::new("nur_windows", "Pilot Ears gibt es nur unter Windows"));
     }
+    // Prüfen und Starten in einem Stück, sonst starten zwei Klicks zweimal.
+    static START: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _start = START.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     // Läuft schon (auch eine alte Version ohne Pipe): ein zweiter Start öffnete nur ihr Fenster.
     if hub.lock().sender.is_some() || prozess_suchen().is_some() {
         return Ok(());

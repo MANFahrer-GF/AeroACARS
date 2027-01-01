@@ -150,7 +150,7 @@ fn unfall_warteschlange_offen_aus(
         .collect()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn unfall_warteschlange_offen(app: AppHandle) -> Vec<UnfallWarteschlangeEintrag> {
     let state = app.state::<AppState>();
     let angemeldet = *state

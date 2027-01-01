@@ -589,7 +589,7 @@ fn log_gesperrt() -> bool {
 }
 
 /// Was mitgeht, ohne etwas zu senden (P-9.22). Stufe „lesen“.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn hilfe_vorschau(app: AppHandle) -> HilfeVorschau {
     let dateien = crate::diagnose_logs_fuer_upload()
         .into_iter()

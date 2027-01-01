@@ -992,8 +992,10 @@ async fn logbook_pirep(
 
 #[tauri::command(async)]
 fn flight_status(app: AppHandle, state: tauri::State<'_, AppState>) -> Option<ActiveFlightInfo> {
-    let guard = state.active_flight.lock().expect("active_flight lock");
-    let flight = guard.as_ref()?;
+    // Flug-Sperre sofort wieder frei: Der Rest braucht nur den Flug selbst,
+    // und auf diese Sperre warten auch Befehle des Hauptfadens.
+    let flight = state.active_flight.lock().expect("active_flight lock").as_ref().map(Arc::clone)?;
+    let flight = &*flight;
     // v0.12.1 (Stream E): while the resume banner is up, check on every
     // poll whether the current sim position matches the persisted flight.
     // If the sim crashed and reloaded the aircraft on the ground (or far
@@ -1004,15 +1006,12 @@ fn flight_status(app: AppHandle, state: tauri::State<'_, AppState>) -> Option<Ac
             Some(snap) => {
                 let abweichung = lage_abweichung_fuer(flight, &snap);
                 if abweichung == Some(LageAbweichung::AmBoden) {
-                    let st = flight.stats.lock().expect("flight stats");
-                    let am_ziel = arrival::locate(
-                        &flight.arr_airport,
-                        snap.lat,
-                        snap.lon,
-                        st.planned_arr_ref_pos,
-                    )
-                    .is_at_planned();
-                    vom_boden_moeglich = bodenneustart_moeglich(&st, abweichung, am_ziel);
+                    // Die Flughafensuche läuft OHNE Flugdaten-Sperre: Sie geht
+                    // über alle Plätze und baut beim ersten Mal die Tabelle auf
+                    // (14.12.2026, 3.3.5: Sperre 19 s gehalten, Fenster eingefroren).
+                    let ziel_pos = flight.stats.lock().expect("flight stats").planned_arr_ref_pos;
+                    let am_ziel = arrival::locate(&flight.arr_airport, snap.lat, snap.lon, ziel_pos).is_at_planned();
+                    vom_boden_moeglich = bodenneustart_moeglich(&flight.stats.lock().expect("flight stats"), abweichung, am_ziel);
                 }
                 abweichung.is_some()
             }
@@ -1036,7 +1035,7 @@ fn flight_status(app: AppHandle, state: tauri::State<'_, AppState>) -> Option<Ac
         l.ete_min = panel_ete_min(&snap, &flight.arr_airport, flight.planned_flight_time_min);
         l
     });
-    let mut info = flight_info(flight.as_ref(), resume_position_suspect, live);
+    let mut info = flight_info(flight, resume_position_suspect, live);
     info.resume_vom_boden_moeglich = vom_boden_moeglich;
     Some(info)
 }

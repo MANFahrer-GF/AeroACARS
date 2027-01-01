@@ -225,7 +225,6 @@ pub(crate) fn kabinen_einstellungen_lesen(app: AppHandle) -> Einstellungen {
 #[tauri::command]
 pub(crate) fn kabinen_einstellungen_setzen(
     app: AppHandle,
-    state: tauri::State<'_, AppState>,
     einstellungen: Einstellungen,
     herkunft: Option<String>,
 ) -> Result<Einstellungen, UiError> {
@@ -246,41 +245,94 @@ pub(crate) fn kabinen_einstellungen_setzen(
     if !neu.an {
         // „Ansagen aus“ stoppt auch die Musik sofort.
         crate::kabinen_musik::aus();
-        // Ausgeschaltet heißt aus: Was im laufenden Flug noch wartet, wird
-        // verworfen und kommt auch nach einem Wiedereinschalten nicht nach.
-        let flug = state.active_flight.lock().expect("active_flight lock").as_ref().map(Arc::clone);
-        if let Some(f) = flug {
-            // Was wartete, steht als `entfallen{ansagen_aus}` im Protokoll
-            // (Codex-QS 22.10.2026: vorher still geleert).
-            let jetzt = Utc::now().timestamp();
-            {
-                let mut st = f.stats.lock().expect("flight stats");
-                let lauf = &mut st.kabinen_lauf;
-                for slot in lauf.warteschlange.alle_entnehmen() {
-                    notiz(lauf, "entfallen", Some(slot), None, serde_json::json!({ "grund": "ansagen_aus" }));
-                    verbuchen(lauf, slot, "entfallen", Some("ansagen_aus"), jetzt);
-                }
-            }
-            protokoll_leeren(&app, &f);
-        }
         // Seit 1b spielt das Backend: eine laufende Ansage hier beenden,
         // nicht erst über die Oberfläche.
         if bisher.an {
             ausgabe::stoppen();
         }
     }
-    einstellungen_schreiben(&app, &neu)?;
-    // 1d: Ein/Aus mitten im Flug mit Herkunft ins Flugprotokoll (der einzige
-    // Schalter, der den Takt mitten im Flug anhält).
-    if bisher.an != neu.an {
-        if let Some(f) = aktiver_flug(&state) {
-            let art = if neu.an { "ansagen_ein" } else { "ansagen_aus" };
-            let details = serde_json::json!({ "herkunft": herkunft.as_deref().unwrap_or("unbekannt") });
-            notiz(&mut f.stats.lock().expect("flight stats").kabinen_lauf, art, None, None, details);
-            protokoll_leeren(&app, &f);
+    let geschrieben = einstellungen_schreiben(&app, &neu);
+    let umgeschaltet = geschrieben.is_ok() && bisher.an != neu.an;
+    if !neu.an || umgeschaltet {
+        schalten(&app, Schaltung::Ansagen { an: neu.an, umgeschaltet, herkunft, jetzt: Utc::now().timestamp() });
+    }
+    geschrieben?;
+    Ok(neu)
+}
+
+/// Ein Klick auf Stumm oder Ansagen ein/aus, der noch im Flug zu verbuchen ist.
+enum Schaltung {
+    Stumm { jetzt: i64 },
+    Ansagen { an: bool, umgeschaltet: bool, herkunft: Option<String>, jetzt: i64 },
+}
+
+/// Klicks in ihrer Reihenfolge. Verbuchen braucht die Flugdaten-Sperre, und
+/// auf die darf der Hauptfaden nie warten. Der Takt arbeitet die Liste ab,
+/// BEVOR er Neues ausgibt: So trifft ein Klick nur, was es da schon gab.
+static VORGEMERKT: std::sync::Mutex<Vec<Schaltung>> = std::sync::Mutex::new(Vec::new());
+
+fn vorgemerkte() -> Vec<Schaltung> {
+    std::mem::take(&mut *VORGEMERKT.lock().unwrap_or_else(std::sync::PoisonError::into_inner))
+}
+
+fn schalten(app: &AppHandle, schaltung: Schaltung) {
+    VORGEMERKT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(schaltung);
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(flight) = aktiver_flug(&app.state::<AppState>()) else {
+            vorgemerkte();
+            return;
+        };
+        let text = {
+            let mut stats = flight.stats.lock().expect("flight stats");
+            let geaendert = schaltungen_anwenden(&mut stats, vorgemerkte());
+            // War der Takt schneller, steht die Änderung schon im Verlauf. Vor
+            // dem Laden der Datei nichts schreiben, das löschte sie.
+            let lauf = &stats.kabinen_lauf;
+            let schreiben = geaendert || (lauf.verlauf_geladen && !lauf.verlauf.is_empty());
+            schreiben.then(|| verlauf_text(lauf)).flatten()
+        };
+        // Datei ohne Flugdaten-Sperre schreiben (2.1.1 D, Punkt 11).
+        if let Some(text) = text {
+            verlauf_schreiben(&app, &flight, &text);
+        }
+        protokoll_leeren(&app, &flight);
+    });
+}
+
+/// `true` = Verlauf geändert.
+fn schaltungen_anwenden(stats: &mut FlightStats, liste: Vec<Schaltung>) -> bool {
+    let mut geaendert = false;
+    for s in liste {
+        match s {
+            Schaltung::Stumm { jetzt } => geaendert |= stumm_anwenden(stats, jetzt),
+            Schaltung::Ansagen { an, umgeschaltet, herkunft, jetzt } => {
+                let vorher = stats.kabinen_lauf.verlauf.len();
+                umschalten_notieren(&mut stats.kabinen_lauf, an, umgeschaltet, herkunft.as_deref(), jetzt);
+                geaendert |= stats.kabinen_lauf.verlauf.len() != vorher;
+            }
         }
     }
-    Ok(neu)
+    geaendert
+}
+
+fn umschalten_notieren(lauf: &mut Lauf, an: bool, umgeschaltet: bool, herkunft: Option<&str>, jetzt: i64) {
+    if !an {
+        // Ausgeschaltet heißt aus: Was im laufenden Flug noch wartet, wird
+        // verworfen und kommt auch nach einem Wiedereinschalten nicht nach.
+        // Es steht als `entfallen{ansagen_aus}` im Protokoll (Codex-QS
+        // 22.10.2026: vorher still geleert).
+        for slot in lauf.warteschlange.alle_entnehmen() {
+            notiz(lauf, "entfallen", Some(slot), None, serde_json::json!({ "grund": "ansagen_aus" }));
+            verbuchen(lauf, slot, "entfallen", Some("ansagen_aus"), jetzt);
+        }
+    }
+    // 1d: Ein/Aus mitten im Flug mit Herkunft (der einzige Schalter, der den
+    // Takt mitten im Flug anhält).
+    if umgeschaltet {
+        let art = if an { "ansagen_ein" } else { "ansagen_aus" };
+        notiz(lauf, art, None, None, serde_json::json!({ "herkunft": herkunft.unwrap_or("unbekannt") }));
+    }
 }
 
 /// Lautstärke 0 … 1: wirkt sofort, auch mitten in einer Ansage (der Faktor
@@ -2259,7 +2311,7 @@ fn musik_ansicht(einst: &Einstellungen, lauf: Option<&Lauf>, airline: Option<Str
     a
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn kabinen_musik_zustand(app: AppHandle, state: tauri::State<'_, AppState>) -> MusikAnsicht {
     let einst = einstellungen(&app);
     let flug = aktiver_flug(&state);
@@ -2274,7 +2326,7 @@ pub(crate) fn kabinen_musik_zustand(app: AppHandle, state: tauri::State<'_, AppS
 }
 
 /// Probehören im Kasten: die Musik dieses Flugs (Lied oder eigene), einmal.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn kabinen_musik_probe_flug(app: AppHandle, state: tauri::State<'_, AppState>) -> Result<(), UiError> {
     let flug = aktiver_flug(&state).ok_or_else(|| UiError::new("kein_flug", "no active flight"))?;
     let dateien: Vec<PathBuf> = {
@@ -2295,7 +2347,7 @@ pub(crate) fn kabinen_musik_probe_flug(app: AppHandle, state: tauri::State<'_, A
 /// „Boarding-Musik laden“ (Thomas 19.10.2026): Ist für diesen Flug keine
 /// Boarding-Musik da, stößt der Pilot das Laden von Hand neu an. Der nächste
 /// Takt fragt den Text an bzw. holt die Musikdatei.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn kabinen_musik_laden(state: tauri::State<'_, AppState>) -> Result<(), UiError> {
     let flug = aktiver_flug(&state).ok_or_else(|| UiError::new("kein_flug", "no active flight"))?;
     let mut stats = flug.stats.lock().expect("flight stats");
@@ -2627,7 +2679,9 @@ fn takt_schritt(
     let jetzt = now.timestamp();
     if !einst.an {
         // Auch „aus“ ist eine Eingangssperre fürs Protokoll (1d).
-        sperre_pruefen(&mut flight.stats.lock().expect("flight stats"), false, jetzt);
+        let mut stats = flight.stats.lock().expect("flight stats");
+        schaltungen_anwenden(&mut stats, vorgemerkte());
+        sperre_pruefen(&mut stats, false, jetzt);
         return;
     }
     // Eigene Musik vor der Abflug-Anfrage prüfen (Design §5), ohne Sperre.
@@ -2640,8 +2694,10 @@ fn takt_schritt(
     if let Some(alt) = alt {
         verlauf_uebernehmen(&mut stats.kabinen_lauf, alt);
     }
+    let geschaltet = schaltungen_anwenden(&mut stats, vorgemerkte());
     let Some(kern) = takt_kern(&mut stats, flight, &einst, snap, now, eigene, &mut NetzAusgang { app, flight, client }) else { return };
     let KernStand { flugart, phase, ruhephase, mut verlauf_neu } = kern;
+    verlauf_neu |= geschaltet;
 
     // ---- Ton: das Dringendste zuerst, höchstens zwei zugleich ----
     ton_pumpe(app, flight, &mut stats, &einst, flugart, jetzt);
@@ -3739,7 +3795,7 @@ pub(crate) struct Speicher {
     ordner: String,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn kabinen_speicher(app: AppHandle) -> Result<Speicher, UiError> {
     let wurzel = ton_wurzel(&app).map_err(|e| UiError::new("ordner", e))?;
     Ok(Speicher { bytes: ordner_groesse(&wurzel), ordner: wurzel.to_string_lossy().to_string() })
@@ -3900,7 +3956,7 @@ fn datei_sauber(datei: &str) -> bool {
 }
 
 /// Liefert eine erzeugte Tondatei an die Oberfläche.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn kabinen_audio(app: AppHandle, datei: String) -> Result<tauri::ipc::Response, UiError> {
     Ok(tauri::ipc::Response::new(ton_datei_lesen(&app, &datei)?))
 }
@@ -3948,7 +4004,7 @@ pub(crate) fn kabinen_ton_stoppen() {
 }
 
 /// Pegel einer Tondatei fuer die Anzeige, `ausgabe::HUELLE_JE_S` Werte je Sekunde.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn kabinen_ton_huellkurve(app: AppHandle, datei: String) -> Result<Vec<f32>, UiError> {
     let (rate, proben) = ausgabe::wav_lesen(&ton_datei_lesen(&app, &datei)?)
         .ok_or_else(|| UiError::new("format", "unsupported wav"))?;
@@ -4029,7 +4085,7 @@ fn aktiver_flug(state: &AppState) -> Option<Arc<ActiveFlight>> {
 /// für Vorhören und Hörprobe, die sie selbst spielt. Für Ansagen des Fluges
 /// trägt das Backend das Ende selbst ein; kommt trotzdem eine Meldung, ist
 /// sie nur Bestätigung (die Ansage hat dann schon ihr Ende, nichts ändert sich).
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn kabinen_wiedergabe_ende(app: AppHandle, state: tauri::State<'_, AppState>, id: u64, ergebnis: String) {
     let Some(flight) = aktiver_flug(&state) else { return };
     let mut stats = flight.stats.lock().expect("flight stats");
@@ -4184,7 +4240,7 @@ fn ablauf_starten(app: &AppHandle, flight: &Arc<ActiveFlight>, id: u64) {
 
 /// Die Oberfläche beginnt die Wiedergabe einer Ansage: erst jetzt „läuft“ sie.
 /// Seit 1b setzt das Backend den Start selbst; bleibt für ältere Oberflächen.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn kabinen_wiedergabe_start(state: tauri::State<'_, AppState>, id: u64) {
     let Some(flight) = aktiver_flug(&state) else { return };
     let mut stats = flight.stats.lock().expect("flight stats");
@@ -4197,7 +4253,7 @@ pub(crate) fn kabinen_wiedergabe_start(state: tauri::State<'_, AppState>, id: u6
 /// Stummschalten endet die laufende Wiedergabe sofort, und alles Wartende
 /// wird als „stumm übersprungen“ verbucht.
 #[tauri::command]
-pub(crate) fn kabinen_stumm(app: AppHandle, state: tauri::State<'_, AppState>, stumm: bool) {
+pub(crate) fn kabinen_stumm(app: AppHandle, stumm: bool) {
     STUMM.store(stumm, Ordering::SeqCst);
     if !stumm {
         return;
@@ -4208,14 +4264,8 @@ pub(crate) fn kabinen_stumm(app: AppHandle, state: tauri::State<'_, AppState>, s
     if crate::kabinen_musik::flug_aktiv() {
         crate::kabinen_musik::aus();
     }
-    let Some(flight) = aktiver_flug(&state) else { return };
-    let mut stats = flight.stats.lock().expect("flight stats");
-    let text = if stumm_anwenden(&mut stats, Utc::now().timestamp()) { verlauf_text(&stats.kabinen_lauf) } else { None };
-    // Datei ohne Flugdaten-Sperre schreiben (2.1.1 D, Punkt 11).
-    drop(stats);
-    if let Some(text) = text {
-        verlauf_schreiben(&app, &flight, &text);
-    }
+    // Still ist es schon; verbucht wird im Hintergrund.
+    schalten(&app, Schaltung::Stumm { jetzt: Utc::now().timestamp() });
 }
 
 /// `true` = der Verlauf hat sich geändert (speichern).
@@ -4252,7 +4302,7 @@ fn wiedergabe_ende(lauf: &mut Lauf, id: u64, ergebnis: &str, jetzt: i64) -> bool
 /// Eine Ansage anhören, ohne sie zu verbrauchen: eine kommende, deren Ton
 /// fertig ist, oder eine aus „Bisher“. Gesperrt, solange etwas spielt; was
 /// in der Zeit fällig wird, wartet, bis das Anhören vorbei ist.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn kabinen_anhoeren(app: AppHandle, state: tauri::State<'_, AppState>, slot: Slot, id: Option<u64>) -> Result<Gespielt, UiError> {
     let flight = aktiver_flug(&state).ok_or_else(|| UiError::new("kein_flug", "no active flight"))?;
     let mut stats = flight.stats.lock().expect("flight stats");
@@ -4287,7 +4337,7 @@ fn anhoeren(lauf: &mut Lauf, slot: Slot, id: Option<u64>, jetzt: i64) -> Result<
 }
 
 /// „Erneut versuchen“: aufgegebene Texte und abgelehnten Ton freigeben.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn kabinen_erneut(state: tauri::State<'_, AppState>) {
     let Some(flight) = aktiver_flug(&state) else { return };
     let mut stats = flight.stats.lock().expect("flight stats");
@@ -4812,7 +4862,7 @@ fn ueberblick_bauen(stats: &FlightStats, einst: &Einstellungen, flug: &cabin_ann
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn kabinen_ueberblick(app: AppHandle, state: tauri::State<'_, AppState>) -> Option<Ueberblick> {
     let flight = aktiver_flug(&state)?;
     let einst = einstellungen(&app);
@@ -5822,6 +5872,51 @@ pub(crate) mod tests {
             l.ton.insert((*s, "de-DE".into()), ton());
         }
         l
+    }
+
+    /// Prüfer 01.01.2027: Bei belegter Sperre kamen Aus und Ein vertauscht an,
+    /// und Stumm traf eine erst nach dem Aufheben ausgegebene Ansage.
+    #[test]
+    fn vorgemerkte_klicks_wirken_in_reihenfolge_und_nur_auf_vorhandenes() {
+        let mut st = FlightStats::new();
+        st.kabinen_lauf = lauf_mit_ton(&[Slot::Reiseflug80]);
+        st.kabinen_lauf.warteschlange.aufnehmen([Faellig { slot: Slot::Reiseflug80, verfall: cabin_announcements::Verfall::Um(9_999), trotz_ruhephase: false }]);
+        let ansagen = |an| Schaltung::Ansagen { an, umgeschaltet: true, herkunft: None, jetzt: 10 };
+        assert!(schaltungen_anwenden(&mut st, vec![Schaltung::Stumm { jetzt: 9 }, ansagen(false), ansagen(true)]));
+        let arten: Vec<_> = st.kabinen_lauf.protokoll.iter().map(|n| n.art).collect();
+        assert_eq!(arten, ["ansagen_aus", "ansagen_ein"]);
+        assert_eq!(st.kabinen_lauf.verlauf[0].ergebnis.as_deref(), Some("stumm"), "Stumm kam zuerst");
+        // Danach Fälliges bleibt unberührt: Die Liste ist abgearbeitet.
+        st.kabinen_lauf.warteschlange.aufnehmen([Faellig { slot: Slot::Turbulenz, verfall: cabin_announcements::Verfall::Um(9_999), trotz_ruhephase: false }]);
+        assert!(!schaltungen_anwenden(&mut st, Vec::new()));
+        assert!(!st.kabinen_lauf.warteschlange.ist_leer());
+        // Im Takt steht das Abarbeiten vor dem Ausgeben.
+        let quelle = include_str!("kabinenansagen.rs");
+        let takt = &quelle[quelle.find("fn takt_schritt(").unwrap()..];
+        assert!(takt.find("schaltungen_anwenden(&mut stats, vorgemerkte());\n    let Some(kern)").unwrap() < takt.find("abspielen_schritt(").unwrap());
+    }
+
+    #[test]
+    fn ausschalten_verwirft_wartendes_und_notiert_beides() {
+        let neu = || {
+            let mut l = lauf_mit_ton(&[Slot::Reiseflug80]);
+            l.warteschlange.aufnehmen([Faellig { slot: Slot::Reiseflug80, verfall: cabin_announcements::Verfall::Um(9_999), trotz_ruhephase: false }]);
+            l
+        };
+        let arten = |l: &Lauf| l.protokoll.iter().map(|n| n.art).collect::<Vec<_>>();
+        let mut l = neu();
+        umschalten_notieren(&mut l, false, true, Some("seite"), 10);
+        assert!(l.warteschlange.ist_leer());
+        assert_eq!(arten(&l), ["entfallen", "ansagen_aus"]);
+        // Scheitert das Speichern, wird verworfen, aber kein Umschalten notiert.
+        let mut l = neu();
+        umschalten_notieren(&mut l, false, false, None, 10);
+        assert_eq!(arten(&l), ["entfallen"]);
+        // Einschalten lässt Wartendes stehen.
+        let mut l = neu();
+        umschalten_notieren(&mut l, true, true, None, 10);
+        assert!(!l.warteschlange.ist_leer());
+        assert_eq!(arten(&l), ["ansagen_ein"]);
     }
 
     /// Thomas 18.10.2026: Stumm überspringt, holt nicht nach; die laufende

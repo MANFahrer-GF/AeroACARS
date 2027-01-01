@@ -1083,7 +1083,7 @@ pub fn run() {
             vatsim::starten(app.handle());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(hauptfaden_waechter::mit_spur(tauri::generate_handler![
             vatsim::vatsim_status,
             vatsim::vatsim_vpilot_starten,
             vatsim::vatsim_plugin_installieren,
@@ -1347,7 +1347,7 @@ pub fn run() {
             hoppie::hoppie_send_telex,
             hoppie::hoppie_send_cpdlc_element,
             hoppie::hoppie_list_elements,
-        ])
+        ]))
         .build(tauri::generate_context!())
         .expect("error while building AeroACARS")
         .run(|app_handle, event| {

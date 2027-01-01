@@ -533,6 +533,8 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// Zugang bleibt still. Tests `landungssicherung_tests`,
 /// `merge_tests::sicherung_ohne_kurven_und_ohne_aufgeblaehte_zahlen`,
 /// `merge_tests::sollband_bleibt_bei_neuerer_serverfassung_erhalten`.
+/// Einfrieren 01.01.2027: `mit_spur` um `generate_handler!`, schwere Befehle `command(async)`,
+/// `flight_status` sucht den Platz ohne Flugdaten-Sperre. Tests `hauptfaden_waechter::tests::*`.
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -543,4 +545,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "15c0847a69326e6d613827892a0d036363c07cb02599e6006accf549bb728404";
+const HASH_VOR_DER_ZERLEGUNG: &str = "86e5267fd0c5104cd014c8e554cecd89a7dc4d8fe764c6c9f274c51e78dec07c";

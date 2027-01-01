@@ -643,7 +643,7 @@ fn paket_pruefung_hinweis(app: &AppHandle) -> impl FnOnce(i64) + Send + 'static 
 /// v3 (P-7.24): ausstehende Uploads des angemeldeten Kontos — je Flug Art,
 /// „seit“, Zahl der Fehlversuche und Grund des letzten Fehlschlags. Fremde
 /// Konten bleiben verborgen.
-#[tauri::command]
+#[tauri::command(async)]
 fn uploads_ausstehend(app: AppHandle) -> Vec<upload_warteschlange::Ausstehend> {
     let Ok(daten) = app.path().app_data_dir() else { return Vec::new() };
     let besitzer = app

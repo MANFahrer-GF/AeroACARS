@@ -706,7 +706,7 @@ fn vorschlag_ohne_flug(
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn vatsim_status(app: AppHandle, hub: tauri::State<'_, VatsimHub>) -> VatsimStatus {
     let e = hub.einstellungen(&app);
     let vp = vpilot::erkennen(e.vpilot_pfad.as_deref());
@@ -735,7 +735,7 @@ pub fn vatsim_status(app: AppHandle, hub: tauri::State<'_, VatsimHub>) -> Vatsim
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn vatsim_vpilot_starten(app: AppHandle, hub: tauri::State<'_, VatsimHub>) -> Result<(), UiError> {
     if !cfg!(target_os = "windows") {
         return Err(nur_windows());
@@ -744,7 +744,7 @@ pub fn vatsim_vpilot_starten(app: AppHandle, hub: tauri::State<'_, VatsimHub>) -
     vpilot::starten(e.vpilot_pfad.as_deref()).map_err(ui)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn vatsim_plugin_installieren(app: AppHandle, hub: tauri::State<'_, VatsimHub>) -> Result<(), UiError> {
     if !cfg!(target_os = "windows") {
         return Err(nur_windows());
@@ -846,7 +846,7 @@ pub async fn vatsim_ident(app: AppHandle) -> Result<(), UiError> {
 
 /// Funk/Transponder im Simulator setzen (Funkfeld). Geprueft wird vor der
 /// Plattform, damit ein falscher Wert ueberall denselben Fehler ergibt.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn vatsim_funk(app: AppHandle, eingriff: sim_core::funk::FunkEingriff) -> Result<(), UiError> {
     eingriff.msfs().map_err(funk_fehler)?;
     funk_schreiben(&app, eingriff)
@@ -881,7 +881,9 @@ pub fn vatsim_selcal_quittieren(app: AppHandle, hub: tauri::State<'_, VatsimHub>
 pub fn vatsim_auto_wetter_setzen(app: AppHandle, hub: tauri::State<'_, VatsimHub>, an: bool) -> Result<(), UiError> {
     hub.einstellungen_aendern(&app, |e| e.auto_wetter = an)?;
     if an {
-        hub.auto_wetter(&app);
+        // Braucht die Flughäfen des Flugs und damit die Flugdaten-Sperre.
+        let app = app.clone();
+        tauri::async_runtime::spawn_blocking(move || app.state::<VatsimHub>().auto_wetter(&app));
     }
     melden(&app);
     Ok(())

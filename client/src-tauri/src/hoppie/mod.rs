@@ -433,7 +433,9 @@ pub fn hoppie_get_settings(app: AppHandle) -> HoppieSettings {
     settings::read_settings(&app)
 }
 
-#[tauri::command]
+// Nicht auf dem Hauptfaden: fragt nach dem laufenden Flug. Die Reihenfolge
+// zweier Speicherungen hält `rufzeichen_sperre`.
+#[tauri::command(async)]
 pub fn hoppie_set_settings(app: AppHandle, mut settings: HoppieSettings) -> HoppieSettings {
     let _sperre = rufzeichen_sperre();
     let alt = normalisiertes_rufzeichen(settings::read_settings(&app).callsign_override.as_deref());

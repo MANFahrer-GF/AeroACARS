@@ -842,7 +842,7 @@ pub struct ProfilAnfrage {
 /// Hat AeroACARS für diese Flugzeuge ein eigenes MSFS-Profil? Je Eintrag der
 /// Profilname (z. B. „FenixA320“) oder `None` = nur Standardwerte. Für die
 /// Spalte „Profil“ der Übersicht (28.09.2026) — gleiche Erkennung wie im Flug.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn vermessung_profile(flugzeuge: Vec<ProfilAnfrage>) -> Vec<Option<String>> {
     flugzeuge
         .iter()
