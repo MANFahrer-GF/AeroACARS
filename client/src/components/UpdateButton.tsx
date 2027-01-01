@@ -35,8 +35,10 @@ import type { UseUpdateCheckerResult } from "../hooks/useUpdateChecker";
  * - `pulse` (≥ 24 h ignoriert): Button bekommt sanfte Pulse-Animation
  *   damit der Pilot ihn nicht weiter übersieht
  * - `banner` (≥ 72 h ignoriert): Button glüht zusätzlich + dauerhafte
- *   Pulsation. Parallel macht UpdateBanner das große Banner — Button
- *   bleibt aber sichtbar damit der Pilot direkt installieren kann
+ *   Pulsation
+ *
+ * Seit 01.01.2027 erscheint er nur, wenn das Update-Band gerade nicht
+ * steht (im Flug oder nach „Später“), siehe App.tsx.
  *
  * v0.10.0 Hotfix: Release-Notes werden jetzt leichtgewichtig formatiert
  * statt als rohes Markdown angezeigt. Vorher sah der Pilot bei dem

@@ -4,6 +4,10 @@
 // ohne neuen Client. Gezeigt wird er einmal: „Verstanden“ merkt sich den
 // (deutschen) Text, nicht die Generation. Eine Generation ohne neuen Text zeigt darum nichts
 // Altes erneut, und ein leerer Text zeigt gar nichts. Im Flug kein Band.
+//
+// 01.01.2027 (Thomas: „zu viele Klicks“): Nach einem Client-Update (`clientNeu`)
+// steht beides in diesem EINEN Band; das Release-Notes-Fenster springt nicht
+// mehr von selbst auf, es öffnet über „Alle Änderungen“.
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "../lib/ipc";
@@ -19,7 +23,19 @@ function gesehenLesen(): string | null {
   }
 }
 
-export function PaketNeu({ imFlug }: { imFlug: boolean }) {
+interface Props {
+  imFlug: boolean;
+  /** Ein Client-Update wartet: kein Band, nach dem Update steht alles in einem. */
+  clientUpdateWartet: boolean;
+  /** Version, auf die der Client seit dem letzten „Verstanden“ gewechselt ist. */
+  clientNeu: string | null;
+  onClientGesehen: () => void;
+  onAenderungen: (version: string) => void;
+  /** Steht das Band gerade? Dann wartet PaketHinweis mit der nächsten Generation. */
+  onSichtbar?: (sichtbar: boolean) => void;
+}
+
+export function PaketNeu({ imFlug, clientUpdateWartet, clientNeu, onClientGesehen, onAenderungen, onSichtbar }: Props) {
   const { t, i18n } = useTranslation();
   const text = t("paket.neu_text", { defaultValue: "" }).trim();
   // Gemerkt wird der deutsche Text: sprachunabhängig, sonst käme dieselbe
@@ -34,16 +50,28 @@ export function PaketNeu({ imFlug }: { imFlug: boolean }) {
       .catch(() => undefined);
   }, []);
 
-  if (imFlug || !text || kennung === gesehen) return null;
+  const paketNeu = text !== "" && kennung !== gesehen;
+  const sichtbar = !imFlug && !clientUpdateWartet && (paketNeu || clientNeu !== null);
+  useEffect(() => onSichtbar?.(sichtbar), [sichtbar, onSichtbar]);
+  if (!sichtbar) return null;
 
   const verstanden = () => {
-    try {
-      localStorage.setItem(GESEHEN_KEY, kennung);
-    } catch {
-      /* ohne Speicher: nur für diese Sitzung weg */
+    if (paketNeu) {
+      try {
+        localStorage.setItem(GESEHEN_KEY, kennung);
+      } catch {
+        /* ohne Speicher: nur für diese Sitzung weg */
+      }
+      setGesehen(kennung);
     }
-    setGesehen(kennung);
+    if (clientNeu) onClientGesehen();
   };
+
+  const titel = clientNeu
+    ? t("paket.client_titel", { version: clientNeu })
+    : generation
+      ? t("paket.neu_titel", { n: generation })
+      : t("paket.neu_titel_ohne");
 
   return (
     <div className="update-banner" role="status" aria-live="polite">
@@ -51,15 +79,18 @@ export function PaketNeu({ imFlug }: { imFlug: boolean }) {
         ✦
       </div>
       <div className="update-banner__text">
-        <div className="update-banner__title">
-          {generation ? t("paket.neu_titel", { n: generation }) : t("paket.neu_titel_ohne")}
-        </div>
-        <div className="update-banner__subtitle">{text}</div>
+        <div className="update-banner__title">{titel}</div>
+        <div className="update-banner__subtitle">{paketNeu ? text : t("paket.client_text")}</div>
       </div>
       <div className="update-banner__actions">
         <button type="button" className="button button--primary" onClick={verstanden}>
           {t("paket.neu_verstanden")}
         </button>
+        {clientNeu && (
+          <button type="button" className="button button--ghost" onClick={() => onAenderungen(clientNeu)}>
+            {t("update.alle_aenderungen")}
+          </button>
+        )}
       </div>
     </div>
   );

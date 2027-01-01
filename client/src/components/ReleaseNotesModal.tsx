@@ -36,9 +36,8 @@ interface Props {
  * extract just the section matching the current i18n locale; if only
  * one language exists (or no markers at all) we render the body as-is.
  *
- * Auto-fired once per version after an in-app update (App.tsx tracks
- * `lastSeenVersion` in localStorage). Also re-openable any time from
- * the About panel.
+ * Opened via "Alle Änderungen" (update bands) and from the About panel;
+ * since 2027-01-01 it no longer pops up by itself after an update.
  */
 export function ReleaseNotesModal({ version, onClose }: Props) {
   const { t, i18n } = useTranslation();

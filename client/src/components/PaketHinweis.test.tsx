@@ -39,10 +39,10 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-const rendern = async (imFlug = false) => {
+const rendern = async (imFlug = false, clientUpdateWartet = false) => {
   let r!: ReturnType<typeof render>;
   await act(async () => {
-    r = render(<PaketHinweis imFlug={imFlug} />);
+    r = render(<PaketHinweis imFlug={imFlug} clientUpdateWartet={clientUpdateWartet} />);
   });
   return r;
 };
@@ -110,8 +110,16 @@ describe("PaketHinweis", () => {
     expect(screen.queryByText("Jetzt neu starten")).toBeNull();
     antworten.paket_info = info(54, false);
     await act(async () => {
-      r.rerender(<PaketHinweis imFlug={false} />);
+      r.rerender(<PaketHinweis imFlug={false} clientUpdateWartet={false} />);
     });
+    expect(screen.getByText("Jetzt neu starten")).toBeTruthy();
+  });
+
+  it("wartet ein Client-Update: kein Band, danach wieder", async () => {
+    antworten.paket_info = info(54);
+    const r = await rendern(false, true);
+    expect(r.container.textContent).toBe("");
+    r.rerender(<PaketHinweis imFlug={false} clientUpdateWartet={false} />);
     expect(screen.getByText("Jetzt neu starten")).toBeTruthy();
   });
 

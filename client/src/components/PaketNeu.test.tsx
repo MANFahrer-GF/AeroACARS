@@ -33,10 +33,12 @@ beforeEach(() => {
   invokeMock.mockResolvedValue({ generation: 57 });
 });
 
-const rendern = async (imFlug = false) => {
+const gesehen = vi.fn();
+const aenderungen = vi.fn();
+const rendern = async (imFlug = false, clientNeu: string | null = null, clientUpdateWartet = false) => {
   let r!: ReturnType<typeof render>;
   await act(async () => {
-    r = render(<PaketNeu imFlug={imFlug} />);
+    r = render(<PaketNeu imFlug={imFlug} clientUpdateWartet={clientUpdateWartet} clientNeu={clientNeu} onClientGesehen={gesehen} onAenderungen={aenderungen} />);
   });
   return r;
 };
@@ -90,6 +92,44 @@ describe("PaketNeu", () => {
         await i18next.changeLanguage("de");
       });
     }
+  });
+
+  // 01.01.2027 (Thomas: „einfach zu viele Klicks“)
+  it("Client und Generation neu: EIN Band, EIN „Verstanden“ für beides", async () => {
+    gesehen.mockClear();
+    const r = await rendern(false, "3.3.16");
+    expect(r.container.querySelectorAll(".update-banner").length).toBe(1);
+    expect(screen.getByText("AeroACARS 3.3.16 ist installiert")).toBeTruthy();
+    expect(screen.getByText(TEXT)).toBeTruthy();
+    fireEvent.click(screen.getByText("Alle Änderungen"));
+    expect(aenderungen).toHaveBeenCalledWith("3.3.16");
+    expect(gesehen).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Verstanden"));
+    expect(gesehen).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(GESEHEN_KEY)).toBe(TEXT);
+  });
+
+  it("nur der Client neu: Band ohne den alten Paket-Text, im Flug keins", async () => {
+    localStorage.setItem(GESEHEN_KEY, TEXT);
+    const r = await rendern(false, "3.3.16");
+    expect(screen.getByText(deCommon.paket.client_text)).toBeTruthy();
+    expect(screen.queryByText(TEXT)).toBeNull();
+    r.unmount();
+    expect((await rendern(true, "3.3.16")).container.textContent).toBe("");
+  });
+
+  it("wartet ein Client-Update: kein Band, der Text bleibt ungelesen", async () => {
+    const r = await rendern(false, null, true);
+    expect(r.container.textContent).toBe("");
+    expect(localStorage.getItem(GESEHEN_KEY)).toBeNull();
+    r.unmount();
+    await rendern();
+    expect(screen.getByText(TEXT)).toBeTruthy();
+  });
+
+  it("nur die Generation neu: kein „Alle Änderungen“", async () => {
+    await rendern();
+    expect(screen.queryByText("Alle Änderungen")).toBeNull();
   });
 
   it("eingebauter Stand (Generation 0): Titel ohne Nummer statt „Generation 0“", async () => {

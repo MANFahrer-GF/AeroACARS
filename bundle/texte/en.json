@@ -1927,8 +1927,10 @@
     "hinweis_spaeter": "Later",
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
+    "client_titel": "AeroACARS {{version}} is installed",
+    "client_text": "See “All changes” for what is different.",
     "neu_verstanden": "Got it",
-    "neu_text": "Vref deviation refined: without a measured Vref, the A359, A35K and A339 now use reference values taken from your own landings, and for the A380 the formula is confirmed by measurements. These four types now get a verdict even when the aircraft provides no Vref. For the 777-300ER the calculated value is shown without a verdict for now because it was off too often. The landing score does not change. Landings already saved keep their values; only very old ones with a flat-rate value (before version 2.0.6) are recalculated with the new reference values when displayed."
+    "neu_text": "Updates now start with one click, and no window opens by itself afterwards. The Vref deviation is more accurate: the A350-900, A350-1000, A330-900 and A380 now get a verdict even when the aircraft provides no Vref. For the 777-300ER there is no verdict in that case for now, because the calculated value was off too often. The landing score does not change."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",
@@ -1983,11 +1985,12 @@
     "button_label": "Update available",
     "button_title": "Update available — v{{version}}",
     "modal_title": "Update available — v{{version}}",
-    "install_now": "Install now",
+    "install_now": "Update now",
+    "alle_aenderungen": "All changes",
     "later": "Later",
     "snooze_hint": "Banner is hidden for 4 hours — the header button stays visible",
     "banner_title": "New version v{{version}} is available",
-    "banner_subtitle": "You've been on an older version for a few days. Install takes less than a minute and the app restarts automatically.",
+    "banner_subtitle": "Takes less than a minute, AeroACARS then restarts by itself.",
     "gate_title": "Update required — v{{version}}",
     "gate_lead": "This session needs a newer version. Installing takes less than a minute, after which AeroACARS restarts by itself — open flights and bookings are kept.",
     "gate_install": "Install update",

@@ -36,8 +36,8 @@ export function istAbgelehnt(err: unknown): boolean {
 /**
  * v0.5.48 — Zentraler Update-Checker mit Eskalations-Stufen.
  *
- * **Warum ein Hook?** Zwei UI-Komponenten — UpdateButton (Header,
- * immer sichtbar) und UpdateBanner (groß, nur ab 3 Tagen) — zeigen
+ * **Warum ein Hook?** Zwei UI-Komponenten — UpdateBanner (Band, sofort
+ * ab Fund) und UpdateButton (im Flug und nach „Später“) — zeigen
  * denselben Update-Status. Beide müssen aus EINER Quelle kommen sonst
  * doppelte `check()`-Calls und inkonsistente Stage-Berechnung.
  * Hook bietet diese Quelle. Wird einmal in App.tsx aufgerufen, das
@@ -58,8 +58,8 @@ export function istAbgelehnt(err: unknown): boolean {
  * - `none` — kein Update
  * - `fresh` — Update gerade entdeckt, < 24 h gesehen
  * - `pulse` — > 24 h gesehen, Pilot hat ignoriert → Button glüht
- * - `banner` — > 72 h gesehen → großes Banner darf erscheinen
- *   (Banner-Komponente ist zusätzlich phase-aware: nicht im Flug)
+ * - `banner` — > 72 h gesehen → Button glüht dauerhaft. Das Band selbst
+ *   hängt nicht an der Stufe (`updateBandSichtbar`)
  *
  * **localStorage-Keys:**
  *
@@ -370,7 +370,8 @@ export function useUpdateChecker(): UseUpdateCheckerResult {
         setInstalling(false);
         return;
       }
-      setProgress(`Fehler: ${err}`);
+      // Der Kern schickt `{ code, message }`, kein Error.
+      setProgress(`Fehler: ${(err as { message?: string } | null)?.message ?? err}`);
       setInstalling(false);
       // Ab hier darf der Riegel einen Ausweg zeigen. Siehe
       // `installationGescheitert` in der Schnittstelle.

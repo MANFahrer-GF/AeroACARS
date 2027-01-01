@@ -1927,8 +1927,10 @@
     "hinweis_spaeter": "Später",
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
+    "client_titel": "AeroACARS {{version}} ist installiert",
+    "client_text": "Was sich geändert hat, steht unter „Alle Änderungen“.",
     "neu_verstanden": "Verstanden",
-    "neu_text": "Vref-Abweichung nachgeschärft: A359, A35K und A339 rechnen ohne gemessene Vref jetzt mit Bezugswerten aus euren eigenen Landungen, beim A380 ist die Formel an Messungen bestätigt. Diese vier Muster bekommen damit auch dann ein Urteil, wenn das Flugzeug keine Vref liefert. Bei der 777-300ER steht der gerechnete Wert vorerst ohne Urteil, weil er zu oft danebenlag. Die Landenote ändert sich dadurch nicht. Bereits gespeicherte Landungen behalten ihre Werte; nur sehr alte mit Pauschalwert (vor Version 2.0.6) rechnet die App beim Anzeigen mit den neuen Bezugswerten."
+    "neu_text": "Updates starten jetzt mit einem Klick, danach springt kein Fenster mehr auf. Die Vref-Abweichung ist genauer: A350-900, A350-1000, A330-900 und A380 bekommen auch dann ein Urteil, wenn das Flugzeug keine Vref liefert. Bei der 777-300ER entfällt es in diesem Fall vorerst, weil der berechnete Wert zu oft danebenlag. Die Landenote ändert sich nicht."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",
@@ -1983,11 +1985,12 @@
     "button_label": "Update verfügbar",
     "button_title": "Update verfügbar — v{{version}}",
     "modal_title": "Update verfügbar — v{{version}}",
-    "install_now": "Jetzt installieren",
+    "install_now": "Jetzt aktualisieren",
+    "alle_aenderungen": "Alle Änderungen",
     "later": "Später",
     "snooze_hint": "Banner wird für 4 Stunden ausgeblendet — der Header-Button bleibt sichtbar",
     "banner_title": "Neue Version v{{version}} ist verfügbar",
-    "banner_subtitle": "Du hängst seit ein paar Tagen auf einer älteren Version. Installation dauert weniger als eine Minute, die App startet danach automatisch neu.",
+    "banner_subtitle": "Dauert weniger als eine Minute, AeroACARS startet danach von selbst neu.",
     "gate_title": "Update erforderlich — v{{version}}",
     "gate_lead": "Für diese Sitzung ist eine neuere Version nötig. Die Installation dauert weniger als eine Minute, danach startet AeroACARS von selbst neu — offene Flüge und Buchungen bleiben erhalten.",
     "gate_install": "Update durchführen",
