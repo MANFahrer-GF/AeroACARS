@@ -256,6 +256,11 @@
         assert!(!aircraft_type_matches_sim(Some("DC10"), Some("DC30L"), titel, &leer));
         assert!(aircraft_type_matches_sim(Some("DC10"), Some("DC10"), titel, &leer));
         assert!(!aircraft_type_matches_sim(Some("MD11"), Some("DC10"), titel, &leer));
+        // Bis zur Regel hilft der Eintrag in der Match-Liste (01.01.2027).
+        let liste = std::collections::HashMap::from([("DC10".to_string(), vec!["DC-10".to_string()])]);
+        assert!(aircraft_type_matches_sim(Some("DC10"), Some("DC30L"), titel, &liste));
+        assert!(aircraft_type_matches_sim(Some("DC10"), Some("KC10A"), "Aero Dynamics DC-10-30 KC-10A", &liste));
+        assert!(!aircraft_type_matches_sim(Some("DC10"), Some("MD11"), "TFDi Design MD-11F", &liste));
     }
 
     #[test]
