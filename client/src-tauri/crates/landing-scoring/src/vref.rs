@@ -174,7 +174,7 @@ pub fn vref_bestimmen(
 /// FAA Aircraft Characteristics Database, Oktober 2024, für alle Muster der
 /// GSG-Flotte (`phpvmsaircraft.icao`, 06.10.2026) mit beiden Zahlen und ohne
 /// Ausschlussgrund. Gewicht = `MALW_lb` × 0,45359237, gerundet.
-/// Messungen: PMDG-FMC-Vref aus allen Live-Landungen bis 06.10.2026.
+/// Messungen: gemessene Vref aus allen Live-Landungen, Stand je Zeile in `notiz`.
 /// Eine Tabellenzeile.
 pub type Zeile = (&'static str, f64, f64, Status);
 
@@ -300,7 +300,8 @@ mod tests {
         }
         // 04.12.2026: Zeile E175 (zweite Schreibweise zu E75L) ergänzt.
         // 06.12.2026: Zeile 35A (zweite Schreibweise zu LJ35) ergänzt.
-        assert_eq!((h, text.len()), (14539018391353963132, 3029));
+        // 01.01.2027: Monatsprüfung — A388 bestätigt, A359/A35K/A339 kalibriert.
+        assert_eq!((h, text.len()), (1608937600430850658, 3105));
     }
 
     #[test]
@@ -325,12 +326,11 @@ mod tests {
     #[test]
     fn a380_mit_348_t_rechnet_aus_dem_gewicht_statt_pauschal() {
         // AIB 427, 06.10.2026: 125 kt bei 348 525 kg. Pauschal hiess das
-        // −20 kt; mit Gewicht sind es rund −5 kt — ohne Urteil, weil der
-        // A380 noch nicht an Messungen bestätigt ist.
+        // −20 kt; mit Gewicht sind es rund −5 kt. Seit 01.01.2027 an 38
+        // Messungen bestätigt, also mit Urteil.
         let e = vref_bestimmen(Some("A388"), Some(348_525.0), None, Some(true)).unwrap();
         assert!((e.vref_kt - 129.8).abs() < 0.2, "{}", e.vref_kt);
-        assert_eq!(e.quelle, "faa_ungeprueft");
-        assert_eq!(e.toleranz_kt, None);
+        assert_eq!((e.quelle, e.toleranz_kt), ("faa", Some(1.0)));
     }
 
     #[test]
@@ -370,10 +370,33 @@ mod tests {
 
     #[test]
     fn bestaetigtes_muster_bekommt_urteil_mit_breiterem_band() {
-        // 777-300ER, PMDG-Messung 245 t → FMC 148 kt.
+        // 777-300ER, PMDG-Messung 245 t → FMC 148 kt. Monatsprüfung
+        // 01.01.2027: Ausreißer nur bei im Reiseflug gewählter Vref.
         let e = vref_bestimmen(Some("B77W"), Some(245_000.0), None, None).unwrap();
         assert!((e.vref_kt - 147.1).abs() < 0.2, "{}", e.vref_kt);
         assert_eq!((e.quelle, e.toleranz_kt), ("faa", Some(2.0)));
+    }
+
+    #[test]
+    fn echte_messungen_liegen_im_band_ihres_musters() {
+        // Live-Landungen bis 01.01.2027 mit Vref aus dem Flugzeug:
+        // Ohne die Messung muss die Tabelle denselben Wert im Band treffen.
+        for (muster, gewicht, gemessen, quelle, band) in [
+            ("B77W", 217_804.0, 140.0, "faa", 2.0),
+            ("B77W", 230_068.0, 143.0, "faa", 2.0),
+            ("A388", 370_960.7, 133.99, "faa", 1.0),
+            ("A388", 341_089.1, 129.36, "faa", 1.0),
+            ("A359", 193_972.4, 132.27, "kalibriert", 1.0),
+            ("A359", 188_755.8, 131.07, "kalibriert", 1.0),
+            ("A35K", 190_132.6, 129.76, "kalibriert", 1.0),
+            ("A35K", 230_288.0, 142.18, "kalibriert", 1.0),
+            ("A339", 171_686.3, 138.09, "kalibriert", 3.0),
+            ("A339", 171_910.2, 138.11, "kalibriert", 3.0),
+        ] {
+            let e = vref_bestimmen(Some(muster), Some(gewicht), None, Some(true)).unwrap();
+            assert_eq!((e.quelle, e.toleranz_kt), (quelle, Some(band)), "{muster}");
+            assert!((e.vref_kt - gemessen).abs() <= band, "{muster} {gewicht}: {}", e.vref_kt);
+        }
     }
 
     #[test]
@@ -399,7 +422,7 @@ mod tests {
         for falsch in [0.0, 80.0] {
             let e =
                 vref_bestimmen(Some("A388"), Some(348_525.0), Some((falsch, "fmc")), None).unwrap();
-            assert_eq!(e.quelle, "faa_ungeprueft", "{falsch}");
+            assert_eq!(e.quelle, "faa", "{falsch}");
         }
         // Ohne Formel gilt nur die Untergrenze.
         let e = vref_bestimmen(Some("ZZZZ"), Some(1.0), Some((132.0, "pmdg")), None).unwrap();

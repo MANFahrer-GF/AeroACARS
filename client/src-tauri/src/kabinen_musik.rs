@@ -300,13 +300,13 @@ pub(crate) async fn kabinen_musik_hinzufuegen(quelle: String, airline: String) -
 }
 
 /// Löscht nur die Kopie in der Ablage (Design §6).
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn kabinen_musik_entfernen(airline: String, datei: String) -> Result<(), UiError> {
     let p = pfad_von(&wurzel()?, &airline, &datei).ok_or_else(|| UiError::new("musik_unbekannt", "unknown file"))?;
     std::fs::remove_file(p).map_err(|e| UiError::new("musik_ordner", e.to_string()))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn kabinen_musik_ordner_oeffnen(app: tauri::AppHandle) -> Result<(), UiError> {
     use tauri_plugin_opener::OpenerExt;
     let w = wurzel()?;
@@ -315,7 +315,7 @@ pub(crate) fn kabinen_musik_ordner_oeffnen(app: tauri::AppHandle) -> Result<(), 
 }
 
 /// Probehören eines Stücks der Ablage (einmal, mit dem Musik-Pegel).
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn kabinen_musik_probe(app: tauri::AppHandle, airline: String, datei: String) -> Result<(), UiError> {
     let p = pfad_von(&wurzel()?, &airline, &datei).ok_or_else(|| UiError::new("musik_unbekannt", "unknown file"))?;
     let geraet = crate::kabinenansagen::einstellungen(&app).ausgabe;

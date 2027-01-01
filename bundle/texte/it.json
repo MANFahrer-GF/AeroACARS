@@ -29,7 +29,7 @@
       "ausgabe_standard": "Predefinito di sistema",
       "ausgabe_fehlt": "Dispositivo scelto non collegato (suona sul predefinito di sistema)",
       "ausgabe_hint": "Ad esempio ATC nelle cuffie e la cabina sugli altoparlanti. Se il dispositivo è scollegato, suona il predefinito di sistema.",
-      "beta_kontingent": "Abilitato, ma la quota mensile è esaurita: gli annunci già scritti continuano, quelli nuovi no.",
+      "beta_kontingent": "Abilitato, ma la quota è esaurita: gli annunci già scritti continuano, quelli nuovi no.",
       "speicher": "File audio",
       "speicher_text": "{{mb}} MB su questo computer. L'audio resta solo per il volo in corso e viene cancellato all'inizio del volo successivo.",
       "kapitaen_geschlecht": "Comandante",
@@ -161,8 +161,8 @@
         "text": "Il sito della tua compagnia non risponde, quindi l'accesso è ancora da verificare. Nuovo tentativo alle {{zeit}}."
       },
       "kontingent": {
-        "titel": "Quota mensile esaurita",
-        "text": "Il tuo account è abilitato, ma la quota mensile per nuovi testi è esaurita. Gli annunci già scritti continuano, quelli nuovi no."
+        "titel": "Quota esaurita",
+        "text": "Il tuo account è abilitato, ma la quota per nuovi testi è esaurita. Gli annunci già scritti continuano, quelli nuovi no."
       },
       "sim_angehalten": {
         "titel": "Simulatore in pausa",
@@ -233,7 +233,7 @@
         "ja": "abilitato",
         "nein": "non abilitato",
         "pruefung": "in verifica",
-        "kontingent": "abilitato, quota mensile esaurita",
+        "kontingent": "abilitato, quota esaurita",
         "flug_aus": "disattivati per questo volo nel loadsheet",
         "nicht_erreichbar": "server non raggiungibile, nuovo tentativo {{zeit}}"
       },
@@ -1927,8 +1927,10 @@
     "hinweis_spaeter": "Più tardi",
     "neu_titel": "Novità nella generazione {{n}}",
     "neu_titel_ohne": "Novità in questo pacchetto",
+    "client_titel": "AeroACARS {{version}} è installato",
+    "client_text": "Le novità sono elencate in «Tutte le modifiche».",
     "neu_verstanden": "Ho capito",
-    "neu_text": "Dati aeroportuali aggiornati: piste, lunghezze e orientamenti sono aggiornati a fine dicembre 2026. Sono stati corretti, per esempio, gli orientamenti delle piste a Tokyo Haneda, Mosca Sheremetyevo, Keflavik e Durban e la lunghezza della pista a Ilulissat. Gli atterraggi rettificati mostrano ora anche i valori corretti del flare. I voli già inviati restano come sono."
+    "neu_text": "Gli aggiornamenti ora partono con un clic e dopo non si apre più nessuna finestra da sola. Lo scostamento Vref è più preciso: A350-900, A350-1000, A330-900 e A380 ricevono un giudizio anche quando l'aereo non fornisce la Vref. Nuovo è un profilo per il Dash 8-400 di tcplanes (MSFS) con autopilota, segnali delle cinture, APU e avvisi. Il punteggio di atterraggio non cambia."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP inviato con successo",
@@ -1983,11 +1985,12 @@
     "button_label": "Aggiornamento disponibile",
     "button_title": "Aggiornamento disponibile — v{{version}}",
     "modal_title": "Aggiornamento disponibile — v{{version}}",
-    "install_now": "Installa ora",
+    "install_now": "Aggiorna ora",
+    "alle_aenderungen": "Tutte le modifiche",
     "later": "Più tardi",
     "snooze_hint": "Il banner è nascosto per 4 ore — il pulsante nell'header rimane visibile",
     "banner_title": "Nuova versione v{{version}} disponibile",
-    "banner_subtitle": "Sei su una versione precedente da qualche giorno. L'installazione richiede meno di un minuto e l'app si riavvia automaticamente.",
+    "banner_subtitle": "Richiede meno di un minuto, poi AeroACARS si riavvia da solo.",
     "gate_title": "Aggiornamento necessario — v{{version}}",
     "gate_lead": "Questa sessione richiede una versione più recente. L'installazione richiede meno di un minuto, poi AeroACARS si riavvia da solo — voli e prenotazioni aperti vengono mantenuti.",
     "gate_install": "Esegui l'aggiornamento",
@@ -2272,6 +2275,12 @@
       "fallback": "Navdata: fallback OurAirports attivo (server non raggiungibile)"
     },
     "upload": {
+      "landing_backup_failed": "Non è stato possibile salvare gli atterraggi sul server — nuovo tentativo dopo il prossimo atterraggio",
+      "landing_backup_ohne_zugang": "Nessun accesso al server live disponibile.",
+      "landing_backup_speicher": "Archivio degli atterraggi non disponibile su questo computer ({{fehler}})",
+      "landing_backup_abgelehnt": "Il server live rifiuta il tuo accesso. Esci da AeroACARS e accedi di nuovo; se persiste, segnalalo alla tua compagnia.",
+      "landing_backup_serverstand": "Non è stato possibile recuperare la copia dal server ({{fehler}}). I tuoi atterraggi su questo computer restano invariati.",
+      "landing_backup_upload": "Il trasferimento al server non è riuscito ({{fehler}}). I tuoi atterraggi restano su questo computer.",
       "flight_log_failed": "Caricamento del registro di volo non riuscito — verrà ritentato automaticamente",
       "flight_log_failed_detail": "{{fehler}} — registro salvato localmente in flight_logs/{{pirep}}.jsonl",
       "regeln_alt": "Regole di valutazione non verificate da {{tage}} giorni",

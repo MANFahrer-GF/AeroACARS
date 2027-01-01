@@ -112,6 +112,9 @@ pub fn erkennen(gemeldet: Option<&str>) -> Erkennung {
 }
 
 pub fn starten(gemeldet: Option<&str>) -> Result<(), Fehler> {
+    // Prüfen und Starten in einem Stück, sonst starten zwei Klicks zweimal.
+    static START: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _start = START.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if laeuft() {
         return Ok(());
     }

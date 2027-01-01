@@ -6,7 +6,7 @@
   "FAA Aircraft Characteristics Database, Oktober 2024, für alle Muster der",
   "GSG-Flotte (`phpvmsaircraft.icao`, 06.10.2026) mit beiden Zahlen und ohne",
   "Ausschlussgrund. Gewicht = `MALW_lb` × 0,45359237, gerundet.",
-  "Messungen: PMDG-FMC-Vref aus allen Live-Landungen bis 06.10.2026."
+  "Messungen: gemessene Vref aus allen Live-Landungen, Stand je Zeile in `notiz`."
  ],
  "muster": [
   {
@@ -83,11 +83,15 @@
   },
   {
    "icao": "A339",
-   "vref_kt": 140.0,
-   "gewicht_kg": 190999.0,
+   "vref_kt": 140.6,
+   "gewicht_kg": 180000.0,
    "status": {
-    "art": "Ungeprueft"
-   }
+    "art": "Kalibriert",
+    "fehler_kt": 3.0
+   },
+   "notiz": [
+    "Stand 01.01.2027: 11 Landungen, 3 Piloten: Mittel −0,3 kt, 90 % ≤ 2,8 kt. FAA (140 kt bei 190999 kg) lag 4,4 kt zu niedrig"
+   ]
   },
   {
    "icao": "A343",
@@ -107,27 +111,39 @@
   },
   {
    "icao": "A359",
-   "vref_kt": 140.0,
-   "gewicht_kg": 207000.0,
+   "vref_kt": 133.4,
+   "gewicht_kg": 197000.0,
    "status": {
-    "art": "Ungeprueft"
-   }
+    "art": "Kalibriert",
+    "fehler_kt": 1.0
+   },
+   "notiz": [
+    "Stand 01.01.2027: 81 Landungen, 11 Piloten: Mittel 0,0 kt, 90 % ≤ 0,6 kt. FAA (140 kt bei 207000 kg) lag 3,2 kt zu hoch"
+   ]
   },
   {
    "icao": "A35K",
-   "vref_kt": 147.0,
-   "gewicht_kg": 233000.0,
+   "vref_kt": 139.9,
+   "gewicht_kg": 221000.0,
    "status": {
-    "art": "Ungeprueft"
-   }
+    "art": "Kalibriert",
+    "fehler_kt": 1.0
+   },
+   "notiz": [
+    "Stand 01.01.2027: 9 Landungen, 7 Piloten: Mittel 0,0 kt, 90 % ≤ 0,9 kt. FAA (147 kt bei 233000 kg) lag 3,1 kt zu hoch"
+   ]
   },
   {
    "icao": "A388",
    "vref_kt": 138.0,
    "gewicht_kg": 394000.0,
    "status": {
-    "art": "Ungeprueft"
-   }
+    "art": "Bestaetigt",
+    "fehler_kt": 1.0
+   },
+   "notiz": [
+    "Stand 01.01.2027: 38 Landungen, 6 Piloten: Mittel +0,3 kt, 90 % ≤ 1,0 kt"
+   ]
   },
   {
    "icao": "A400",
@@ -258,7 +274,7 @@
     "fehler_kt": 2.0
    },
    "notiz": [
-    "5 Landungen, 2 Piloten: Mittel 0,9 kt, 90 % ≤ 1,8 kt"
+    "Stand 01.01.2027: Klappen 30, Vref im Anflug unter 5000 ft gewählt: 6 Landungen, 2 Piloten, Mittel +0,5 kt, 90 % ≤ 1,6 kt. Nicht gezählt: drei mit schon im Reiseflug gewählter Vref (+5 kt, FMC-Wert passt nicht zum Landegewicht), eine mit Klappen 25 (+8,7 kt)"
    ]
   },
   {

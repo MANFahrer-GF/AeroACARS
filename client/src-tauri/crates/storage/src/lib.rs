@@ -1600,6 +1600,17 @@ fn gleiche_landung_vereinen(
     serde_json::from_value(ziel).ok()
 }
 
+/// Laesst weg, was die Landungs-Sicherung auf dem Server nicht braucht: die
+/// Messkurven (liegen dort schon als Flug-Aufzeichnung) und das Soll-Band,
+/// das je Punkt auf `approach_samples` zeigt und ohne sie nichts aussagt.
+/// Alles andere, auch jedes neue Feld, wird mitgesichert.
+pub fn fuer_sicherung(mut r: LandingRecord) -> LandingRecord {
+    r.touchdown_profile = Vec::new();
+    r.approach_samples = Vec::new();
+    r.modul_sollband = None;
+    r
+}
+
 /// Merge two landing lists into one, newest write per PIREP winning.
 ///
 /// Why merging rather than "last upload wins": A pilot who flies from two
@@ -1634,7 +1645,7 @@ pub fn merge_landings(
                 }
             }
             // Neuere Fassung gewinnt — aber die Kurven, die die Sicherung auf
-            // dem Server nie traegt (`strip_curves`), bleiben aus der anderen
+            // dem Server nie traegt (`fuer_sicherung`), bleiben aus der anderen
             // Kopie erhalten. Sonst loeschte eine serverseitig korrigierte
             // Note (06.10.2026: Score-Version 21 fuer vier Fluege) die
             // Aufsetz- und Anflugkurven des Piloten.
@@ -1649,6 +1660,10 @@ pub fn merge_landings(
                 }
                 if neuer.approach_samples.is_empty() {
                     neuer.approach_samples = std::mem::take(&mut aelter.approach_samples);
+                    // Das Soll-Band gehoert zu genau diesen Proben.
+                    if neuer.modul_sollband.is_none() {
+                        neuer.modul_sollband = aelter.modul_sollband.take();
+                    }
                 }
                 *existing = neuer;
             }
@@ -1709,6 +1724,41 @@ mod merge_tests {
         }
         basis = serde_json::from_value(v).expect("test record mit Zusatz");
         basis
+    }
+
+    /// 01.01.2027: Die Sicherung ging ueber `serde_json::Value`, jeder `f32`
+    /// stand mit bis zu 17 Stellen in der Datei. Und das Soll-Band ging mit,
+    /// obwohl die Proben fehlen, auf die es zeigt.
+    #[test]
+    fn sicherung_ohne_kurven_und_ohne_aufgeblaehte_zahlen() {
+        let mut r = rec("A", "2026-12-21T12:00:00Z", "2026-12-21T12:10:00Z");
+        r.lateral_samples = vec![LateralSample { laengs_m: 1217.8257, quer_m: 3.3635244 }];
+        r.modul_sollband = Some(ModulSollband { punkte: Vec::new(), faktor: 1.0, toleranz: 100.0 });
+        r.touchdown_profile = serde_json::from_value(serde_json::json!([{
+            "t_ms": 0, "vs_fpm": -111.0, "g_force": 1.1, "agl_ft": 0.0, "on_ground": true,
+            "heading_true_deg": 73.0, "groundspeed_kt": 140.0, "indicated_airspeed_kt": 135.0,
+            "pitch_deg": 2.0, "bank_deg": 0.5,
+        }])).unwrap();
+        let s = fuer_sicherung(r.clone());
+        assert!(s.touchdown_profile.is_empty() && s.approach_samples.is_empty());
+        assert!(s.modul_sollband.is_none());
+        let text = serde_json::to_string(&s).unwrap();
+        assert!(text.contains(r#""quer_m":3.3635244}"#), "{text}");
+        // Zurueckholbar, verlustfrei, Pflichtlisten noch da.
+        let zurueck: LandingRecord = serde_json::from_str(&text).unwrap();
+        assert_eq!(zurueck.lateral_samples[0].quer_m, r.lateral_samples[0].quer_m);
+    }
+
+    /// Eine neuere Fassung vom Server traegt weder Proben noch Soll-Band:
+    /// beides bleibt zusammen aus der lokalen Kopie erhalten.
+    #[test]
+    fn sollband_bleibt_bei_neuerer_serverfassung_erhalten() {
+        let mut lokal = rec("A", "2026-12-21T12:00:00Z", "2026-12-21T12:10:00Z");
+        lokal.modul_sollband = Some(ModulSollband { punkte: Vec::new(), faktor: 1.0, toleranz: 100.0 });
+        let server = rec("A", "2026-12-21T12:00:00Z", "2026-12-22T12:10:00Z");
+        let m = merge_landings(vec![lokal], vec![server]);
+        assert_eq!(m[0].recorded_at.to_rfc3339(), "2026-12-22T12:10:00+00:00");
+        assert!(m[0].modul_sollband.is_some());
     }
 
     /// V9 (`zusatz-1`): Datensatz mit und ohne `zusatz` laeuft rund; ein

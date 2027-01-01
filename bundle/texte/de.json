@@ -29,7 +29,7 @@
       "ausgabe_standard": "Systemstandard",
       "ausgabe_fehlt": "Gewähltes Gerät nicht angeschlossen (spielt auf dem Systemstandard)",
       "ausgabe_hint": "Zum Beispiel ATC im Headset und die Kabine über die Lautsprecher. Ist das Gerät abgezogen, spielt der Systemstandard.",
-      "beta_kontingent": "Freigeschaltet, aber das Monatskontingent ist erschöpft: Schon geschriebene Ansagen kommen weiter, neue nicht.",
+      "beta_kontingent": "Freigeschaltet, aber das Kontingent ist aufgebraucht: Schon geschriebene Ansagen kommen weiter, neue nicht.",
       "speicher": "Tondateien",
       "speicher_text": "{{mb}} MB auf diesem Rechner. Die Töne liegen nur für den laufenden Flug vor und werden beim nächsten Flug gelöscht.",
       "kapitaen_geschlecht": "Kapitän",
@@ -161,8 +161,8 @@
         "text": "Die Webseite deiner Airline antwortet nicht, deshalb ist die Freischaltung noch offen. Nächster Versuch um {{zeit}}."
       },
       "kontingent": {
-        "titel": "Monatskontingent erschöpft",
-        "text": "Dein Konto ist freigeschaltet, das Monatskontingent für neue Texte ist aber aufgebraucht. Schon geschriebene Ansagen kommen weiter, neue nicht."
+        "titel": "Kontingent aufgebraucht",
+        "text": "Dein Konto ist freigeschaltet, das Kontingent für neue Texte ist aber aufgebraucht. Schon geschriebene Ansagen kommen weiter, neue nicht."
       },
       "sim_angehalten": {
         "titel": "Simulator angehalten",
@@ -233,7 +233,7 @@
         "ja": "freigeschaltet",
         "nein": "nicht freigeschaltet",
         "pruefung": "wird geprüft",
-        "kontingent": "freigeschaltet, Monatskontingent erschöpft",
+        "kontingent": "freigeschaltet, Kontingent aufgebraucht",
         "flug_aus": "für diesen Flug im Loadsheet abgeschaltet",
         "nicht_erreichbar": "Server nicht erreichbar, nächster Versuch {{zeit}}"
       },
@@ -1927,8 +1927,10 @@
     "hinweis_spaeter": "Später",
     "neu_titel": "Neu in Generation {{n}}",
     "neu_titel_ohne": "Neu in diesem Paket",
+    "client_titel": "AeroACARS {{version}} ist installiert",
+    "client_text": "Was sich geändert hat, steht unter „Alle Änderungen“.",
     "neu_verstanden": "Verstanden",
-    "neu_text": "Flughafendaten aktualisiert: Bahnen, Längen und Kurse sind auf dem Stand von Ende Dezember 2026. Korrigiert sind zum Beispiel die Bahnkurse in Tokio-Haneda, Moskau-Scheremetjewo, Keflavík und Durban und die Bahnlänge in Ilulissat. Berichtigte Landungen zeigen jetzt auch die berichtigten Werte zum Abfangen. Bereits eingereichte Flüge bleiben, wie sie sind."
+    "neu_text": "Updates starten jetzt mit einem Klick, danach springt kein Fenster mehr auf. Die Vref-Abweichung ist genauer: A350-900, A350-1000, A330-900 und A380 bekommen auch dann ein Urteil, wenn das Flugzeug keine Vref liefert. Neu ist ein Profil für die Dash 8-400 von tcplanes (MSFS) mit Autopilot, Anschnallzeichen, APU und Warnungen. Die Landenote ändert sich nicht."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP erfolgreich eingereicht",
@@ -1983,11 +1985,12 @@
     "button_label": "Update verfügbar",
     "button_title": "Update verfügbar — v{{version}}",
     "modal_title": "Update verfügbar — v{{version}}",
-    "install_now": "Jetzt installieren",
+    "install_now": "Jetzt aktualisieren",
+    "alle_aenderungen": "Alle Änderungen",
     "later": "Später",
     "snooze_hint": "Banner wird für 4 Stunden ausgeblendet — der Header-Button bleibt sichtbar",
     "banner_title": "Neue Version v{{version}} ist verfügbar",
-    "banner_subtitle": "Du hängst seit ein paar Tagen auf einer älteren Version. Installation dauert weniger als eine Minute, die App startet danach automatisch neu.",
+    "banner_subtitle": "Dauert weniger als eine Minute, AeroACARS startet danach von selbst neu.",
     "gate_title": "Update erforderlich — v{{version}}",
     "gate_lead": "Für diese Sitzung ist eine neuere Version nötig. Die Installation dauert weniger als eine Minute, danach startet AeroACARS von selbst neu — offene Flüge und Buchungen bleiben erhalten.",
     "gate_install": "Update durchführen",
@@ -2272,6 +2275,12 @@
       "fallback": "Navdata: OurAirports-Fallback aktiv (Server nicht erreichbar)"
     },
     "upload": {
+      "landing_backup_failed": "Landungen konnten nicht auf dem Server gesichert werden — nächster Versuch nach der nächsten Landung",
+      "landing_backup_ohne_zugang": "Kein Zugang zum Live-Server vorhanden.",
+      "landing_backup_speicher": "Landungsspeicher auf diesem Rechner nicht verfügbar ({{fehler}})",
+      "landing_backup_abgelehnt": "Der Live-Server lehnt deinen Zugang ab. Bitte in AeroACARS ab- und wieder anmelden; hält das an, bei deiner Airline melden.",
+      "landing_backup_serverstand": "Der Stand auf dem Server konnte nicht abgerufen werden ({{fehler}}). Deine Landungen auf diesem Rechner bleiben unverändert.",
+      "landing_backup_upload": "Die Übertragung zum Server ist gescheitert ({{fehler}}). Deine Landungen liegen weiter auf diesem Rechner.",
       "flight_log_failed": "Upload des Flugprotokolls fehlgeschlagen — wird automatisch wiederholt",
       "flight_log_failed_detail": "{{fehler}} — Protokoll liegt lokal in flight_logs/{{pirep}}.jsonl",
       "regeln_alt": "Bewertungsregeln seit {{tage}} Tagen nicht geprüft",

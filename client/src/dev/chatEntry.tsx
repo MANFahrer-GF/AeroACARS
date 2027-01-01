@@ -43,7 +43,7 @@ createRoot(document.getElementById("root")!).render(
     <div className="shell" data-nav="wide">
       <aside className="nav" />
       <main className="app">
-        <PaketNeu imFlug={false} />
+        <PaketNeu imFlug={false} clientUpdateWartet={false} clientNeu={null} onClientGesehen={() => undefined} onAenderungen={() => undefined} />
         <ChatView eigenePilotId="GSG0001" phase="CRUISE" onGelesen={() => undefined} />
       </main>
     </div>

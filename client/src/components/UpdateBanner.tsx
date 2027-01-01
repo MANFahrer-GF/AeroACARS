@@ -5,19 +5,21 @@ import type { UseUpdateCheckerResult } from "../hooks/useUpdateChecker";
 /**
  * v0.5.48: Großes Update-Banner oben in der App.
  *
+ * Seit 01.01.2027 (Thomas: „einfach zu viele Klicks“) sofort statt erst
+ * nach drei Tagen: ein Klick auf „Jetzt aktualisieren“, ohne Umweg über
+ * Knopf und Dialog. Solange das Band steht, entfällt der Kopf-Knopf.
+ *
  * **Wann sichtbar?** Drei Bedingungen müssen ALLE erfüllt sein:
  *
- * 1. Hook meldet `stage === "banner"` (Update ≥ 3 Tage gesehen + nicht
- *    gerade snoozed)
+ * 1. Es gibt ein Update
  * 2. Pilot ist NICHT in einer aktiv-fliegenden Phase (siehe
  *    `ACTIVE_FLIGHT_PHASES` unten — Banner während Pushback / Cruise /
  *    Approach würde den Pilot stören und ist absoluter no-go)
  * 3. Pilot hat das Banner nicht für 4 h weggeklickt (`bannerSnoozed`)
  *
  * **Layout:** voll-breit oben, Akzent-Farbe (Cyan), kompakt, drei
- * Buttons (Install / Später / Was ist neu). Dismissible aber kommt
- * nach 4 h wieder bis Pilot installiert oder eine neue Version
- * erscheint die zurück auf `fresh` setzt.
+ * Buttons (Aktualisieren / Alle Änderungen / Später). Dismissible aber
+ * kommt nach 4 h wieder bis Pilot installiert.
  *
  * Renders nichts wenn nicht alle drei Bedingungen erfüllt sind —
  * sicher zu unbedingt zu mounten in App.tsx.
@@ -42,29 +44,43 @@ const ACTIVE_FLIGHT_PHASES: ReadonlySet<FlightPhase> = new Set([
   "blocks_on",
 ] as FlightPhase[]);
 
+/** Steht das Band gerade? Dann zeigt App.tsx den Kopf-Knopf nicht.
+ *  `flugUngeklaert`: Nach einem Neustart mitten im Flug ist die Phase erst
+ *  nach der Wiederaufnahme bekannt; bis dahin kein Band (wie UpdateGate). */
+export function updateBandSichtbar(
+  checker: Pick<UseUpdateCheckerResult, "update" | "bannerSnoozed">,
+  activePhase: FlightPhase | null,
+  flugUngeklaert: boolean,
+): boolean {
+  return (
+    checker.update != null &&
+    !checker.bannerSnoozed &&
+    !flugUngeklaert &&
+    !(activePhase != null && ACTIVE_FLIGHT_PHASES.has(activePhase))
+  );
+}
+
 interface Props {
   checker: UseUpdateCheckerResult;
   /** Aktuelle Flug-Phase wenn ein Flug aktiv ist, sonst null. Banner
    *  wird in aktiven Phasen unterdrückt. */
   activePhase: FlightPhase | null;
+  flugUngeklaert: boolean;
+  /** „Alle Änderungen“: Release-Notes der neuen Version öffnen. */
+  onAenderungen: (version: string) => void;
 }
 
-export function UpdateBanner({ checker, activePhase }: Props) {
+export function UpdateBanner({ checker, activePhase, flugUngeklaert, onAenderungen }: Props) {
   const { t } = useTranslation();
   const {
     update,
-    stage,
     installing,
     progress,
     snoozeBanner,
     installAndRelaunch,
   } = checker;
 
-  // Bedingung 1: Stage muss "banner" sein.
-  if (!update || stage !== "banner") return null;
-
-  // Bedingung 2: nicht in aktiver Flug-Phase.
-  if (activePhase != null && ACTIVE_FLIGHT_PHASES.has(activePhase)) return null;
+  if (!update || !updateBandSichtbar(checker, activePhase, flugUngeklaert)) return null;
 
   return (
     <div className="update-banner" role="status" aria-live="polite">
@@ -90,6 +106,14 @@ export function UpdateBanner({ checker, activePhase }: Props) {
           disabled={installing}
         >
           {installing ? "…" : t("update.install_now")}
+        </button>
+        <button
+          type="button"
+          className="button button--ghost"
+          onClick={() => onAenderungen(update.version)}
+          disabled={installing}
+        >
+          {t("update.alle_aenderungen")}
         </button>
         <button
           type="button"

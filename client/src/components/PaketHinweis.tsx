@@ -6,6 +6,8 @@
 // im Flug — dann ohne „Jetzt neu starten“, denn der offene Flug bleibt bei
 // seinem Stand; der neue gilt ab dem nächsten Flug. Kerne vor 3.0.1 holen
 // im Flug nichts und nennen dann auch keinen wartenden Stand.
+// Wartet ein Client-Update, bleibt das Band weg (01.01.2027): Dessen Neustart
+// bringt die Generation mit, sonst startete der Pilot zweimal neu.
 // „Später“ blendet es für genau diese Generation aus.
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,7 +19,14 @@ export const PRUEF_ABSTAND_MS = 30 * 60 * 1000;
 /** Erste Nachfrage kurz nach dem Start (der Startabruf lief schon). */
 export const ERSTE_PRUEFUNG_MS = 2 * 60 * 1000;
 
-export function PaketHinweis({ imFlug }: { imFlug: boolean }) {
+interface Props {
+  imFlug: boolean;
+  clientUpdateWartet: boolean;
+  /** Steht gerade „Neu in Generation N“ bzw. „… ist installiert“? Erst das, dann die nächste. */
+  neuSteht?: boolean;
+}
+
+export function PaketHinweis({ imFlug, clientUpdateWartet, neuSteht = false }: Props) {
   const { t } = useTranslation();
   const [wartet, setWartet] = useState<number | null>(null);
   const [flugOffen, setFlugOffen] = useState(false);
@@ -56,7 +65,7 @@ export function PaketHinweis({ imFlug }: { imFlug: boolean }) {
     };
   }, [imFlug, lesen]);
 
-  if (wartet === null || wartet === spaeter) return null;
+  if (clientUpdateWartet || neuSteht || wartet === null || wartet === spaeter) return null;
   // Im Flug (laut Kern oder laut Oberfläche) kein Neustart-Knopf.
   const flug = imFlug || flugOffen;
 

@@ -110,12 +110,12 @@ const CpdlcPanel = lazy(loadCpdlcPanel);
 const VatsimPanel = lazy(loadVatsimPanel);
 const PilotEarsSeite = lazy(loadPilotEarsSeite);
 import { UpdateButton } from "./components/UpdateButton";
-import { UpdateBanner } from "./components/UpdateBanner";
+import { UpdateBanner, updateBandSichtbar } from "./components/UpdateBanner";
 import { WartungsBand } from "./components/WartungsBand";
 import { PaketHinweis } from "./components/PaketHinweis";
 import { PaketNeu } from "./components/PaketNeu";
 import { PmdgHinweis } from "./components/PmdgHinweis";
-import { UpdateGate } from "./components/UpdateGate";
+import { UpdateGate, riegelAbgeschaltet } from "./components/UpdateGate";
 import { IntegrityBanner } from "./components/IntegrityBanner";
 import { CpdlcMessageBanner } from "./components/CpdlcMessageBanner";
 import { SprungBanner } from "./components/SprungBanner";
@@ -447,17 +447,20 @@ function App() {
   useEffect(() => {
     void invoke("set_auto_file_enabled", { enabled: autoFile }).catch(() => {});
   }, [autoFile]);
-  /** Version we should pop the release-notes modal for. Set on first
-   *  mount when the running version differs from the lastSeen
-   *  localStorage entry, AND when the user manually triggers it via
-   *  the About panel. Cleared by ReleaseNotesModal.onClose. */
+  /** Version whose release notes are open ("Alle Änderungen" in the
+   *  update bands, About panel). Cleared by ReleaseNotesModal.onClose. */
   const [releaseNotesVersion, setReleaseNotesVersion] = useState<string | null>(
     null,
   );
+  /** Running version if it differs from the lastSeen entry: PaketNeu then
+   *  announces client and generation in ONE band (01.01.2027). */
+  const [clientNeu, setClientNeu] = useState<string | null>(null);
+  /** Steht das Band von PaketNeu? Dann wartet PaketHinweis (eine Meldung zur Zeit). */
+  const [paketNeuSteht, setPaketNeuSteht] = useState(false);
   const { status: simStatus, snapshot: simSnapshot } = useSimSession();
 
-  // One-shot: if the app version has changed since the user last saw
-  // the release-notes modal, fire it on next mount. New installs
+  // One-shot: if the app version has changed since the user last
+  // confirmed it, announce it in the band on next mount. New installs
   // (no lastSeen) silently set lastSeen=current to avoid greeting
   // first-timers with a "what changed since v0.0.0" message.
   useEffect(() => {
@@ -472,7 +475,7 @@ function App() {
           return;
         }
         if (lastSeen !== info.version) {
-          setReleaseNotesVersion(info.version);
+          setClientNeu(info.version);
         }
       } catch {
         // app_info missing or errored — silently skip
@@ -595,6 +598,15 @@ function App() {
   // Header-Button und das große Banner — konsumieren denselben State,
   // damit nicht doppelt gegen GitHub gepollt wird.
   const updateChecker = useUpdateChecker();
+  const flugUngeklaert =
+    status.kind === "loggedIn" && activeFlight === null && wiederaufnahmeStehtAus !== false;
+  const updateBand = updateBandSichtbar(updateChecker, activeFlight?.phase ?? null, flugUngeklaert);
+  // Kommt das Update auf diesem Rechner nicht durch, darf die Generation
+  // trotzdem angeboten werden.
+  const clientUpdateWartet =
+    updateChecker.update != null &&
+    !updateChecker.installationGescheitert &&
+    !riegelAbgeschaltet(updateChecker.update.version);
 
   // Einmal geoeffnet, bleibt die Karte eingehaengt (siehe Kommentar am
   // Render-Ort). Vorher als Zustand statt als Ableitung aus `tab`, weil sie
@@ -1123,7 +1135,7 @@ function App() {
           simConnected={simConnected}
           simConnecting={simConnecting}
           simLabel={simKindLabel(simStatus?.kind)}
-          updateButton={<UpdateButton checker={updateChecker} />}
+          updateButton={updateBand ? null : <UpdateButton checker={updateChecker} />}
           recording={
             activeFlight ? (
               <LiveRecordingIndicator
@@ -1145,23 +1157,35 @@ function App() {
         />
       )}
     <main className="app">
-      {/* v0.5.48 — großes Update-Banner ÜBER dem Header. Wird vom
-          Hook + UpdateBanner-Komponente nur eingeblendet wenn (a)
-          Update >= 3 Tage gesehen, (b) kein aktiver Flug, (c) nicht
-          gerade snoozed. Sonst rendert die Komponente selbst null. */}
+      {/* v0.5.48 — Update-Band ÜBER dem Header: sobald ein Update da ist,
+          nicht im Flug, nicht nach „Später“. Sonst rendert die Komponente
+          selbst null, und der Kopf-Knopf steht da. */}
       <UpdateBanner
         checker={updateChecker}
         activePhase={activeFlight?.phase ?? null}
+        flugUngeklaert={flugUngeklaert}
+        onAenderungen={setReleaseNotesVersion}
       />
       {/* v3 (P-9.12) — Wartung geplant/läuft und Störungen aus status.json
           von live (beim Start und alle 10 Minuten). Ohne Netz: nichts. */}
       <WartungsBand />
       {/* v3 (30.10.) — neue Paket-Generation bereit: Band mit „Jetzt neu
           starten“, nicht im Flug (PaketHinweis.tsx, prüft alle 30 Min.). */}
-      <PaketHinweis imFlug={activeFlight != null} />
+      <PaketHinweis imFlug={activeFlight != null} clientUpdateWartet={clientUpdateWartet} neuSteht={paketNeuSteht} />
       {/* v3 (30.10.) — „Neu in Generation N“: Text aus den Paket-Texten,
-          einmal je Text, nicht im Flug (PaketNeu.tsx). */}
-      <PaketNeu imFlug={activeFlight != null} />
+          einmal je Text, nicht im Flug (PaketNeu.tsx). Nach einem Client-
+          Update dasselbe Band für beides. */}
+      <PaketNeu
+        imFlug={activeFlight != null}
+        clientUpdateWartet={clientUpdateWartet}
+        clientNeu={clientNeu}
+        onClientGesehen={() => {
+          if (clientNeu) saveLastSeenReleaseNotesVersion(clientNeu);
+          setClientNeu(null);
+        }}
+        onAenderungen={setReleaseNotesVersion}
+        onSichtbar={setPaketNeuSteht}
+      />
       <PmdgHinweis
         simState={simState}
         simSnapshot={simSnapshot}
@@ -1558,10 +1582,7 @@ function App() {
         <Suspense fallback={null}>
           <ReleaseNotesModal
             version={releaseNotesVersion}
-            onClose={() => {
-              saveLastSeenReleaseNotesVersion(releaseNotesVersion);
-              setReleaseNotesVersion(null);
-            }}
+            onClose={() => setReleaseNotesVersion(null)}
           />
         </Suspense>
       )}

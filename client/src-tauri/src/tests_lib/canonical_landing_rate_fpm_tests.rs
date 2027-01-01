@@ -172,7 +172,7 @@
     /// Minimal-Datensatz fuer die Normalisierungs-Tests. Wie im
     /// storage-Crate ueber JSON gebaut — alles andere hat `serde(default)`,
     /// das erspart ~90 Felder von Hand.
-    fn landing_record_fixture() -> LandingRecord {
+    pub(crate) fn landing_record_fixture() -> LandingRecord {
         serde_json::from_value(json!({
             "pirep_id": "test-pirep",
             "touchdown_at": "2026-06-07T10:00:00Z",
@@ -267,7 +267,7 @@
 
     /// 2.0.6: Alt-Landungen mit Pauschal-Vref (`icao_default`) rechnen beim
     /// Lesen aus dem Gewicht neu (AIB 427: −20 kt pauschal → rund −5 kt,
-    /// ohne Urteil); ohne Bezugswert faellt die Abweichung weg. Messungen
+    /// seit der Bestaetigung vom 01.01.2027 mit Urteil); ohne Bezugswert faellt die Abweichung weg. Messungen
     /// bleiben, wie sie sind.
     #[test]
     fn vref_pauschal_wird_beim_lesen_neu_gerechnet() {
@@ -278,8 +278,8 @@
         r.landing_vref_source = Some("icao_default".to_string());
         r.landing_vref_deviation_kt = Some(-20.0);
         let n = normalize_derived_scores(r.clone());
-        assert_eq!(n.landing_vref_source.as_deref(), Some("faa_ungeprueft"));
-        assert_eq!(n.landing_vref_toleranz_kt, None);
+        assert_eq!(n.landing_vref_source.as_deref(), Some("faa"));
+        assert_eq!(n.landing_vref_toleranz_kt, Some(1.0));
         let dev = n.landing_vref_deviation_kt.unwrap();
         assert!((dev + 4.8).abs() < 0.3, "{dev}");
 

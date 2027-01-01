@@ -481,7 +481,7 @@ pub(crate) fn huelle_einstellungen(app: AppHandle) -> Einstellungen {
 pub(crate) fn flight_logs_auto_purge_set(app: AppHandle, enabled: bool) -> Result<bool, UiError> {
     einstellung_setzen(&app, |e| e.flugprotokolle_auto_loeschen = enabled);
     if enabled {
-        alte_flugprotokolle_loeschen(&app);
+        std::thread::spawn(move || alte_flugprotokolle_loeschen(&app));
     }
     Ok(enabled)
 }

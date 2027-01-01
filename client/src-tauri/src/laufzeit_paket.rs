@@ -431,7 +431,7 @@ fn lesbar(pfad: &str) -> bool {
 /// Eine Datendatei des geltenden Stands fuer die Oberflaeche (P-3.53,
 /// P-3.56; `ui-befehle-4`: alle Dateien der [`LESBARE_ORDNER`]). Aus dem
 /// Paket mit Hashpruefung bei jedem Lesen; Groesse vorab aus dem Manifest.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn paket_datei(pfad: String) -> Result<String, String> {
     datei_lesen(stand(), &pfad)
 }

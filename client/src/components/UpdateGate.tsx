@@ -8,8 +8,8 @@ import type { UseUpdateCheckerResult } from "../hooks/useUpdateChecker";
  *
  * # Warum
  *
- * Die bisherige Eskalation (Knopf → Pulsieren → Banner) ist höflich und
- * lässt sich vollständig ignorieren. Genau das passierte: Piloten flogen
+ * Die Hinweise allein (Band, danach der Knopf) sind höflich und
+ * lassen sich vollständig ignorieren. Genau das passierte: Piloten flogen
  * wochenlang auf alten Ständen, und Befunde aus dem Betrieb kamen von
  * Versionen, deren Fehler längst behoben waren. Bei einem Werkzeug, das
  * Flüge bewertet und einreicht, ist ein alter Stand nicht nur unbequem —
@@ -108,7 +108,7 @@ const NOTAUS = "aeroacars.update.gate_off";
  */
 const AUSWEG_VERSION = "aeroacars.update.gate_skip_version";
 
-function riegelAbgeschaltet(version: string): boolean {
+export function riegelAbgeschaltet(version: string): boolean {
   try {
     if (localStorage.getItem(NOTAUS) === "1") return true;
     return localStorage.getItem(AUSWEG_VERSION) === version;

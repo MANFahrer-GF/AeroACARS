@@ -731,8 +731,7 @@ html.im-browser .shell {
    - pulse (>= 24 h ignoriert): sanfte Pulse-Animation, Pilot soll
      den Button nicht weiter übersehen.
    - escalated (>= 72 h): zusätzlicher cyan-Glow + stärkere Pulsation.
-     Parallel rendert UpdateBanner das große Banner. Wir lassen den
-     Button trotzdem leuchten damit Pilot direkt klicken kann. */
+   Der Button steht nur, wenn das Update-Band gerade nicht steht. */
 @keyframes update-button-pulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.55); }
   50%      { box-shadow: 0 0 0 6px rgba(37, 99, 235, 0); }
@@ -756,9 +755,8 @@ html.im-browser .shell {
 }
 
 /* v0.5.48 — Großes Update-Banner über dem Header. Vollbreit, cyan
-   akzentuiert, drei klare Aktionen. Pilot sieht das nur wenn das
-   Update >= 3 Tage ignoriert wurde UND er gerade nicht aktiv fliegt
-   (siehe UpdateBanner.tsx Phase-Logik). */
+   akzentuiert, drei klare Aktionen. Steht, sobald ein Update da
+   ist, nicht im Flug und nicht nach „Später“ (UpdateBanner.tsx). */
 .update-banner {
   display: flex;
   align-items: center;

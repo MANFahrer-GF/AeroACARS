@@ -526,6 +526,15 @@ pub(crate) const PRODUKTION: &str = include_str!(concat!(env!("OUT_DIR"), "/prod
 /// `abfangen_verdrahtung_tests::ruckelnder_simulator_kommt_bis_zur_note`.
 /// Pruefer Runde 2: `touchdown_payload_klasse` (Grund statt Touchdown-Klasse), `ruckelt` in
 /// `LandungsBewertung`, Notizzeile, Kabine bleibt still.
+/// — plus Landungs-Sicherung bei vollem Bestand 01.01.2027: `upload_landing_backup`
+/// schickt die Datensaetze selbst (`storage::fuer_sicherung`, kein Umweg ueber
+/// `Value`, `landungen_sichern`), `spawn_landing_backup` meldet Fehlschlaege im
+/// Aktivitaetsprotokoll (`SicherungsFehler`, `sicherung_meldung`), fehlender
+/// Zugang bleibt still. Tests `landungssicherung_tests`,
+/// `merge_tests::sicherung_ohne_kurven_und_ohne_aufgeblaehte_zahlen`,
+/// `merge_tests::sollband_bleibt_bei_neuerer_serverfassung_erhalten`.
+/// Einfrieren 01.01.2027: `mit_spur` um `generate_handler!`, schwere Befehle `command(async)`,
+/// `flight_status` sucht den Platz ohne Flugdaten-Sperre. Tests `hauptfaden_waechter::tests::*`.
 #[test]
 fn lib_rs_ist_der_gepruefte_stand() {
     use sha2::{Digest, Sha256};
@@ -536,4 +545,4 @@ fn lib_rs_ist_der_gepruefte_stand() {
     assert_eq!(hash, HASH_VOR_DER_ZERLEGUNG, "lib.rs weicht vom zuletzt geprueften Stand ab — Hash und Liste nachziehen");
 }
 
-const HASH_VOR_DER_ZERLEGUNG: &str = "582241fb98173fcd2dcc25e2fe427a650d9f9dac8667c7f38977406f17b7a794";
+const HASH_VOR_DER_ZERLEGUNG: &str = "86e5267fd0c5104cd014c8e554cecd89a7dc4d8fe764c6c9f274c51e78dec07c";

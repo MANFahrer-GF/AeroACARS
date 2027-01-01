@@ -29,7 +29,7 @@
       "ausgabe_standard": "System default",
       "ausgabe_fehlt": "Selected device not connected (plays on the system default)",
       "ausgabe_hint": "For example ATC in the headset and the cabin on the speakers. If the device is unplugged, the system default plays.",
-      "beta_kontingent": "Enabled, but the monthly quota is used up: announcements already written still play, new ones do not.",
+      "beta_kontingent": "Enabled, but the quota is used up: announcements already written still play, new ones do not.",
       "speicher": "Audio files",
       "speicher_text": "{{mb}} MB on this computer. Audio is kept only for the current flight and deleted when the next flight starts.",
       "kapitaen_geschlecht": "Captain",
@@ -161,8 +161,8 @@
         "text": "Your airline website is not answering, so your access is still open. Next try at {{zeit}}."
       },
       "kontingent": {
-        "titel": "Monthly quota used up",
-        "text": "Your account is enabled, but the monthly quota for new texts is used up. Announcements already written still play, new ones do not."
+        "titel": "Quota used up",
+        "text": "Your account is enabled, but the quota for new texts is used up. Announcements already written still play, new ones do not."
       },
       "sim_angehalten": {
         "titel": "Simulator paused",
@@ -233,7 +233,7 @@
         "ja": "enabled",
         "nein": "not enabled",
         "pruefung": "being checked",
-        "kontingent": "enabled, monthly quota used up",
+        "kontingent": "enabled, quota used up",
         "flug_aus": "switched off for this flight on the loadsheet",
         "nicht_erreichbar": "server unreachable, next try {{zeit}}"
       },
@@ -1927,8 +1927,10 @@
     "hinweis_spaeter": "Later",
     "neu_titel": "New in generation {{n}}",
     "neu_titel_ohne": "New in this package",
+    "client_titel": "AeroACARS {{version}} is installed",
+    "client_text": "See “All changes” for what is different.",
     "neu_verstanden": "Got it",
-    "neu_text": "Airport data updated: runways, lengths and headings are now as of late December 2026. Corrected examples are the runway headings at Tokyo Haneda, Moscow Sheremetyevo, Keflavik and Durban, and the runway length at Ilulissat. Corrected landings now also show the corrected flare values. Flights already filed stay as they are."
+    "neu_text": "Updates now start with one click, and no window opens by itself afterwards. The Vref deviation is more accurate: the A350-900, A350-1000, A330-900 and A380 now get a verdict even when the aircraft provides no Vref. New is a profile for the Dash 8-400 by tcplanes (MSFS) with autopilot, seat belt signs, APU and warnings. The landing score does not change."
   },
   "cockpit": {
     "pirep_filed_title": "PIREP filed successfully",
@@ -1983,11 +1985,12 @@
     "button_label": "Update available",
     "button_title": "Update available — v{{version}}",
     "modal_title": "Update available — v{{version}}",
-    "install_now": "Install now",
+    "install_now": "Update now",
+    "alle_aenderungen": "All changes",
     "later": "Later",
     "snooze_hint": "Banner is hidden for 4 hours — the header button stays visible",
     "banner_title": "New version v{{version}} is available",
-    "banner_subtitle": "You've been on an older version for a few days. Install takes less than a minute and the app restarts automatically.",
+    "banner_subtitle": "Takes less than a minute, AeroACARS then restarts by itself.",
     "gate_title": "Update required — v{{version}}",
     "gate_lead": "This session needs a newer version. Installing takes less than a minute, after which AeroACARS restarts by itself — open flights and bookings are kept.",
     "gate_install": "Install update",
@@ -2272,6 +2275,12 @@
       "fallback": "Navdata: OurAirports fallback active (server unreachable)"
     },
     "upload": {
+      "landing_backup_failed": "Landings could not be backed up to the server — next attempt after your next landing",
+      "landing_backup_ohne_zugang": "No access to the live server available.",
+      "landing_backup_speicher": "Landing storage on this computer not available ({{fehler}})",
+      "landing_backup_abgelehnt": "The live server rejects your access. Please sign out of AeroACARS and back in; if this continues, tell your airline.",
+      "landing_backup_serverstand": "The copy on the server could not be retrieved ({{fehler}}). Your landings on this computer remain unchanged.",
+      "landing_backup_upload": "The transfer to the server failed ({{fehler}}). Your landings remain on this computer.",
       "flight_log_failed": "Flight log upload failed — will be retried automatically",
       "flight_log_failed_detail": "{{fehler}} — log stored locally in flight_logs/{{pirep}}.jsonl",
       "regeln_alt": "Rating rules not checked for {{tage}} days",

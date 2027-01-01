@@ -1197,7 +1197,7 @@ async fn cmd_handler(
     let app = ctx.app.clone();
     let ergebnis = match befehl {
         DeckBefehl::Stumm(stumm) => {
-            crate::kabinenansagen::kabinen_stumm(app.clone(), app.state::<crate::AppState>(), stumm);
+            crate::kabinenansagen::kabinen_stumm(app.clone(), stumm);
             Ok(())
         }
         DeckBefehl::Lautstaerke { wert, speichern } => {

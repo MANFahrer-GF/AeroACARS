@@ -39,8 +39,10 @@ struct TrayDisplay {
 
 fn compute_tray_display(app: &AppHandle) -> TrayDisplay {
     let state = app.state::<AppState>();
-    let guard = state.active_flight.lock().expect("active_flight lock");
-    let Some(flight) = guard.as_ref() else {
+    // Flug-Sperre sofort frei: Sonst wartete alle 5 s jeder, der nur den Flug
+    // wissen will, mit auf die Flugdaten-Sperre.
+    let flug = state.active_flight.lock().expect("active_flight lock").as_ref().map(Arc::clone);
+    let Some(flight) = flug else {
         return TrayDisplay {
             state: TrayState::Idle,
             tooltip: "AeroACARS".to_string(),

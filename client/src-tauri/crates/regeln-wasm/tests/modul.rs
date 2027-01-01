@@ -110,7 +110,52 @@ fn faelle() -> Vec<Vec<Value>> {
             z.into_iter().for_each(|z| f["pmdg.flap_handle_label"] = json!(z));
             (1, f, json!({}))
         })),
+        // 25–28: Dash 8 von tcplanes: Reiseflug, Ablauf, nicht bereit, fremde Dash 8
+        dash8(&[(1, false, json!({"AP_ENGAGED": 1, "YD_ENGAGED": 1, "FMA_LAT": 10, "FMA_VERT": 5, "FMA_LAT_ARM": 8, "FMA_VERT_ARM": 6,
+            "SIGN_BELTS_ON": 1, "XPDR_MODE": 4, "BARO_STD1": 1, "ENG_TRQ1": 71.5437, "ENG_RATING1": 1, "ENG_RATING2": 2,
+            "FMS_TOD": -1, "DOORS_OPEN": 9, "AFCS_EXCESS_DEV": 2}))]),
+        dash8(&[
+            (1, true, json!({"APU_STATE": 3, "APU_RPM": 40, "STALL_WARN": 1, "AUR_OVSPD": 1, "BUG_V1": 110, "BUG_VR": 112, "BUG_V2": 118})),
+            (2, true, json!({"APU_STATE": 4, "APU_RPM": 100, "BUG_V1": 110, "BUG_VR": 112, "BUG_V2": 118})),
+            (7, true, json!({"APU_STATE": 6, "APU_RPM": 60, "BUG_V1": 110, "BUG_VR": 112, "BUG_V2": 118})),
+            (8, false, json!({"STALL_WARN": 1, "AP_ENGAGED": 0, "FMA_LAT": 4, "PERF_LDG_SET": 1, "PERF_VREF": 121.4, "PERF_VAPP": 126, "BUG_REF1": 135})),
+            (9, false, json!({"AP_ENGAGED": 1, "FMA_LAT": 8, "FMA_VERT": 7, "PERF_LDG_SET": 1, "PERF_VREF": 121.4, "PERF_VAPP": 126, "BUG_REF1": 121})),
+        ]),
+        dash8(&[(1, true, json!({"SYS_READY": 0, "SIGN_BELTS_ON": 1}))]),
+        mit_titel("Msfs2024", "Majestic Dash 8 Q400", &[(1, json!({"on_ground": true}), json!({"L:DH8D_SYS_READY": 1}))]),
+        // 29: Transponder (Knopf, Sender); 30: Kabine; 31: LOC ohne und mit Gleitweg; 32: zweiter Flug
+        dash8(&[(1, 3), (4, 4), (4, 1), (4, 0), (4, 3), (0, 1), (2, 4)].map(|(k, s)| (1, true, json!({"XPDR_MODE": k, "xpdr_sender": s})))),
+        dash8(&[(1, true, json!({"CAB_ALT": 300.4, "MASTER_WARN": 1})), (2, false, json!({"CAB_ALT": 9801}))]),
+        dash8(&[(8, 1, 0), (8, 1, 2), (8, 7, 0)].map(|(l, v, a)| (1, false, json!({"AP_ENGAGED": 1, "FMA_LAT": l, "FMA_VERT": v, "FMA_VERT_ARM": a})))),
+        dash8(&[(true, 121, 121), (false, 121, 121), (false, 124, 121), (false, 124, 124), (false, 121, 121), (true, 121, 121), (false, 121, 121)]
+            .map(|(b, v, r)| (1, b, json!({"PERF_LDG_SET": 1, "PERF_VREF": v, "PERF_VAPP": v + 5, "BUG_REF1": r})))),
     ]
+}
+
+/// Dash 8 von tcplanes: alle bestellten Variablen 0, bis auf `SYS_READY` und die genannten.
+fn dash8(takte: &[(i64, bool, Value)]) -> Vec<Value> {
+    let pfad = "SimObjects\\Airplanes\\DH8D-fs\\presets\\x\\aircraft.cfg";
+    let start = mit_pfad("default", pfad, &[]);
+    let quellen = takt(&mut instanz(&wasm()), &start[0])["quellen"].clone();
+    let takte: Vec<Takt> = takte
+        .iter()
+        .map(|(s, boden, w)| {
+            let mut werte = json!({"fahrwerk_einziehbar": 1, "L:DH8D_SYS_READY": 1, "xpdr_sender": 4});
+            for q in quellen.as_array().unwrap() {
+                let id = q["id"].as_str().unwrap();
+                if werte.get(id).is_none() {
+                    werte[id] = json!(0);
+                }
+            }
+            for (k, v) in w.as_object().unwrap() {
+                let id = if k == "xpdr_sender" { k.clone() } else { format!("L:DH8D_{k}") };
+                assert!(werte.get(&id).is_some(), "{id} ist nicht bestellt");
+                werte[&id] = v.clone();
+            }
+            (*s, json!({"on_ground": boden, "gear_position": 0.0}), werte)
+        })
+        .collect();
+    mit_pfad("default", pfad, &takte)
 }
 
 fn felder(folge: &[Value]) -> Vec<Value> {
@@ -258,13 +303,77 @@ fn pmdg737_klappenstufe_folgt_dem_zeiger() {
     );
 }
 
+fn teil(f: &Value, erwartet: Value) {
+    for (k, v) in erwartet.as_object().unwrap() {
+        assert_eq!(f.get(k), Some(v), "{k}");
+    }
+}
+
+#[test]
+fn dash8_reiseflug_kommt_aus_den_eigenen_systemen() {
+    let folge = &faelle()[25];
+    let mut i = instanz(&wasm());
+    let start = takt(&mut i, &folge[0]);
+    let a = takt(&mut i, &folge[1]);
+    teil(&a["felder"], json!({
+        "autopilot_master": true, "autopilot_heading": false, "autopilot_nav": true, "autopilot_approach": false, "autopilot_altitude": true,
+        "fma_lateral_mode": "LNAV", "fma_vertical_mode": "ALT", "seatbelts_sign": 2, "no_smoking_sign": 0,
+        "xpdr_mode_label": "TA-RA", "baro_std": true, "autobrake": null, "spoilers_armed": null, "stall_warning": false,
+    }));
+    assert_eq!(a["felder"].get("gear_position"), None, "einziehbar: Messwert");
+    teil(&a["werte"], json!({
+        "dh8d_fma_lat_arm": "LOC", "dh8d_fma_vert_arm": "G/S, VNAV", "dh8d_eng_trq1": 71.5, "dh8d_yd_engaged": true,
+        "dh8d_rating": "MCR / MCL", "dh8d_doors": "FWD PAX, FWD BAGG", "dh8d_dev_loc": false, "dh8d_dev_gs": true,
+    }));
+    assert_eq!(a["werte"].get("dh8d_fms_tod"), None, "-1 heisst: keiner");
+
+    // Jede Anzeige ist angemeldet, einmalig und in einer Gruppe des Monitors.
+    let gruppen = ["triebwerke", "sprit", "fahrwerk", "steuerung", "autopilot", "anflug", "systeme"];
+    let an = start["anzeigen"].as_array().unwrap();
+    let ids: std::collections::BTreeSet<_> = an.iter().map(|a| a["id"].as_str().unwrap()).collect();
+    assert_eq!(ids.len(), an.len());
+    assert!(an.iter().all(|a| gruppen.contains(&a["gruppe"].as_str().unwrap())));
+    assert!(a["werte"].as_object().unwrap().keys().all(|k| ids.contains(k.as_str())));
+    assert_eq!(a["werte"].as_object().unwrap().len(), ids.len() - 1, "alle ausser TOD");
+}
+
+#[test]
+fn dash8_apu_warnungen_und_geschwindigkeiten() {
+    let f = felder(&faelle()[26]);
+    teil(&f[0], json!({"apu_switch": true, "apu_pct_rpm": 40.0, "apu_running": false, "stall_warning": false, "overspeed_warning": false, "v1_kt": null}));
+    teil(&f[1], json!({"apu_running": true, "v1_kt": null}));
+    teil(&f[2], json!({"apu_switch": false, "apu_running": false, "v1_kt": 110.0, "vr_kt": 112.0, "v2_kt": 118.0}));
+    teil(&f[3], json!({"stall_warning": true, "autopilot_heading": false, "fma_lateral_mode": "HDG SEL", "fma_vertical_mode": null, "vref_kt": null, "vapp_kt": null}));
+    teil(&f[4], json!({"autopilot_approach": true, "fma_vertical_mode": "G/S", "vref_kt": 121.0, "vapp_kt": 126.0}));
+}
+
+#[test]
+fn dash8_befunde_der_pruefung() {
+    let spalte = |n: usize, feld: &str| felder(&faelle()[n]).iter().map(|f| f[feld].clone()).collect::<Vec<_>>();
+    assert_eq!(spalte(29, "xpdr_mode_label"), ["ALT-OFF", "TA-RA", "STBY", "OFF", "ALT-OFF", "STBY", "ALT"]);
+    assert_eq!(spalte(30, "cabin_altitude_warning"), [false, true], "nicht beim Lampentest");
+    assert_eq!(spalte(31, "autopilot_nav"), [true, false, false]);
+    assert_eq!(spalte(31, "autopilot_approach"), [false, true, true]);
+    // Landedaten, die schon am Boden standen, gelten erst nach einer Aenderung.
+    let v = json!([null, null, null, 124.0, 121.0, null, null]);
+    assert_eq!(json!(spalte(32, "vref_kt")), v);
+}
+
+#[test]
+fn dash8_schweigt_ohne_bereite_systeme_und_bei_anderen() {
+    assert_eq!(felder(&faelle()[27]), [json!({})]);
+    assert_eq!(felder(&faelle()[28]), [json!({})]);
+}
+
 #[test]
 fn verbrauch_bleibt_weit_unter_der_grenze() {
-    for folge in faelle() {
+    for (n, folge) in faelle().into_iter().enumerate() {
+        // Dash 8: rund 60 eigene Anzeigen, gemessen 3,8 Mio. je Takt (0,5 ms).
+        let grenze = if n >= 25 && n != 28 { FUEL / 30 } else { FUEL / 200 };
         let mut i = instanz(&wasm());
         for e in folge {
             let (_, v) = i.aufrufen(&e.to_string(), FUEL).unwrap();
-            assert!(v < FUEL / 200, "{v}");
+            assert!(v < grenze, "Folge {n}: {v}");
         }
     }
 }
